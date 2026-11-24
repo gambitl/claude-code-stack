@@ -8,13 +8,15 @@ import { readPlan } from "../plan/read.js";
 import { readSavedRun } from "../saved-runs.js";
 import { runFolder } from "../run-state.js";
 import { readSettings } from "../settings.js";
-import { DEFAULT_TEST_TIMEOUT_MS, runTests, testScript } from "../test-run.js";
+import { DEFAULT_TEST_TIMEOUT_MS, runTests, testScript, usesReport } from "../test-run.js";
 import { numstatPaths, saveBreak, sha256 } from "../unit-break.js";
 import { caseName, headCommit, printTestOutput } from "../unit-test-command.js";
 import { unitFileHashes, type SavedUnitRun } from "../unit-test-runs.js";
 import { failWith } from "./errors.js";
 
 export const UNIT_BREAK_USAGE = "Usage: cstack unit break <n> --criterion <k> --patch <file> [--timeout <minutes>] [--plan <file>]";
+
+const MAX_TIMEOUT_MINUTES = 1440;
 
 export async function unitBreak(args: string[], io: Io, cwd: string = process.cwd()): Promise<number> {
   const prefix = "cstack unit break: ";
@@ -30,36 +32,88 @@ export async function unitBreak(args: string[], io: Io, cwd: string = process.cw
     io.stderr(`${prefix}${error instanceof Error ? error.message : String(error)}\n${UNIT_BREAK_USAGE}\n`);
     return 2;
   }
-  const n = Number(parsed.positionals[0]);
-  const k = Number(parsed.values.criterion);
-  const timeoutMs = parsed.values.timeout === undefined ? DEFAULT_TEST_TIMEOUT_MS : Number(parsed.values.timeout) * 60_000;
+  const usageError = (problem: string): number => {
+    io.stderr(`${prefix}${problem}\n${UNIT_BREAK_USAGE}\n`);
+    return 2;
+  };
+  const { criterion: rawCriterion, patch: rawPatch, timeout: rawTimeout } = parsed.values;
+  if (parsed.positionals.length !== 1) return usageError("give exactly one unit number");
+  if (rawCriterion === undefined) return usageError("give --criterion <k>, the number of a negative criterion of the plan");
+  if (!/^[1-9][0-9]*$/.test(rawCriterion)) return usageError(`--criterion takes a whole number from 1, not "${rawCriterion}".`);
+  if (rawPatch === undefined) return usageError("give --patch <file>, the patch that breaks the rule");
+  const minutes = rawTimeout === undefined ? NaN : /^\d+(\.\d+)?$/.test(rawTimeout) ? Number(rawTimeout) : NaN;
+  if (rawTimeout !== undefined && !(minutes > 0 && minutes <= MAX_TIMEOUT_MINUTES)) {
+    return usageError(`--timeout takes a number of minutes above 0 and at most ${MAX_TIMEOUT_MINUTES}, not "${rawTimeout}".`);
+  }
+  const timeoutMs = rawTimeout === undefined ? DEFAULT_TEST_TIMEOUT_MS : minutes * 60_000;
+  const k = Number(rawCriterion);
 
+  const refuseEarly = (message: string, code: number): number => {
+    io.stderr(`${prefix}${message}\n`);
+    return code;
+  };
   let context;
   try {
     const located = locatePlan(cwd, parsed.values.plan);
-    const unit = readPlan(readFileSync(located.path, "utf8")).units.find((u) => u.number === n)!;
+    const plan = readPlan(readFileSync(located.path, "utf8"));
+    const given = parsed.positionals[0];
+    const unit = /^[1-9][0-9]*$/.test(given) ? plan.units.find((u) => u.number === Number(given)) : undefined;
+    if (!unit) {
+      return refuseEarly(`"${given}" is not a unit of the plan. The plan has units ${plan.units.map((u) => u.number).join(", ")}.`, 2);
+    }
+    const n = unit.number;
+    const criterion = unit.negativeCriteria.find((c) => c.criterion === k);
+    if (!criterion) {
+      return refuseEarly(
+        `Unit ${n} does not name the negative criterion ${k}. Name it on a \`- Negative criterion ${k}:\` line of the unit, with the case that proves it.`,
+        1,
+      );
+    }
+    const testFile = unit.test!.file;
+    const commands = readSettings(located.root).values.testCommands;
+    if (!commands) return refuseEarly("The settings have no `testCommands.all`. Add it to `.cstack/settings.json`.", 3);
+    if (!usesReport(commands, testFile)) {
+      return refuseEarly(
+        'The settings declare no per-case report, so cstack cannot see which case fails under the patch. Add {report} to testCommands.file and "report": "junit" to testCommands in .cstack/settings.json.',
+        3,
+      );
+    }
     const runDir = runFolder(located.root, located.relative);
-    context = {
-      root: located.root,
-      runDir,
-      unit,
-      testFile: unit.test!.file,
-      criterion: unit.negativeCriteria.find((c) => c.criterion === k)!,
-      commands: readSettings(located.root).values.testCommands!,
-      green: readSavedRun(runDir, n, "green") as SavedUnitRun,
-    };
+    const green = readSavedRun(runDir, n, "green") as SavedUnitRun | undefined;
+    if (!green) return refuseEarly(`Unit ${n} has no saved passing run. Run \`cstack unit green ${n}\` first.`, 1);
+    const red = readSavedRun(runDir, n, "red");
+    if (!red || Date.parse(green.time) <= Date.parse(red.time)) {
+      return refuseEarly(
+        `Unit ${n} has no saved passing run that is newer than its saved failing run. Run \`cstack unit green ${n}\` again.`,
+        1,
+      );
+    }
+    if (!green.unitFiles) {
+      return refuseEarly(
+        `The saved passing run of unit ${n} holds no hash of the files of the unit, because an older cstack saved it. Run \`cstack unit green ${n}\` again.`,
+        1,
+      );
+    }
+    context = { root: located.root, runDir, n, unit, testFile, criterion, commands, green };
   } catch (error) {
     return failWith(error, io, prefix);
   }
-  const { root, runDir, unit, testFile, criterion, commands, green } = context;
+  const { root, runDir, n, unit, testFile, criterion, commands, green } = context;
   const label = caseName(criterion.case);
-  const patchPath = resolve(cwd, parsed.values.patch!);
+  const patchPath = resolve(cwd, rawPatch);
   const patch = readFileSync(patchPath);
   const git = (...gitArgs: string[]) => spawnSync("git", [...gitArgs, "--recount", patchPath], { cwd: root, encoding: "utf8" });
   const gitText = (result: ReturnType<typeof git>) => `${result.stdout}${result.stderr}`.trim();
   const backLine = (saved: boolean) =>
     `The files of unit ${n} are back as its saved passing run had them.${saved ? "" : " Nothing is saved."}\n`;
 
+  const stale = unit.files.filter((file) => unitFileHashes(root, [file])[file] !== green.unitFiles![file]);
+  if (stale.length > 0) {
+    io.stderr(
+      `${prefix}These files of unit ${n} differ from its saved passing run:\n${stale.map((file) => `  ${file}\n`).join("")}The patch must start from the code that \`cstack unit green ${n}\` tested. Run \`cstack unit green ${n}\` again, or put the files back. Nothing was applied.\n`,
+    );
+    return 1;
+  }
   const patchFiles = numstatPaths(git("apply", "--numstat", "-z").stdout);
   const commit = headCommit(root) ?? "";
   const applied = git("apply");

@@ -248,3 +248,127 @@ describe("cstack unit break, results under the patch", () => {
     noResult(dir);
   });
 });
+
+const USAGE = "Usage: cstack unit break <n> --criterion <k> --patch <file> [--timeout <minutes>] [--plan <file>]\n";
+
+async function runBreak(dir: string, args: string[]) {
+  const { unitBreak } = await import("../src/commands/unit-break.js");
+  const out = { stdout: "", stderr: "" };
+  const io: Io = { stdout: (t) => (out.stdout += t), stderr: (t) => (out.stderr += t) };
+  const code = await unitBreak(args, io, dir);
+  return { code, ...out };
+}
+
+const GOOD = (patch: string) => ["1", "--criterion", "1", "--patch", patch, "--plan", "plan.md"];
+
+function nothingChanged(dir: string) {
+  unchanged(dir);
+  expect(readFileSync(join(dir, "src/b.ts"), "utf8")).toBe("b\n");
+  expect(existsSync(saved(dir, "break-pending"))).toBe(false);
+  noResult(dir);
+}
+
+describe("cstack unit break, checks before the patch", () => {
+  const usageCases: Array<[string, (patch: string) => string[], string]> = [
+    ["refuses a command line without exactly one unit number", (p) => ["--criterion", "1", "--patch", p, "--plan", "plan.md"], "give exactly one unit number"],
+    ["refuses a command line without --criterion", (p) => ["1", "--patch", p, "--plan", "plan.md"], "give --criterion <k>, the number of a negative criterion of the plan"],
+    ["refuses a --criterion that is not a whole number from 1", (p) => ["1", "--criterion", "0", "--patch", p, "--plan", "plan.md"], '--criterion takes a whole number from 1, not "0".'],
+    ["refuses a command line without --patch", () => ["1", "--criterion", "1", "--plan", "plan.md"], "give --patch <file>, the patch that breaks the rule"],
+    ["refuses a --timeout that is not a number of minutes", (p) => [...GOOD(p), "--timeout", "0"], '--timeout takes a number of minutes above 0 and at most 1440, not "0".'],
+  ];
+  for (const [title, build, problem] of usageCases) {
+    it(title, async () => {
+      const dir = setup();
+      const r = await runBreak(dir, build(writePatch(dir, "rule", patchOf(BREAK_RULE))));
+      expect(r.code).toBe(2);
+      expect(r.stderr).toBe(`cstack unit break: ${problem}\n${USAGE}`);
+      expect(r.stdout).toBe("");
+      nothingChanged(dir);
+    });
+  }
+
+  it("refuses a unit that is not in the plan", async () => {
+    const dir = setup();
+    const r = await runBreak(dir, ["7", ...GOOD("x").slice(1)]);
+    expect(r.code).toBe(2);
+    expect(r.stderr).toBe('cstack unit break: "7" is not a unit of the plan. The plan has units 1.\n');
+    nothingChanged(dir);
+  });
+
+  it("refuses a unit that does not name the criterion", async () => {
+    const dir = setup();
+    const r = await runBreak(dir, ["1", "--criterion", "2", "--patch", writePatch(dir, "rule", patchOf(BREAK_RULE)), "--plan", "plan.md"]);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toBe(
+      "cstack unit break: Unit 1 does not name the negative criterion 2. Name it on a `- Negative criterion 2:` line of the unit, with the case that proves it.\n",
+    );
+    nothingChanged(dir);
+  });
+
+  it("refuses settings without testCommands", async () => {
+    const dir = setup();
+    writeFileSync(join(dir, ".cstack/settings.json"), '{"version":1}');
+    const r = await runBreak(dir, GOOD(writePatch(dir, "rule", patchOf(BREAK_RULE))));
+    expect(r.code).toBe(3);
+    expect(r.stderr).toBe("cstack unit break: The settings have no `testCommands.all`. Add it to `.cstack/settings.json`.\n");
+    nothingChanged(dir);
+  });
+
+  it("refuses settings that declare no per-case report", async () => {
+    const dir = setup();
+    writeFileSync(join(dir, ".cstack/settings.json"), '{"version":1,"testCommands":{"all":"true"}}');
+    const r = await runBreak(dir, GOOD(writePatch(dir, "rule", patchOf(BREAK_RULE))));
+    expect(r.code).toBe(3);
+    expect(r.stderr).toBe(
+      'cstack unit break: The settings declare no per-case report, so cstack cannot see which case fails under the patch. Add {report} to testCommands.file and "report": "junit" to testCommands in .cstack/settings.json.\n',
+    );
+    nothingChanged(dir);
+  });
+
+  it("refuses a unit with no saved passing run", async () => {
+    const dir = setup();
+    rmSync(saved(dir, "green.json"));
+    const r = await runBreak(dir, GOOD(writePatch(dir, "rule", patchOf(BREAK_RULE))));
+    expect(r.code).toBe(1);
+    expect(r.stderr).toBe("cstack unit break: Unit 1 has no saved passing run. Run `cstack unit green 1` first.\n");
+    nothingChanged(dir);
+  });
+
+  it("refuses a passing run that is not newer than the failing run", async () => {
+    const dir = setup();
+    const green = JSON.parse(readFileSync(saved(dir, "green.json"), "utf8"));
+    writeFileSync(saved(dir, "green.json"), JSON.stringify({ ...green, time: "2026-01-01T00:00:00.000Z" }));
+    const r = await runBreak(dir, GOOD(writePatch(dir, "rule", patchOf(BREAK_RULE))));
+    expect(r.code).toBe(1);
+    expect(r.stderr).toBe(
+      "cstack unit break: Unit 1 has no saved passing run that is newer than its saved failing run. Run `cstack unit green 1` again.\n",
+    );
+    nothingChanged(dir);
+  });
+
+  it("refuses a passing run without the hash of the files of the unit", async () => {
+    const dir = setup();
+    const green = JSON.parse(readFileSync(saved(dir, "green.json"), "utf8"));
+    delete green.unitFiles;
+    writeFileSync(saved(dir, "green.json"), JSON.stringify(green));
+    const r = await runBreak(dir, GOOD(writePatch(dir, "rule", patchOf(BREAK_RULE))));
+    expect(r.code).toBe(1);
+    expect(r.stderr).toBe(
+      "cstack unit break: The saved passing run of unit 1 holds no hash of the files of the unit, because an older cstack saved it. Run `cstack unit green 1` again.\n",
+    );
+    nothingChanged(dir);
+  });
+
+  it("refuses a unit whose files differ from its saved passing run, and applies nothing", async () => {
+    const dir = setup();
+    writeFileSync(join(dir, "src/b.ts"), "changed\n");
+    const r = await runBreak(dir, GOOD(writePatch(dir, "rule", patchOf(BREAK_RULE))));
+    expect(r.code).toBe(1);
+    expect(r.stderr).toBe(
+      "cstack unit break: These files of unit 1 differ from its saved passing run:\n  src/b.ts\nThe patch must start from the code that `cstack unit green 1` tested. Run `cstack unit green 1` again, or put the files back. Nothing was applied.\n",
+    );
+    expect(readFileSync(join(dir, "src/b.ts"), "utf8")).toBe("changed\n");
+    unchanged(dir);
+    noResult(dir);
+  });
+});
