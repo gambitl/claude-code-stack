@@ -392,7 +392,13 @@ A patch must never stay on disk unnoticed, even when cstack is killed. `runTests
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes (executor, review phase):
+- `runTests()` in `cstack/src/test-run.ts` got an optional `onSignal` argument. Existing callers pass nothing, so they keep their behaviour. Its tests are in `cstack/test/test-run.test.ts`.
+- `green.json` got an optional `unitFiles` field, written by `cstack/src/commands/unit-green.ts` through `unitFileHashes()` in `cstack/src/unit-test-runs.ts`. Older `green.json` files have no such field, and only `cstack unit break` reads it. Companion tests: `cstack/test/unit-red-green.test.ts`.
+- `cstack unit commit` has two new refusals, with `readSavedBreak()` in `cstack/src/saved-runs.ts`. Tests: `cstack/test/unit-commit.test.ts`.
+- The new command is listed in `cstack/src/manifest.ts` and `cstack/src/cli.ts`. The manifest, cli and manifest-implemented tests cover it.
+- The guides, the implementer prompt and the audit mention `cstack unit green` and `cstack unit commit` but not `cstack unit break`. Ticket #103 teaches the guides and #108 the audit, so this branch leaves them alone, as the plan says.
+- No `WHY:` or `DECISION:` comment in the changed files conflicts with the branch.
 
 ## Briefing
 
