@@ -399,6 +399,11 @@ Impact notes (executor, review phase):
 - The new command is listed in `cstack/src/manifest.ts` and `cstack/src/cli.ts`. The manifest, cli and manifest-implemented tests cover it.
 - The guides, the implementer prompt and the audit mention `cstack unit green` and `cstack unit commit` but not `cstack unit break`. Ticket #103 teaches the guides and #108 the audit, so this branch leaves them alone, as the plan says.
 - No `WHY:` or `DECISION:` comment in the changed files conflicts with the branch.
+Phase review (four reviewers) and fixes:
+- Correctness: no bug at or above the bar. Two small points: a raw error when the marker could not be written (fixed), and a marker kept when the test run itself throws (safe, left as is).
+- Security: the command checked one version of the patch and could apply another, and the saved patch copies were converted to UTF-8, which broke recovery for non-UTF-8 patches. Both fixed: the bytes are read once, kept in a private copy and used by every git call, and written as raw bytes. Also fixed: a patch for a unit file that is not on disk now gets the "does not apply" refusal. A case-insensitive path comparison in forbiddenPatchPaths() was below the bar and is left as is.
+- Conventions and simplicity: the lock name, the lock wait, the timeout check and the saved-run reader were copied, and the tail of underLock was mis-indented. All fixed by sharing the code and by naming the function.
+- The fixes carry three new tests, each proved by breaking its rule: the patch bytes after the checks, the non-UTF-8 copy, and the missing unit file.
 
 ## Briefing
 
