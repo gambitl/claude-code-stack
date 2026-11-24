@@ -29,6 +29,7 @@ grep -q 'report=off' src/a.ts && exit 1
 grep -q 'other=tamper' src/a.ts && echo tampered >> src/b.ts
 grep -q 'peek=on' src/a.ts && { cp .git/cstack/unit-commit.lock .git/lock-seen; cp -R .git/cstack/runs/plan/units/1/break-pending .git/marker-seen; }
 grep -q 'sleep=on' src/a.ts && { echo up > .git/sleeping; sleep 4; }
+grep -q 'rewrite=on' src/a.ts && echo junk > "$(cat .git/patchpath)"
 r=passed; grep -q 'rule=off' src/a.ts && r=failed
 grep -q 'rule=error' src/a.ts && r=error
 grep -q 'rule=skip' src/a.ts && r=skipped
@@ -80,7 +81,7 @@ function setup(cases = ["rule case", "other case"], criterionCase = "rule case")
 const patchOf = (line: string) =>
   `--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,2 +1,2 @@\n-${line.split(">")[0]}\n+${line.split(">")[1]}\n ${line.split(">")[2]}\n`;
 
-function writePatch(dir: string, name: string, text: string): string {
+function writePatch(dir: string, name: string, text: string | Buffer): string {
   const path = join(dir, "..", `${name}-${createHash("sha256").update(dir).digest("hex").slice(0, 8)}.patch`);
   writeFileSync(path, text);
   made.push(path);
@@ -171,6 +172,48 @@ describe("cstack unit break", () => {
     expect(existsSync(saved(dir, "break-1.json"))).toBe(false);
   });
 
+});
+
+const REWRITE = "--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,2 +1,2 @@\n-rule=on\n+rule=off rewrite=on\n other=on\n";
+
+describe("cstack unit break, the bytes of the patch", () => {
+  it("applies and removes the bytes it checked, even when the patch file changes during the test", async () => {
+    const dir = setup();
+    const patch = writePatch(dir, "rewrite", REWRITE);
+    writeFileSync(join(dir, ".git/patchpath"), patch);
+    const r = await breakRule(dir, patch);
+    expect(r.stderr).toBe("");
+    expect(r.code).toBe(0);
+    expect(readFileSync(patch, "utf8")).toBe("junk\n");
+    expect(readFileSync(join(dir, "src/a.ts"), "utf8")).toBe("rule=on\nother=on\n");
+    expect(readFileSync(saved(dir, "break-1.patch"), "utf8")).toBe(REWRITE);
+  });
+
+  it("keeps the bytes of a patch that is not UTF-8, in the marker and in the saved copy", async () => {
+    const dir = setup();
+    const bytes = Buffer.from("--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,2 +1,2 @@\n-rule=on\n+rule=off peek=on \xe9\n other=on\n", "latin1");
+    const patch = writePatch(dir, "latin", bytes);
+    const r = await breakRule(dir, patch);
+    expect(r.stderr).toBe("");
+    expect(r.code).toBe(0);
+    expect(readFileSync(saved(dir, "break-1.patch")).equals(bytes)).toBe(true);
+    expect(readFileSync(join(dir, ".git/marker-seen/break.patch")).equals(bytes)).toBe(true);
+    const result = JSON.parse(readFileSync(saved(dir, "break-1.json"), "utf8"));
+    expect(result.patchSha256).toBe(createHash("sha256").update(bytes).digest("hex"));
+  });
+
+  it("refuses a patch for a file of the unit that is not on disk, as a patch that does not apply", async () => {
+    const dir = setup();
+    rmSync(join(dir, "src/b.ts"));
+    const green = join(dir, ".git/cstack/runs/plan/units/1/green.json");
+    writeFileSync(green, JSON.stringify({ ...JSON.parse(readFileSync(green, "utf8")), unitFiles: unitFileHashes(dir, FILES) }));
+    const patch = writePatch(dir, "absent", "--- a/src/b.ts\n+++ b/src/b.ts\n@@ -1 +1 @@\n-b\n+c\n");
+    const r = await breakRule(dir, patch);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toMatch(new RegExp(`^cstack unit break: The patch ${patch.replace(/[.\\]/g, "\\$&")} does not apply to the files of unit 1\\. git says: .+\nNothing was applied\\.\n$`, "s"));
+    expect(existsSync(saved(dir, "break-pending"))).toBe(false);
+    noResult(dir);
+  });
 });
 
 const BACK = "The files of unit 1 are back as its saved passing run had them. Nothing is saved.\n";

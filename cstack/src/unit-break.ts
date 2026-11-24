@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { CaseOutcome } from "./junit-report.js";
@@ -27,11 +26,12 @@ export interface SavedBreak {
 export function saveBreak(runDir: string, unit: number, saved: SavedBreak, log: string, patch: Buffer): void {
   const base = join(runDir, "units", String(unit), `break-${saved.criterion}`);
   writeFileAtomic(`${base}.log`, log);
-  writeFileAtomic(`${base}.patch`, patch.toString("utf8"));
+  writeFileAtomic(`${base}.patch`, patch);
   writeFileAtomic(`${base}.json`, `${JSON.stringify(saved, null, 2)}\n`);
 }
 
-export const sha256 = (data: Buffer): string => createHash("sha256").update(data).digest("hex");
+/** The lines of a list of files, each indented by two spaces. */
+export const fileList = (files: string[]): string => files.map((file) => `  ${file}\n`).join("");
 
 /** Returns the paths of a patch from the output of `git apply --numstat -z`. A rename lists only its new path there. */
 export function numstatPaths(output: string): string[] {
@@ -52,6 +52,9 @@ export function forbiddenPatchPaths(paths: string[], unitFiles: string[], testFi
 /** The folder that keeps the patch of a break that may not be finished. It counts as present as soon as it exists. */
 export const markerFolder = (runDir: string, unit: number): string => join(runDir, "units", String(unit), "break-pending");
 
+/** The private copy of the patch in the marker. Every git call after the checks reads this copy, never the file the user gave. */
+export const markerPatch = (runDir: string, unit: number): string => join(markerFolder(runDir, unit), "break.patch");
+
 export const hasMarker = (runDir: string, unit: number): boolean => existsSync(markerFolder(runDir, unit));
 
 export const removeMarker = (runDir: string, unit: number): void => rmSync(markerFolder(runDir, unit), { recursive: true, force: true });
@@ -71,7 +74,7 @@ export function writeMarker(
     mkdirSync(dirname(copy), { recursive: true });
     copyFileSync(join(root, file), copy);
   }
-  writeFileAtomic(join(folder, "break.patch"), patch.toString("utf8"));
+  writeFileAtomic(markerPatch(runDir, unit), patch);
   writeFileAtomic(join(folder, "marker.json"), `${JSON.stringify({ time: new Date().toISOString(), ...info }, null, 2)}\n`);
 }
 
@@ -85,7 +88,7 @@ export function differingFiles(root: string, files: string[], saved: Record<stri
 export function notBackText(n: number, marker: string, differ: string[]): string {
   return (
     `These files of unit ${n} do not match its saved passing run after cstack removed the patch:\n` +
-    differ.map((file) => `  ${file}\n`).join("") +
+    fileList(differ) +
     `Put them back before anything else. Copy them from ${marker}/files, or remove the patch with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository. Until then, \`cstack unit commit ${n}\` and \`cstack unit break ${n}\` refuse the unit. Nothing is saved.\n`
   );
 }

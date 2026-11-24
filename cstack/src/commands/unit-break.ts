@@ -1,26 +1,23 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Io } from "../io.js";
 import { withCommitLock } from "../commit-lock.js";
 import { locatePlan } from "../plan/locate.js";
 import { readPlan } from "../plan/read.js";
 import { readSavedRun } from "../saved-runs.js";
-import { gitFolders, runFolder } from "../run-state.js";
+import { runFolder } from "../run-state.js";
 import { readSettings } from "../settings.js";
-import { DEFAULT_TEST_TIMEOUT_MS, runTests, testScript, usesReport } from "../test-run.js";
-import { differingFiles, forbiddenPatchPaths, hasMarker, markerFolder, notBackText, numstatPaths, removeMarker, saveBreak, sha256, writeMarker } from "../unit-break.js";
-import { caseName, headCommit, printTestOutput } from "../unit-test-command.js";
+import { runTests, testScript, usesReport } from "../test-run.js";
+import { differingFiles, fileList, forbiddenPatchPaths, hasMarker, markerFolder, markerPatch, notBackText, numstatPaths, removeMarker, saveBreak, writeMarker } from "../unit-break.js";
+import { caseName, headCommit, printTestOutput, readTimeout } from "../unit-test-command.js";
 import type { SavedUnitRun } from "../unit-test-runs.js";
 import { failWith } from "./errors.js";
+import { commitLockPath, DEFAULT_LOCK_WAIT_MS } from "./unit-commit.js";
 
 export const UNIT_BREAK_USAGE = "Usage: cstack unit break <n> --criterion <k> --patch <file> [--timeout <minutes>] [--plan <file>]";
-
-const MAX_TIMEOUT_MINUTES = 1440;
-// The lock of `cstack unit commit` (cstack/src/commands/unit-commit.ts), in the git folder of this worktree.
-const LOCK_FILE = "unit-commit.lock";
-const DEFAULT_LOCK_WAIT_MS = 120_000;
 
 export async function unitBreak(args: string[], io: Io, cwd: string = process.cwd(), lockWaitMs: number = DEFAULT_LOCK_WAIT_MS): Promise<number> {
   const prefix = "cstack unit break: ";
@@ -45,11 +42,9 @@ export async function unitBreak(args: string[], io: Io, cwd: string = process.cw
   if (rawCriterion === undefined) return usageError("give --criterion <k>, the number of a negative criterion of the plan");
   if (!/^[1-9][0-9]*$/.test(rawCriterion)) return usageError(`--criterion takes a whole number from 1, not "${rawCriterion}".`);
   if (rawPatch === undefined) return usageError("give --patch <file>, the patch that breaks the rule");
-  const minutes = rawTimeout === undefined ? NaN : /^\d+(\.\d+)?$/.test(rawTimeout) ? Number(rawTimeout) : NaN;
-  if (rawTimeout !== undefined && !(minutes > 0 && minutes <= MAX_TIMEOUT_MINUTES)) {
-    return usageError(`--timeout takes a number of minutes above 0 and at most ${MAX_TIMEOUT_MINUTES}, not "${rawTimeout}".`);
-  }
-  const timeoutMs = rawTimeout === undefined ? DEFAULT_TEST_TIMEOUT_MS : minutes * 60_000;
+  const timeout = readTimeout(rawTimeout);
+  if ("problem" in timeout) return usageError(timeout.problem);
+  const timeoutMs = timeout.ms;
   const k = Number(rawCriterion);
 
   const refuseEarly = (message: string, code: number): number => {
@@ -104,24 +99,27 @@ export async function unitBreak(args: string[], io: Io, cwd: string = process.cw
   }
   const { root, runDir, n, unit, testFile, criterion, commands, green } = context;
   const label = caseName(criterion.case);
-  const patchText: string = rawPatch;
-  const patchPath = resolve(cwd, rawPatch);
   let patch: Buffer;
   try {
-    patch = readFileSync(patchPath);
+    patch = readFileSync(resolve(cwd, rawPatch));
   } catch {
     return refuseEarly(`The patch file ${rawPatch} cannot be read.`, 1);
   }
-  const git = (...gitArgs: string[]) => spawnSync("git", [...gitArgs, "--recount", patchPath], { cwd: root, encoding: "utf8" });
-  const gitText = (result: ReturnType<typeof git>) => `${result.stdout}${result.stderr}`.trim();
+  // WHY: the bytes are read once. The checks below get them on standard input, and every later git call
+  // reads the private copy in the marker, so the file the user gave can change without changing what git applies.
+  const gitText = (result: { stdout: string; stderr: string }) => `${result.stdout}${result.stderr}`.trim();
+  const checkPatch = (...gitArgs: string[]) =>
+    spawnSync("git", [...gitArgs, "--recount", "-"], { cwd: root, encoding: "utf8", input: patch });
+  const copy = markerPatch(runDir, n);
+  const applyCopy = (...gitArgs: string[]) => spawnSync("git", ["apply", ...gitArgs, "--recount", copy], { cwd: root, encoding: "utf8" });
   const backLine = (saved: boolean) =>
     `The files of unit ${n} are back as its saved passing run had them.${saved ? "" : " Nothing is saved."}\n`;
 
-  const numstat = git("apply", "--numstat", "-z");
+  const numstat = checkPatch("apply", "--numstat", "-z");
   if (numstat.status !== 0) return refuseEarly(`git cannot read the patch ${rawPatch}: ${gitText(numstat)}`, 1);
   const patchFiles = numstatPaths(numstat.stdout);
   if (patchFiles.length === 0) return refuseEarly(`The patch ${rawPatch} changes no file.`, 1);
-  const summary = gitText(git("apply", "--summary"));
+  const summary = gitText(checkPatch("apply", "--summary"));
   if (summary !== "") {
     const lines = summary.split("\n").map((line) => `  ${line.trim()}\n`).join("");
     return refuseEarly(
@@ -137,20 +135,74 @@ export async function unitBreak(args: string[], io: Io, cwd: string = process.cw
     );
   }
 
-  // WHY: a unit commit of the same worktree must never commit a file while the patch is on disk,
-  // so this command holds the lock of `cstack unit commit` from the marker to the saved result.
-  const lockPath = join(gitFolders(root).gitDir, "cstack", LOCK_FILE);
-  const locked = await withCommitLock(lockPath, n, lockWaitMs, () => underLock());
-  if (!locked.ok) return refuseEarly(locked.message, 1);
-  return locked.value;
+  const refuse = (message: string, code = 1): number => {
+    io.stderr(`${prefix}${message}\n${backLine(false)}`);
+    return code;
+  };
 
-  async function underLock(): Promise<number> {
+  // Judges the report of the test run under the patch. It saves the break when the named case failed.
+  const judge = (run: Awaited<ReturnType<typeof runTests>>, commit: string): number => {
+    if (run.timedOut) return refuse(`The test did not end within ${timeoutMs / 60_000} minutes, so cstack stopped it.`, 5);
+    if (run.exitCode === 126 || run.exitCode === 127) return refuse(`The test command could not start (exit code ${run.exitCode}).`, 5);
+    if (run.report === undefined || !("cases" in run.report)) {
+      return refuse(
+        `The test command wrote no report that cstack can read under the patch, so cstack cannot see whether ${label} failed. The reader of the report says: ${run.report?.message ?? "The run gave no report."}`,
+      );
+    }
+    const cases = run.report.cases;
+    const named = cases.filter((c) => c.name === criterion.case);
+    const others = cases.filter((c) => c.name !== criterion.case && (c.outcome === "failed" || c.outcome === "error"));
+    if (named.length === 0) return refuse(`${label} is not in the test report under the patch. Write the case name exactly as the test report names it.`);
+    if (!named.every((c) => c.outcome === "failed")) {
+      if (named.some((c) => c.outcome === "passed")) {
+        return refuse(
+          others.length === 0
+            ? `The patch breaks no test: no case of ${testFile} failed under it. So ${label} does not prove negative criterion ${k}.`
+            : `The patch makes these cases fail, but not ${label}:\n${fileList(others.map((c) => c.name))}So ${label} does not prove negative criterion ${k}. It may test another rule.`,
+        );
+      }
+      if (named.some((c) => c.outcome === "error")) {
+        return refuse(`${label} ended with an error under the patch, so its setup broke before its own check ran. Only a failed check proves negative criterion ${k}.`);
+      }
+      return refuse(`${label} was skipped under the patch, so it never ran. A failing beforeAll hook is a common cause.`);
+    }
+    try {
+      saveBreak(
+        runDir,
+        n,
+        {
+          time: new Date().toISOString(),
+          criterion: k,
+          case: label,
+          command: run.script,
+          exitCode: run.exitCode,
+          commit,
+          testFile,
+          patchSha256: createHash("sha256").update(patch).digest("hex"),
+          patchFiles,
+          cases: cases.map((c) => ({ name: c.name, outcome: c.outcome })),
+        },
+        run.output,
+        patch,
+      );
+    } catch (error) {
+      return failWith(error, io, prefix);
+    }
+    io.stdout(
+      `${prefix}Under the patch, ${label} fails, so it proves negative criterion ${k} of unit ${n}.\n${backLine(true).trimEnd()} The result is saved in ${runDir}/units/${n}/break-${k}.json.\n`,
+    );
+    if (others.length > 0) io.stdout(`These other cases failed under the patch too:\n${fileList(others.map((c) => c.name))}`);
+    return 0;
+  };
+
+  // Puts the patch on the files, runs the test and takes the patch off again. It runs while this command holds the lock.
+  const underLock = async (): Promise<number> => {
     const marker = markerFolder(runDir, n);
     const differ = differingFiles(root, unit.files, green.unitFiles);
     if (hasMarker(runDir, n)) {
       if (differ.length > 0) {
         io.stderr(
-          `${prefix}An earlier break of unit ${n} did not finish, and these files of the unit differ from its saved passing run:\n${differ.map((file) => `  ${file}\n`).join("")}Its patch may still be on disk. Remove it with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository, or copy the files back from ${marker}/files. Then run this command again. Nothing was applied.\n`,
+          `${prefix}An earlier break of unit ${n} did not finish, and these files of the unit differ from its saved passing run:\n${fileList(differ)}Its patch may still be on disk. Remove it with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository, or copy the files back from ${marker}/files. Then run this command again. Nothing was applied.\n`,
         );
         return 1;
       }
@@ -158,26 +210,29 @@ export async function unitBreak(args: string[], io: Io, cwd: string = process.cw
       io.stdout(`${prefix}An earlier break of unit ${n} did not finish, but the files of the unit match its saved passing run, so cstack removed its marker.\n`);
     } else if (differ.length > 0) {
       io.stderr(
-        `${prefix}These files of unit ${n} differ from its saved passing run:\n${differ.map((file) => `  ${file}\n`).join("")}The patch must start from the code that \`cstack unit green ${n}\` tested. Run \`cstack unit green ${n}\` again, or put the files back. Nothing was applied.\n`,
+        `${prefix}These files of unit ${n} differ from its saved passing run:\n${fileList(differ)}The patch must start from the code that \`cstack unit green ${n}\` tested. Run \`cstack unit green ${n}\` again, or put the files back. Nothing was applied.\n`,
       );
       return 1;
     }
+    const doesNotApply = (says: string) => refuseEarly(`The patch ${rawPatch} does not apply to the files of unit ${n}. git says: ${says}\nNothing was applied.`, 1);
+    const checked = checkPatch("apply", "--check");
+    if (checked.status !== 0) return doesNotApply(gitText(checked));
     const commit = headCommit(root) ?? "";
     try {
-      writeMarker(runDir, n, root, { criterion: k, patch: patchText, files: patchFiles }, patch);
+      writeMarker(runDir, n, root, { criterion: k, patch: rawPatch, files: patchFiles }, patch);
     } catch (error) {
       removeMarker(runDir, n);
       return failWith(error, io, prefix);
     }
-    const applied = git("apply");
+    const applied = applyCopy();
     if (applied.status !== 0) {
       removeMarker(runDir, n);
-      return refuseEarly(`The patch ${rawPatch} does not apply to the files of unit ${n}. git says: ${gitText(applied)}\nNothing was applied.`, 1);
+      return doesNotApply(gitText(applied));
     }
     // The signal handler puts the files back before cstack ends itself, and it never throws.
     const onSignal = () => {
       try {
-        git("apply", "-R");
+        applyCopy("-R");
         const left = differingFiles(root, unit.files, green.unitFiles);
         if (left.length === 0) {
           removeMarker(runDir, n);
@@ -194,7 +249,7 @@ export async function unitBreak(args: string[], io: Io, cwd: string = process.cw
     try {
       run = await runTests(root, testScript(commands, testFile), testFile, timeoutMs, { report: true, onSignal });
     } finally {
-      removed = git("apply", "-R");
+      removed = applyCopy("-R");
     }
     printTestOutput(io, run.output);
 
@@ -204,62 +259,11 @@ export async function unitBreak(args: string[], io: Io, cwd: string = process.cw
       return 6;
     }
     removeMarker(runDir, n);
-
-  const refuse = (message: string, code = 1): number => {
-    io.stderr(`${prefix}${message}\n${backLine(false)}`);
-    return code;
+    return judge(run, commit);
   };
-  if (run.timedOut) return refuse(`The test did not end within ${timeoutMs / 60_000} minutes, so cstack stopped it.`, 5);
-  if (run.exitCode === 126 || run.exitCode === 127) return refuse(`The test command could not start (exit code ${run.exitCode}).`, 5);
-  if (run.report === undefined || !("cases" in run.report)) {
-    return refuse(
-      `The test command wrote no report that cstack can read under the patch, so cstack cannot see whether ${label} failed. The reader of the report says: ${run.report?.message ?? "The run gave no report."}`,
-    );
-  }
-  const cases = run.report.cases;
-  const named = cases.filter((c) => c.name === criterion.case);
-  const others = cases.filter((c) => c.name !== criterion.case && (c.outcome === "failed" || c.outcome === "error"));
-  if (named.length === 0) return refuse(`${label} is not in the test report under the patch. Write the case name exactly as the test report names it.`);
-  if (!named.every((c) => c.outcome === "failed")) {
-    if (named.some((c) => c.outcome === "passed")) {
-      return refuse(
-        others.length === 0
-          ? `The patch breaks no test: no case of ${testFile} failed under it. So ${label} does not prove negative criterion ${k}.`
-          : `The patch makes these cases fail, but not ${label}:\n${others.map((c) => `  ${c.name}\n`).join("")}So ${label} does not prove negative criterion ${k}. It may test another rule.`,
-      );
-    }
-    if (named.some((c) => c.outcome === "error")) {
-      return refuse(`${label} ended with an error under the patch, so its setup broke before its own check ran. Only a failed check proves negative criterion ${k}.`);
-    }
-    return refuse(`${label} was skipped under the patch, so it never ran. A failing beforeAll hook is a common cause.`);
-  }
 
-  try {
-    saveBreak(
-      runDir,
-      n,
-      {
-        time: new Date().toISOString(),
-        criterion: k,
-        case: label,
-        command: run.script,
-        exitCode: run.exitCode,
-        commit,
-        testFile,
-        patchSha256: sha256(patch),
-        patchFiles,
-        cases: cases.map((c) => ({ name: c.name, outcome: c.outcome })),
-      },
-      run.output,
-      patch,
-    );
-  } catch (error) {
-    return failWith(error, io, prefix);
-  }
-  io.stdout(
-    `${prefix}Under the patch, ${label} fails, so it proves negative criterion ${k} of unit ${n}.\n${backLine(true).trimEnd()} The result is saved in ${runDir}/units/${n}/break-${k}.json.\n`,
-  );
-  if (others.length > 0) io.stdout(`These other cases failed under the patch too:\n${others.map((c) => `  ${c.name}\n`).join("")}`);
-  return 0;
-  }
+  // WHY: a unit commit of the same worktree must never commit a file while the patch is on disk,
+  // so this command holds the lock of `cstack unit commit` from the marker to the saved result.
+  const locked = await withCommitLock(commitLockPath(root), n, lockWaitMs, underLock);
+  return locked.ok ? locked.value : refuseEarly(locked.message, 1);
 }
