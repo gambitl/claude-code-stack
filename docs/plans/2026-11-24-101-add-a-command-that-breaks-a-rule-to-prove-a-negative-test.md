@@ -415,11 +415,20 @@ A patch must never stay on disk unnoticed, even when cstack is killed. `runTests
 
 ## Executor notes
 
-<executor, before its report>
+- Unit 1 adds no refusal. The implementer still broke the regular-file rule, and the folder case failed.
+- Unit 2 adds no refusal. It broke the rule that an error in onSignal is ignored, and "still ends with the signal when onSignal throws" failed.
+- Unit 3 broke five refusals (no test breaks, other cases fail, case missing, git apply fails, exit 6 on file mismatch). Each made exactly one test fail. It also added three fallback refusals that units 4 to 6 replaced with the exact texts.
+- Unit 4 broke the exit 6 check, the timeout, exit codes 126 and 127, the missing report, and the missing, errored and skipped case. Each one failed its own test.
+- Unit 5 broke all 13 of its refusals one at a time. Each failed its own test.
+- Unit 6 broke the unreadable patch, git cannot read it, no path, create/delete/rename/mode, test file, outside the unit, and does not apply. Each failed its own test.
+- Unit 7 broke the lock, the marker refusal, the marker removal, and git apply -R in the signal handler. Each failed a test. The rule "keep the marker when files differ after a signal" had no test, so a case was added, and then it failed.
+- Unit 8 broke the negative-criterion refusal, the age comparison and the marker refusal. Each failed its own test. One positive case passed before the code, which is expected.
+- Unit 9 adds no refusal, so nothing was broken. Nothing else stumbled this time.
 
 ## Hand-off log
 
 - 2026-11-24, executor run 1 (build): moved ticket #101 to "in progress" with cstack tracker move. The branch gambitl/unit-break was already checked out.
+- 2026-11-24, executor run 1 (build): built units 1 to 9 one at a time with sub-agent implementers, each committed with its trailer.
 
 ## History
 
