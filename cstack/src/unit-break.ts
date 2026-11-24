@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
-import { join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { CaseOutcome } from "./junit-report.js";
 import { writeFileAtomic } from "./run-state.js";
 import { isTestFile } from "./unit-files.js";
+import { unitFileHashes } from "./unit-test-runs.js";
 
 /** An accepted break, as `units/<n>/break-<k>.json` keeps it. It never holds a failure message. */
 export interface SavedBreak {
@@ -45,4 +47,45 @@ export function forbiddenPatchPaths(paths: string[], unitFiles: string[], testFi
     else if (isTestFile(path, testFile)) lines.push(`  ${path} is a test file.`);
   }
   return lines;
+}
+
+/** The folder that keeps the patch of a break that may not be finished. It counts as present as soon as it exists. */
+export const markerFolder = (runDir: string, unit: number): string => join(runDir, "units", String(unit), "break-pending");
+
+export const hasMarker = (runDir: string, unit: number): boolean => existsSync(markerFolder(runDir, unit));
+
+export const removeMarker = (runDir: string, unit: number): void => rmSync(markerFolder(runDir, unit), { recursive: true, force: true });
+
+// WHY: a killed cstack runs no `finally` block, so only a marker on disk keeps the patch visible to the next command.
+/** Writes a copy of each file the patch changes, then the patch, and last `marker.json`. */
+export function writeMarker(
+  runDir: string,
+  unit: number,
+  root: string,
+  info: { criterion: number; patch: string; files: string[] },
+  patch: Buffer,
+): void {
+  const folder = markerFolder(runDir, unit);
+  for (const file of info.files) {
+    const copy = join(folder, "files", file);
+    mkdirSync(dirname(copy), { recursive: true });
+    copyFileSync(join(root, file), copy);
+  }
+  writeFileAtomic(join(folder, "break.patch"), patch.toString("utf8"));
+  writeFileAtomic(join(folder, "marker.json"), `${JSON.stringify({ time: new Date().toISOString(), ...info }, null, 2)}\n`);
+}
+
+/** Returns the files of the unit whose hash differs from the saved passing run. */
+export function differingFiles(root: string, files: string[], saved: Record<string, string | null> | undefined): string[] {
+  const now = unitFileHashes(root, files);
+  return files.filter((file) => now[file] !== saved?.[file]);
+}
+
+/** The text of exit code 6, without its prefix. */
+export function notBackText(n: number, marker: string, differ: string[]): string {
+  return (
+    `These files of unit ${n} do not match its saved passing run after cstack removed the patch:\n` +
+    differ.map((file) => `  ${file}\n`).join("") +
+    `Put them back before anything else. Copy them from ${marker}/files, or remove the patch with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository. Until then, \`cstack unit commit ${n}\` and \`cstack unit break ${n}\` refuse the unit. Nothing is saved.\n`
+  );
 }

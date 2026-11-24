@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Io } from "../src/io.js";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { unitFileHashes } from "../src/unit-test-runs.js";
 import { git } from "./helpers/plan-repo.js";
 
@@ -26,6 +27,8 @@ grep -q 'loop=on' src/a.ts && while :; do :; done
 grep -q 'start=off' src/a.ts && exit 127
 grep -q 'report=off' src/a.ts && exit 1
 grep -q 'other=tamper' src/a.ts && echo tampered >> src/b.ts
+grep -q 'peek=on' src/a.ts && { cp .git/cstack/unit-commit.lock .git/lock-seen; cp -R .git/cstack/runs/plan/units/1/break-pending .git/marker-seen; }
+grep -q 'sleep=on' src/a.ts && { echo up > .git/sleeping; sleep 4; }
 r=passed; grep -q 'rule=off' src/a.ts && r=failed
 grep -q 'rule=error' src/a.ts && r=error
 grep -q 'rule=skip' src/a.ts && r=skipped
@@ -467,5 +470,161 @@ describe("cstack unit break, checks of the patch", () => {
     expect(r.stderr).toMatch(new RegExp(`^${prefix}The patch ${patch.replace(/[.\\]/g, "\\$&")} does not apply to the files of unit 1\\. git says: .+\nNothing was applied\\.\n$`, "s"));
     unchanged(dir);
     noResult(dir);
+  });
+});
+
+const PEEK = "--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,2 +1,2 @@\n-rule=on\n+rule=off peek=on\n other=on\n";
+const SLEEP = "--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,2 +1,2 @@\n-rule=on\n+rule=off sleep=on\n other=on\n";
+const ORIGINAL = "rule=on\nother=on\n";
+const markerOf = (dir: string) => saved(dir, "break-pending");
+const lockOf = (dir: string) => join(dir, ".git/cstack/unit-commit.lock");
+
+// WHY: the sources import "./x.js" and use parameter properties, which node cannot strip. This hook maps .js to .ts
+// and compiles the .ts files with the transform that vite, which runs these tests, already ships.
+function startChild(dir: string, patch: string) {
+  const source = new URL("../src/commands/unit-break.ts", import.meta.url).href;
+  const hookPath = join(dir, "hook.mjs");
+  writeFileSync(hookPath, `
+    import { transformWithOxc } from ${JSON.stringify(import.meta.resolve("vite"))};
+    import { readFileSync } from "node:fs";
+    export async function resolve(s, c, next) {
+      try { return await next(s, c); } catch (e) { if (s.endsWith(".js")) return next(s.slice(0, -3) + ".ts", c); throw e; }
+    }
+    export async function load(url, c, next) {
+      if (!url.endsWith(".ts")) return next(url, c);
+      const out = await transformWithOxc(readFileSync(new URL(url), "utf8"), new URL(url).pathname);
+      return { format: "module", shortCircuit: true, source: out.code };
+    }
+  `);
+  const script = `
+    import { register } from "node:module";
+    register(${JSON.stringify(pathToFileURL(hookPath).href)});
+    const { unitBreak } = await import(${JSON.stringify(source)});
+    const io = { stdout() {}, stderr: (t) => process.stderr.write(t) };
+    process.exitCode = await unitBreak(["1", "--criterion", "1", "--patch", process.argv[1], "--plan", "plan.md"], io, process.argv[2]);
+  `;
+  const child = spawn(process.execPath, ["--input-type=module", "-e", script, patch, dir], { stdio: ["ignore", "ignore", "pipe"] });
+  let stderr = "";
+  child.stderr.on("data", (d) => (stderr += d));
+  const ended = new Promise<{ code: number | null; signal: string | null; stderr: string }>((resolve) => {
+    child.on("exit", (code, signal) => resolve({ code, signal, stderr }));
+  });
+  return { child, ended };
+}
+
+async function waitFor(path: string) {
+  for (let i = 0; i < 400 && !existsSync(path); i++) await new Promise((r) => setTimeout(r, 50));
+  expect(existsSync(path)).toBe(true);
+}
+
+describe("cstack unit break, a break that does not finish", () => {
+  it("writes the marker before the patch and removes it after an accepted break", async () => {
+    const dir = setup();
+    const patch = writePatch(dir, "peek", PEEK);
+    const r = await breakRule(dir, patch);
+    expect(r.code).toBe(0);
+    const seen = join(dir, ".git/marker-seen");
+    expect(readFileSync(join(seen, "files/src/a.ts"), "utf8")).toBe(ORIGINAL);
+    expect(readFileSync(join(seen, "break.patch"), "utf8")).toBe(PEEK);
+    const info = JSON.parse(readFileSync(join(seen, "marker.json"), "utf8"));
+    expect(info).toMatchObject({ criterion: 1, patch, files: ["src/a.ts"] });
+    expect(typeof info.time).toBe("string");
+    expect(existsSync(markerOf(dir))).toBe(false);
+  });
+
+  it("keeps the marker when cstack is killed, and refuses the next break until the files are back", async () => {
+    const dir = setup();
+    const patch = writePatch(dir, "sleep", SLEEP);
+    const { child, ended } = startChild(dir, patch);
+    await waitFor(join(dir, ".git/sleeping"));
+    child.kill("SIGKILL");
+    expect((await ended).signal).toBe("SIGKILL");
+    expect(existsSync(markerOf(dir))).toBe(true);
+    expect(readFileSync(join(dir, "src/a.ts"), "utf8")).toContain("sleep=on");
+
+    const r = await breakRule(dir, patch);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toBe(
+      "cstack unit break: An earlier break of unit 1 did not finish, and these files of the unit differ from its saved passing run:\n  src/a.ts\n" +
+        `Its patch may still be on disk. Remove it with \`git apply -R --recount ${markerOf(dir)}/break.patch\` from the root of the repository, or copy the files back from ${markerOf(dir)}/files. Then run this command again. Nothing was applied.\n`,
+    );
+    expect(existsSync(markerOf(dir))).toBe(true);
+    expect(existsSync(saved(dir, "break-1.json"))).toBe(false);
+  }, 30_000);
+
+  it("removes the marker of an earlier break when the files match again, and goes on", async () => {
+    const dir = setup();
+    mkdirSync(markerOf(dir), { recursive: true });
+    writeFileSync(join(markerOf(dir), "marker.json"), "{}");
+    const r = await breakRule(dir, writePatch(dir, "rule", patchOf(BREAK_RULE)));
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain(
+      "cstack unit break: An earlier break of unit 1 did not finish, but the files of the unit match its saved passing run, so cstack removed its marker.\n",
+    );
+    expect(existsSync(markerOf(dir))).toBe(false);
+    expect(existsSync(saved(dir, "break-1.json"))).toBe(true);
+  });
+
+  it("puts the files back and removes the marker when cstack gets SIGTERM during the test", async () => {
+    const dir = setup();
+    const { child, ended } = startChild(dir, writePatch(dir, "sleep", SLEEP));
+    await waitFor(join(dir, ".git/sleeping"));
+    expect(existsSync(markerOf(dir))).toBe(true);
+    child.kill("SIGTERM");
+    const end = await ended;
+    expect(end.signal).toBe("SIGTERM");
+    expect(end.stderr).toContain("cstack unit break: cstack was stopped, and the files of unit 1 are back as its saved passing run had them.\n");
+    expect(readFileSync(join(dir, "src/a.ts"), "utf8")).toBe(ORIGINAL);
+    expect(existsSync(markerOf(dir))).toBe(false);
+  }, 30_000);
+
+  it("keeps the marker and says which files differ when cstack gets SIGTERM and the files do not match", async () => {
+    const dir = setup();
+    const both = SLEEP.replace("-rule=on\n+rule=off sleep=on\n other=on\n", "-rule=on\n-other=on\n+rule=off sleep=on\n+other=tamper\n");
+    const { child, ended } = startChild(dir, writePatch(dir, "both", both));
+    await waitFor(join(dir, ".git/sleeping"));
+    child.kill("SIGTERM");
+    const end = await ended;
+    expect(end.signal).toBe("SIGTERM");
+    expect(end.stderr).toContain("These files of unit 1 do not match its saved passing run after cstack removed the patch:\n  src/b.ts\n");
+    expect(end.stderr).not.toContain("cstack was stopped");
+    expect(existsSync(join(markerOf(dir), "marker.json"))).toBe(true);
+  }, 30_000);
+
+  it("refuses a break while another process holds the commit lock", async () => {
+    const dir = setup();
+    mkdirSync(join(dir, ".git/cstack"), { recursive: true });
+    writeFileSync(lockOf(dir), JSON.stringify({ unit: 2, pid: process.pid, time: new Date().toISOString() }));
+    const { unitBreak } = await import("../src/commands/unit-break.js");
+    const out = { stdout: "", stderr: "" };
+    const io: Io = { stdout: (t) => (out.stdout += t), stderr: (t) => (out.stderr += t) };
+    const patch = writePatch(dir, "rule", patchOf(BREAK_RULE));
+    const code = await unitBreak(["1", "--criterion", "1", "--patch", patch, "--plan", "plan.md"], io, dir, 50);
+    expect(code).toBe(1);
+    expect(out.stderr).toBe(`cstack unit break: Another unit commit holds the lock: unit 2, process ${process.pid}.\n`);
+    expect(readFileSync(join(dir, "src/a.ts"), "utf8")).toBe(ORIGINAL);
+    expect(existsSync(markerOf(dir))).toBe(false);
+    expect(existsSync(lockOf(dir))).toBe(true);
+  });
+
+  it("holds the commit lock while the test runs under the patch", async () => {
+    const dir = setup();
+    const r = await breakRule(dir, writePatch(dir, "peek", PEEK));
+    expect(r.code).toBe(0);
+    const held = JSON.parse(readFileSync(join(dir, ".git/lock-seen"), "utf8"));
+    expect(held).toMatchObject({ unit: 1, pid: process.pid });
+    expect(existsSync(lockOf(dir))).toBe(false);
+  });
+
+  it("keeps the marker when a file of the unit does not match the passing run after the patch is removed", async () => {
+    const dir = setup();
+    const r = await breakRule(dir, writePatch(dir, "tamper", patchOf("rule=on>other=tamper>other=on")));
+    expect(r.code).toBe(6);
+    expect(existsSync(join(markerOf(dir), "marker.json"))).toBe(true);
+    expect(readFileSync(join(markerOf(dir), "files/src/a.ts"), "utf8")).toBe(ORIGINAL);
+    expect(existsSync(join(markerOf(dir), "break.patch"))).toBe(true);
+    const again = await breakRule(dir, writePatch(dir, "rule", patchOf(BREAK_RULE)));
+    expect(again.code).toBe(1);
+    expect(again.stderr).toContain("An earlier break of unit 1 did not finish, and these files of the unit differ from its saved passing run:\n  src/b.ts\n");
   });
 });
