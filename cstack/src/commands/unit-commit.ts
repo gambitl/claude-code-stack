@@ -9,7 +9,8 @@ import { locatePlan, PlanLocationError } from "../plan/locate.js";
 import { listUnitCommits } from "../plan/commits.js";
 import { PlanFormatError, readPlan, type PlanRead, type PlanUnit } from "../plan/read.js";
 import { gitFolders, runFolder, RunStateError } from "../run-state.js";
-import { readSavedRun } from "../saved-runs.js";
+import { readSavedBreak, readSavedRun } from "../saved-runs.js";
+import { hasMarker, markerFolder } from "../unit-break.js";
 import { readSettings, SettingsError } from "../settings.js";
 
 export const UNIT_COMMIT_USAGE = "Usage: cstack unit commit <n> [--message <subject>] [--plan <file>]";
@@ -73,6 +74,17 @@ function checkUnit(
     else if (red && Date.parse(green.time) <= Date.parse(red.time)) {
       problems.push(`Unit ${n} has no saved passing run that is newer than its saved failing run.`);
     }
+  }
+
+  const green = readSavedRun(runDir, n, "green");
+  for (const { criterion } of unit.negativeCriteria) {
+    const saved = readSavedBreak(runDir, n, criterion);
+    if (!green || !saved || Date.parse(saved.time) <= Date.parse(green.time)) {
+      problems.push(`Unit ${n} names negative criterion ${criterion}, but no accepted break of it is newer than its saved passing run. Run \`cstack unit break ${n} --criterion ${criterion} --patch <file>\` after \`cstack unit green ${n}\`.`);
+    }
+  }
+  if (hasMarker(runDir, n)) {
+    problems.push(`An earlier \`cstack unit break\` of unit ${n} did not finish, so its patch may still be on disk. Run \`cstack unit break ${n}\` again with a criterion and a patch: it removes the marker ${markerFolder(runDir, n)} when the files of the unit match the saved passing run, and otherwise it names the files to put back.`);
   }
 
   const earlier = unitCommits[n] ?? [];

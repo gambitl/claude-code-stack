@@ -27,18 +27,23 @@ interface U {
   test?: boolean;
   dependsOn?: number[];
   blocked?: string;
+  /** The negative criteria that the unit names, each with the case `a case`. */
+  negative?: number[];
 }
 
 function planText(units: U[]): string {
   const head = approved.slice(0, approved.indexOf("## Implementation units"));
   const tail = approved.slice(approved.indexOf("## Documentation duties"));
+  const count = Math.max(0, ...units.flatMap((u) => u.negative ?? []));
+  const criteria = count === 0 ? "none" : Array.from({ length: count }, (_, i) => `${i + 1}. Rule ${i + 1} must hold.`).join("\n");
   const body = units
     .map(
       (u, i) =>
-        `### Unit ${i + 1}: Thing ${i + 1}\n- Files: ${u.files.map((f) => `\`${f}\``).join(", ")}\n${u.test ? `- Test: \`${u.files[0]}\`: a case.` : "- No test: prose only."}\n- Minimum code: Write it.\n- Refactor: None.\n- Commit message: \`${u.message ?? `feat(cli): add ${i + 1}`}\`\n- Depends on: ${u.dependsOn?.join(", ") ?? "none"}\n${u.blocked ? `- Blocked: ${u.blocked}\n` : ""}`,
+        `### Unit ${i + 1}: Thing ${i + 1}\n- Files: ${u.files.map((f) => `\`${f}\``).join(", ")}\n${u.test ? `- Test: \`${u.files[0]}\`: a case.` : "- No test: prose only."}\n${(u.negative ?? []).map((k) => `- Negative criterion ${k}: a case.\n`).join("")}- Minimum code: Write it.\n- Refactor: None.\n- Commit message: \`${u.message ?? `feat(cli): add ${i + 1}`}\`\n- Depends on: ${u.dependsOn?.join(", ") ?? "none"}\n${u.blocked ? `- Blocked: ${u.blocked}\n` : ""}`,
     )
     .join("\n");
-  return `${head}## Implementation units\n\n${body}\n${tail}`;
+  const withCriteria = head.replace("## Negative criteria\n\nnone", `## Negative criteria\n\n${criteria}`);
+  return `${withCriteria}## Implementation units\n\n${body}\n${tail}`;
 }
 
 function setup(units: U[]) {
@@ -73,9 +78,80 @@ function saveRun(dir: string, n: number, kind: "red" | "green", time: string) {
   writeFileSync(join(folder, `${kind}.json`), raw);
 }
 
+function saveBreak(dir: string, n: number, criterion: number, time: string) {
+  const folder = join(dir, ".git/cstack/runs/plan/units", String(n));
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, `break-${criterion}.json`), JSON.stringify({ time, criterion, case: "a case" }));
+}
+
 const two: U[] = [{ files: ["src/a.ts"] }, { files: ["src/b.ts"] }];
 
 describe("cstack unit commit", () => {
+  const NEGATIVE_PROBLEM = (k: number) =>
+    `Unit 1 names negative criterion ${k}, but no accepted break of it is newer than its saved passing run. Run \`cstack unit break 1 --criterion ${k} --patch <file>\` after \`cstack unit green 1\`.`;
+
+  it("refuses a unit that names a negative criterion with no accepted break", async () => {
+    const dir = setup([{ files: ["src/a.ts"], test: true, negative: [1, 2] }]);
+    write(dir, "src/a.ts");
+    saveRun(dir, 1, "red", "2026-01-01T00:00:00Z");
+    saveRun(dir, 1, "green", "2026-01-01T00:01:00Z");
+    saveBreak(dir, 1, 2, "2026-01-01T00:02:00Z");
+    const r = await commit(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain(NEGATIVE_PROBLEM(1));
+    expect(r.stderr).not.toContain(NEGATIVE_PROBLEM(2));
+    expect(git(dir, "log", "-1", "--format=%s")).toBe("docs: plan");
+  });
+
+  it("lists the negative criterion with every other problem of the unit at once", async () => {
+    const dir = setup([{ files: ["src/a.ts"], test: true, negative: [1] }]);
+    {
+      const r = await commit(dir);
+      expect(r.code).toBe(1);
+      expect(r.stderr).toContain("no saved passing run");
+      expect(r.stderr).toContain("no changed file");
+      expect(r.stderr).toContain(NEGATIVE_PROBLEM(1));
+    }
+  });
+
+  it("refuses a unit whose accepted break is older than its passing run", async () => {
+    const dir = setup([{ files: ["src/a.ts"], test: true, negative: [1] }]);
+    write(dir, "src/a.ts");
+    saveRun(dir, 1, "red", "2026-01-01T00:00:00Z");
+    saveRun(dir, 1, "green", "2026-01-01T00:02:00Z");
+    saveBreak(dir, 1, 1, "2026-01-01T00:01:00Z");
+    const r = await commit(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain(NEGATIVE_PROBLEM(1));
+  });
+
+  it("commits a unit whose accepted break is newer than its passing run", async () => {
+    const dir = setup([{ files: ["src/a.ts"], test: true, negative: [1] }]);
+    write(dir, "src/a.ts");
+    saveRun(dir, 1, "red", "2026-01-01T00:00:00Z");
+    saveRun(dir, 1, "green", "2026-01-01T00:01:00Z");
+    saveBreak(dir, 1, 1, "2026-01-01T00:02:00Z");
+    const r = await commit(dir);
+    expect(r.stderr).toBe("");
+    expect(r.code).toBe(0);
+  });
+
+  it("refuses a unit while a break of it did not finish", async () => {
+    const dir = setup([{ files: ["src/a.ts"], test: true, negative: [1] }]);
+    write(dir, "src/a.ts");
+    saveRun(dir, 1, "red", "2026-01-01T00:00:00Z");
+    saveRun(dir, 1, "green", "2026-01-01T00:01:00Z");
+    saveBreak(dir, 1, 1, "2026-01-01T00:02:00Z");
+    const marker = join(dir, ".git/cstack/runs/plan/units/1/break-pending");
+    mkdirSync(marker, { recursive: true });
+    const r = await commit(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain(
+      `An earlier \`cstack unit break\` of unit 1 did not finish, so its patch may still be on disk. Run \`cstack unit break 1\` again with a criterion and a patch: it removes the marker ${marker} when the files of the unit match the saved passing run, and otherwise it names the files to put back.`,
+    );
+    expect(r.stderr).not.toContain("names negative criterion");
+  });
+
   it("commits only the files of the unit, with its message and trailer", async () => {
     const dir = setup(two);
     write(dir, "src/a.ts");
