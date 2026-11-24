@@ -119,7 +119,8 @@ export async function unitBreak(args: string[], io: Io, cwd: string = process.cw
   if (numstat.status !== 0) return refuseEarly(`git cannot read the patch ${rawPatch}: ${gitText(numstat)}`, 1);
   const patchFiles = numstatPaths(numstat.stdout);
   if (patchFiles.length === 0) return refuseEarly(`The patch ${rawPatch} changes no file.`, 1);
-  const summary = gitText(checkPatch("apply", "--summary"));
+  // WHY: only standard output describes the files. Standard error holds warnings, such as one about trailing spaces.
+  const summary = checkPatch("apply", "--summary").stdout.trim();
   if (summary !== "") {
     const lines = summary.split("\n").map((line) => `  ${line.trim()}\n`).join("");
     return refuseEarly(

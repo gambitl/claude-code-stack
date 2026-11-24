@@ -172,6 +172,15 @@ describe("cstack unit break", () => {
     expect(existsSync(saved(dir, "break-1.json"))).toBe(false);
   });
 
+  // WHY: git warns about the trailing spaces on its standard error, and that warning is not a change of a file or a mode.
+  it("accepts a patch that adds a line ending with spaces", async () => {
+    const dir = setup();
+    const r = await breakRule(dir, writePatch(dir, "spaces", patchOf("rule=on>rule=off  >other=on")));
+    expect(r.stderr).toBe("");
+    expect(r.code).toBe(0);
+    unchanged(dir);
+  });
+
 });
 
 const REWRITE = "--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,2 +1,2 @@\n-rule=on\n+rule=off rewrite=on\n other=on\n";
