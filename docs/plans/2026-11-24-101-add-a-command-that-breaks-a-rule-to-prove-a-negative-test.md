@@ -464,7 +464,54 @@ I checked these areas and found nothing to raise: security and authorization, da
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request>
+Title: feat(cli): add cstack unit break to prove a negative test by breaking its rule
+
+````markdown
+## What this adds
+
+This pull request adds the command `cstack unit break <n> --criterion <k> --patch <file>`. The patch breaks, for a moment, the rule that a negative test protects. The command runs the test file under a time limit and checks that the named test case fails. Only the result `failed` counts. The results `passed`, `error`, `skipped` and a missing case are each refused with their own message. Then the command removes the patch and checks that the files of the unit match the passing run again.
+
+`cstack unit commit` now refuses a unit that names a negative criterion until an accepted break exists that is newer than its passing run. It also refuses while an unfinished break leaves its marker folder.
+
+## Key decisions
+
+A patch must never stay on disk unnoticed. So the command writes a marker folder, with a copy of the patch and of each patched file, before it applies the patch. It holds the commit lock of the worktree the whole time. It catches SIGINT and SIGTERM and puts the files back. For that, `runTests()` has a new optional `onSignal` argument. A SIGKILL cannot be caught, so the marker is what protects that case.
+
+The command reads the patch once and applies its own copy, so the checked bytes and the applied bytes are the same. The patch can only change files of the unit, never a test file, and cannot create, delete, rename or copy a file.
+
+The command needs a per-case report in the settings. Without it, it exits with code 3.
+
+## Files touched
+
+- New: `cstack/src/commands/unit-break.ts`, `cstack/src/unit-break.ts` and `cstack/test/unit-break.test.ts`.
+- Changed: `cstack/src/commands/unit-commit.ts`, `unit-green.ts`, `unit-test-command.ts`, `saved-runs.ts`, `test-run.ts`, `run-state.ts`, `manifest.ts`, `cli.ts` and their tests.
+- `README.md`: a paragraph for the new command, one sentence each in the `cstack unit green` and `cstack unit commit` paragraphs, and the count of commands, now nineteen.
+
+`unit-green.ts`, `test-run.ts` and the README were outside the file list of the ticket. The coordinator of the wave agreed to the changes. `unit-test-command.ts` also changed a little, to share the `--timeout` check.
+
+## Review
+
+Four reviewers and one independent reviewer read the branch. They found and fixed four real problems: the checked patch could differ from the applied one, a patch that is not UTF-8 was saved wrongly, a patch for a unit file missing on disk crashed with a raw error, and a patch with trailing spaces was refused by mistake. Every refusal was proven by breaking its rule on purpose and seeing a test fail.
+
+Judgment calls left as they are:
+
+- If the test run itself throws, the error is not caught. The files are put back and the marker stays, which is safe.
+- A user who sets `apply.whitespace=error` in git gets "does not apply" for a patch with trailing spaces.
+- The guides, the implementer prompt and the audit do not mention the command yet. Ticket #103 and ticket #108 cover them.
+
+Please merge with "Create a merge commit", so the `Cstack-Unit` trailers of the unit commits stay on `main`. After this release, a unit that names a negative criterion cannot be committed in this repository until the settings declare a per-case report and #103 adds the step to the guides.
+
+The plan file is `docs/plans/2026-11-24-101-add-a-command-that-breaks-a-rule-to-prove-a-negative-test.md`.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+- For the coordinator of the wave: "The `.cstack/settings.json` of this repository declares no per-case report. After the release, `cstack unit break` will refuse every unit here that names a negative criterion. Which ticket adds `"report": "junit"` and `{report}` to the `file` command, and before which ticket?"
+- For the coordinator of the wave: "`cstack audit` finds evidence only for `cstack unit red`, `cstack unit green` and `cstack unit commit` (`cstack/src/audit/evaluate.ts`, lines 199 to 210). When #103 adds `cstack unit break` to the guides, should #103 or #108 teach the audit to read `units/<n>/break-<k>.json`?"
+
+Fixes #101
+````
 
 ## Documentation
 
@@ -484,12 +531,14 @@ I checked these areas and found nothing to raise: security and authorization, da
 - Unit 6 broke the unreadable patch, git cannot read it, no path, create/delete/rename/mode, test file, outside the unit, and does not apply. Each failed its own test.
 - Unit 7 broke the lock, the marker refusal, the marker removal, and git apply -R in the signal handler. Each failed a test. The rule "keep the marker when files differ after a signal" had no test, so a case was added, and then it failed.
 - Unit 8 broke the negative-criterion refusal, the age comparison and the marker refusal. Each failed its own test. One positive case passed before the code, which is expected.
-- Unit 9 adds no refusal, so nothing was broken. Nothing else stumbled this time.
+- Unit 9 adds no refusal, so nothing was broken.
+- The review fixes were made by a general-purpose agent, not an implementer, and it overwrote the command file once with a shared backup name. It rebuilt the file and redid the breaks.
+- A sleep command in the shell was blocked while I waited for reviewers, so I waited for notifications instead.
 
 ## Hand-off log
 
 - 2026-11-24, executor run 1 (build): moved ticket #101 to "in progress" with cstack tracker move. The branch gambitl/unit-break was already checked out.
-- 2026-11-24, executor run 1 (build): built units 1 to 9 one at a time with sub-agent implementers, each committed with its trailer.
+- 2026-11-24, executor run 1 (build): built units 1 to 9 one at a time with sub-agent implementers, each committed with its trailer. Then ran the reviews, the fixes, the rebase onto main (no conflict, 1900 tests pass), the documentation and the briefing.
 
 ## History
 
