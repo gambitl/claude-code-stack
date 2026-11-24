@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Io } from "../io.js";
 import { locatePlan } from "../plan/locate.js";
@@ -79,30 +79,43 @@ export async function unitBreak(args: string[], io: Io, cwd: string = process.cw
   const now = unitFileHashes(root, unit.files);
   const differ = unit.files.filter((file) => now[file] !== green.unitFiles?.[file]);
   if (removed.status !== 0 || differ.length > 0) {
+    const marker = join(runDir, "units", String(n), "break-pending");
     io.stderr(
       (removed.status !== 0 ? `${prefix}git apply -R says: ${gitText(removed)}\n` : "") +
         `${prefix}These files of unit ${n} do not match its saved passing run after cstack removed the patch:\n` +
         differ.map((file) => `  ${file}\n`).join("") +
-        "Put them back before anything else. Nothing is saved.\n",
+        `Put them back before anything else. Copy them from ${marker}/files, or remove the patch with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository. Until then, \`cstack unit commit ${n}\` and \`cstack unit break ${n}\` refuse the unit. Nothing is saved.\n`,
     );
     return 6;
   }
 
-  const cases = run.report !== undefined && "cases" in run.report ? run.report.cases : [];
+  const refuse = (message: string, code = 1): number => {
+    io.stderr(`${prefix}${message}\n${backLine(false)}`);
+    return code;
+  };
+  if (run.timedOut) return refuse(`The test did not end within ${timeoutMs / 60_000} minutes, so cstack stopped it.`, 5);
+  if (run.exitCode === 126 || run.exitCode === 127) return refuse(`The test command could not start (exit code ${run.exitCode}).`, 5);
+  if (run.report === undefined || !("cases" in run.report)) {
+    return refuse(
+      `The test command wrote no report that cstack can read under the patch, so cstack cannot see whether ${label} failed. The reader of the report says: ${run.report?.message ?? "The run gave no report."}`,
+    );
+  }
+  const cases = run.report.cases;
   const named = cases.filter((c) => c.name === criterion.case);
   const others = cases.filter((c) => c.name !== criterion.case && (c.outcome === "failed" || c.outcome === "error"));
-  if (named.length === 0 || !named.every((c) => c.outcome === "failed")) {
+  if (named.length === 0) return refuse(`${label} is not in the test report under the patch. Write the case name exactly as the test report names it.`);
+  if (!named.every((c) => c.outcome === "failed")) {
     if (named.some((c) => c.outcome === "passed")) {
-      io.stderr(
+      return refuse(
         others.length === 0
-          ? `${prefix}The patch breaks no test: no case of ${testFile} failed under it. So ${label} does not prove negative criterion ${k}.\n`
-          : `${prefix}The patch makes these cases fail, but not ${label}:\n${others.map((c) => `  ${c.name}\n`).join("")}So ${label} does not prove negative criterion ${k}. It may test another rule.\n`,
+          ? `The patch breaks no test: no case of ${testFile} failed under it. So ${label} does not prove negative criterion ${k}.`
+          : `The patch makes these cases fail, but not ${label}:\n${others.map((c) => `  ${c.name}\n`).join("")}So ${label} does not prove negative criterion ${k}. It may test another rule.`,
       );
-    } else {
-      io.stderr(`${prefix}${label} did not fail under the patch.\n`);
     }
-    io.stderr(backLine(false));
-    return 1;
+    if (named.some((c) => c.outcome === "error")) {
+      return refuse(`${label} ended with an error under the patch, so its setup broke before its own check ran. Only a failed check proves negative criterion ${k}.`);
+    }
+    return refuse(`${label} was skipped under the patch, so it never ran. A failing beforeAll hook is a common cause.`);
   }
 
   try {

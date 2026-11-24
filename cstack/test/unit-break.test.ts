@@ -14,16 +14,22 @@ afterEach(() => {
 
 const approved = readFileSync(new URL("./fixtures/plans/approved.md", import.meta.url), "utf8");
 
-const FILES = ["src/a.ts", "test/a.test.ts"];
+const FILES = ["src/a.ts", "src/b.ts", "test/a.test.ts"];
 const SETTINGS = '{"version":1,"testCommands":{"all":"true","file":"sh {file} {report}","report":"junit"}}';
 
 // The fake test reads src/a.ts. The line `rule=off` makes "rule case" fail, and `other=off` makes "other case" fail.
-// A file named tamper-flag makes the test change src/a.ts again, so that the patch cannot be removed.
+// A line `loop=on` makes the test loop forever, `start=off` makes it exit with 127, `report=off` makes it write no report,
+// `rule=error` and `rule=skip` change the result of "rule case", and `other=tamper` changes src/b.ts, a second file of the unit.
 const FAKE_TEST = `out="$1"
+grep -q 'loop=on' src/a.ts && while :; do :; done
+grep -q 'start=off' src/a.ts && exit 127
+grep -q 'report=off' src/a.ts && exit 1
+grep -q 'other=tamper' src/a.ts && echo tampered >> src/b.ts
 r=passed; grep -q 'rule=off' src/a.ts && r=failed
+grep -q 'rule=error' src/a.ts && r=error
+grep -q 'rule=skip' src/a.ts && r=skipped
 o=passed; grep -q 'other=off' src/a.ts && o=failed
-[ -f tamper-flag ] && echo tampered >> src/a.ts
-emit() { if [ "$2" = failed ]; then echo "<testcase name=\\"$1\\"><failure message=\\"x\\"/></testcase>"; else echo "<testcase name=\\"$1\\"/>"; fi; }
+emit() { case "$2" in failed) echo "<testcase name=\\"$1\\"><failure message=\\"x\\"/></testcase>";; error) echo "<testcase name=\\"$1\\"><error message=\\"x\\"/></testcase>";; skipped) echo "<testcase name=\\"$1\\"><skipped/></testcase>";; *) echo "<testcase name=\\"$1\\"/>";; esac; }
 { echo '<testsuites><testsuite name="s">'; emit "rule case" $r; emit "other case" $o; echo '</testsuite></testsuites>'; } > "$out"
 [ "$r$o" = passedpassed ] || exit 1
 `;
@@ -54,6 +60,7 @@ function setup(cases = ["rule case", "other case"], criterionCase = "rule case")
   mkdirSync(join(dir, "src"));
   mkdirSync(join(dir, "test"));
   writeFileSync(join(dir, "src/a.ts"), "rule=on\nother=on\n");
+  writeFileSync(join(dir, "src/b.ts"), "b\n");
   writeFileSync(join(dir, "test/a.test.ts"), FAKE_TEST);
   const folder = join(dir, ".git/cstack/runs/plan/units/1");
   mkdirSync(folder, { recursive: true });
@@ -160,21 +167,84 @@ describe("cstack unit break", () => {
     expect(existsSync(saved(dir, "break-1.json"))).toBe(false);
   });
 
-  it("refuses a named case that the report does not hold, and puts the files back", async () => {
+});
+
+const BACK = "The files of unit 1 are back as its saved passing run had them. Nothing is saved.\n";
+const noResult = (dir: string) => expect(existsSync(saved(dir, "break-1.json"))).toBe(false);
+const unchanged = (dir: string) => expect(readFileSync(join(dir, "src/a.ts"), "utf8")).toBe("rule=on\nother=on\n");
+
+describe("cstack unit break, results under the patch", () => {
+  it("stops a test that loops forever, puts the files back and exits with 5", async () => {
+    const dir = setup();
+    const r = await breakRule(dir, writePatch(dir, "loop", patchOf("rule=on>loop=on>other=on")), "--timeout", "0.02");
+    expect(r.code).toBe(5);
+    expect(r.stderr).toBe(`cstack unit break: The test did not end within 0.02 minutes, so cstack stopped it.\n${BACK}`);
+    unchanged(dir);
+    noResult(dir);
+  }, 20_000);
+
+  it("exits with 5 when the test command cannot start, and puts the files back", async () => {
+    const dir = setup();
+    const r = await breakRule(dir, writePatch(dir, "start", patchOf("rule=on>start=off>other=on")));
+    expect(r.code).toBe(5);
+    expect(r.stderr).toBe(`cstack unit break: The test command could not start (exit code 127).\n${BACK}`);
+    unchanged(dir);
+    noResult(dir);
+  });
+
+  it("refuses a named case that ended with an error", async () => {
+    const dir = setup();
+    const r = await breakRule(dir, writePatch(dir, "error", patchOf("rule=on>rule=error>other=on")));
+    expect(r.code).toBe(1);
+    expect(r.stderr).toBe(
+      `cstack unit break: "rule case" ended with an error under the patch, so its setup broke before its own check ran. Only a failed check proves negative criterion 1.\n${BACK}`,
+    );
+    unchanged(dir);
+    noResult(dir);
+  });
+
+  it("refuses a named case that was skipped", async () => {
+    const dir = setup();
+    const r = await breakRule(dir, writePatch(dir, "skip", patchOf("rule=on>rule=skip>other=on")));
+    expect(r.code).toBe(1);
+    expect(r.stderr).toBe(
+      `cstack unit break: "rule case" was skipped under the patch, so it never ran. A failing beforeAll hook is a common cause.\n${BACK}`,
+    );
+    unchanged(dir);
+    noResult(dir);
+  });
+
+  it("refuses a named case that is not in the report", async () => {
     const dir = setup(["rule case", "ghost case"], "ghost case");
     const r = await breakRule(dir, writePatch(dir, "rule", patchOf(BREAK_RULE)));
     expect(r.code).toBe(1);
-    expect(r.stderr).toContain('cstack unit break: "ghost case" did not fail under the patch.');
-    expect(readFileSync(join(dir, "src/a.ts"), "utf8")).toBe("rule=on\nother=on\n");
-    expect(existsSync(saved(dir, "break-1.json"))).toBe(false);
+    expect(r.stderr).toBe(
+      `cstack unit break: "ghost case" is not in the test report under the patch. Write the case name exactly as the test report names it.\n${BACK}`,
+    );
+    unchanged(dir);
+    noResult(dir);
   });
 
-  it("exits with 6 and saves nothing when the files do not match the passing run after the patch is removed", async () => {
+  it("refuses a run that wrote no report", async () => {
     const dir = setup();
-    writeFileSync(join(dir, "tamper-flag"), "");
-    const r = await breakRule(dir, writePatch(dir, "rule", patchOf(BREAK_RULE)));
+    const r = await breakRule(dir, writePatch(dir, "noreport", patchOf("rule=on>report=off>other=on")));
+    expect(r.code).toBe(1);
+    expect(r.stderr).toBe(
+      `cstack unit break: The test command wrote no report that cstack can read under the patch, so cstack cannot see whether "rule case" failed. The reader of the report says: The test command wrote no report file.\n${BACK}`,
+    );
+    unchanged(dir);
+    noResult(dir);
+  });
+
+  it("exits with 6 and names the files when a file of the unit does not match the passing run after the patch is removed", async () => {
+    const dir = setup();
+    const r = await breakRule(dir, writePatch(dir, "tamper", patchOf("rule=on>other=tamper>other=on")));
+    const marker = join(dir, ".git/cstack/runs/plan/units/1/break-pending");
     expect(r.code).toBe(6);
-    expect(r.stderr).toContain("src/a.ts");
-    expect(existsSync(saved(dir, "break-1.json"))).toBe(false);
+    expect(r.stderr).toBe(
+      "cstack unit break: These files of unit 1 do not match its saved passing run after cstack removed the patch:\n  src/b.ts\n" +
+        `Put them back before anything else. Copy them from ${marker}/files, or remove the patch with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository. Until then, \`cstack unit commit 1\` and \`cstack unit break 1\` refuse the unit. Nothing is saved.\n`,
+    );
+    noResult(dir);
   });
 });
