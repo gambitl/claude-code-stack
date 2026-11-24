@@ -19,8 +19,12 @@ export const UNIT_COMMIT_USAGE = "Usage: cstack unit commit <n> [--message <subj
 // The run folder sits in the common git folder and is shared by every worktree,
 // but the index that this lock protects belongs to one worktree. A lock in the
 // run folder would make commits in two different worktrees wait for each other for no reason.
+// `cstack unit break` holds the same lock.
 const LOCK_FILE = "unit-commit.lock";
-const DEFAULT_LOCK_WAIT_MS = 120_000;
+export const DEFAULT_LOCK_WAIT_MS = 120_000;
+
+/** The path of the unit-commit lock of the worktree at `root`. */
+export const commitLockPath = (root: string): string => join(gitFolders(root).gitDir, "cstack", LOCK_FILE);
 
 function git(cwd: string, args: string[]) {
   const r = spawnSync("git", args, { cwd, encoding: "utf8" });
@@ -220,7 +224,7 @@ export async function unitCommit(
     }
     const message = parsed.values.message?.trim();
     const attribution = readSettings(located.root).values.commitAttribution;
-    const lockPath = join(gitFolders(located.root).gitDir, "cstack", LOCK_FILE);
+    const lockPath = commitLockPath(located.root);
     const result = await withCommitLock(lockPath, unit.number, lockWaitMs, () => commitUnit(located.root, plan, unit, runFolder(located.root, located.relative), attribution, message));
     if (!result.ok) {
       io.stderr(`cstack unit commit: ${result.message}\n`);

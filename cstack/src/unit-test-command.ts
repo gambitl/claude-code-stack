@@ -27,6 +27,16 @@ export interface UnitTestContext {
 
 const MAX_TIMEOUT_MINUTES = 1440;
 
+/** Reads the value of `--timeout`. It returns the time in milliseconds, or the usage problem to print. */
+export function readTimeout(raw: string | undefined): { ms: number } | { problem: string } {
+  if (raw === undefined) return { ms: DEFAULT_TEST_TIMEOUT_MS };
+  const minutes = /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : NaN;
+  if (!(minutes > 0 && minutes <= MAX_TIMEOUT_MINUTES)) {
+    return { problem: `--timeout takes a number of minutes above 0 and at most ${MAX_TIMEOUT_MINUTES}, not "${raw}".` };
+  }
+  return { ms: minutes * 60_000 };
+}
+
 /**
  * Runs the checks that both commands share, in the order of the plan: the arguments, the plan, the unit,
  * the `No test` line, then the settings and the test file. `beforeSettings` is the place of the checks that
@@ -64,15 +74,9 @@ export function prepareUnitTest(
   }
   if (parsed.positionals.length !== 1) return usageError("give exactly one unit number");
 
-  let timeoutMs = DEFAULT_TEST_TIMEOUT_MS;
-  const rawTimeout = parsed.values.timeout;
-  if (rawTimeout !== undefined) {
-    const minutes = /^\d+(\.\d+)?$/.test(rawTimeout) ? Number(rawTimeout) : NaN;
-    if (!(minutes > 0 && minutes <= MAX_TIMEOUT_MINUTES)) {
-      return usageError(`--timeout takes a number of minutes above 0 and at most ${MAX_TIMEOUT_MINUTES}, not "${rawTimeout}".`);
-    }
-    timeoutMs = minutes * 60_000;
-  }
+  const timeout = readTimeout(parsed.values.timeout);
+  if ("problem" in timeout) return usageError(timeout.problem);
+  const timeoutMs = timeout.ms;
 
   try {
     const located = locatePlan(cwd, parsed.values.plan);
