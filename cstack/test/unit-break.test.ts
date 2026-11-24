@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Io } from "../src/io.js";
+import { spawnSync } from "node:child_process";
 import { unitFileHashes } from "../src/unit-test-runs.js";
 import { git } from "./helpers/plan-repo.js";
 
@@ -163,7 +164,7 @@ describe("cstack unit break", () => {
     const dir = setup();
     const r = await breakRule(dir, writePatch(dir, "bad", "--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,1 +1,1 @@\n-nothing like it\n+x\n"));
     expect(r.code).toBe(1);
-    expect(r.stderr).toContain("cstack unit break: git apply says:");
+    expect(r.stderr).toMatch(/^cstack unit break: The patch \S+bad-\w+\.patch does not apply to the files of unit 1\. git says: .+\nNothing was applied\.\n$/s);
     expect(existsSync(saved(dir, "break-1.json"))).toBe(false);
   });
 
@@ -368,6 +369,102 @@ describe("cstack unit break, checks before the patch", () => {
       "cstack unit break: These files of unit 1 differ from its saved passing run:\n  src/b.ts\nThe patch must start from the code that `cstack unit green 1` tested. Run `cstack unit green 1` again, or put the files back. Nothing was applied.\n",
     );
     expect(readFileSync(join(dir, "src/b.ts"), "utf8")).toBe("changed\n");
+    unchanged(dir);
+    noResult(dir);
+  });
+});
+
+describe("cstack unit break, checks of the patch", () => {
+  const prefix = "cstack unit break: ";
+  const refused = (r: { code: number; stdout: string; stderr: string }, dir: string, message: string) => {
+    expect(r.code).toBe(1);
+    expect(r.stderr).toBe(`${prefix}${message}`);
+    expect(r.stdout).toBe("");
+    unchanged(dir);
+    noResult(dir);
+  };
+
+  it("refuses a patch file that cannot be read", async () => {
+    const dir = setup();
+    refused(await breakRule(dir, "missing.patch"), dir, "The patch file missing.patch cannot be read.\n");
+  });
+
+  it("refuses a patch that git cannot read", async () => {
+    const dir = setup();
+    const patch = writePatch(dir, "garbage", "hello\n");
+    const r = await breakRule(dir, patch);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toMatch(new RegExp(`^${prefix}git cannot read the patch ${patch.replace(/[.\\]/g, "\\$&")}: error: .+\\n$`, "s"));
+    unchanged(dir);
+    noResult(dir);
+  });
+
+  it("refuses a patch that changes no file", async () => {
+    const dir = setup();
+    const patch = writePatch(dir, "valid", patchOf(BREAK_RULE));
+    // A git that reads the patch but lists no path, because real git never does that.
+    const realGit = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
+    const shim = join(dir, "..", `shim-${createHash("sha256").update(dir).digest("hex").slice(0, 8)}`);
+    mkdirSync(shim);
+    made.push(shim);
+    writeFileSync(join(shim, "git"), `#!/bin/sh\n[ "$1 $2" = "apply --numstat" ] && exit 0\nexec ${realGit} "$@"\n`, { mode: 0o755 });
+    const before = process.env.PATH;
+    process.env.PATH = `${shim}:${before}`;
+    try {
+      refused(await breakRule(dir, patch), dir, `The patch ${patch} changes no file.\n`);
+    } finally {
+      process.env.PATH = before;
+    }
+  });
+
+  it("refuses a patch that creates, deletes, renames or copies a file, or changes a mode", async () => {
+    const head = "A break may only change lines of existing files of unit 1. git describes it so:\n";
+    const cases: Array<[string, string, string]> = [
+      ["create", "diff --git a/src/a.ts b/src/a.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/a.ts\n@@ -0,0 +1 @@\n+x\n", "create mode 100644 src/a.ts"],
+      ["delete", "diff --git a/src/a.ts b/src/a.ts\ndeleted file mode 100644\n--- a/src/a.ts\n+++ /dev/null\n@@ -1,2 +0,0 @@\n-rule=on\n-other=on\n", "delete mode 100644 src/a.ts"],
+      ["rename", "diff --git a/src/a.ts b/src/b.ts\nsimilarity index 100%\nrename from src/a.ts\nrename to src/b.ts\n", "rename src/{a.ts => b.ts} (100%)"],
+      ["copy", "diff --git a/src/a.ts b/src/b.ts\nsimilarity index 100%\ncopy from src/a.ts\ncopy to src/b.ts\n", "copy src/{a.ts => b.ts} (100%)"],
+      ["mode", "diff --git a/src/a.ts b/src/a.ts\nold mode 100644\nnew mode 100755\n", "mode change 100644 => 100755 src/a.ts"],
+    ];
+    for (const [name, text, line] of cases) {
+      const dir = setup();
+      const patch = writePatch(dir, name, text);
+      refused(
+        await breakRule(dir, patch),
+        dir,
+        `The patch ${patch} creates, deletes, renames or copies a file, or changes a mode. ${head}  ${line}\nNothing was applied.\n`,
+      );
+    }
+  });
+
+  it("refuses a patch that changes a test file, before it is applied", async () => {
+    const dir = setup();
+    const patch = writePatch(dir, "test", "--- a/test/a.test.ts\n+++ b/test/a.test.ts\n@@ -1 +1 @@\n-out=\"$1\"\n+out=\"$1\" #x\n");
+    refused(
+      await breakRule(dir, patch),
+      dir,
+      `The patch ${patch} changes files that a break may not change:\n  test/a.test.ts is a test file.\nA break changes only the code of unit 1, never a test. Nothing was applied.\n`,
+    );
+    expect(readFileSync(join(dir, "test/a.test.ts"), "utf8")).toBe(FAKE_TEST);
+  });
+
+  it("refuses a patch that changes a file outside the unit, before it is applied", async () => {
+    const dir = setup();
+    const body = (f: string) => `diff --git a/${f} b/${f}\n--- a/${f}\n+++ b/${f}\n@@ -1 +1 @@\n-x\n+y\n`;
+    const patch = writePatch(dir, "outside", `${body("src/c.ts")}${body("src/c.test.ts")}${body("src/a.ts")}`);
+    refused(
+      await breakRule(dir, patch),
+      dir,
+      `The patch ${patch} changes files that a break may not change:\n  src/c.ts is not a file of unit 1.\n  src/c.test.ts is not a file of unit 1.\nA break changes only the code of unit 1, never a test. Nothing was applied.\n`,
+    );
+  });
+
+  it("refuses a patch that does not apply to the files of the unit", async () => {
+    const dir = setup();
+    const patch = writePatch(dir, "stale", "--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-nothing like it\n+x\n");
+    const r = await breakRule(dir, patch);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toMatch(new RegExp(`^${prefix}The patch ${patch.replace(/[.\\]/g, "\\$&")} does not apply to the files of unit 1\\. git says: .+\nNothing was applied\\.\n$`, "s"));
     unchanged(dir);
     noResult(dir);
   });

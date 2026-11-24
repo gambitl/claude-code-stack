@@ -9,7 +9,7 @@ import { readSavedRun } from "../saved-runs.js";
 import { runFolder } from "../run-state.js";
 import { readSettings } from "../settings.js";
 import { DEFAULT_TEST_TIMEOUT_MS, runTests, testScript, usesReport } from "../test-run.js";
-import { numstatPaths, saveBreak, sha256 } from "../unit-break.js";
+import { forbiddenPatchPaths, numstatPaths, saveBreak, sha256 } from "../unit-break.js";
 import { caseName, headCommit, printTestOutput } from "../unit-test-command.js";
 import { unitFileHashes, type SavedUnitRun } from "../unit-test-runs.js";
 import { failWith } from "./errors.js";
@@ -101,11 +101,36 @@ export async function unitBreak(args: string[], io: Io, cwd: string = process.cw
   const { root, runDir, n, unit, testFile, criterion, commands, green } = context;
   const label = caseName(criterion.case);
   const patchPath = resolve(cwd, rawPatch);
-  const patch = readFileSync(patchPath);
+  let patch: Buffer;
+  try {
+    patch = readFileSync(patchPath);
+  } catch {
+    return refuseEarly(`The patch file ${rawPatch} cannot be read.`, 1);
+  }
   const git = (...gitArgs: string[]) => spawnSync("git", [...gitArgs, "--recount", patchPath], { cwd: root, encoding: "utf8" });
   const gitText = (result: ReturnType<typeof git>) => `${result.stdout}${result.stderr}`.trim();
   const backLine = (saved: boolean) =>
     `The files of unit ${n} are back as its saved passing run had them.${saved ? "" : " Nothing is saved."}\n`;
+
+  const numstat = git("apply", "--numstat", "-z");
+  if (numstat.status !== 0) return refuseEarly(`git cannot read the patch ${rawPatch}: ${gitText(numstat)}`, 1);
+  const patchFiles = numstatPaths(numstat.stdout);
+  if (patchFiles.length === 0) return refuseEarly(`The patch ${rawPatch} changes no file.`, 1);
+  const summary = gitText(git("apply", "--summary"));
+  if (summary !== "") {
+    const lines = summary.split("\n").map((line) => `  ${line.trim()}\n`).join("");
+    return refuseEarly(
+      `The patch ${rawPatch} creates, deletes, renames or copies a file, or changes a mode. A break may only change lines of existing files of unit ${n}. git describes it so:\n${lines}Nothing was applied.`,
+      1,
+    );
+  }
+  const forbidden = forbiddenPatchPaths(patchFiles, unit.files, testFile, n);
+  if (forbidden.length > 0) {
+    return refuseEarly(
+      `The patch ${rawPatch} changes files that a break may not change:\n${forbidden.join("\n")}\nA break changes only the code of unit ${n}, never a test. Nothing was applied.`,
+      1,
+    );
+  }
 
   const stale = unit.files.filter((file) => unitFileHashes(root, [file])[file] !== green.unitFiles![file]);
   if (stale.length > 0) {
@@ -114,12 +139,10 @@ export async function unitBreak(args: string[], io: Io, cwd: string = process.cw
     );
     return 1;
   }
-  const patchFiles = numstatPaths(git("apply", "--numstat", "-z").stdout);
   const commit = headCommit(root) ?? "";
   const applied = git("apply");
   if (applied.status !== 0) {
-    io.stderr(`${prefix}git apply says: ${gitText(applied)}\n`);
-    return 1;
+    return refuseEarly(`The patch ${rawPatch} does not apply to the files of unit ${n}. git says: ${gitText(applied)}\nNothing was applied.`, 1);
   }
   let removed;
   let run;
