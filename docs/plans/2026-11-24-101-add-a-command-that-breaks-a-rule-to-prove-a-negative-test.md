@@ -405,6 +405,12 @@ Phase review (four reviewers) and fixes:
 - Conventions and simplicity: the lock name, the lock wait, the timeout check and the saved-run reader were copied, and the tail of underLock was mis-indented. All fixed by sharing the code and by naming the function.
 - The fixes carry three new tests, each proved by breaking its rule: the patch bytes after the checks, the non-UTF-8 copy, and the missing unit file.
 
+Phase independent-review (fixes and judgment calls):
+- Fixed (commit 4a689c5): `cstack unit break` refused a patch that adds a line with trailing spaces, because it also read the warning that git prints on its error output when it checks for file changes. It now reads only the normal output of `git apply --summary`. A test was written that failed first.
+- Judgment call: the build guide, the implementer prompt and the audit do not mention `cstack unit break` yet. Ticket #103 and ticket #108 cover them, as the plan says.
+- Judgment call: if the test run itself throws, or a unit file cannot be read during the hash check, the error is not caught and the user may see a raw error. The files are put back and the marker stays, which is safe.
+- Judgment call: a user who sets `apply.whitespace=error` in git gets "does not apply" for a patch with trailing spaces. This is accepted.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
