@@ -523,8 +523,7 @@ Fixes #101
 
 ## Executor notes
 
-- Unit 1 adds no refusal. The implementer still broke the regular-file rule, and the folder case failed.
-- Unit 2 adds no refusal. It broke the rule that an error in onSignal is ignored, and "still ends with the signal when onSignal throws" failed.
+- Units 1 and 2 add no refusal. Unit 1 still broke the regular-file rule, and the folder case failed. Unit 2 broke the rule that an error in onSignal is ignored, and "still ends with the signal when onSignal throws" failed.
 - Unit 3 broke five refusals (no test breaks, other cases fail, case missing, git apply fails, exit 6 on file mismatch). Each made exactly one test fail. It also added three fallback refusals that units 4 to 6 replaced with the exact texts.
 - Unit 4 broke the exit 6 check, the timeout, exit codes 126 and 127, the missing report, and the missing, errored and skipped case. Each one failed its own test.
 - Unit 5 broke all 13 of its refusals one at a time. Each failed its own test.
