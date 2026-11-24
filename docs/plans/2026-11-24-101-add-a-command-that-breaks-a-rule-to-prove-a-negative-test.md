@@ -413,7 +413,47 @@ Phase independent-review (fixes and judgment calls):
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The branch adds `cstack unit break`. It applies a patch that breaks a rule, runs only the test file of the unit, and accepts the patch only when the named case fails. It always puts the files back, with a marker and the commit lock as safety nets. `cstack unit commit` now refuses a unit whose negative criterion has no accepted break. It does what the ticket asked: the type check and the seven test files that the branch touches pass, 254 cases in all.
+
+**What you need to do.**
+
+- Merge with "Create a merge commit", not "Squash and merge". The repository allows both. A squash would drop the nine unit commits and their `Cstack-Unit` lines from `main`, and every earlier pull request here used a merge commit.
+
+**What to watch.**
+
+- Nothing tells an implementer to run `cstack unit break` until the ticket that puts the step in the guides (#103) ships. The settings of this repository also declare no per-case report. So after the next release, a unit here that names a negative criterion cannot be committed until both are in. Release them together.
+- A unit commit waits two minutes for the lock, but a break can hold it for up to ten. A commit that gives up then says "Another unit commit holds the lock", which is misleading. With units run one at a time, this should not happen.
+- Every new `cstack unit green` makes the earlier breaks of the unit stale. So #103 must put the step after the last passing run, after the refactor, or each unit runs its breaks twice.
+
+**What changed since the plan.**
+
+- The command reads the patch bytes once and applies a private copy, so the patch file cannot change between the checks and the apply.
+- It reads only the normal output of git to spot a file creation, because a warning about trailing spaces made it refuse good patches.
+- The timeout check moved into a shared function in `cstack/src/unit-test-command.ts`, although the plan wanted that file left alone for the ticket that hardens the failing run (#134). The change is ten lines in `prepareUnitTest()`, away from `checkNamedCases()`, so a conflict should stay small.
+
+#### Details
+
+I ran `npm run typecheck` and `npx vitest run` on `test/unit-break.test.ts`, `test/unit-commit.test.ts`, `test/test-run.test.ts`, `test/unit-red-green.test.ts`, `test/manifest.test.ts`, `test/cli.test.ts` and `test/manifest-implemented.test.ts`. All seven files passed, 254 cases. The branch is not behind `origin/main`. I read `cstack/src/commands/unit-break.ts` in full and the diffs of `unit-commit.ts`, `test-run.ts`, `unit-green.ts`, `run-state.ts` and `unit-test-command.ts`. The order of checks, the messages and the exit codes match `## Decisions`. The hash check after `git apply -R` comes before every verdict, the timeout included, as the decisions require.
+
+The merge button is the only action that needs a person. `gh api repos/gambitl/claude-code-stack` reports `allow_squash_merge: true`, `allow_merge_commit: true` and `allow_rebase_merge: true`. The last five pull requests on `main` (#129, #130, #131, #133, #135) all landed as merge commits. A squash would replace the nine unit commits with one commit and lose their `Cstack-Unit` trailers, which `cstack plan status` and the audit read to know which unit a commit belongs to. If nobody decides, GitHub shows whatever button was used last, which may be squash.
+
+The release risk is a coupling across three places. `cstack unit commit` now refuses any unit with a negative criterion and no accepted break (`cstack/src/commands/unit-commit.ts`, the new loop after line 80). `cstack unit break` refuses with exit code 3 when `usesReport()` is false, and `.cstack/settings.json` here has `"file": "cd cstack && npx vitest run ../{file}"` and no `"report"`. The guides and the implementer prompt do not mention the new step yet. So a release that holds this branch without #103 and without the settings change blocks every unit of a version 2 plan that names a negative criterion. The non-blocking question to the coordinator about who adds the report to the settings, asked before the plan, already covers the settings part. The release order is a matter for whoever cuts the release at the end of milestone R3.
+
+The lock message is a small trap that was raised before the plan and left as it was. `withCommitLock()` in `cstack/src/commit-lock.ts` (lines 113 to 121) words its refusal as "Another unit commit holds the lock". `DEFAULT_LOCK_WAIT_MS` is 120 seconds, and a break holds the lock for its whole test run, up to the default `--timeout` of 10 minutes. A commit started in the same worktree during a long break would give up with that message. The units of a ticket run one at a time, so the case is unlikely. A fix would add a holder kind to the lock body, in `commit-lock.ts`, which belongs to no ticket of this wave. Nothing breaks if nobody changes it.
+
+The staleness rule is by design: AC4 asks for a break newer than the passing run, and the check compares `time` of `break-<k>.json` with `time` of `green.json`. A unit whose flow is red, green, refactor, green again would have to run its breaks after the second green. The comment already left on #103 says the step goes between `cstack unit green` and `cstack unit commit`. It does not say "after the last green", so #103 should spell it out.
+
+The private copy of the patch came from the security review. The command now reads the patch file once into a buffer. It gives that buffer to `git apply --numstat`, `--summary` and `--check` on standard input. It writes the same bytes into the marker, and it applies and removes the patch from that copy (`cstack/src/commands/unit-break.ts`, the `checkPatch` and `applyCopy` helpers). So the file can no longer change between the check and the apply. A patch that is not UTF-8 can also still be put back from the marker. The `--summary` check reads only standard output since commit 40a89ef, because git printed a trailing-space warning on standard error. The review log calls that fix commit 4a689c5. That hash exists in the object store but is on no branch, so the rebase gave it the new hash 40a89ef.
+
+The shared timeout check is a departure from the plan. `## Decisions` said that `cstack/src/unit-test-command.ts` stays unchanged and that the command repeats the check. The simplicity review moved it into `readTimeout()` in that file and replaced ten lines of `prepareUnitTest()`. `checkNamedCases()` is untouched. #134 is still open and edits the same file. A conflict, if any, would be on those ten lines, and it is easy to resolve. Telling the run of #134 is enough.
+
+Every question of the round before the plan is resolved as answered. Settings without a per-case report: exit code 3, tested by "refuses settings that declare no per-case report". A case with the result `error`: refused with its own message, tested. A patch left on disk: the `onSignal` hook in `runTests()` and the marker folder, both tested, including SIGTERM during the test and a killed cstack. A unit commit while the patch is on disk: the break holds `unit-commit.lock`, tested by "holds the commit lock while the test runs under the patch". The three places outside the file list: the coordinator agreed, and the branch touched only those lines, plus the shared timeout check above. The two non-blocking questions to the coordinator are still open in `## Non-blocking questions`, and I found no new question.
+
+Two judgment calls of the reviews stay as they are, and I agree with both. When `runTests()` itself throws, the `finally` block still removes the patch, but the marker stays and the user sees a raw error. The next break finds the files matching and removes the marker. The lower-case path comparison of `forbiddenPatchPaths()` matches the rule of `cstack unit commit`, and git refuses a path that does not exist on a case-sensitive disk.
+
+I checked these areas and found nothing to raise: security and authorization, data model lock-in, scale and performance, user-interface edge cases, and operations and cost.
 
 ## Non-blocking questions
 
