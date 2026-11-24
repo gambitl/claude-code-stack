@@ -428,7 +428,11 @@ Phase independent-review (fixes and judgment calls):
 
 ## Documentation
 
-<phase document>
+- A comment on ticket #101: https://github.com/gambitl/claude-code-stack/issues/101
+- A comment on ticket #103, with the usage line, the place of the step, the shell time limit rule and the patch file rule: https://github.com/gambitl/claude-code-stack/issues/103
+- `README.md`, written by unit 9 on this branch.
+- `WHY:` comments in `cstack/src/test-run.ts` and `cstack/src/unit-break.ts`, `cstack/src/commands/unit-break.ts`, written by units 2 and 7.
+- No decision record and no change to the specification page, as the documentation duties say.
 
 ## Executor notes
 
