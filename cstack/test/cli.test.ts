@@ -109,7 +109,7 @@ describe("run", () => {
     const code = await run(["unit", "collect", "--cstack-unknown-flag"], io);
     expect(code).toBe(2);
     expect(out.stdout).toBe("");
-    expect(out.stderr).toBe("cstack: usage: cstack unit <order|commit|red|green>\n");
+    expect(out.stderr).toBe("cstack: usage: cstack unit <order|commit|red|green|break>\n");
   });
 
   it("answers cstack report check with the usage of the report group", async () => {

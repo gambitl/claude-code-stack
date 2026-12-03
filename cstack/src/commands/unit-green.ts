@@ -5,7 +5,7 @@ import { readSavedRun } from "../saved-runs.js";
 import { runTests, testScript, usesReport } from "../test-run.js";
 import { caseName, checkNamedCases, fileSha256, headCommit, prepareUnitTest, printTestOutput } from "../unit-test-command.js";
 import { isTestFile, readUnitStatus, restartText } from "../unit-files.js";
-import { deletePassingRun, buildNote, caseProblemText, describeReport, noteFailed, printFallback, writeUnitNote, savePassingRun, type FailingUnitRun } from "../unit-test-runs.js";
+import { deletePassingRun, unitFileHashes, buildNote, caseProblemText, describeReport, noteFailed, printFallback, writeUnitNote, savePassingRun, type FailingUnitRun } from "../unit-test-runs.js";
 import { failWith } from "./errors.js";
 
 export async function unitGreen(args: string[], io: Io, cwd: string = process.cwd()): Promise<number> {
@@ -91,6 +91,7 @@ export async function unitGreen(args: string[], io: Io, cwd: string = process.cw
     return 5;
   }
   const testFileSha256 = fileSha256(root, testFile);
+  const unitFiles = unitFileHashes(root, unit.files);
   const run = await runTests(root, script, testFile, timeoutMs, { report: usesReport(commands, testFile) });
   printTestOutput(io, run.output);
 
@@ -144,7 +145,7 @@ export async function unitGreen(args: string[], io: Io, cwd: string = process.cw
     savePassingRun(
       runDir,
       unit.number,
-      { time: new Date().toISOString(), command: run.script, exitCode: 0, commit, testFile, testFileSha256, ...caseRun },
+      { time: new Date().toISOString(), command: run.script, exitCode: 0, commit, testFile, testFileSha256, unitFiles, ...caseRun },
       run.output,
     );
   } catch (error) {

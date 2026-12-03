@@ -113,7 +113,7 @@ export async function runTests(
   script: string,
   testFile: string | undefined,
   timeoutMs: number = DEFAULT_TEST_TIMEOUT_MS,
-  options: { report?: boolean } = {},
+  options: { report?: boolean; onSignal?: () => void } = {},
 ): Promise<TestRun> {
   // WHY: the report path is always the second argument, so the test file must be the first.
   if (options.report === true && testFile === undefined) {
@@ -140,6 +140,13 @@ export async function runTests(
     const stop = (received: NodeJS.Signals) => {
       killGroup(child.pid, "SIGKILL");
       removeListeners();
+      // WHY: the caller must put its files back before cstack ends itself, and a failure
+      // of that function must never stop cstack from ending with the signal it received.
+      try {
+        options.onSignal?.();
+      } catch {
+        // Ignored on purpose: cstack still ends with the same signal below.
+      }
       process.kill(process.pid, received);
     };
     const onInt = () => stop("SIGINT");

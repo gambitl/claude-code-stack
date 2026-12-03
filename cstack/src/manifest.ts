@@ -178,6 +178,22 @@ export const COMMANDS: CommandEntry[] = [
     file: "unit-green.ts",
     ticket: 17,
   }),
+  planCommand({
+    built: true,
+    usage: "cstack unit break <n> --criterion <k> --patch <file> [--timeout <minutes>]",
+    summary: "Break the rule of a negative test with a patch, require that test to fail, and put the files back.",
+    flags: ["--criterion", "--patch", "--timeout"],
+    exitCodes: {
+      0: OK,
+      1: "The unit does not name the criterion, its passing run is missing, older than its failing run or without the hash of its files, its files differ from the passing run, an earlier break did not finish, the patch cannot be used, the lock does not come, or the named case does not fail under the patch.",
+      2: USAGE,
+      3: "Invalid input: the plan file, the settings file or the run state cannot be used, or the settings declare no per-case report.",
+      5: "The test command cannot start or runs past the timeout.",
+      6: "The files of the unit do not match the passing run after cstack removed the patch. Put them back before anything else.",
+    },
+    file: "unit-break.ts",
+    ticket: 101,
+  }),
   {
     ...planCommand({
       usage: "cstack unit commit <n> [--message <subject>]",

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1080,5 +1081,38 @@ describe("the note of a unit in the plan file", () => {
     expect(notes(dir)).toEqual([`${RED_NOTE}"two\\nlines\\n## Unit 9".`]);
     const { readPlan } = await import("../src/plan/read.js");
     expect(readPlan(readFileSync(join(dir, "plan.md"), "utf8")).units).toHaveLength(1);
+  });
+});
+
+describe("cstack unit green, the hash of each file of the unit", () => {
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+
+  async function greenRun(writeCode: (dir: string) => void) {
+    const dir = setup([TEST_LINE], FILE_SETTINGS);
+    writeFileSync(join(dir, "test/a.test.ts"), "test -f src/feature.txt\n");
+    expect((await red(dir)).code).toBe(0);
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(join(dir, "src/feature.txt"), "x");
+    writeCode(dir);
+    expect((await green(dir)).code).toBe(0);
+    return JSON.parse(readFileSync(join(unitFiles(dir), "green.json"), "utf8"));
+  }
+
+  it("saves a hash of each file of the unit in green.json", async () => {
+    const saved = await greenRun((dir) => writeFileSync(join(dir, "src/a.ts"), "export const a = 1;\n"));
+    expect(saved.unitFiles).toEqual({
+      "src/a.ts": sha("export const a = 1;\n"),
+      "test/a.test.ts": sha("test -f src/feature.txt\n"),
+    });
+  });
+
+  it("saves null for a file of the unit that does not exist", async () => {
+    const saved = await greenRun(() => {});
+    expect(saved.unitFiles).toEqual({ "src/a.ts": null, "test/a.test.ts": sha("test -f src/feature.txt\n") });
+  });
+
+  it("saves null for a path of the unit that is a folder", async () => {
+    const saved = await greenRun((dir) => mkdirSync(join(dir, "src/a.ts")));
+    expect(saved.unitFiles["src/a.ts"]).toBeNull();
   });
 });

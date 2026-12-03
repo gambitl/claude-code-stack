@@ -138,12 +138,18 @@ describe("runTests", () => {
   });
 
   describe("when cstack is interrupted", () => {
-    const interrupt = async (signal: "SIGINT" | "SIGTERM") => {
+    const interrupt = async (signal: "SIGINT" | "SIGTERM", onSignal?: "write" | "throw") => {
       const root = dir();
       const source = new URL("../src/test-run.ts", import.meta.url).href;
+      const handler =
+        onSignal === undefined
+          ? ""
+          : `, { onSignal: () => { writeFileSync(join(process.argv[1], "signal-ran"), "yes"); ${onSignal === "throw" ? 'throw new Error("boom");' : ""} } }`;
       const code = `
+        import { writeFileSync } from "node:fs";
+        import { join } from "node:path";
         import { runTests } from ${JSON.stringify(source)};
-        await runTests(process.argv[1], "sleep 30 & echo $! > pid; wait", undefined);
+        await runTests(process.argv[1], "sleep 30 & echo $! > pid; wait", undefined, undefined${handler});
       `;
       const child = spawn(process.execPath, ["--input-type=module", "-e", code, root], { stdio: "inherit" });
       const ended = new Promise<NodeJS.Signals | null>((resolve) => child.on("exit", (_c, s) => resolve(s)));
@@ -154,10 +160,15 @@ describe("runTests", () => {
       const pid = Number(readFileSync(join(root, "pid"), "utf8"));
       await new Promise((r) => setTimeout(r, 200));
       expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
+      if (onSignal !== undefined) expect(readFileSync(join(root, "signal-ran"), "utf8")).toBe("yes");
     };
 
     it("stops the sleep process and ends with SIGINT", () => interrupt("SIGINT"), 30_000);
     it("stops the sleep process and ends with SIGTERM", () => interrupt("SIGTERM"), 30_000);
+
+    it("calls onSignal before it ends with SIGINT", () => interrupt("SIGINT", "write"), 30_000);
+    it("calls onSignal before it ends with SIGTERM", () => interrupt("SIGTERM", "write"), 30_000);
+    it("still ends with the signal when onSignal throws", () => interrupt("SIGTERM", "throw"), 30_000);
 
     it("removes its signal listeners after a normal run", async () => {
       const before = [process.listenerCount("SIGINT"), process.listenerCount("SIGTERM")];

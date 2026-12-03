@@ -100,7 +100,7 @@ export function currentRunPath(cwd: string): string {
 }
 
 /** Writes the file whole, through a temporary file in the same folder and a rename. */
-export function writeFileAtomic(path: string, content: string): void {
+export function writeFileAtomic(path: string, content: string | Buffer): void {
   mkdirSync(dirname(path), { recursive: true });
   const temporary = `${path}.${process.pid}.tmp`;
   writeFileSync(temporary, content);
