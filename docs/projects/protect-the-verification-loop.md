@@ -228,6 +228,8 @@ No design surface. This project changes a command-line tool and the prose of a s
 5. What happens when a changed test renames a case that the unit names? By default, the renamed case is not seen failing in the first extra run, so green refuses. The implementer then reports the unit as stuck.
 6. How much do the extra runs cost? By default, the runs after V2 and V3 measure it against the third success measure.
 
+**What the spike of US-6 found (#139).** Does a hook that asks the user still show its prompt in auto mode? Yes, in the main session. The test used a `PreToolUse` hook from a plugin loaded with `--plugin-dir`, and a prompt that asked for `echo spike-ask-main`. The screen said "Hook PreToolUse:Bash requires confirmation for this command", with the reason of the hook and the name of the plugin. It offered "1. Yes" and "2. No". After "2. No", the command did not run. In the main session, the input of the hook has `permission_mode` with the value "auto". It has no `agent_id` and no `agent_type`. So the value of `agent_type` in the main session is "absent", and decision 4 means that the hook asks the user for every main-session call. This does not contradict section 7. The other answers of US-6 will follow in this paragraph.
+
 **ADR candidates.** Each one is created by the ticket that implements it.
 
 - ADR-PVL-A explains how `cstack` checks a test that changed after its red step. The options are a frozen test, today's warning, and the two extra runs. Its status is "to create".
