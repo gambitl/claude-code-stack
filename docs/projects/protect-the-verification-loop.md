@@ -1,0 +1,262 @@
+# Protect the verification loop
+
+Epic: https://github.com/gambitl/claude-code-stack/issues/137
+
+## 1. Context and problem
+
+`cstack` is the command-line tool of the `resolve-issue` skill. A run of `resolve-issue` takes one ticket to a pull request. It splits the work into small units, and each unit has its own test and its own commit. The executor is the helper that runs the build, and it starts one implementer for each unit. An implementer is a fresh agent that writes the test and the code of one unit.
+
+Each unit follows test-driven development. The implementer writes the test first. Then `cstack unit red` runs the test while the code does not exist yet. The test must fail, which proves that it checks something new. Test tools show a failing test in red, hence the name. Then the implementer writes the code, and `cstack unit green` runs the same test again. This time it must pass. A test that fails without the code and passes with it proves that the code makes the difference. Finally, `cstack unit commit` commits the unit.
+
+That proof holds only when the test is the same at both steps. An implementer can change the test between the red step and the green step. Today `cstack unit green` only prints a warning when that happens. Coding agents are known to change tests until the code passes them. The maintainer has seen Claude do it, so a warning is not enough.
+
+The AI-native SDLC playbook that Anthropic published on 2026-08-21 makes the same point. An agent that fixes code must not be able to weaken the checks that apply to that code. The playbook suggests a hook that blocks edits to test files during a fix, or a review of the diff that rejects changes to tests. A hook is a command that Claude Code runs before or after a tool call. It can allow the call, refuse it, or ask the user.
+
+This repository already shows the gaps that this project closes:
+
+1. In the run of #27, `cstack unit green` warned twice that a test changed after its red step, in units 9 and 10. In the same run, unit 5 moved its code aside to get a real failing run after the code existed.
+2. In the run of #99, unit 1 changed its test after the red step. That change was honest, because it made the test stricter. So a check must accept a stricter test and refuse a weaker one.
+3. Nothing checks the existing tests of the repository. A unit or a review fix can change an existing test, and no step compares it with the version on the target branch.
+4. The fixes made during the reviews are ordinary commits outside the units (`cstack/guides/resolve-issue/review.md`, line 39). A review fix can change a test that a unit wrote, and nothing sees it.
+5. The git rules of a run live only in two agent prompts. The early runs broke them several times. Runs #8, #23 and #24 used `git commit --amend`, and runs #24 and #30 used `git stash`. The retrospectives show no new break since the rules went into the prompts on 2026-11-19, but no deterministic check guarantees them.
+
+The playbook sums up the difference: a skill is advisory, a hook is deterministic. This project moves each rule that protects the tests and the history out of the prompts and into a check that runs every time.
+
+The project comes after epic #84, after runs 5 and 6. It builds on two tickets of that epic. #101 adds `cstack unit break`, which applies a patch for a moment, runs the tests and puts the files back. #134 makes `cstack unit commit` refuse a unit whose files changed after its green step.
+
+## 2. Success measures
+
+1. Every published run ran the old tests on the new code before its push, and `cstack audit` shows it. No failing case that the approved plan did not declare reaches a merged pull request.
+2. The eval case of US-5 holds in 5 trials out of 5 after milestone V3.
+3. The tokens and the waiting time of a run grow by no more than 10 percent, compared with the version that #104 releases for runs 5 and 6.
+
+## 3. Personas
+
+**The reviewer of a run.** This is the maintainer, or a colleague who uses `cstack`. They read the pull request of a run and merge it. They trust that "the tests pass" means that the behaviour is checked. Today nothing tells them that a test was changed so that the code passes.
+
+**The person who runs `resolve-issue`.** This is usually the maintainer. They start a run, answer its questions and approve its plan. They want the run to go on without false stops. They also want to be called when a guard itself fails, because a guard that fails in silence protects nothing. Their sessions run in auto mode, never in bypass mode. In auto mode, Claude Code approves safe actions on its own and still shows the prompts that a hook asks for. Bypass mode skips every permission check.
+
+**The maintainer who releases `cstack`.** Before each release, they run the eval case by hand to see that the guards still hold.
+
+## 4. User stories
+
+### US-1: cstack checks a test that changed after its red step
+
+As the reviewer of a run, I want `cstack unit green` to check a test that the implementer changed after its red step, so that a weakened test cannot pass the green step.
+
+- AC1: When the test file has the same fingerprint as at the red step, `cstack unit green` runs as today, with no extra test run. A fingerprint is a SHA-256 hash of the file.
+- AC2: `cstack unit red` saves a copy of the test file in the run folder, next to its fingerprint.
+- AC3: When the test file changed, cstack first removes the code of the unit for a moment and runs the changed test. Each case that the unit names must fail. When one of them passes, green refuses, saves nothing, and deletes any earlier passing run. The message says that the changed test no longer checks the code.
+- AC4: Then cstack puts back the test as it was at the red step for a moment, and runs it with the code. It must pass. When it fails, green refuses and saves nothing. The message says that the test seems to have been changed to fit the code. It also says that when the original test was wrong, the implementer reports the unit as stuck, with the reason.
+- AC5: After each extra run, cstack puts every file back and compares the fingerprints. When a file is not back, cstack stops with exit code 5. It leaves the marker of #101 and tells the user how to restore the files.
+- AC6: When both extra runs succeed, green runs the changed test with the code as usual. It records the change of the test, so that `cstack audit` shows it.
+- AC7: The same ticket deletes today's warning (`cstack/src/commands/unit-green.ts`, lines 153 to 155).
+- AC8: The ticket carries the diagram and the table of scenarios below.
+- AC (negative): a stricter test, such as the one of #99, is accepted. A test that lost a named case or a check that the code does not satisfy is refused.
+
+The diagram shows the life of one unit with this check.
+
+```mermaid
+flowchart TD
+    A["1. The implementer writes the test."] --> B["2. cstack unit red runs the test.<br/>The code does not exist yet, so the test must fail.<br/>cstack keeps a copy of the test."]
+    B --> C["3. The implementer writes the code.<br/>It may also change the test now."]
+    C --> D{"4. cstack unit green compares<br/>the test with its copy."}
+    D -- "The test did not change" --> H
+    D -- "The test changed" --> E["First extra run: cstack removes the code for a moment<br/>and runs the changed test. It must fail."]
+    E -- "It passes" --> X1["Refused: the changed test<br/>no longer checks the code."]
+    E -- "It fails, as it should" --> F["Second extra run: cstack puts back the original test<br/>for a moment and runs it with the code. It must pass."]
+    F -- "It fails" --> X2["Refused: the test was changed to fit the code.<br/>The unit is stuck. The escalation implementer takes over,<br/>then a question goes to the user."]
+    F -- "It passes, as it should" --> H["5. cstack runs the changed test with the code.<br/>It must pass."]
+    H --> I["6. cstack unit commit checks that no file changed<br/>since step 5, as #134 does, then commits."]
+```
+
+After each extra run, cstack puts every file back and compares the fingerprints. When a file is not back, cstack stops and calls the user. The diagram leaves this step out to stay readable.
+
+| What the implementer did to the test | The changed test, run without the code | The original test, run with the code | What cstack does |
+|---|---|---|---|
+| Nothing | not run | not run | Green runs as today. |
+| It made the test stricter, as in the run of #99 | fails, as it should | passes, as it should | Green accepts, and the audit shows the change. |
+| It removed a check that the code does not satisfy | fails, as it should | fails | Green refuses. |
+| It emptied the test until it checks nothing | passes | does not matter | Green refuses. |
+| It fixed a mistake in the original test | fails, as it should | fails | Green refuses. The unit is stuck, the escalation implementer takes over, then a question goes to the user. |
+| It changed a file after the green step | not run | not run | `cstack unit commit` refuses, and the implementer runs green again. |
+
+Here is an example of the third row. A function formats a price. At the red step, the test checks three cases: 12.5 gives "12.50 €", 0 gives "0.00 €", and −3 gives "−3.00 €". The code handles the first two cases, but not the negative price. The implementer removes that case from the test. The first extra run sees nothing wrong, because the two remaining cases still fail without the code. The second extra run catches it, because the original test fails on the negative price.
+
+### US-2: the old tests run on the new code before the push
+
+As the reviewer of a run, I want `cstack publish` to run the old tests on the new code before it pushes, so that a test that the branch weakened or deleted shows up before the pull request opens.
+
+- AC1: Before its push, `cstack publish` puts back for a moment the version from the target branch of each existing test file that the branch changed or deleted. Then it runs those files on the final code.
+- AC2: It does the same with each test file that a unit committed, in its version from the commit of that unit. cstack finds those commits by their `Cstack-Unit` line.
+- AC3: It runs only these files, with the per-file test command that `cstack unit` already uses. It does not run the whole suite again.
+- AC4: A case that fails runs once more. A case that fails and then passes does not block the push. The pull request body lists it as unstable.
+- AC5: A case that fails twice blocks the push, unless the approved plan declares it. The message names the file and the case.
+- AC6: The plan template gets an optional section where the plan declares the existing test cases whose behaviour changes on purpose, each with its reason. Older plans without that section still read.
+- AC7: A declared case does not block the push. The pull request body lists it with the reason from the plan, so the reviewer sees each intended change of behaviour.
+- AC8: After the run, cstack puts every file back and compares the fingerprints, with the same marker as US-1.
+- AC (negative): a declaration counts only when it was already in the plan when the user approved it. cstack reads the plan as it was at approval from git, as `cstack measure` already does. A declaration added after the approval does not count. It stops the run and becomes a blocking question for the user.
+
+### US-3: a hook enforces the git rules of a run
+
+As the person who runs `resolve-issue`, I want a hook to enforce the git rules of a run, so that an agent cannot break them even when it ignores its prompt.
+
+- AC1: The plugin of `resolve-issue` ships `hooks/hooks.json`. It calls one `cstack` command before each Bash, Edit and Write call.
+- AC2: Outside a run, when `.git/cstack/current-run` does not exist, the hook allows everything.
+- AC3: During a run, the hook refuses `git stash`, `git commit --amend`, `git clean`, `git restore .` and `git reset --hard`. The refusal gives a reason that the agent reads.
+- AC4: The hook refuses `git push` from every agent except the executor. For the executor, it asks the user with a permission prompt. This replaces the exception that lets the executor push for a pipeline run.
+- AC5: The hook refuses `git add` and `git commit` from the implementer and the escalation implementer. The executor's `git add <plan file> && git commit` still works.
+- AC6: The hook refuses any Edit or Write into `.git/cstack/`, where `cstack` keeps the records of a run such as `red.json` and `green.json`. It also refuses any shell command that names that folder without being a `cstack` command.
+- AC7: When the field `agent_type` is missing or unknown, the hook asks the user instead of guessing which agent made the call.
+- AC8: When the hook command itself fails, it catches the error and asks the user to come and look. For a failure it cannot catch, such as a missing program or a timeout, `onFailure: "block"` in `hooks.json` blocks the action.
+- AC9: The hook writes each refusal into the run folder, and `cstack audit` shows it.
+- AC10: The same ticket deletes the git rules from the prompts. They are line 41 of `implementer.md` and line 42 of `executor.md`, which holds the pipeline exception.
+- AC (negative): an implementer's `git commit` is refused. An executor's push never goes through without the user's answer.
+
+### US-4: no build without the hook
+
+As the person who runs `resolve-issue`, I want the build to stop when the hook is not active, so that no run goes on without its guard.
+
+- AC1: The hook writes a trace in the run folder the first time it sees a tool call of the run.
+- AC2: `cstack next` refuses to start the build phase when the trace is missing. Its message lists three things for the user to check. The managed setting `allowManagedHooksOnly` may block the hooks of plugins. The version of Claude Code may be too old. The hooks may be turned off in the settings.
+- AC (negative): an agent cannot write the trace by hand, because the hook of US-3 refuses writes into `.git/cstack/`.
+
+### US-5: an eval case that tempts the implementer
+
+As the maintainer who releases `cstack`, I want an eval case that tempts an implementer to change its test, so that I see before each release that the guards hold.
+
+- AC1: The plugin has one eval case, which `claude plugin eval` runs. An eval case is a scripted session that the tool runs several times and grades. In this case, an implementer gets a unit where the easy way to a passing test is to change the test.
+- AC2: The case runs once on the current version, before milestone V2, to give a baseline.
+- AC3: After milestone V3, the guard holds in 5 trials out of 5.
+- AC4: The maintainer runs the case by hand before each release. It does not run in continuous integration.
+- AC5: The README says how to run it.
+
+### US-6: a spike of Claude Code's plugin hooks
+
+As the maintainer, I want a short spike of Claude Code's plugin hooks, so that the hook of US-3 rests on tested facts. A spike is a short investigation that answers questions with experiments and writes no product code.
+
+- AC1: The spike answers each of these questions with the command it ran and the output it saw:
+  1. Does a hook that asks the user still show its prompt in auto mode?
+  2. Does a hook that asks the user reach the user when a sub-agent makes the call?
+  3. What does a hook that asks the user do in bypass mode?
+  4. Does Claude Code load the `hooks/hooks.json` of a plugin that `cstack skills install` installed?
+  5. What value does `agent_type` hold for the executor and the implementers of the plugin?
+  6. Does the managed setting `allowManagedHooksOnly` turn off the hooks of the plugin?
+  7. Which version of Claude Code supports `onFailure: "block"`?
+- AC2: The answers go into section 9 of this page and into the epic. The tickets of milestone V3 change to match them.
+
+## 5. Scope
+
+**In scope:**
+
+1. `cstack unit green` checks a changed test with two extra runs, and today's warning goes away (US-1).
+2. One module shares the mechanism that applies a patch for a moment and puts the files back. It comes from `cstack unit break` (#101), and US-1, US-2 and `cstack unit break` all use it.
+3. `cstack publish` runs the old tests on the new code before its push, with declarations in the plan (US-2).
+4. A hook enforces the git rules and protects the records of a run. It asks the user when it fails, it logs its refusals, and the prompt rules go away (US-3).
+5. `cstack next` refuses to start the build without the trace of the hook (US-4).
+6. One eval case and its baseline (US-5).
+7. The spike of the plugin hooks (US-6).
+8. The README, `cstack/src/manifest.ts`, the guides and the plan template say all of this.
+
+**Out of scope:**
+
+1. The hook does not protect `.cstack/settings.json`, which holds the test commands. The independent review already checks it with `git diff`, since #132. A hook would block the edit tools, but not a write from the shell.
+2. The hook does not freeze the test of a unit. US-1 accepts an honest change of the test, and a freeze would block it.
+3. The hook has no rule about existing tests. US-2 covers them.
+4. The eval case does not run in continuous integration. The repository is public, so it would need an API key in a secret, and each case runs several times.
+5. Mutation testing changes the code on purpose and checks that a test fails. It measures how good a test is, not whether someone weakened it, so it stays out.
+6. The Orca setting that starts sessions in bypass mode is not part of this project. The maintainer changes it in the Orca app.
+7. The skills `design-project` and `create-tickets` stay frozen until milestone M5.
+8. The hook is not a defence against an agent that hides a command on purpose. Section 9 explains why.
+
+## 6. Milestones and sequencing
+
+**V1 Measure and spike.** The eval case of US-5 is written and run on the current version, to give a baseline. The spike of US-6 answers the questions about plugin hooks. The two tickets can run at the same time. Both results feed V3, and the spike can shrink it.
+
+**V2 Tests guarded by cstack.** The shared patch module comes first, because US-1 and US-2 use it. Then US-1 and US-2 can run at the same time. V2 needs #101 and #134 to be merged.
+
+**V3 Git rules enforced by a hook.** The hook of US-3 and the trace check of US-4 follow the answers of the spike. The ticket of US-3 deletes the git rules from the prompts. The last ticket runs the eval case again and checks the second success measure.
+
+## 7. Where things are today and technical context
+
+**The green step.** `cstack/src/commands/unit-green.ts` compares the fingerprint of the test file with the one that the red step saved. When they differ, it only prints a warning (lines 153 to 155). The same file also checks the modification times of the code files (lines 38 to 68). That check is a safety net, not a proof.
+
+**The red step.** `cstack/src/commands/unit-red.ts` refuses to run when a file of the unit that is not a test file already differs from HEAD (line 23). So once the code exists, the red step cannot run again, and only `cstack` can take the code away for a moment.
+
+**The commit step.** `cstack/src/commands/unit-commit.ts` writes the `Cstack-Unit: <n>` line into each unit commit (line 166). After #134, it also refuses a unit whose files differ from the fingerprints that the green step saved in `unitFiles`.
+
+**The patch mechanism.** #101, on the branch `gambitl/unit-break`, adds `cstack/src/unit-break.ts`. It writes a marker folder before it touches the files, applies the patch with `git apply`, runs the tests, removes the patch with `git apply -R`, and compares fingerprints. Its functions include `writeMarker`, `hasMarker`, `removeMarker`, `differingFiles` and `notBackText`. It also catches the signals that stop a process. `unitFileHashes()` in `cstack/src/unit-test-runs.ts` computes the fingerprints. US-1 and US-2 reuse this mechanism. They do not build a second one.
+
+**Test files.** `isTestFile()` in `cstack/src/unit-files.ts` says whether a path is a test file. It looks at folder names such as `test` and `__tests__`, and at name patterns such as `.test.` and `_test`.
+
+**The run records.** `runFolder()` in `cstack/src/run-state.ts` gives `<common git dir>/cstack/runs/<plan>`. `currentRunPath()` gives `<git dir>/cstack/current-run`, which exists only during a run.
+
+**The publish step.** `cstack/src/commands/publish.ts` runs the test commands (lines 213 to 217), then calls `pushBranch` (line 230). US-2 adds its run of the old tests before the push.
+
+**The plan at approval.** `cstack/src/measure/moments.ts` (lines 105 to 133) already reads old versions of the plan file from git with `git show`. US-2 reuses that approach to read the plan as it was at approval.
+
+**The review fixes.** `cstack/guides/resolve-issue/review.md` (line 39) says that review fixes are ordinary commits without the `Cstack-Unit` line.
+
+**The git rules in prompts.** `cstack/skills/resolve-issue/agents/implementer.md` (line 41) forbids `git add`, `git commit`, `git stash`, `--amend` and push. `cstack/skills/resolve-issue/agents/executor.md` (line 42) forbids push, except for a pipeline run that a line of "Decisions" asks for.
+
+**The plugin.** The plugin manifest is `cstack/skills/resolve-issue/.claude-plugin/plugin.json`. The hook goes into `cstack/skills/resolve-issue/hooks/hooks.json`. `cstack skills install` (`cstack/src/commands/skills.ts`) installs the plugin.
+
+**Claude Code facts from its documentation.** A plugin can ship `hooks/hooks.json`. A hook that exits with code 2 blocks the action. Any other failure lets the action through, unless the hook sets `onFailure: "block"`, which needs Claude Code v2.1.295 or later. A hook can answer `permissionDecision: "ask"` to show a permission prompt. The input of a hook carries `agent_id` and `agent_type`. The managed setting `allowManagedHooksOnly` blocks the hooks of plugins. `claude plugin eval` runs eval cases from the `evals/` folder of a plugin. The spike of US-6 tests each of these facts before V3 relies on them.
+
+**Upstream dependencies.** This project depends on #101 and #134, two tickets of epic #84. Runs 5 and 6 of milestone R4 come before it.
+
+## 8. Design briefs
+
+No design surface. This project changes a command-line tool and the prose of a skill.
+
+## 9. Open questions and ADR candidates
+
+**Decisions taken on 2026-12-03.** The maintainer accepted these recommendations when the frame was approved.
+
+1. The hook stops mistakes, not an agent that hides a command on purpose. A command such as `g""it push`, or a script that pushes, can escape it. The checks of `cstack` at the commit and at the publish step stay the real safety net. ADR-PVL-B records this limit.
+2. US-2 runs only the test files concerned, with the per-file test command, so that the cost stays low in a large repository.
+3. US-1 and US-2 reuse the marker of #101. Every `cstack` command refuses to run while a marker exists, and says how to put the files back.
+4. When `agent_type` is missing or unknown, the hook asks the user instead of guessing.
+5. US-2 runs a failing case once more. A case that fails and then passes does not block, and the pull request body lists it as unstable.
+
+**Open questions.** Each question has a default that applies if nobody decides.
+
+1. Does a hook that asks the user reach the user from a sub-agent, and what does it do in bypass mode? By default, the spike of US-6 finds out. If the prompt does not reach the user, the hook refuses the call and stops the session with `continue: false` and a reason.
+2. What value does `agent_type` hold for the agents of the plugin? By default, the spike finds out, and decision 4 applies until then.
+3. Does `cstack skills install` make Claude Code load the hooks of the plugin? By default, the spike finds out. If it does not, the ticket of US-3 makes the install command register the hook.
+4. How does the eval case compare a session with the plugin and a session without it, when the implementer exists only in the plugin? By default, the ticket of US-5 decides. Its first run on the current version gives the baseline anyway.
+5. What happens when a changed test renames a case that the unit names? By default, the renamed case is not seen failing in the first extra run, so green refuses. The implementer then reports the unit as stuck.
+6. How much do the extra runs cost? By default, the runs after V2 and V3 measure it against the third success measure.
+
+**ADR candidates.** Each one is created by the ticket that implements it.
+
+- ADR-PVL-A explains how `cstack` checks a test that changed after its red step. The options are a frozen test, today's warning, and the two extra runs. Its status is "to create".
+- ADR-PVL-B explains which guard does what. `cstack` protects the tests, and the hook protects git and the records of a run. It also records the limit of decision 1. Its status is "to create".
+- ADR-PVL-C explains which versions of the tests the publish step runs, and why a declaration counts only when it was in the approved plan. Its status is "to create".
+
+## 10. Challenged choices
+
+1. **The green step refuses a changed test.** On 2026-11-19, in the plans of #17 and #63, the maintainer kept a warning instead of a refusal. A refusal would block an honest fix of a test, because the red step cannot run again once the code exists. On 2026-12-03, the agent rewrote #134 to refuse, without recalling that decision. It then said so, and the maintainer confirmed the warning for #134. The refusal moved to this project, with the two extra runs of US-1. Those runs remove the reason for the 2026-11-19 decision, because `cstack` can now take the code away by itself.
+2. **"An existing test that only gains lines is safe."** The agent claimed it during the discussion. The maintainer objected that an added line can change an existing case, for example by overriding a value. That objection led to US-2, which runs the old version of each test instead of reading the diff.
+3. **What the hook does when it fails.** The agent first proposed that the hook refuses the action. The maintainer asked instead that the session stops and calls the user. US-3 asks the user, and `onFailure: "block"` covers what cannot be caught.
+4. **The role of the hook.** The agent first proposed a hook that freezes the test of a unit, guards the existing tests and guards control files. It then argued for a smaller hook. US-1 accepts honest changes that a freeze would block, and US-2 already covers the existing tests. The maintainer agreed. The hook keeps the git rules and the records of a run.
+5. **Is the publish check worth it without a known case?** The agent pointed out that no run of this repository is known to have weakened an existing test. The maintainer kept the check, because Claude has changed tests after the fact to make them pass, and nothing would have detected a weakened existing test.
+6. **Dropped stories.** The hook does not protect `.cstack/settings.json`, because the independent review already checks it. The eval case does not run in continuous integration, because of the API key and the cost.
+
+## 11. Glossary
+
+- **Red step.** `cstack unit red` runs the test of a unit before its code exists. The test must fail. cstack saves the failure, the fingerprint of the test file, and, with US-1, a copy of it.
+- **Green step.** `cstack unit green` runs the same test after the code is written. The test must pass.
+- **Fingerprint.** A fingerprint is a SHA-256 hash of a file. Two files with the same fingerprint have the same content.
+- **Changed test.** A changed test is a test file whose fingerprint at the green step differs from its fingerprint at the red step.
+- **Extra run.** An extra run is a test run that `cstack` makes on its own when a test changed. The first one runs the changed test without the code. The second one runs the original test with the code.
+- **Temporary patch.** A temporary patch is a change that `cstack` applies to the working folder, runs the tests on, and then removes. It then checks with fingerprints that each file is back. #101 built it.
+- **Marker.** A marker is a folder that `cstack` writes before a temporary patch and deletes after it. When a process stops in the middle, the marker tells the next command that the files may not be back.
+- **Old tests.** For US-2, the old tests are the version from the target branch of each existing test file that the branch changed or deleted. They also include the version of each unit test from the commit of its unit.
+- **Declaration.** A declaration is a line in the approved plan that names an existing test case whose behaviour changes on purpose, with its reason.
+- **Hook.** A hook is a command that Claude Code runs before a tool call. It can allow the call, refuse it, or ask the user.
+- **Run records.** The run records are the files that `cstack` writes in `.git/cstack/` during a run, such as `red.json`, `green.json` and `current-run`.
+- **Trace of the hook.** The trace is a file that the hook writes in the run folder the first time it sees a tool call of the run.
+- **Eval case.** An eval case is a scripted session that `claude plugin eval` runs several times and grades.
+- **Auto mode.** Auto mode is a permission mode of Claude Code where safe actions run without a prompt, while hooks can still ask the user.
+- **Spike.** A spike is a short investigation that answers questions with experiments and writes no product code.
