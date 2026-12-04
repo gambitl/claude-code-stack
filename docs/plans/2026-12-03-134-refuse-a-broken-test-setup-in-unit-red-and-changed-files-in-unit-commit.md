@@ -297,7 +297,12 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes (2026-12-04):
+- `setupErrorCases()` is new and only `cstack/src/commands/unit-red.ts` calls it. `checkNamedCases()` is unchanged, and `cstack/src/commands/unit-green.ts` still calls it, so green keeps its behaviour.
+- `checkUnit()` in `cstack/src/commands/unit-commit.ts` has no other caller. Its tests are in `cstack/test/unit-commit.test.ts`, and the helper `saveRun()` now writes `unitFiles`, so old cases keep their meaning.
+- The two exit code texts in `cstack/src/manifest.ts` are read by the manifest tests. The full `npm test` passed on unit 3 (108 files, 1936 tests).
+- Usual companions of the changed files are the ones already in the diff: the two test files, `cstack/src/manifest.ts` and `README.md`. No other file is needed.
+- No `DECISION:` comment applies. The new `WHY:` comment above the marker condition is the text that the plan fixes.
 
 ## Briefing
 
