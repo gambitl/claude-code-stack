@@ -370,7 +370,7 @@ Title: docs: answer what Claude Code does with the hooks of a plugin
 ````markdown
 ## What this does
 
-This pull request answers the questions of the spike #139 about hooks that ship inside the `resolve-issue` plugin. It changes only section 9 of `docs/projects/protect-the-verification-loop.md`, and it adds the plan file of the run. No file under `cstack/src/` or `cstack/skills/` changes.
+This pull request answers the questions of the spike #139 about hooks that ship inside the `resolve-issue` plugin. It changes only section 9 of `docs/projects/protect-the-verification-loop.md`, and it adds the plan file and the retrospective of the run. No file under `cstack/src/` or `cstack/skills/` changes.
 
 Open questions 1, 2 and 3 of section 9 now have their answers. A new paragraph, "What the spike of US-6 found (#139)", gives the other answers, the settings that silence a hook, and the timings. The outcome comment on #139 holds the commands and outputs. I also updated the block "Open questions and decisions" of #137 and the bodies of #145, #146 and #147.
 
@@ -395,7 +395,7 @@ Open questions 1, 2 and 3 of section 9 now have their answers. A new paragraph, 
 
 This pull request can be merged without their answers.
 
-- Should a later ticket test `-p` mode, where the documentation says an "ask" is denied unless a tool approves it? The skill always runs in an interactive session. For: the maintainer.
+- The documentation says that an "ask" answer in a session started with `-p` is denied unless a tool approves it. Should a later ticket test `-p` too? The skill always runs in an interactive session, so this spike does not. For: the maintainer.
 - Should #146 test an "ask" from the background `resolve-issue:executor` in a session started with `--dangerously-skip-permissions`, the way Orca starts sessions, before it relies on that prompt for the push? For: the maintainer.
 - When an implementer runs in a child worktree, which folder does the PreToolUse hook start in, and does `git rev-parse --git-dir` from there find the `current-run` file of the run? Should the hook read `cwd` from its input instead of using its own working folder? For: the implementer of #145.
 
