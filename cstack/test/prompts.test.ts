@@ -158,7 +158,10 @@ describe("the implementer prompt", () => {
       expect(commit).toBeGreaterThan(brk);
       expect(has("Do what its message says, in this order")).toBe(true);
       expect(has("When your unit has negative criteria", "as step 7 says")).toBe(true);
-      expect(has("Report stuck only when one of these steps fails")).toBe(true);
+      expect(has("When a break is refused because its case still passes", "do not report stuck")).toBe(true);
+      expect(has("Change the case as step 7 says", "start this list again from `cstack unit green <n>`")).toBe(true);
+      expect(has("Report stuck, and quote the message, when `cstack unit green <n>` fails", "when a break is refused for another reason")).toBe(true);
+      expect(line).not.toContain("Report stuck only when one of these steps fails");
       expect(has("refuses again because files of the unit differ from its saved passing run", "report stuck", "quote the message")).toBe(true);
     });
 
