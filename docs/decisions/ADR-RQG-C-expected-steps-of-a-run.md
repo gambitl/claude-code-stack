@@ -34,7 +34,7 @@ A condition says how often a step applies. Only these eight are accepted.
 - `each-unit` repeats the step once for each unit of the plan.
 - `each-unit-with-test` repeats it for each unit that has a `Test` line.
 - `each-stuck-unit` repeats it for each unit that an implementer reported stuck.
-- `each-negative-criterion` repeats it for each negative criterion that a unit covers. It matches nothing until the plan format that ticket #98 builds exists.
+- `each-negative-criterion` repeats it for each negative criterion that a unit covers, in the order of the `- Negative criterion <k>:` lines of the unit. Here `<k>` stands for the number of the criterion.
 - `each-dependent-ticket` repeats it for each ticket that the "Feeds" part of the ticket footer names.
 - `user-interface` applies the step once when a unit has a `Design specification` line.
 - `new-structural-decision` applies the step once when the plan does not hold the sentence "No new decision since the question round".
@@ -86,7 +86,7 @@ The audit prints one line for each helper step whose condition holds. Only a lau
 
 The audit never prints a line for a step of the `action` kind, except for two steps of a big decision. See the section "How the audit checks the big decisions" below. The close of most phases already refuses an empty plan section, so the audit does not repeat that check.
 
-The audit lists a step only when its condition holds. The condition `each-dependent-ticket` repeats the step once for each ticket that the `Feeds:` line of the ticket names. The conditions `user-interface`, `new-structural-decision` and `big-decision` list the step once, or not at all. The conditions `each-stuck-unit` and `each-negative-criterion` count as false for now, so their steps are never listed.
+The audit lists a step only when its condition holds. The condition `each-dependent-ticket` repeats the step once for each ticket that the `Feeds:` line of the ticket names. The conditions `user-interface`, `new-structural-decision` and `big-decision` list the step once, or not at all. The condition `each-stuck-unit` counts as false for now, so its steps are never listed. The condition `each-negative-criterion` is true for each negative criterion that a unit covers, so the audit lists its step once for each of them.
 
 One call or one launch serves at most one line. This stops a single wait or a single launch from proving several steps. The phase lines take no call, so a phase line and the `cstack next --done` step of the same phase still share their call.
 
@@ -161,3 +161,17 @@ Claude Code writes each sub-agent transcript as `agent-<id>.jsonl` in a `subagen
 When the build phase is over and an implementer launch has no transcript, the audit prints one sentence on standard error. It says that the units that launch built may show as skipped. This sentence never changes the exit code by itself.
 
 Two limits are known. A transcript with no meta file cannot be linked to its launch. A unit call that uses a shell variable in place of the number, such as `cstack unit red $n`, matches no unit.
+
+## How the audit proves a break step
+
+This section was added when ticket #103 put the break step into the block of the build guide. It adds to the record above and changes none of its decisions.
+
+The audit lists the break step once for each negative criterion that a unit covers. The line sits between the green line and the commit line of that unit. It reads `build: cstack unit break <n> --criterion <k> --patch <file>`. A unit that covers no criterion gets no break line.
+
+A call proves the line only when its `--criterion` value is the number of that criterion. A call with another value never proves it.
+
+When no call proves the line, the audit looks at the time of `units/<n>/break-<k>.json` in the run folder. That time proves the line, with the record `run state`. The audit does the same for `red.json` and the red line.
+
+A break call does not tie an implementer to its unit. The calls that tie a launch to its unit stay `cstack unit red`, `cstack unit green` and `cstack unit commit`.
+
+One limit of the early check of the plan phase is known. The plan guide asks the agent to run `cstack next --done plan` once before the approval gate. The `phase plan` line of the audit then shows the time of that first call. The audit takes the first matching call and does not know exit codes. So a second early call can prove the line after the gate.

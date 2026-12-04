@@ -74,7 +74,13 @@ function written(args: string[]): string {
   const homeAt = words.indexOf("--home");
   if (words[0] === "audit" && homeAt >= 0) words.splice(homeAt, 2);
   words = words.map((w) => (w === PLAN ? "<plan file>" : w));
-  if (words[0] === "unit" && ["red", "green", "commit"].includes(words[1])) words[2] = "<n>";
+  if (words[0] === "unit" && ["red", "green", "commit", "break"].includes(words[1])) words[2] = "<n>";
+  if (words[0] === "unit" && words[1] === "break") {
+    const criterion = words.indexOf("--criterion");
+    if (criterion >= 0) words[criterion + 1] = "<k>";
+    const patch = words.indexOf("--patch");
+    if (patch >= 0) words[patch + 1] = "<file>";
+  }
   if (words[0] === "plan" && words[1] === "section") words[2] = "<name>";
   return `cstack ${words.join(" ")}`;
 }
@@ -164,6 +170,24 @@ const UNIT_TEST: Record<number, string> = { 1: "test/multiply.test.js", 2: "test
 const TRAILER = "Cstack-Unit: ";
 const ATTRIBUTION = "Assisted-by: cstack end-to-end test";
 
+/** The break of the negative criterion of unit 2, made as the implementer prompt says: a patch on a copy, never on the working tree. */
+function breakRule(): void {
+  const folder = mkdtempSync(join(temp, "break-"));
+  const copy = join(folder, "math.js");
+  cpSync(join(project, "src", "math.js"), copy);
+  const lines = readFileSync(copy, "utf8").split("\n");
+  expect(lines.some((l) => l.includes("RangeError"))).toBe(true);
+  writeFileSync(copy, lines.filter((l) => !l.includes("RangeError")).join("\n"));
+  const patch = join(folder, "break-1.patch");
+  const made = spawnSync("diff", ["-u", "--label", "a/src/math.js", "--label", "b/src/math.js", "src/math.js", copy], { cwd: project, encoding: "utf8" });
+  expect(made.status, "diff exits with 1 when the files differ").toBe(1);
+  writeFileSync(patch, made.stdout);
+  const broken = follow(IMPLEMENTER, ["unit", "break", "2", "--criterion", "1", "--patch", patch, "--timeout", "9", "--plan", PLAN]);
+  expect(broken.code, broken.stderr).toBe(0);
+  const saved = join(git("rev-parse", "--path-format=absolute", "--git-common-dir"), "cstack", "runs", "e2e-math", "units", "2", "break-1.json");
+  expect(existsSync(saved)).toBe(true);
+}
+
 /** What an implementer does for one unit, with the commands of its prompt. */
 function implement(unit: number): void {
   if (unit === 3) {
@@ -181,6 +205,7 @@ function implement(unit: number): void {
     copyFromUnit(unit, "src/math.js");
     const green = follow(IMPLEMENTER, ["unit", "green", String(unit), "--plan", PLAN]);
     expect(green.code, green.stderr).toBe(0);
+    if (unit === 2) breakRule();
   }
   if (unit === 3) {
     // US-7: the done report is refused while unit 3 has no commit, and the message names it.
@@ -232,6 +257,21 @@ beforeAll(() => {
   // WHY: the test files of the fixtures end in .fixture, so that Vitest does not run them as tests of cstack.
   cpSync(join(FIXTURES, "project"), project, { recursive: true });
   for (const name of ["add", "subtract"]) renameSync(join(project, "test", `${name}.test.js.fixture`), join(project, "test", `${name}.test.js`));
+  // WHY: the shared settings of the fixture have no per-case report. This test needs one, so that unit break can run.
+  // The chain test copies the shared file too, so that file stays as it is.
+  writeFileSync(
+    join(project, SETTINGS),
+    `{
+  "version": 1,
+  "testCommands": {
+    "all": "node --test",
+    "file": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination={report} {file}",
+    "report": "junit"
+  },
+  "commitAttribution": ["Assisted-by: cstack end-to-end test"]
+}
+`,
+  );
   git("init", "-b", "main");
   git("config", "user.name", "e2e");
   git("config", "user.email", "e2e@example.com");
@@ -308,8 +348,30 @@ describe("the resolve-issue skill, end to end", { timeout: 120_000 }, () => {
     expectGuide(follow(lastGuide, ["next", "--done", "dependencies"]), "code-map");
     fill("Code mapping", "code-mapping.md");
     expectGuide(follow(lastGuide, ["next", "--done", "code-map"]), "questions");
+    fill("Negative criteria", "negative-criteria.md");
+    // WHY: the reader of the plan refuses a unit that names a criterion before the section holds it, so the unit names it only now.
+    editPlan("- Test: `test/divide.test.js`: divide refuses zero\n", "- Test: `test/divide.test.js`: divide refuses zero\n- Negative criterion 1: divide refuses zero\n");
     fill("Blocking questions", "blocking-questions.md");
     expectGuide(follow(lastGuide, ["next", "--done", "questions"]), "plan");
+
+    // A fact without a source is refused by the reader of the plan.
+    const FACT = "- The function add returns the sum of its two arguments.";
+    editPlan("## Facts\n\nnone\n", "## Facts\n\n" + FACT + "\n");
+    const noSource = follow(lastGuide, ["next", "--done", "plan"]);
+    expect(noSource.code).toBe(3);
+    expect(noSource.stderr).toContain("The fact has no ` Source: `");
+    // A fact whose quote is not on its line is refused by the approval check, and the message names the fact.
+    editPlan(FACT + "\n", FACT + ' Source: `src/math.js`, line 1: "export const add = (a, b) => a - b;"\n');
+    const wrongQuote = follow(lastGuide, ["next", "--done", "plan"]);
+    expect(wrongQuote.code).toBe(1);
+    const factLine = read(project, PLAN).split("\n").findIndex((l) => l.startsWith(FACT)) + 1;
+    expect(wrongQuote.stderr).toContain(`The fact at line ${factLine} of the plan: line 1 of \`src/math.js\` does not hold the quoted text.`);
+    // With the right quote, only the missing approval is left.
+    editPlan(/ Source: .*\n/, ' Source: `src/math.js`, line 1: "export const add = (a, b) => a + b;"\n');
+    const unapproved = follow(lastGuide, ["next", "--done", "plan"]);
+    expect(unapproved.code).toBe(1);
+    expect(unapproved.stderr).toContain("Status is not `approved`.");
+    expect(unapproved.stderr).not.toContain("does not hold");
 
     editPlan("Status: draft", "Status: approved");
     const approved = follow(lastGuide, ["next", "--done", "plan"]);
@@ -414,6 +476,8 @@ describe("the resolve-issue skill, end to end", { timeout: 120_000 }, () => {
       expect(line).toMatch(LINE);
       if (!/: skipped$/.test(line)) expect(line, "a line that is not skipped needs a time and a record").toMatch(/: (done|out of order) \S+ \S+/);
     }
+    // The break step of the negative criterion is listed, with the patch left as `<file>`.
+    expect(printed.some((l) => l.startsWith("build: cstack unit break 2 --criterion 1 --patch <file>: done "))).toBe(true);
     for (const line of printed) expect(line).not.toMatch(/^(phase retro|retro: |phase publish|publish: )/);
     const sentences = audited.stderr.split("\n").filter(Boolean);
     expect(sentences).toContain("cstack audit: these phases are not over yet, so their lines are left out: retro, publish.");

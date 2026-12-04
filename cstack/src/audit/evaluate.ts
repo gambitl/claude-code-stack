@@ -86,13 +86,13 @@ export type StepInput = {
   reviewAgent: string;
 };
 
-type Node = { id: string; phase: PhaseName; text: string; words: string[]; unit?: number; before: string[]; helper?: string; action?: string };
+type Node = { id: string; phase: PhaseName; text: string; words: string[]; unit?: number; before: string[]; helper?: string; action?: string; criterion?: number };
 
 const IMPLEMENTER = "resolve-issue:implementer";
 const ESCALATION = "resolve-issue:implementer-escalation";
 export const IMPLEMENTER_TYPES = [IMPLEMENTER, ESCALATION];
 const UNIT_CALLS = ["red", "green", "commit"].map((word) => stepWords(`unit ${word} <n>`));
-const REPEATED = ["each-unit", "each-unit-with-test"];
+const REPEATED = ["each-unit", "each-unit-with-test", "each-negative-criterion"];
 type Kind = "unit" | "ticket" | "single" | "helper" | "git";
 
 // Which group a listed step joins, or undefined when its condition does not hold for this plan.
@@ -125,14 +125,15 @@ function nodesOf(phase: PhaseName, steps: Step[], units: PlanUnit[], late: Set<n
   const nodes: Node[] = [];
   let tail: string[] = [];
   segments.forEach((segment, index) => {
-    const make = (step: Step, id: string, unit: number | undefined, before: string[]): Node => {
+    const make = (step: Step, id: string, unit: number | undefined, before: string[], criterion?: number): Node => {
       if (step.kind === "helper") {
         const name = step.word === undefined ? step.helper : `${step.helper} ${step.word}`;
         return { id, phase, text: unit === undefined ? name : `${name} for unit ${unit}`, words: [], unit, before, helper: step.helper };
       }
       const text = (step as { command: string }).command;
-      const shown = unit === undefined ? text : text.replace(/<n>(?!\.\.\.)/g, String(unit));
-      return { id, phase, text: shown, words: stepWords(text), unit, before };
+      const numbered = unit === undefined ? text : text.replace(/<n>(?!\.\.\.)/g, String(unit));
+      const shown = criterion === undefined ? numbered : numbered.replace(/<k>/g, String(criterion));
+      return { id, phase, text: shown, words: stepWords(text), unit, before, criterion };
     };
     if (segment.kind === "git") {
       // A git node has no floor and leaves the floor of the steps after it as it was.
@@ -172,6 +173,14 @@ function nodesOf(phase: PhaseName, steps: Step[], units: PlanUnit[], late: Set<n
       let previous: string[] = tail;
       for (const [position, step] of segment.steps.entries()) {
         if (step.condition === "each-unit-with-test" && !unit.test) continue;
+        if (step.condition === "each-negative-criterion") {
+          for (const { criterion } of unit.negativeCriteria) {
+            const node = make(step, `${phase}:${index}:${position}:${unit.number}:k${criterion}`, unit.number, previous, criterion);
+            nodes.push(node);
+            previous = [node.id];
+          }
+          continue;
+        }
         const node = make(step, `${phase}:${index}:${position}:${unit.number}`, unit.number, previous);
         nodes.push(node);
         previous = [node.id];
@@ -202,9 +211,9 @@ export function evaluateSteps(input: StepInput): Line[] {
     const shown = spawnSync("git", ["show", "-s", "--format=%aI", hash], { cwd: input.root, encoding: "utf8" });
     return shown.status === 0 ? parse(shown.stdout.trim()) : undefined;
   };
-  const savedTime = (unit: number, kind: "red" | "green"): number | undefined => {
+  const savedTime = (unit: number, file: string): number | undefined => {
     try {
-      return parse((JSON.parse(readFileSync(join(input.runFolder, "units", String(unit), `${kind}.json`), "utf8")) as { time?: unknown }).time);
+      return parse((JSON.parse(readFileSync(join(input.runFolder, "units", String(unit), `${file}.json`), "utf8")) as { time?: unknown }).time);
     } catch {
       return undefined;
     }
@@ -215,6 +224,8 @@ export function evaluateSteps(input: StepInput): Line[] {
     if (node.unit !== undefined && head[0] === "unit" && head[2] === "<n>" && head.length === 3) {
       if (head[1] === "red" || head[1] === "green") return found(savedTime(node.unit, head[1]), "run state");
       if (head[1] === "commit") return found(commitTime(node.unit), "git");
+      // WHY: ADR-RQG-C, section "How the audit proves a break step".
+      if (head[1] === "break" && node.criterion !== undefined) return found(savedTime(node.unit, `break-${node.criterion}`), "run state");
     }
     if (head.length === 1 && head[0] === "next") {
       const at = flags.indexOf("--done");
@@ -301,7 +312,7 @@ export function evaluateSteps(input: StepInput): Line[] {
         continue;
       }
       const inWindow = phaseCalls.filter(
-        (call) => !taken.has(call) && (earlier === undefined || call.time >= earlier) && (end === undefined || call.time <= end) && matchesStep(node.words, call.args, node.unit),
+        (call) => !taken.has(call) && (earlier === undefined || call.time >= earlier) && (end === undefined || call.time <= end) && matchesStep(node.words, call.args, node.unit, node.criterion),
       );
       let line: Line = { text, verdict: "skipped" };
       const chosen = chooseCall(inWindow.map((call) => call.time), floor);

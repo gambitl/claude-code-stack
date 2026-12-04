@@ -50,6 +50,18 @@ describe("the build sections of the build guide", () => {
     expect(line, "no sentence holds both uncommitted changes and needs-decision report at once").toBeDefined();
   });
 
+  it("says that an implementer runs cstack unit break for each negative criterion", () => {
+    expect(units).toContain(
+      "An implementer runs `cstack unit red` and `cstack unit green`, which prove that its test failed first. For each negative criterion of its unit, it then runs `cstack unit break`, which proves that the case of the criterion fails when the rule is broken.",
+    );
+  });
+
+  it("returns a needs-decision report without an escalation when cstack unit break exits with 3", () => {
+    expect(units).toContain(
+      "A unit can also stop because `cstack unit break` exited with `3`, since the settings declare no per-case report. Do not escalate it either. Return a needs-decision report that quotes the message.",
+    );
+  });
+
   it("keeps the rule that the executor never builds a unit itself", () => {
     expect(units).toContain("Never build a unit yourself");
   });

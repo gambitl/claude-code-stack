@@ -1,0 +1,93 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { readSteps } from "../../src/guide-steps.js";
+
+const guide = () => readFileSync(new URL("../../guides/resolve-issue/plan.md", import.meta.url), "utf8");
+
+/** The text of a section: from its heading to the next heading of the same level. */
+function section(text: string, heading: string): string {
+  const start = text.indexOf(`\n## ${heading}\n`);
+  expect(start, `no section "${heading}"`).toBeGreaterThanOrEqual(0);
+  const rest = text.slice(start + 1);
+  const next = rest.slice(3).search(/\n## /);
+  return next < 0 ? rest : rest.slice(0, next + 3);
+}
+
+/** The bullet of a section that starts with the given bold name. */
+function bullet(text: string, name: string): string {
+  const start = text.indexOf(`- **${name}.**`);
+  expect(start, `no bullet "${name}"`).toBeGreaterThanOrEqual(0);
+  const rest = text.slice(start);
+  const next = rest.slice(2).search(/\n- \*\*/);
+  return next < 0 ? rest : rest.slice(0, next + 2);
+}
+
+const CASES = [
+  "Write one `Test` line for each new case of a unit, with the case named exactly as the test report names it.",
+  "A case that the plan does not name is not checked on its own, so a new case that passes before its code exists goes unseen.",
+  "For each negative criterion, add a `- Negative criterion <k>:` line to the unit whose test proves it, with the case that proves it.",
+  "That unit also lists, on its `Files` line, the code file that holds the rule, because `cstack unit break` changes only the code files of the unit.",
+];
+
+const FACTS = [
+  "Every fact about the code or about production that the plan relies on goes under `## Facts`, on one line, with its source, as the template comment says.",
+  "Nothing may follow the source.",
+  "A fact that no file shows becomes a blocking question, and you ask it before the gate.",
+  "A change to something that the ticket fixes goes under `## Changes to what the ticket fixes`, with its blocking question.",
+];
+
+const GATE =
+  "Before you show the gate, run `cstack next --done plan` once. It checks the facts, the changes and the negative criteria of the plan. While the Status is not `approved`, it always refuses with \"Status is not `approved`.\", and that refusal is expected. Fix every other problem that it lists before you show the gate. Never set the Status to `approved` to make it pass.";
+
+describe("plan guide: the three guards", () => {
+  const units = () => section(guide(), "Implementation units");
+  for (const sentence of CASES) {
+    it(`Test cases bullet says: ${sentence.slice(0, 50)}`, () => {
+      expect(bullet(units(), "Test cases")).toContain(sentence);
+    });
+  }
+  it("puts the Test cases bullet right after the Tests bullet", () => {
+    const names = [...units().matchAll(/^- \*\*(.*?)\.\*\*/gm)].map((m) => m[1]);
+    expect(names[names.indexOf("Tests") + 1]).toBe("Test cases");
+  });
+  for (const sentence of FACTS) {
+    it(`Facts bullet says: ${sentence.slice(0, 50)}`, () => {
+      expect(bullet(units(), "Facts")).toContain(sentence);
+    });
+  }
+  it("puts the Facts bullet right after the Test cases bullet", () => {
+    const names = [...units().matchAll(/^- \*\*(.*?)\.\*\*/gm)].map((m) => m[1]);
+    expect(names[names.indexOf("Test cases") + 1]).toBe("Facts");
+  });
+  it("Settings bullet ends with the sentence about the per-case report", () => {
+    expect(bullet(units(), "Settings").trimEnd()).toMatch(
+      /When a unit names a negative criterion and the settings declare no per-case report, tell the user before the gate too, because `cstack unit break` then exits with `3`\.$/,
+    );
+  });
+  it("the gate paragraph comes right before the path of the plan file", () => {
+    const gate = section(guide(), "The approval gate");
+    const i = gate.indexOf(GATE);
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(gate.slice(i + GATE.length).startsWith("\n\nTell the user the path of the plan file")).toBe(true);
+  });
+  it("the block lists the steps in the new order", () => {
+    const result = readSteps(guide(), "plan.md");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const names = result.steps.map((s) =>
+      s.kind === "command" ? `command: ${s.command}` : s.kind === "action" ? `action: ${s.action}` : `helper: ${s.helper}`,
+    );
+    expect(names).toEqual([
+      "action: write-architecture",
+      "helper: resolve-issue:cto-review",
+      "action: write-decisions",
+      "action: write-facts",
+      "action: write-implementation-units",
+      "action: write-documentation-duties",
+      "command: cstack next --done plan",
+      "action: approval-gate",
+      "command: cstack next --done plan",
+      "helper: resolve-issue:executor",
+    ]);
+  });
+});

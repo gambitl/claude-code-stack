@@ -73,7 +73,7 @@ function hasFlag(flags: string[], flag: string, value: string | undefined): bool
   return false;
 }
 
-export function matchesStep(step: string[], call: string[], unit?: number): boolean {
+export function matchesStep(step: string[], call: string[], unit?: number, criterion?: number): boolean {
   const s = split(step);
   const c = split(call);
   if (!matchHead(s.head, c.head, unit)) return false;
@@ -85,6 +85,10 @@ export function matchesStep(step: string[], call: string[], unit?: number): bool
     if (value !== undefined) i++;
     if (value === "<n>" && unit !== undefined) {
       if (!hasFlag(c.flags, flag, String(unit))) return false;
+      continue;
+    }
+    if (value === "<k>" && criterion !== undefined) {
+      if (!hasFlag(c.flags, flag, String(criterion))) return false;
       continue;
     }
     if (value !== undefined && PLACEHOLDER.test(value)) continue;

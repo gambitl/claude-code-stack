@@ -1084,6 +1084,73 @@ describe("cstack audit conditional command steps", () => {
     expect(lines).toHaveLength(2);
   });
 
+  describe("with negative criteria", () => {
+    const withCriteria = (text: string) =>
+      text
+        .replace("## Negative criteria\n\nnone", "## Negative criteria\n\n1. <first rule>\n2. <second rule>")
+        .replace(
+          "- Test: `test/u1.test.ts`: the case 1 fails\n",
+          "- Test: `test/u1.test.ts`: the case 1 fails\n- Test: `test/u1.test.ts`: the case 1b fails\n- Negative criterion 1: the case 1 fails\n- Negative criterion 2: the case 1b fails\n",
+        );
+    const BUILD = {
+      build: [
+        "command: cstack unit red <n> | each-unit-with-test",
+        "command: cstack unit green <n> | each-unit-with-test",
+        "command: cstack unit break <n> --criterion <k> --patch <file> | each-negative-criterion",
+        "command: cstack unit commit <n> | each-unit",
+        "command: cstack next --done build --plan <plan file>",
+      ],
+    };
+    const breakCall = (criterion: number): Call => ({
+      time: at(buildAt, 12 + criterion),
+      command: `cstack unit break 1 --criterion ${criterion} --patch p.diff`,
+    });
+    const BREAK = (criterion: number) => `build: cstack unit break 1 --criterion ${criterion} --patch <file>: `;
+    const breaks = (stdout: string) => only(stdout, "build: cstack unit break ");
+
+    it("lists the break line of each criterion between the green line and the commit line of its unit", async () => {
+      const r = await run(withCriteria(basePlan()), BUILD, [breakCall(1), breakCall(2)]);
+      const lines = only(r.stdout, "build: cstack unit ");
+      const at1 = (prefix: string) => lines.findIndex((l) => l.startsWith(prefix));
+      expect(lines[at1(BREAK(1))]).toContain(": done ");
+      expect(lines[at1(BREAK(2))]).toContain(": done ");
+      expect(at1("build: cstack unit green 1: ")).toBeLessThan(at1(BREAK(1)));
+      expect(at1(BREAK(1))).toBeLessThan(at1(BREAK(2)));
+      expect(at1(BREAK(2))).toBeLessThan(at1("build: cstack unit commit 1: "));
+      expect(breaks(r.stdout)).toHaveLength(2);
+    });
+
+    it("prints the break line of a criterion as skipped when the run skipped that break, and exits with 1", async () => {
+      const r = await run(withCriteria(basePlan()), BUILD, [breakCall(1)]);
+      const lines = breaks(r.stdout);
+      expect(lines).toHaveLength(2);
+      expect(lines[0]).toContain(": done ");
+      expect(lines[1]).toBe(`${BREAK(2)}skipped`);
+      expect(r.code).toBe(1);
+    });
+
+    it("does not let the break call of criterion 2 prove the line of criterion 1", async () => {
+      const r = await run(withCriteria(basePlan()), BUILD, [breakCall(2)]);
+      const lines = breaks(r.stdout);
+      expect(lines).toHaveLength(2);
+      expect(lines[0]).toBe(`${BREAK(1)}skipped`);
+      expect(lines[1]).toContain(": done ");
+    });
+
+    it("proves a break line from units/<n>/break-<k>.json when no call shows it", async () => {
+      const prepare = (s: Setup) => {
+        const common = git(s.repo, "rev-parse", "--path-format=absolute", "--git-common-dir");
+        const folder = join(common, "cstack", "runs", "audit", "units", "1");
+        mkdirSync(folder, { recursive: true });
+        writeFileSync(join(folder, "break-1.json"), JSON.stringify({ time: at(buildAt, 12) }));
+      };
+      const r = await run(withCriteria(basePlan()), BUILD, [breakCall(2)], prepare);
+      const lines = breaks(r.stdout);
+      expect(lines[0]).toBe(`${BREAK(1)}done ${localTime(new Date(at(buildAt, 12)))} run state`);
+      expect(lines[1]).toContain(": done ");
+    });
+  });
+
   describe("with a big decision", () => {
     const RECORD = "docs/decisions/ADR-SAMPLE-A-sample.md";
     const DUTY = "- ADR-SAMPLE-A (`docs/decisions/ADR-SAMPLE-A-sample.md`): applies, written in the document phase.";
