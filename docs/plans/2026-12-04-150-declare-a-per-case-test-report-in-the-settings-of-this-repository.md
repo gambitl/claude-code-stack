@@ -406,7 +406,11 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes. The branch changes only `.cstack/settings.json`, which has no symbols. Its dependents are the settings reader (`cstack/src/settings.ts`) and the test runner (`cstack/src/test-run.ts`), and both accept the new text. No test reads the settings file of this repository. The files that usually change with it are `orca.yaml` and the settings tests, and neither needs a change. No decision record conflicts with the change.
+
+Reviewers. The correctness, security, conventions and simplicity reviewers found no issue. The correctness reviewer ran the exact command and got a JUnit file with 30 cases. One low-confidence note says that a person who runs the `file` command by hand and replaces only `{file}` would leave a stray file named `{report}`. It needs a misuse of the command, so no fix was made.
+
+Fixes. None. The type check and the full test run passed (111 files, 2018 tests).
 
 ## Briefing
 
