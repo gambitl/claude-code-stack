@@ -351,6 +351,7 @@ I checked security and authorization, data model lock-in, scale and performance,
 ## Non-blocking questions
 
 - Should this repository's `.cstack/settings.json` declare the JUnit per-case report for vitest, so that `cstack unit red` and `cstack unit green` check each named case on this repository's own tickets? For: the maintainer of `cstack`.
+- "Ticket #134 adds a refusal to `cstack unit commit`: a unit whose files differ from its saved passing run, or whose passing run holds no hash, is refused with exit code 1, and the message asks to run `cstack unit green <n>` again. The implementer prompt `cstack/skills/resolve-issue/agents/implementer.md` belongs to #103. Can #103 add one line about this refusal to step 8 or to the stop conditions of that prompt? If not, a small follow-up ticket will do it after #103 merges." For: the coordinator of the wave.
 
 ## Pull request
 
