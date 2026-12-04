@@ -211,16 +211,9 @@ export function evaluateSteps(input: StepInput): Line[] {
     const shown = spawnSync("git", ["show", "-s", "--format=%aI", hash], { cwd: input.root, encoding: "utf8" });
     return shown.status === 0 ? parse(shown.stdout.trim()) : undefined;
   };
-  const savedTime = (unit: number, kind: "red" | "green"): number | undefined => {
+  const savedTime = (unit: number, file: string): number | undefined => {
     try {
-      return parse((JSON.parse(readFileSync(join(input.runFolder, "units", String(unit), `${kind}.json`), "utf8")) as { time?: unknown }).time);
-    } catch {
-      return undefined;
-    }
-  };
-  const savedBreakTime = (unit: number, criterion: number): number | undefined => {
-    try {
-      return parse((JSON.parse(readFileSync(join(input.runFolder, "units", String(unit), `break-${criterion}.json`), "utf8")) as { time?: unknown }).time);
+      return parse((JSON.parse(readFileSync(join(input.runFolder, "units", String(unit), `${file}.json`), "utf8")) as { time?: unknown }).time);
     } catch {
       return undefined;
     }
@@ -232,7 +225,7 @@ export function evaluateSteps(input: StepInput): Line[] {
       if (head[1] === "red" || head[1] === "green") return found(savedTime(node.unit, head[1]), "run state");
       if (head[1] === "commit") return found(commitTime(node.unit), "git");
       // WHY: ADR-RQG-C, section "How the audit proves a break step".
-      if (head[1] === "break" && node.criterion !== undefined) return found(savedBreakTime(node.unit, node.criterion), "run state");
+      if (head[1] === "break" && node.criterion !== undefined) return found(savedTime(node.unit, `break-${node.criterion}`), "run state");
     }
     if (head.length === 1 && head[0] === "next") {
       const at = flags.indexOf("--done");
