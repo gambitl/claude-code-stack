@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/release-0-4-0
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-04T11:24:03+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-04T11:41:06+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -585,7 +585,226 @@ I checked security and authorization, data model lock-in, scale and performance,
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: docs: prepare the release 0.4.0 of cstack
+
+````markdown
+Fixes #104
+
+This pull request prepares the release 0.4.0 of `cstack`. It raises the version, adds the release notes, and fixes the README and two records so that they match this release. It changes no command and adds no dependency.
+
+## What was built
+
+The version goes from 0.3.2 to 0.4.0 in `cstack/package.json` and `cstack/package-lock.json`. I changed the three lines by hand, because `npm version` can create a commit and a tag. One new test case in `cstack/test/plan/read.test.ts` fails while the version is not higher than the last version that reads plan format 1.
+
+The release notes are in `docs/releases/v0.4.0.md`. This description repeats them word for word below. After the merge, the maintainer can publish the file with `gh release edit`, so nobody copies the text by hand.
+
+`README.md` gets five fixes. The install section tells you to finish every run in progress before an update or a way back. The way back names the settings key that 0.3.2 refuses. The line of `cstack tracker list` names `--epic`. The lines of `cstack audit` and `cstack measure` say that only older versions made the calls that they still accept. The per-case report paragraph names 0.4.0 as the first release that reads it.
+
+The Status line of `docs/decisions/ADR-SIC-B-run-state.md` now points to ADR-RQG-B, which replaced its plan format line. Open question 4 of `docs/projects/refocus-and-quality-guards.md` has its answer.
+
+## Key decisions
+
+- The release notes live in a file of the repository and in this description. The release workflow stays as it is.
+- This pull request pushes no tag and creates no release. The maintainer does both after the merge, with the commands at the end of this description.
+- The per-case report of this repository is the last step of the maintainer. This branch does not change `.cstack/settings.json`.
+
+## Judgment calls from the independent review
+
+Neither is a bug, and the independent review changed no file.
+
+- The notes say that every command except `cstack measure` and `cstack audit` refuses a version 1 plan. Commands that never read a plan refuse nothing, so "every command that reads the plan" would be more exact. The text is kept.
+- A run made with 0.3.2 cannot be audited, because the 0.3.2 guides have no block of mandatory steps. The notes say this only by implication.
+
+## Review
+
+The review found one error in the notes. They named two of the three lines that `cstack doctor` no longer prints, and the fix names all three. The security, conventions and simplicity reviews found nothing. Typecheck and the full `npm test` pass, with 2016 tests. No tag exists, locally or on the remote.
+
+## Open questions, not needed for this pull request
+
+You can merge this pull request without their answers.
+
+- For the user: should the notes say "every command that reads the plan" instead of "every command except `cstack measure` and `cstack audit`"?
+- For the user: should the notes say in one plain sentence that a run made with 0.3.2 cannot be audited?
+
+The plan file is `docs/plans/2026-12-04-104-release-the-version-that-runs-5-and-6-use.md`.
+
+## Release notes
+
+<!-- release notes v0.4.0: start -->
+# cstack 0.4.0
+
+This release makes `cstack` smaller and stricter. Six commands left, because Orca and Claude Code already do their work. The plan file of a run moves to version 2 of its format. New checks make each run prove its tests and the facts of its plan.
+
+This release refuses the plan files of runs that 0.3.2 started. So read "Before you upgrade" first.
+
+## Before you upgrade
+
+Finish every run of the `resolve-issue` skill that is in progress. `cstack` 0.4.0 reads only version 2 of the plan format, which a plan file names on its line `Format: cstack-plan/2`. A run that 0.3.2 started has a plan file of version 1. Every command except `cstack measure` and `cstack audit` refuses such a plan with exit code 3.
+
+If you upgraded too early, the message of that refusal names the release that can read the plan. Install that release, run `cstack skills install` again, and finish the run there. The section "How to go back to 0.3.2" below gives the commands.
+
+## How to upgrade
+
+Run these two commands:
+
+```sh
+npm install -g https://github.com/gambitl/claude-code-stack/releases/download/v0.4.0/gambitl-cstack-0.4.0.tgz
+cstack skills install
+```
+
+The first command installs `cstack` 0.4.0. The second command copies the skills of 0.4.0 into `~/.claude/skills`. Do not skip it, because most changes of this release live in the skills, in their guides, agent prompts and templates. Without it, the old skills call commands that no longer exist, such as `cstack helper done`. The old plan template also writes version 1 of the plan format, which 0.4.0 refuses.
+
+Then check the settings file of each repository, `.cstack/settings.json`, as the next two sections explain.
+
+## Remove `watchIntervalMinutes` and `setupCommand` from your settings file
+
+`cstack` now refuses a settings file that holds the key `watchIntervalMinutes` or the key `setupCommand`. It exits with code 3, and its message tells you to remove the key. A settings file copied from the template of 0.3.2 holds `watchIntervalMinutes`, so you probably need to delete that line.
+
+`watchIntervalMinutes` served `cstack wave`, which left. `setupCommand` named the command that prepares a new workspace, such as `npm ci`. Orca now runs that command when it creates a workspace. Declare the command under the key `scripts.setup` of a file named `orca.yaml`, at the root of your repository. The README section "Set up a new workspace" explains that file.
+
+## Declare a per-case report before you use `cstack unit break`
+
+A negative test checks that the code refuses something, such as a wrong argument. A negative criterion is a line of the plan that names such a rule. In 0.4.0, the skill proves each negative test with the new command `cstack unit break`. That command takes a patch that breaks the rule on purpose. It applies the patch, runs the test file, checks that the test case of that rule fails, and then restores the code. `cstack unit commit` refuses a unit when one of its negative criteria has no accepted break.
+
+To see which test case failed, `cstack unit break` needs a per-case report. This report is a JUnit XML file that your test runner writes during the run. Without it, `cstack unit break` exits with code 3 and prints this message:
+
+> The settings declare no per-case report, so cstack cannot see which case fails under the patch. Add {report} to testCommands.file and "report": "junit" to testCommands in .cstack/settings.json.
+
+So add two things to `testCommands` in `.cstack/settings.json` before the first ticket that has a negative criterion. First, put the placeholder `{report}` in the `file` command, at the place where your test runner takes the path of its JUnit file. Second, add the key `"report": "junit"`. For vitest, the two lines look like this:
+
+```json
+"file": "npx vitest run --reporter=default --reporter=junit --outputFile.junit={report} {file}",
+"report": "junit"
+```
+
+The settings template of the skill holds this example. The README section "A test report per case" gives an example for pytest as well. `cstack` 0.3.2 refuses the key `report`, because it does not know it. So add these lines only when every computer that works on the repository runs 0.4.0.
+
+## What left, and what replaces it
+
+Six commands left `cstack`. They are `cstack wave`, `cstack helper start`, `cstack helper wait`, `cstack helper done`, `cstack unit collect` and `cstack report check`. The environment variable `CSTACK_ORCA_WORKERS` and the flag `--child-worktree` left with them.
+
+`cstack wave` and `cstack helper` are now unknown commands. They print `cstack: unknown command "<word>"` and exit with code 2. `cstack unit collect` and `cstack report check` print the usage of their group and exit with code 2. `cstack doctor` no longer prints its lines about Orca workers, child worktrees and worktrees linked to tickets.
+
+Orca and Claude Code now do this work. To start the tickets of a wave, each in its own workspace, use the orchestration of Orca. Inside a ticket, Claude Code starts each helper as a sub-agent. A helper is a second Claude that does one job of the run, such as building one unit of the plan. The units now run one after the other, in the workspace of the ticket. The helper that runs the build still sends its final report with `cstack report submit`. `cstack unit order` still prints the order in which the units run.
+
+The plan file of an older run can still hold a `- Worktree:` line under a unit, and `cstack measure` still reads that line.
+
+## Version 2 of the plan format
+
+A plan file now starts with `Format: cstack-plan/2`. The plan template of the skill writes this format, so you never write it by hand. The format adds three sections.
+
+- `## Negative criteria` lists what the change must refuse or must never do.
+- `## Facts` lists the facts about the code that the plan relies on. Each fact quotes the line of code that shows it, with its file and its line number. A fact that comes from the user names the user and the date instead.
+- `## Changes to what the ticket fixes` lists each change to something that the ticket fixes, such as a message or a function signature. Each change names the blocking question where the user decided it.
+
+A unit can now have several `- Test:` lines, one for each test case. It also has one `- Negative criterion <k>:` line for each negative criterion that it covers. That line names the test case that proves the criterion.
+
+## New commands and options
+
+- `cstack audit <plan file>` says which phases, which required commands and which helper checks of one run were done, skipped or done out of order. It reads the guides of the `cstack` that you installed. For a run that another version made, add `--guides <folder>` with the guides of that version. The audit exits with code 3 on a guide that has no block of mandatory steps, and the guides of 0.3.2 have no such block.
+- `cstack unit break <n> --criterion <k> --patch <file>` proves that a negative test fails when its rule is broken. The section about the per-case report above explains it.
+- `cstack tracker list --ready` keeps only the tickets that are open, not in progress, and whose blockers are all finished. The output keeps the same format. When `--ready` cannot be sure that a ticket is ready, it leaves the ticket out and prints one line on standard error that names it. It still exits with 0.
+
+## New checks that can stop a run
+
+- `cstack next --done plan` now checks the plan before it records the approval. Each fact must quote a real line of a real file of the repository, or name the user and a date. Each change to what the ticket fixes must name a blocking question that has an answer. Each negative criterion must be named by a unit.
+- `cstack next --done independent-review` refuses to close the phase when the Review log of the plan has no line that starts with `Independent review:`. Write that line, followed by the findings of the independent review or by the word `none`.
+- `cstack publish` refuses a plan in which a unit has no commit and no `- Blocked:` line. It also needs a local copy of the target branch. When that copy is missing, its message tells you to run `git branch --track <target> origin/<target>`, with the name of your target branch.
+- When the settings declare a per-case report, `cstack unit red` and `cstack unit green` check each test case that the unit names, not only the test file as a whole.
+- `cstack unit red` refuses a named test case that ended with an error instead of a failure. pytest reports an error when a fixture breaks, for example. With a runner such as JUnit for Java, any exception that is not an assertion is an error too, so a named case must fail on an assertion.
+- `cstack unit commit` refuses a unit whose files changed after its saved passing run. It also refuses a passing run that holds no hashes of the files, which is what a passing run saved by an older `cstack` looks like. When a unit stops on one of these refusals, run `cstack unit green` again for that unit.
+- `cstack unit commit` refuses a unit when one of its negative criteria has no accepted break from `cstack unit break`.
+
+## Changes in the `resolve-issue` skill
+
+These changes reach you only after `cstack skills install`.
+
+- Each helper inside a ticket runs as a Claude Code sub-agent. The units run one after the other, in the workspace of the ticket.
+- A ticket that the orchestration of Orca started asks its questions in its own chat. At the end, it sends its pull request to the coordinator in one `worker_done` message.
+- The executor reads the plan one section at a time, so it reads less.
+- The guides and the agent prompts apply three quality guards. Each new test case must fail before the code exists. Each negative test must prove its rule by breaking it. Each fact of the plan must name its source.
+- The plan guide asks for one early `cstack next --done plan` before the approval gate. That call checks the plan, and its refusal "Status is not `approved`." is expected at that moment.
+- The implementer prompt says what to do when `cstack unit commit` refuses changed files. It also says to run every break of the unit again after a new passing run.
+- The retrospective has a new `## Steps` section, which holds the lines of `cstack audit`.
+- Each guide starts with a block of mandatory steps. `cstack guide` and `cstack next` leave that block out when they print the guide.
+- The settings template holds a vitest example with a per-case report.
+
+## How to go back to 0.3.2
+
+Before you go back, finish every run that 0.4.0 started. `cstack` 0.3.2 reads only version 1 of the plan format, so it refuses a plan that 0.4.0 wrote. Also remove the key `report` and the placeholder `{report}` from `testCommands` in `.cstack/settings.json`, because 0.3.2 refuses the key `report`.
+
+Then install 0.3.2, and run `cstack skills install` again so that the skills match the `cstack`:
+
+```sh
+npm install -g https://github.com/gambitl/claude-code-stack/releases/download/v0.3.2/gambitl-cstack-0.3.2.tgz
+cstack skills install
+```
+<!-- release notes v0.4.0: end -->
+
+## After the merge: the commands for the maintainer
+
+Run these steps in this order, once this pull request is merged. The run of this ticket pushed no tag and created no release, so each step below is still to do.
+
+1. Check that no run of `resolve-issue` is in progress on this computer, in any repository. `cstack` 0.4.0 refuses the plan file of a run that 0.3.2 started. So every such run must reach its pull request first.
+
+2. Tag the merge commit and push the tag. The push starts the release workflow. That workflow checks that the tag matches the version, runs the tests and packs `cstack`. Then it creates the release with GitHub's automatic notes.
+
+   ```sh
+   git switch main
+   git pull --ff-only
+   git log -1 --format='%h %s'
+   git tag -l v0.4.0
+   git tag -a v0.4.0 -m "cstack 0.4.0: cstack refocused on resolve-issue, with quality guards. Six commands left, because Orca and Claude Code do their work. The plan file moves to version 2 of its format, and new checks make each run prove its tests. Finish every run of 0.3.2 before you upgrade."
+   git push origin v0.4.0
+   ```
+
+   The `git log` line must show the merge commit of this pull request. The `git tag -l` line must print nothing. Then follow the workflow until it ends:
+
+   ```sh
+   gh run list --workflow release.yml --limit 1
+   gh run watch <run id> --exit-status
+   ```
+
+   If the workflow fails, for example on a slow test of the macOS runner, the tag stays but no release is created. Rerun the workflow with `gh run rerun <run id>`. Do not delete the tag.
+
+3. Replace the automatic notes of the release with the notes of this pull request:
+
+   ```sh
+   gh release edit v0.4.0 --notes-file docs/releases/v0.4.0.md
+   ```
+
+4. Install the release as a user does:
+
+   ```sh
+   npm install -g https://github.com/gambitl/claude-code-stack/releases/download/v0.4.0/gambitl-cstack-0.4.0.tgz
+   ```
+
+5. Copy the skills of 0.4.0 into `~/.claude/skills`:
+
+   ```sh
+   cstack skills install
+   ```
+
+6. Check that `cstack doctor` exits with 0:
+
+   ```sh
+   cstack doctor; echo "exit code: $?"
+   ```
+
+7. Check that the command and the skills both have version 0.4.0. `cstack doctor` checks only Node, git, the forge client and Orca, so it does not prove that the skills are current. Both commands below must print `0.4.0`.
+
+   ```sh
+   cstack --version
+   cat ~/.claude/skills/resolve-issue/.cstack-managed
+   ```
+
+8. Declare the per-case report in the settings of this repository, in a small pull request of its own. Without it, a ticket of this repository that has a negative criterion stops at `cstack unit break` with exit code 3. Do this step only when no computer that works on this repository still runs 0.3.2, because 0.3.2 refuses the key `report`. Do it before runs 5 and 6 start, and before the tickets #105, #140, #142 and #150 start. In `.cstack/settings.json`, replace the `file` line of `testCommands` with the first line below, and add the second line after it:
+
+   ```json
+   "file": "cd cstack && npx vitest run --reporter=default --reporter=junit --outputFile.junit={report} ../{file}",
+   "report": "junit"
+   ```
+````
 
 ## Documentation
 
@@ -600,10 +819,15 @@ I checked security and authorization, data model lock-in, scale and performance,
 - Unit 3: no refusal, no rule broken. It is a No test unit.
 - Unit 4: no refusal, no rule broken. It is a No test unit.
 - [skill] `cstack helper wait` for the unit 4 implementer exited with 1 ("finished without an accepted report"), yet commit 1971ecb exists and `cstack plan status` shows unit 4 done. I checked the diff of the commit myself and did not relaunch the unit.
+- The prompt of this run left out my own helper id, and the first run ended without a `cstack helper done` report. The coordinator sent the id later, in a message.
+- The reports of the independent reviewer did not reach me. The agent said it was waiting on its own background work, and I had to ask the coordinator for its report. [skill]
+- The document phase asks for the comments on the dependent tickets, but the decision text needs the pull request link, which exists only after `cstack publish`. I posted only the comment on #104 and left the four others to the main conversation.
 
 ## Hand-off log
 
 2026-12-04: The executor started the build phase. It moved #104 to "in progress" with `cstack tracker move` (exit 0). The branch `gambitl/release-0-4-0` was already checked out. It then ran the four units one after the other as sub-agents: units 1 to 4 are done, in commits 93240e2, 987f283, 24f9ee9 and 1971ecb. The run goes on to the next phase.
+
+2026-12-04 (second run, after the coordinator's messages): the independent review changed nothing. The target branch had not moved, so the update phase needed no rebase. The run documented #104, wrote the briefing and the non-blocking questions, and drafted the pull request. It returned a done report.
 
 
 ## History
