@@ -162,6 +162,19 @@ describe("the implementer prompt", () => {
       expect(has("refuses again because files of the unit differ from its saved passing run", "report stuck", "quote the message")).toBe(true);
     });
 
+    it("runs every break of the unit again after a new cstack unit green", () => {
+      const line = text.split("\n").find((l) => l.startsWith("7. ")) ?? "";
+      const stepSentences = line.split(/(?<=[.!?])\s+/);
+      const inStep = (...parts: string[]) => stepSentences.some((s) => parts.every((p) => s.includes(p)));
+      expect(inStep("Every new `cstack unit green <n>` makes the earlier breaks of your unit too old")).toBe(true);
+      expect(inStep("`cstack unit commit` accepts only a break that is newer than the last passing run")).toBe(true);
+      expect(inStep("after each new passing run", "run every break of your unit again", "before `cstack unit commit <n>`")).toBe(true);
+      const before = line.indexOf("and run the break again.");
+      const added = line.indexOf("Every new `cstack unit green <n>`");
+      expect(before).toBeGreaterThanOrEqual(0);
+      expect(added).toBeGreaterThan(before);
+    });
+
     it("names the failing case of each negative criterion in the done report", () => {
       expect(has("for each negative criterion", "case that failed under the patch")).toBe(true);
     });
