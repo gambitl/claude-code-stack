@@ -319,11 +319,14 @@ May the spike answer whether Claude Code loads `hooks/hooks.json` from `~/.claud
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- The implementer of unit 4 stopped on a network error (ENOTFOUND) after its first bypass test. The coordinator asked me to resume. I closed its open bypass tmux session (`spike-q4a`) and started a new implementer for unit 4, which reused the finished evidence.
+- Claude Code changed from 2.1.335 to 2.1.336 during the run, so units 5 and 6 tested on 2.1.336.
+- Unit 3 could not run a real foreground sub-agent, because 2.1.335 started it in the background anyway.
+- The plan assumed `cstack version` exists. In 0.3.2 it only prints usage and exits with 2, so unit 7 timed cstack start-up instead.
 
 ## Hand-off log
 
-- 2026-12-03, executor run 1: moved #139 to "in progress" with `cstack tracker move`. Branch `gambitl/plugin-hooks-spike` was already checked out.
+- 2026-12-03, executor run 1: moved #139 to "in progress" with `cstack tracker move`. Branch `gambitl/plugin-hooks-spike` was already checked out. Units 1 to 7 were built one at a time by implementers (commits bb8f008, 9e6e860, fbdfd7d, adff798, a9a9568, e0f7561, 60870e9). Unit 4 was restarted after a network error. Build phase finished.
 
 <one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
