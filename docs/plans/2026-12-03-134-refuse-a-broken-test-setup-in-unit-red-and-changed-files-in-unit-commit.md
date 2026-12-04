@@ -304,6 +304,11 @@ Impact notes (2026-12-04):
 - Usual companions of the changed files are the ones already in the diff: the two test files, `cstack/src/manifest.ts` and `README.md`. No other file is needed.
 - No `DECISION:` comment applies. The new `WHY:` comment above the marker condition is the text that the plan fixes.
 
+Reviewer findings (2026-12-04):
+- Correctness: no findings. Security: no findings. Conventions: no findings.
+- Simplicity: one optional note. The sentence "holds no hash of the files of the unit, because an older cstack saved it" is written in `cstack/src/commands/unit-commit.ts` and in `cstack/src/commands/unit-break.ts`. A shared helper would save about two lines, but the plan forbids changing `cstack/src/unit-break.ts`, and it asks for the same words. Recorded as a follow-up, no change made.
+- No fix commit was needed.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
