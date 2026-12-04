@@ -155,7 +155,7 @@ export const COMMANDS: CommandEntry[] = [
     flags: ["--timeout"],
     exitCodes: {
       0: OK,
-      1: "The test passes, a case that the unit names does not fail, the unit has no test, its test file cannot be used, or a file of the unit that is not a test changed before the run.",
+      1: "The test passes, a case that the unit names does not fail or ends with an error, the unit has no test, its test file cannot be used, or a file of the unit that is not a test changed before the run.",
       2: USAGE,
       3: INVALID,
       5: "The test command cannot start, runs past the timeout, git cannot read the status of the unit's files, or cstack cannot write the note into the plan file.",
@@ -199,7 +199,7 @@ export const COMMANDS: CommandEntry[] = [
       usage: "cstack unit commit <n> [--message <subject>]",
       flags: ["--message"],
       summary: "Commit the files of a unit with its message and trailer.",
-      exitCodes: { 0: OK, 1: REFUSED, 2: USAGE, 3: INVALID, 5: "git commit failed, for example because of a commit hook." },
+      exitCodes: { 0: OK, 1: `${REFUSED} For example, a file of the unit differs from its saved passing run.`, 2: USAGE, 3: INVALID, 5: "git commit failed, for example because of a commit hook." },
       file: "unit-commit.ts",
       ticket: 18,
     }),

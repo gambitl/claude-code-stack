@@ -667,7 +667,7 @@ describe("cstack unit red with a per-case report", () => {
   });
 
   it("accepts a unit when both named cases fail, and saves each case of the report in red.json", async () => {
-    const dir = reportRepo(["case one", "case two"], [["case one", "failed"], ["case two", "error"], ["old case", "passed"]]);
+    const dir = reportRepo(["case one", "case two"], [["case one", "failed"], ["case two", "failed"], ["old case", "passed"]]);
     const r = await red(dir);
     expect(r.code).toBe(0);
     const saved = readRed(dir);
@@ -675,7 +675,7 @@ describe("cstack unit red with a per-case report", () => {
     expect(saved.fallback).toBeUndefined();
     expect(saved.cases).toEqual([
       { name: "case one", outcome: "failed" },
-      { name: "case two", outcome: "error" },
+      { name: "case two", outcome: "failed" },
       { name: "old case", outcome: "passed" },
     ]);
   });
@@ -697,11 +697,46 @@ describe("cstack unit red with a per-case report", () => {
     expect(existsSync(unitFiles(dir))).toBe(false);
   });
 
-  it("counts a named case with the outcome error as a failure", async () => {
-    const dir = reportRepo(["case one"], [["case one", "error"]]);
+  it("refuses a named case that ended with an error, says that its setup broke, and accepts it once it fails", async () => {
+    const dir = reportRepo(["case one", "case two"], [["case one", "error"], ["case two", "failed"], ["old case", "error"]]);
     const r = await red(dir);
-    expect(r.code).toBe(0);
-    expect(readRed(dir).cases).toEqual([{ name: "case one", outcome: "error" }]);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain("cstack unit red: These cases that unit 1 names do not fail before the code exists:\n");
+    expect(r.stderr).toContain('  "case one" ended with an error, so its setup broke before its own check ran.\n');
+    expect(r.stderr).toContain(
+      "Fix the setup of each case that ended with an error, such as a fixture or a hook, so that the check of the case itself fails. When the setup calls the code of the unit, move that call into the test itself.\n",
+    );
+    expect(r.stderr).toContain(
+      'Each case that the plan names must fail before the code exists. Write each case name exactly as the test report names it. For vitest, that is the titles of the describe blocks and the title of the test, joined by " > ". Nothing is saved.\n',
+    );
+    expect(r.stderr).not.toContain('"case two"');
+    expect(r.stderr).not.toContain('"old case"');
+    expect(existsSync(unitFiles(dir))).toBe(false);
+
+    writeFileSync(join(dir, "test/report.xml"), reportXml([["case one", "failed"], ["case two", "failed"], ["old case", "error"]]));
+    const again = await red(dir);
+    expect(again.code).toBe(0);
+    expect(readRed(dir).cases).toEqual([
+      { name: "case one", outcome: "failed" },
+      { name: "case two", outcome: "failed" },
+      { name: "old case", outcome: "error" },
+    ]);
+  });
+
+  it("refuses a named case when one report case with its name failed and another ended with an error", async () => {
+    const dir = reportRepo(["case one"], [["case one", "failed"], ["case one", "error"]]);
+    const r = await red(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain('  "case one" ended with an error, so its setup broke before its own check ran.\n');
+  });
+
+  it("prints only the passed line for a named case that passed in one report case and ended with an error in another", async () => {
+    const dir = reportRepo(["case one", "case two"], [["case one", "error"], ["case one", "passed"], ["case two", "error"]]);
+    const r = await red(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain('  "case one" passed.\n');
+    expect(r.stderr).toContain('  "case two" ended with an error, so its setup broke before its own check ran.\n');
+    expect(r.stderr).not.toContain('"case one" ended with an error');
   });
 
   it("refuses a named case when one of two report cases with its name passed", async () => {

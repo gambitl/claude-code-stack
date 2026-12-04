@@ -162,6 +162,17 @@ export function checkNamedCases(named: string[], cases: TestCase[], want: "fail"
   return problems;
 }
 
+/**
+ * Returns, in plan order and each once, the named cases that checkNamedCases() with want "fail" does not report
+ * and that have a report case with exactly their name and the outcome error.
+ */
+export function setupErrorCases(named: string[], cases: TestCase[]): string[] {
+  const reported = new Set(checkNamedCases(named, cases, "fail").map((p) => p.name));
+  return named.filter(
+    (name, i) => named.indexOf(name) === i && !reported.has(name) && cases.some((c) => c.name === name && c.outcome === "error"),
+  );
+}
+
 /** Returns the commit of `HEAD`, or undefined when git cannot give it. Git runs without a shell. */
 export function headCommit(root: string): string | undefined {
   const result = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" });
