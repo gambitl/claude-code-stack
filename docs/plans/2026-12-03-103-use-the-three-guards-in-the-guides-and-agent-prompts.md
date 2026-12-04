@@ -402,11 +402,18 @@ What counts as a negative criterion of a ticket: only a criterion labelled "(neg
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Unit 1 broke three rules by hand, because `cstack unit break` exits with 3 here: the listing of the break step (all four new cases failed), the match on `<k>` (the criterion 2 case and the break-json case failed), and the read of `break-<k>.json` (the break-json case failed).
+- Unit 2 broke fourteen sentences of the prompts, one at a time, and the case of each failed. Its helper in the test file passed at once in the red run, so the implementer removed its break checks to see three cases fail.
+- Unit 3 broke each new sentence of the CTO advisor and reviewer prompts, and the case of each failed. It also added the session-files sentence to both prompts, as `## Decisions` asks.
+- Unit 4 broke ten of its new sentences and steps, and the case of each failed. It did not break the others one by one. The unit has no code refusal.
+- Unit 5 broke all twelve new sentences and steps, and the case of each failed.
+- Units 6 and 7 broke each new sentence, and the case of each failed. Units 8 and 10 add no refusal and broke nothing.
+- Unit 9 broke the missing-source refusal in `cstack/src/plan/read.ts`, the wrong-quote refusal in `cstack/src/plan/approval.ts` and the break line in `build.md`. Five, five and two cases failed. It moved the `- Negative criterion 1:` line into the test, because the plan reader refuses it next to a placeholder.
+- Unit 2 wrote "every `cstack unit` command" in its prompts, and `cstack/test/manifest.test.ts` failed on it in the full run of unit 5. I reworded it in a fix commit.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-04: The executor moved #103 to "in progress", committed the plan file, and built units 1 to 10 one at a time with sub-agent implementers. It then ran `cstack next --done build`.
 
 ## History
 
