@@ -273,7 +273,9 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- A comment on the ticket #154, https://github.com/gambitl/claude-code-stack/issues/154, says what was built and what was left out.
+- A comment on the release ticket #104, https://github.com/gambitl/claude-code-stack/issues/104, gives the context for the release.
+- No ADR, README or specification page changes, as "Documentation duties" says.
 
 ## Executor notes
 
