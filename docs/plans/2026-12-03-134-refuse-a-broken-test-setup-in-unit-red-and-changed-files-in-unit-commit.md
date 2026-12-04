@@ -319,11 +319,15 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Nothing stumbled on the executor side this time: every helper started with exit 6 and every wait exited 0.
+- Unit 1 breaks: removing the setup-error part of the refusal condition failed two cases (refuse-then-accept, failed-plus-error). Making the fix line condition false failed the refuse-then-accept case.
+- Unit 2 breaks: the changed-files problem off failed six cases. The missing-hash problem off failed the "older cstack" case. The marker condition removed failed the marker case. The run-order condition removed failed the newer-passing-run case. The short advice forced failed the negative-criterion case.
+- Unit 3 adds no refusal: it is prose only, so nothing was broken.
 
 ## Hand-off log
 
 - 2026-12-04, executor run 1: moved the ticket to "in progress" with `cstack tracker move`; committed the plan file; started the build.
+- 2026-12-04, executor run 1, build: units 1, 2 and 3 done one at a time (82b8936, 9e9ff89, cf92e12).
 
 ## History
 
