@@ -265,11 +265,13 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Unit 1 refusals: the 7 sentences of the new bullet. The implementer removed each one by hand, and each time only the case "goes on in order when cstack unit commit refuses files that differ from the passing run" failed.
+- Unit 2 refusals: the 3 new sentences of step 7. The implementer removed each one by hand, and each time only the case "runs every break of the unit again after a new cstack unit green" failed.
+- The sub-agent of unit 1 sent its report as a message, not with `cstack helper done`, so `cstack helper wait` exited with 1 ("finished without an accepted report"). I saved its report with `cstack helper done done` and went on. For unit 2 I told the prompt to use `cstack helper done`, and the wait worked.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-04: Executor run for the build phase. Moved #154 to "in progress" with `cstack tracker move`. Committed the plan file. Built unit 1 (40c06dc) and unit 2 (8c13d03) one at a time with implementer sub-agents.
 
 ## History
 
