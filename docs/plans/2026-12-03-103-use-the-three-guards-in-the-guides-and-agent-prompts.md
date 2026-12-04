@@ -418,7 +418,12 @@ Independent review. The reviewer changed nothing. Typecheck, build and the full 
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on the ticket #103, posted with `cstack tracker comment`: https://github.com/gambitl/claude-code-stack/issues/103
+- Comment on the dependent ticket #104, the release: https://github.com/gambitl/claude-code-stack/issues/104
+- Comment on #150, which adds the per-case report to the settings of this repository: https://github.com/gambitl/claude-code-stack/issues/150
+- ADR-RQG-C (`docs/decisions/ADR-RQG-C-expected-steps-of-a-run.md`): updated by unit 10 with the new section "How the audit proves a break step". The `WHY:` comment is in `cstack/src/audit/evaluate.ts`.
+- The `cstack audit` paragraph of `README.md`: updated by unit 10.
+- The specification page `docs/projects/refocus-and-quality-guards.md`: not changed, as the plan says.
 
 ## Executor notes
 
