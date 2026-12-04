@@ -1,6 +1,6 @@
 # ADR-SIC-B: Where the run state lives and how its formats are versioned
 
-Status: accepted, 2026-11-18.
+Status: accepted, 2026-11-18. [ADR-RQG-B](ADR-RQG-B-plan-format-version-2.md) changed it in part on 2026-11-23. Since then, a plan file starts with `Format: cstack-plan/2`, not with the line `Format: cstack-plan/1` that this record names below.
 Ticket: https://github.com/gambitl/claude-code-stack/issues/13
 Specification: [`docs/projects/skills-into-cli.md`](../projects/skills-into-cli.md)
 
