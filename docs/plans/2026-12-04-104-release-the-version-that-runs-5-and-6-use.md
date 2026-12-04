@@ -546,7 +546,9 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on #104: posted on 2026-12-04 with `cstack tracker comment` (https://github.com/gambitl/claude-code-stack/issues/104).
+- Comments on #105, #140, #142 and #150: not posted yet. The text of "Decisions" needs the link of the pull request, and the pull request does not exist before the publish phase. The main conversation posts them word for word after `cstack publish`.
+- Files of the repository: `docs/releases/v0.4.0.md`, `README.md`, `docs/decisions/ADR-SIC-B-run-state.md` and `docs/projects/refocus-and-quality-guards.md`. No new decision record, because this ticket decides nothing new about the code.
 
 ## Executor notes
 
