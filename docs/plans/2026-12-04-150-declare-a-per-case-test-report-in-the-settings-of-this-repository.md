@@ -238,6 +238,16 @@ Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph o
 - Commit message: chore: declare the per-case test report in the settings of this repository
 - Depends on: none
 
+Evidence of the proofs (run by the implementer in a temporary clone of the branch at commit 4cb5ec4, removed afterwards):
+
+- Red on the throwaway unit exited with 0. The saved run had `caseCheck` "cases", and both cases, "countWords > counts the words of a sentence" and "countWords > refuses an empty text", had the outcome "failed". The throwaway plan held no note of `cstack unit red`.
+- Green exited with 0. The saved run had `caseCheck` "cases", and both cases had the outcome "passed". The throwaway plan held no note of `cstack unit green`.
+- Break exited with 0 and saved `break-1.json`. Under the patch, the case "countWords > refuses an empty text" failed, so it proves negative criterion 1 of the throwaway unit. The code file had its `throw` line back afterwards.
+- Negative check, first step: with only the `report` key removed, `cstack unit break` exited with 3. The message was: testCommands.file: must not contain {report} unless testCommands.report is "junit".
+- Negative check, second step: with the old `file` command put back too, `cstack unit break` exited with 3. The message was: The settings declare no per-case report, so cstack cannot see which case fails under the patch. Add {report} to testCommands.file and "report": "junit" to testCommands in .cstack/settings.json.
+- After the restore, `git diff --exit-code -- .cstack/settings.json` printed nothing and exited with 0. The clone was removed.
+- In the repository, `cstack doctor` exited with 0, `npm run typecheck` passed, and `npm test` passed with 111 files and 2018 tests.
+
 The proofs of this unit run right after `cstack unit commit 1`, by the same implementer, before its report. Step 9 of the implementer prompt runs a check that changes no file before the commit. This unit runs its proofs after the commit on purpose, because a clone copies only commits. The user accepted this order on 2026-12-04. Never write a path of this machine in the report: write `<clone>` for the folder of the clone and `<repository>` for the repository path.
 
 1. Run `T=$(mktemp -d)`. Then run `git clone -q --branch gambitl/per-case-report-settings <repository> "$T/repo"`. Check that `git -C "$T/repo" rev-parse HEAD` prints the commit that `cstack unit commit 1` printed. Check that `"$T/repo/.cstack/settings.json"` holds `"report": "junit"`.
@@ -418,11 +428,12 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- The implementer of Unit 1 stopped twice with an interim report after status-check messages, so it was resumed twice before it gave the final report.
+- The implementer's first negative check wrote an invalid settings file in the clone because of shell quoting. It redid both checks with valid JSON and restored the settings.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-04: the executor moved #150 to "in progress", committed the plan, and built Unit 1 with one implementer (commit 4cb5ec4). The proofs and the full test run passed. The run then handed over to the ready phase.
 
 ## History
 
