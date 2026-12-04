@@ -380,7 +380,13 @@ What counts as a negative criterion of a ticket: only a criterion labelled "(neg
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes.
+
+- `matchesStep()` in `cstack/src/audit/match.ts` has one new optional argument. Its callers are `cstack/src/audit/evaluate.ts` and `cstack/test/audit-match.test.ts`. The new branch runs only when a step value is `<k>` and a criterion is given, so older calls behave as before.
+- `REPEATED`, `nodesOf()` and `otherEvidence()` in `cstack/src/audit/evaluate.ts` changed. `cstack/src/guide-steps.ts` and `cstack/src/audit/main-session.ts` also name `each-negative-criterion`, and they are untouched. The tests that read them are `cstack/test/audit.test.ts` and `cstack/test/guide-steps.test.ts`.
+- The files that usually change with `evaluate.ts` are `cstack/test/audit.test.ts`, `cstack/src/commands/audit.ts` and `README.md`. The test and `README.md` are in the branch. `cstack/src/commands/audit.ts` is untouched, and the audit prints its lines unchanged.
+- The prompts and guides are read by `cstack/test/prompts.test.ts`, `cstack/test/manifest.test.ts`, `cstack/test/skill-size.test.ts` and the tests under `cstack/test/guides/`. The full `npm test` passed after unit 10.
+- ADR-RQG-C is updated by unit 10. The `WHY:` comment in `evaluate.ts` points to its new section, and no recorded decision conflicts with the branch.
 
 ## Briefing
 
