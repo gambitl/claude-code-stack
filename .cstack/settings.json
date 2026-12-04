@@ -2,6 +2,7 @@
   "version": 1,
   "testCommands": {
     "all": "cd cstack && npm run typecheck && npm test",
-    "file": "cd cstack && npx vitest run ../{file}"
+    "file": "cd cstack && npx vitest run --reporter=default --reporter=junit --outputFile.junit={report} ../{file}",
+    "report": "junit"
   }
 }
