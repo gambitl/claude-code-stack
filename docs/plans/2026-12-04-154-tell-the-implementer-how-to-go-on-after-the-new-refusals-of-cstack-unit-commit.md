@@ -259,7 +259,31 @@ Independent review (opus): no change, no finding. It removed each new sentence a
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The implementer prompt now holds the two rules that the ticket asked for, word for word as the plan fixed them. A new bullet says how to go on when `cstack unit commit` refuses files that changed after the passing run. Three new sentences at the end of step 7 say that every new passing run means running every break of the unit again. Each rule has its own test, each test failed first, and removing any one new sentence makes its test fail. The full `npm test` and the type check pass.
+
+**What you need to do.**
+
+- Merge the pull request before the release ticket (#104) makes its release. Runs 5 and 6 of milestone R4 use that release, so they only get these rules if this change is in it.
+
+**What to watch.**
+
+- In runs 5 and 6, look at the stuck reports that follow this refusal. The new bullet says to stop as soon as one step fails. So an implementer may stop when a break is refused, or when its old patch no longer applies, where step 7 would have it fix the case and try again. At worst this costs one relaunch, never a bad commit.
+
+#### Details
+
+The build matches the ticket and the plan. Commit 40c06dc adds the bullet as the last item of "When a cstack command refuses" in `cstack/skills/resolve-issue/agents/implementer.md` (line 55), with the exact words that `## Decisions` fixed. Commit 8c13d03 adds the three sentences at the end of step 7 (line 38), after the sentence that ends with "and run the break again.", which stays word for word. The two new cases sit in `describe("its rules")` of `cstack/test/prompts.test.ts` (lines 147 to 176). Both acceptance criteria are met, and the negative criterion was proven by hand. The executor notes say that each of the seven sentences of the bullet and each of the three sentences of step 7 was removed in turn, and only its own case failed each time. The independent review repeated that check and found nothing. `npm run typecheck` and the full `npm test` (111 files, 2013 tests) pass. `git log --format='%ae %ce' origin/main..HEAD` shows only the no-reply address. No command of `cstack` changed, and `cstack/package.json` keeps its version.
+
+All the earlier points are resolved as planned. The first accepted point, that each test checks a phrase only its new sentence holds, is met. The case of unit 1 checks "Do what its message says, in this order" and "differ from its saved passing run", and the case of unit 2 checks "too old" and "run every break of your unit again". None of these existed in the prompt before. The second accepted point, the limit against a loop, is the last sentence of the bullet: a second refusal for changed files means stuck. The third accepted point is the clause "When your unit has negative criteria", which matches the two kinds of advice at lines 84 to 86 of `cstack/src/commands/unit-commit.ts`. The four assumptions of the question round held. There is no bullet for the refusal at line 103 of `unit-commit.ts`. The old last sentence of step 7 is unchanged, and its test still passes. The tests use the helper `has`, and the negative check was done by hand.
+
+The merge has a deadline. The ticket says that runs 5 and 6 of milestone R4 use the release of #104, and the plan forbids changing the version here. If #104 makes its release before this pull request merges, those runs get a prompt without these rules. An implementer could then report stuck on the refusal of #134, although the message says how to go on. It could also run `cstack unit green` again after its breaks and meet a second refusal at the commit. The user merges, because the plan says nobody else does. No merge method matters for this branch, since it holds no merge commit of `main`.
+
+The fragile spot is the sentence "Report stuck only when one of these steps fails". The correctness reviewer and the independent review both noted it below their threshold. After a new passing run, two steps can fail in a way that step 7 would handle by retrying. First, a break can be refused because its case still passes, and step 7 says to change the case and run the break again. Second, the patch file made before the change may no longer apply to the changed unit file. In that case `cstack unit break` refuses with "does not apply" and exit code 1, and it applies nothing (`cstack/src/commands/unit-break.ts`, line 218). Both cases end in a stuck report and a relaunch by the escalation implementer, never in a wrong commit. The words were fixed by `## Decisions` and accepted by the user, so I did not reopen them. If runs 5 and 6 show such stuck reports, a later ticket can say that a refused break follows step 7. The same ticket could add the bullet for the refusal at line 103, as the independent review suggests. The simplicity reviewer's two suggestions, to cut the last sentence of the bullet and to merge two sentences of step 7, are follow-ups of the same kind.
+
+One hiccup of the run is a matter for the retrospective, not for this change. The sub-agent of unit 1 sent its report as a message instead of calling `cstack helper done`, so `cstack helper wait` exited with 1. The executor saved the report by hand, and told the second sub-agent to use `cstack helper done`. This belongs in the retrospective with the tag `[skill]`.
+
+I found no new question, so the run has none to collect. I checked security, the data model, scale, operations and cost, reversibility, user-facing edge cases and hidden coupling, and found nothing that this change touches. The escalation prompt reads the implementer prompt and inherits both rules, and the end-to-end test only reads exact command lines, which are unchanged.
 
 ## Non-blocking questions
 
