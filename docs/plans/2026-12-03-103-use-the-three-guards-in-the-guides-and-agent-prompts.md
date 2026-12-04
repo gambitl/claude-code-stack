@@ -395,6 +395,13 @@ Reviewer findings and fixes.
 - Conventions: two findings. The saved-break reader copied `savedTime`, and it now shares it. The comparison-run sentence of unit 3 does not belong in the shipped prompts, because it was a rule of this run for helpers, so it was removed from `cto-review.md`, `pr-reviewer.md` and their tests.
 - Simplicity: the same duplicated reader, fixed. The suggested merge of two replace steps was skipped, because it saves little.
 
+Independent review. The reviewer changed nothing. Typecheck, build and the full `npm test` passed. Its judgment calls follow.
+
+- The early check of the plan phase makes the `phase plan` line of the audit show the time of the early call. This is recorded in ADR-RQG-C and the README, and it gives no wrong verdict.
+- When an implementer reruns `cstack unit green` after a refused break, the breaks accepted before are older than that run, and `cstack unit commit` refuses them. The refusal message names the fix, and the implementer prompt does not say so.
+- The escalation prompt says that the plain unit number makes `cstack unit commit <n>` prove the unit. The audit also ties a launch to its unit through the red and green calls, so the sentence is narrower than the rule, but not wrong.
+- A `## Negative criteria` section that still holds its placeholder reads as no criteria. This is the non-blocking question that stays open.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
