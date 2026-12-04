@@ -525,6 +525,11 @@ Correctness reviewer: one finding. The release notes said that `cstack doctor` n
 Security reviewer: no finding. Conventions reviewer: no finding. Simplicity reviewer: nothing to cut.
 Tests: the unit 1 run passed typecheck and the full `npm test` (111 files, 2016 tests). Later commits changed only prose.
 
+Independent review: the reviewer changed no file and found nothing to fix. Typecheck passed, and the full `npm test` passed (111 files, 2016 tests). Every claim of `docs/releases/v0.4.0.md` matched the code. No tag exists, locally or on the remote. Criterion 2 of the ticket, the release notes in the pull request description, is left to the pull-request phase.
+Judgment call 1: the notes say that every command except `cstack measure` and `cstack audit` refuses a version 1 plan. Commands that never read a plan refuse nothing, so "every command that reads the plan" would be more exact. The earlier review kept the sentence, and it is kept here.
+Judgment call 2: a run made with 0.3.2 cannot be audited at all, because the 0.3.2 guides have no block of mandatory steps. The notes say this only by implication. A plain sentence could help a user, but the text of the notes is fixed by the plan, so it is left as it is.
+
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
