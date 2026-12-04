@@ -10,7 +10,8 @@ import { listUnitCommits } from "../plan/commits.js";
 import { PlanFormatError, readPlan, type PlanRead, type PlanUnit } from "../plan/read.js";
 import { gitFolders, runFolder, RunStateError } from "../run-state.js";
 import { readSavedBreak, readSavedRun } from "../saved-runs.js";
-import { hasMarker, markerFolder } from "../unit-break.js";
+import { differingFiles, fileList, hasMarker, markerFolder } from "../unit-break.js";
+import type { SavedUnitRun } from "../unit-test-runs.js";
 import { readSettings, SettingsError } from "../settings.js";
 
 export const UNIT_COMMIT_USAGE = "Usage: cstack unit commit <n> [--message <subject>] [--plan <file>]";
@@ -77,6 +78,21 @@ function checkUnit(
     if (!green) problems.push(`Unit ${n} has a Test line but no saved passing run. Run its test and see it pass first.`);
     else if (red && Date.parse(green.time) <= Date.parse(red.time)) {
       problems.push(`Unit ${n} has no saved passing run that is newer than its saved failing run.`);
+    }
+    // WHY: while a break marker exists, the patch may still be on disk. Advice to run `cstack unit green` would then fail the negative test and delete the passing run, so only the marker problem speaks.
+    if (green && (!red || Date.parse(green.time) > Date.parse(red.time)) && !hasMarker(runDir, n)) {
+      const again = unit.negativeCriteria.length > 0
+        ? `Run \`cstack unit green ${n}\` again, and then \`cstack unit break ${n}\` again for each negative criterion of the unit.`
+        : `Run \`cstack unit green ${n}\` again.`;
+      const saved = (green as SavedUnitRun).unitFiles;
+      if (!saved) {
+        problems.push(`The saved passing run of unit ${n} holds no hash of the files of the unit, because an older cstack saved it. ${again}`);
+      } else {
+        const differ = differingFiles(root, unit.files, saved);
+        if (differ.length > 0) {
+          problems.push(`These files of unit ${n} differ from its saved passing run:\n${fileList(differ)}The commit must hold the files that \`cstack unit green ${n}\` saw pass. ${again}`);
+        }
+      }
     }
   }
 

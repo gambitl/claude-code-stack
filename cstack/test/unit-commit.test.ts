@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { matchMention } from "../src/manifest.js";
 import { unitCommit } from "../src/commands/unit-commit.js";
 import type { Io } from "../src/io.js";
+import { readPlan } from "../src/plan/read.js";
+import { unitFileHashes } from "../src/unit-test-runs.js";
 
 const made: string[] = [];
 afterEach(() => {
@@ -71,11 +73,15 @@ async function commit(dir: string, n = "1", wait = 300, extra: string[] = []) {
   return { code, ...out };
 }
 
-function saveRun(dir: string, n: number, kind: "red" | "green", time: string) {
+// A passing run holds the hashes of the files of the unit at the moment it is saved.
+// `hashes` replaces them, and "none" leaves them out, as an older cstack did.
+function saveRun(dir: string, n: number, kind: "red" | "green", time: string, hashes?: Record<string, string | null> | "none") {
   const folder = join(dir, ".git/cstack/runs/plan/units", String(n));
   mkdirSync(folder, { recursive: true });
-  const raw = time.startsWith("{") ? time : JSON.stringify({ time, command: "t", exitCode: 0, commit: "x", testFile: "t" });
-  writeFileSync(join(folder, `${kind}.json`), raw);
+  if (time.startsWith("{")) return writeFileSync(join(folder, `${kind}.json`), time);
+  const files = readPlan(readFileSync(join(dir, "plan.md"), "utf8")).units.find((u) => u.number === n)!.files;
+  const unitFiles = kind === "green" && hashes !== "none" ? (hashes ?? unitFileHashes(dir, files)) : undefined;
+  writeFileSync(join(folder, `${kind}.json`), JSON.stringify({ time, command: "t", exitCode: 0, commit: "x", testFile: "t", unitFiles }));
 }
 
 function saveBreak(dir: string, n: number, criterion: number, time: string) {
@@ -150,6 +156,110 @@ describe("cstack unit commit", () => {
       `An earlier \`cstack unit break\` of unit 1 did not finish, so its patch may still be on disk. Run \`cstack unit break 1\` again with a criterion and a patch: it removes the marker ${marker} when the files of the unit match the saved passing run, and otherwise it names the files to put back.`,
     );
     expect(r.stderr).not.toContain("names negative criterion");
+  });
+
+  const differ = (n: number, files: string[], advice = `Run \`cstack unit green ${n}\` again.`) =>
+    `These files of unit ${n} differ from its saved passing run:\n${files.map((f) => `  ${f}\n`).join("")}The commit must hold the files that \`cstack unit green ${n}\` saw pass. ${advice}`;
+
+  it("refuses a unit whose test file changed after its passing run, names the file, and commits it after a new passing run", async () => {
+    const dir = setup([{ files: ["src/a.ts", "src/c.ts"], test: true }]);
+    write(dir, "src/a.ts");
+    write(dir, "src/c.ts");
+    saveRun(dir, 1, "red", "2026-01-01T00:00:00Z");
+    saveRun(dir, 1, "green", "2026-01-01T00:01:00Z");
+    write(dir, "src/a.ts", "edited after the run");
+    const head = git(dir, "rev-parse", "HEAD");
+    const r = await commit(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain(differ(1, ["src/a.ts"]));
+    expect(r.stderr).not.toContain("src/c.ts");
+    expect(git(dir, "rev-parse", "HEAD")).toBe(head);
+    saveRun(dir, 1, "green", "2026-01-01T00:02:00Z");
+    const again = await commit(dir);
+    expect(again.stderr).toBe("");
+    expect(again.code).toBe(0);
+  });
+
+  it("refuses a unit whose code file changed after its passing run and names only that file", async () => {
+    const dir = setup([{ files: ["src/a.ts"] }, { files: ["src/b.ts", "src/c.ts"], test: true }]);
+    write(dir, "src/b.ts");
+    write(dir, "src/c.ts");
+    saveRun(dir, 2, "red", "2026-01-01T00:00:00Z");
+    saveRun(dir, 2, "green", "2026-01-01T00:01:00Z");
+    write(dir, "src/c.ts", "edited after the run");
+    const r = await commit(dir, "2");
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain(differ(2, ["src/c.ts"]));
+    expect(r.stderr).not.toContain("src/b.ts");
+  });
+
+  it("refuses a passing run without the hashes of the files, saved by an older cstack", async () => {
+    const dir = setup([{ files: ["src/a.ts"], test: true }]);
+    write(dir, "src/a.ts");
+    saveRun(dir, 1, "red", "2026-01-01T00:00:00Z");
+    saveRun(dir, 1, "green", "2026-01-01T00:01:00Z", "none");
+    const r = await commit(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain(
+      "The saved passing run of unit 1 holds no hash of the files of the unit, because an older cstack saved it. Run `cstack unit green 1` again.",
+    );
+    expect(r.stderr).not.toContain("differ from its saved passing run");
+  });
+
+  it("counts a file of the unit that the passing run does not hash as changed", async () => {
+    const dir = setup([{ files: ["src/a.ts", "src/c.ts"], test: true }]);
+    write(dir, "src/a.ts");
+    write(dir, "src/c.ts");
+    saveRun(dir, 1, "red", "2026-01-01T00:00:00Z");
+    saveRun(dir, 1, "green", "2026-01-01T00:01:00Z", { "src/a.ts": unitFileHashes(dir, ["src/a.ts"])["src/a.ts"]! });
+    const r = await commit(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain(differ(1, ["src/c.ts"]));
+    expect(r.stderr).not.toContain("  src/a.ts");
+  });
+
+  it("asks for cstack unit break again when the unit names a negative criterion", async () => {
+    const dir = setup([{ files: ["src/a.ts"], test: true, negative: [1] }]);
+    write(dir, "src/a.ts");
+    saveRun(dir, 1, "red", "2026-01-01T00:00:00Z");
+    saveRun(dir, 1, "green", "2026-01-01T00:01:00Z");
+    saveBreak(dir, 1, 1, "2026-01-01T00:02:00Z");
+    write(dir, "src/a.ts", "edited after the run");
+    const r = await commit(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain(
+      differ(1, ["src/a.ts"], "Run `cstack unit green 1` again, and then `cstack unit break 1` again for each negative criterion of the unit."),
+    );
+  });
+
+  it("leaves the files to the marker refusal while an earlier break did not finish", async () => {
+    const dir = setup([{ files: ["src/a.ts"], test: true, negative: [1] }]);
+    write(dir, "src/a.ts");
+    saveRun(dir, 1, "red", "2026-01-01T00:00:00Z");
+    saveRun(dir, 1, "green", "2026-01-01T00:01:00Z");
+    saveBreak(dir, 1, 1, "2026-01-01T00:02:00Z");
+    write(dir, "src/a.ts", "edited after the run");
+    expect((await commit(dir)).stderr).toContain("differ from its saved passing run");
+    mkdirSync(join(dir, ".git/cstack/runs/plan/units/1/break-pending"), { recursive: true });
+    const r = await commit(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain("did not finish");
+    expect(r.stderr).not.toContain("differ from its saved passing run");
+  });
+
+  it("checks the files only against a passing run newer than the failing run", async () => {
+    const dir = setup([{ files: ["src/a.ts"], test: true }]);
+    write(dir, "src/a.ts");
+    saveRun(dir, 1, "red", "2026-01-01T10:00:00Z");
+    saveRun(dir, 1, "green", "2026-01-01T09:00:00Z");
+    write(dir, "src/a.ts", "edited after the run");
+    const old = await commit(dir);
+    expect(old.stderr).toContain("Unit 1 has no saved passing run that is newer than its saved failing run.");
+    expect(old.stderr).not.toContain("differ from its saved passing run");
+    saveRun(dir, 1, "green", "2026-01-01T11:00:00Z");
+    write(dir, "src/a.ts", "edited again");
+    const newer = await commit(dir);
+    expect(newer.stderr).toContain(differ(1, ["src/a.ts"]));
   });
 
   it("commits only the files of the unit, with its message and trailer", async () => {
