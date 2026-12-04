@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   HEADER_KEYS,
+  LAST_VERSION_1_READER,
   PLAN_FORMAT,
   PlanFormatError,
   SECTION_NAMES,
@@ -33,6 +34,18 @@ const failureOf = (text: string): PlanFormatError => {
 };
 
 describe("the format version", () => {
+  it("ships in a version higher than the last version that reads cstack-plan/1", () => {
+    const { version } = JSON.parse(
+      readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
+    );
+    const parts = (text: string) => text.split(".").map(Number);
+    const mine = parts(version);
+    const last = parts(LAST_VERSION_1_READER);
+    const at = mine.findIndex((part, index) => part !== last[index]);
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(mine[at]).toBeGreaterThan(last[at]);
+  });
+
   it("refuses a version 1 plan and names the version that wrote it, with the two steps to go back", () => {
     const error = failure("version-1");
     expect(error.exitCode).toBe(3);
