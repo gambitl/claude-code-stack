@@ -539,11 +539,15 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Unit 1: the unit adds no refusal, so no rule was broken. The new test case failed first on its own assertion ("expected -1 to be >= 0") while the version was 0.3.2.
+- Unit 2: no refusal, no rule broken. It is a No test unit.
+- Unit 3: no refusal, no rule broken. It is a No test unit.
+- Unit 4: no refusal, no rule broken. It is a No test unit.
+- [skill] `cstack helper wait` for the unit 4 implementer exited with 1 ("finished without an accepted report"), yet commit 1971ecb exists and `cstack plan status` shows unit 4 done. I checked the diff of the commit myself and did not relaunch the unit.
 
 ## Hand-off log
 
-2026-12-04: The executor started the build phase. It moved #104 to "in progress" with `cstack tracker move` (exit 0). The branch `gambitl/release-0-4-0` was already checked out.
+2026-12-04: The executor started the build phase. It moved #104 to "in progress" with `cstack tracker move` (exit 0). The branch `gambitl/release-0-4-0` was already checked out. It then ran the four units one after the other as sub-agents: units 1 to 4 are done, in commits 93240e2, 987f283, 24f9ee9 and 1971ecb. The run goes on to the next phase.
 
 
 ## History
