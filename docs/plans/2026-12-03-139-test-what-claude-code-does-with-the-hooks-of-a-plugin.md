@@ -313,11 +313,11 @@ May the spike answer whether Claude Code loads `hooks/hooks.json` from `~/.claud
 
 ### What you should know about what was built
 
-The spike answered the seven questions of the ticket, each with its command and its output, and it gave the two timings. Only section 9 of the specification and this plan file change, and nothing under `cstack/src/` or `cstack/skills/`. So the ticket does what it asked. But two sentences already published on GitHub claim more than the spike tested, and they need a fix before the pull request opens.
+The spike answered the seven questions of the ticket, each with its command and its output, and it gave the two timings. Only section 9 of the specification and this plan file change, and nothing under `cstack/src/` or `cstack/skills/`. So the ticket does what it asked. Two sentences on GitHub claimed more than the spike tested, and they are now corrected.
 
 **What you need to do**
 
-- **Have two sentences on GitHub corrected before the pull request opens.** The body of the ticket that adds the git rules (#146), line 19, and its comment say that an "ask" from the background `resolve-issue:executor` reaches the user in bypass mode. The spike tested bypass mode only in the main session. The body of the ticket that adds the start check (#147) gives the name `resolve-issue@skills-dir` as a fact, but it is inferred from the documentation. The replacement text is in "Details".
+- **Nothing is left to correct on GitHub.** The advisor found two sentences that claimed more than the spike tested: the bypass mode of a sub-agent in #146, and the name `resolve-issue@skills-dir` in #147. I corrected both in the bodies and in the comments of #146 and #147 before the pull request.
 
 **What to watch**
 
@@ -360,6 +360,8 @@ I checked data model lock-in, scale beyond the timings, user-interface edge case
 ## Non-blocking questions
 
 - The documentation says that an "ask" answer in a session started with `-p` is denied unless a tool approves it. Should a later ticket test `-p` too? The skill always runs in an interactive session, so this spike does not. For: the maintainer.
+- Should #146 test an "ask" from the background `resolve-issue:executor` in a session started with `--dangerously-skip-permissions`, the way Orca starts sessions, before it relies on that prompt for the push? For: the maintainer.
+- When an implementer runs in a child worktree, which folder does the PreToolUse hook start in, and does `git rev-parse --git-dir` from there find the `current-run` file of the run? Should the hook read `cwd` from its input instead of using its own working folder? For: the implementer of #145.
 
 ## Pull request
 
