@@ -125,6 +125,7 @@ clear. #100 and #101 are closed as completed, and their code is on `main`. The m
 
 ## Decisions
 
+- The implementer prompt `cstack/skills/resolve-issue/agents/implementer.md` does not get a line about the new refusal of `cstack unit commit` in this wave. #103 does not add it either. After #134 and #103 merge, the coordinator proposes a small follow-up ticket that adds it. (2026-12-04, from the coordinator)
 - `checkNamedCases()` in `cstack/src/unit-test-command.ts` (lines 153 to 163) does not change, and neither do `CaseProblem` (lines 142 to 146), `caseProblemText()` in `cstack/src/unit-test-runs.ts` (line 155) or `cstack/src/commands/unit-green.ts`. A new kind in `CaseProblem` would not compile in `cstack/src/commands/unit-green.ts` (line 132) without a change to two files that this ticket does not own. So the comparison of `cstack unit green` with the saved failing run (`cstack/src/commands/unit-green.ts`, line 73) keeps counting `error` as seen failing. Only a failing run saved by an unreleased build can hold a named case with `error`, because no release tag contains #100. (2026-12-03, the user's answer)
 - Unit 1 adds a pure exported function `setupErrorCases(named: string[], cases: TestCase[]): string[]` to `cstack/src/unit-test-command.ts`, next to `checkNamedCases()`. It returns, in plan order and each once, the named cases that `checkNamedCases(named, cases, "fail")` does not report and that have at least one report case with exactly their name and the outcome `error`. It reads no file and runs no command. Only `cstack/src/commands/unit-red.ts` calls it. (2026-12-03, the user's answer)
 - In `cstack unit red`, unit 1 refuses a named case as soon as any report case with its name has the outcome `error`, even when another report case with the same name has `failed`. pytest writes that pair when the body of a test fails and its teardown then breaks, and it writes one `<testcase>` with `<error>` when the body passes and the teardown breaks (`src/_pytest/junitxml.py` of pytest, `pytest_runtest_logreport()`). (2026-12-03, the user's answer)
@@ -351,7 +352,7 @@ I checked security and authorization, data model lock-in, scale and performance,
 ## Non-blocking questions
 
 - Should this repository's `.cstack/settings.json` declare the JUnit per-case report for vitest, so that `cstack unit red` and `cstack unit green` check each named case on this repository's own tickets? For: the maintainer of `cstack`.
-- "Ticket #134 adds a refusal to `cstack unit commit`: a unit whose files differ from its saved passing run, or whose passing run holds no hash, is refused with exit code 1, and the message asks to run `cstack unit green <n>` again. The implementer prompt `cstack/skills/resolve-issue/agents/implementer.md` belongs to #103. Can #103 add one line about this refusal to step 8 or to the stop conditions of that prompt? If not, a small follow-up ticket will do it after #103 merges." For: the coordinator of the wave.
+- "Ticket #134 adds a refusal to `cstack unit commit`: a unit whose files differ from its saved passing run, or whose passing run holds no hash, is refused with exit code 1, and the message asks to run `cstack unit green <n>` again. The implementer prompt `cstack/skills/resolve-issue/agents/implementer.md` belongs to #103. Can #103 add one line about this refusal to step 8 or to the stop conditions of that prompt? If not, a small follow-up ticket will do it after #103 merges." For: the coordinator of the wave. Answer of the coordinator, on 2026-12-04: not in #103. After both pull requests merge, the coordinator will propose a small follow-up ticket that adds the line to the implementer prompt.
 
 ## Pull request
 
@@ -373,7 +374,7 @@ Known limits. vitest writes `failure`, not `error`, for a broken `beforeEach`, s
 Judgment calls from the independent review, which found no bug:
 
 - The README paragraph of `cstack unit green` still says the saved hashes serve `cstack unit break`, but `cstack unit commit` reads them too. The plan limits this ticket to two paragraphs, so this is a follow-up of one sentence.
-- The implementer prompt `cstack/skills/resolve-issue/agents/implementer.md` does not list the new commit refusal. That folder belongs to #103, so it is left for #103 or a follow-up.
+- The implementer prompt `cstack/skills/resolve-issue/agents/implementer.md` does not list the new commit refusal. That folder belongs to #103, so a small follow-up ticket adds that line after both pull requests merge.
 - The sentence "holds no hash of the files of the unit, because an older cstack saved it" now appears in `unit-commit.ts` and `unit-break.ts`. A shared helper would save two lines, but the plan keeps `unit-break.ts` unchanged.
 
 Because no release has the hashes yet, a unit whose passing run was saved by 0.3.2 gets the "older cstack" refusal after the next release. One more `cstack unit green` per unit fixes it.
@@ -383,7 +384,7 @@ Because no release has the hashes yet, a unit whose passing run was saved by 0.3
 This pull request can be merged without their answers.
 
 - "Should this repository's `.cstack/settings.json` declare the JUnit per-case report for vitest, so that `cstack unit red` and `cstack unit green` check each named case on this repository's own tickets?" For: the maintainer of `cstack`.
-- "Ticket #134 adds a refusal to `cstack unit commit`: a unit whose files differ from its saved passing run, or whose passing run holds no hash, is refused with exit code 1, and the message asks to run `cstack unit green <n>` again. The implementer prompt `cstack/skills/resolve-issue/agents/implementer.md` belongs to #103. Can #103 add one line about this refusal to step 8 or to the stop conditions of that prompt? If not, a small follow-up ticket will do it after #103 merges." For: the coordinator of the wave.
+- "Ticket #134 adds a refusal to `cstack unit commit`: a unit whose files differ from its saved passing run, or whose passing run holds no hash, is refused with exit code 1, and the message asks to run `cstack unit green <n>` again. The implementer prompt `cstack/skills/resolve-issue/agents/implementer.md` belongs to #103. Can #103 add one line about this refusal to step 8 or to the stop conditions of that prompt? If not, a small follow-up ticket will do it after #103 merges." For: the coordinator of the wave. Answer of the coordinator, on 2026-12-04: not in #103. After both pull requests merge, the coordinator will propose a small follow-up ticket that adds the line to the implementer prompt.
 
 Fixes #134
 ````
