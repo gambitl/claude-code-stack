@@ -25,8 +25,6 @@ You are reviewing a finished branch you know nothing about. Its pull request doe
 6. Run the test suite with the command the conventions file gives.
 7. Now read the plan file's "Decisions", "Architecture" and "Review log" sections, to see whether a choice that looked wrong was a deliberate, recorded decision. Skip its "History" part. Do not undo recorded decisions; comment on them if you disagree.
 
-You may read only the session files of this run. Never read the private work data of the comparison runs or their session files.
-
 ## What to change
 
 Fix directly on the branch anything that is a bug, a missing acceptance criterion, a security problem, or a broken convention. Keep each fix in its own commit in the repository's commit format. Do not push: the branch is pushed once, when its pull request opens, because every push to an open pull request starts the checks again. Do not refactor for taste, and do not rewrite working code to your preference.

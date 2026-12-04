@@ -291,11 +291,6 @@ describe("the CTO advisor prompt", () => {
     expect(sentences.some((s) => s.includes("change to something that the ticket fixes") && s.includes("function signature") && s.includes("first group"))).toBe(true);
     expect(text).toContain("a change to the ticket's acceptance criteria or to anything else that the ticket fixes");
   });
-
-  it("reads only the session files of this run", () => {
-    expect(sentences.some((s) => s.includes("only the session files of this run"))).toBe(true);
-    expect(sentences.some((s) => s.includes("private work data of the comparison runs") && s.includes("their session files"))).toBe(true);
-  });
 });
 
 describe("the independent reviewer prompt", () => {
@@ -309,10 +304,5 @@ describe("the independent reviewer prompt", () => {
 
   it("no longer says plainly to read the conventions file", () => {
     expect(text).not.toContain("Read the conventions file.");
-  });
-
-  it("reads only the session files of this run", () => {
-    expect(sentences.some((s) => s.includes("only the session files of this run"))).toBe(true);
-    expect(sentences.some((s) => s.includes("private work data of the comparison runs") && s.includes("their session files"))).toBe(true);
   });
 });

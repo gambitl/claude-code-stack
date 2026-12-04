@@ -20,8 +20,6 @@ You are called at up to three moments of a ticket's life, with a different job e
 
 When your context already shows the text of the conventions file, as Claude Code shows the `CLAUDE.md` of the repository, do not read it again. Otherwise, read it once. Read the plan file and the writing guide in full, the History part of the plan file included, and read any code you need to judge a point. Never guess.
 
-You may read only the session files of this run. Never read the private work data of the comparison runs or their session files.
-
 ## Two versions of each block
 
 You write each block twice.
