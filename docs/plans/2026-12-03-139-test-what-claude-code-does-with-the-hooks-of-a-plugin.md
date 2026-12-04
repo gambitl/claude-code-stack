@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/plugin-hooks-spike
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-03T17:39:27+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-04T08:05:31+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -365,9 +365,44 @@ I checked data model lock-in, scale beyond the timings, user-interface edge case
 
 ## Pull request
 
-<!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
+Title: docs: answer what Claude Code does with the hooks of a plugin
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+````markdown
+## What this does
+
+This pull request answers the questions of the spike #139 about hooks that ship inside the `resolve-issue` plugin. It changes only section 9 of `docs/projects/protect-the-verification-loop.md`, and it adds the plan file of the run. No file under `cstack/src/` or `cstack/skills/` changes.
+
+Open questions 1, 2 and 3 of section 9 now have their answers. A new paragraph, "What the spike of US-6 found (#139)", gives the other answers, the settings that silence a hook, and the timings. The outcome comment on #139 holds the commands and outputs. I also updated the block "Open questions and decisions" of #137 and the bodies of #145, #146 and #147.
+
+## What the spike found
+
+- A hook that answers "ask" still shows its prompt in auto mode, from the main session and from a background sub-agent. In bypass mode, "ask" still prompts and "deny" still refuses, in the main session.
+- `agent_type` is `resolve-issue:executor` or `resolve-issue:implementer`. It is absent in the main session.
+- Claude Code loads `hooks/hooks.json` from the plugin folder, so `cstack skills install` needs no change.
+- `onFailure: "block"` (Claude Code 2.1.295 or later) refuses the call on a crash, a timeout and a missing program. It never asks the user.
+- `disableAllHooks: true` silences a plugin hook. An allow rule does not.
+- A file check in the hook costs about 15 to 35 ms, and starting `cstack` costs about 295 ms.
+
+## Judgment calls
+
+- The claim that `allowManagedHooksOnly` needs the plugin force-enabled as `resolve-issue@skills-dir` comes from the documentation. It was not tested on this machine, because it is a managed setting.
+- The rule that a shell wrapper must pass exit code 2 through came from review and was not tested.
+- Claude Code updated from 2.1.335 to 2.1.336 during the run, so the tests of `onFailure` and of the settings ran on 2.1.336.
+- The spike could not compare a foreground sub-agent, because Claude Code started it in the background anyway.
+- The installed cstack has no `version` command, so the third timing is the start of `cstack`.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+- Should a later ticket test `-p` mode, where the documentation says an "ask" is denied unless a tool approves it? The skill always runs in an interactive session. For: the maintainer.
+- Should #146 test an "ask" from the background `resolve-issue:executor` in a session started with `--dangerously-skip-permissions`, the way Orca starts sessions, before it relies on that prompt for the push? For: the maintainer.
+- When an implementer runs in a child worktree, which folder does the PreToolUse hook start in, and does `git rev-parse --git-dir` from there find the `current-run` file of the run? Should the hook read `cwd` from its input instead of using its own working folder? For: the implementer of #145.
+
+Plan file: `docs/plans/2026-12-03-139-test-what-claude-code-does-with-the-hooks-of-a-plugin.md`
+
+Fixes #139
+````
 
 ## Documentation
 
@@ -387,7 +422,7 @@ I checked data model lock-in, scale beyond the timings, user-interface edge case
 
 ## Hand-off log
 
-- 2026-12-03, executor run 1: moved #139 to "in progress" with `cstack tracker move`. Branch `gambitl/plugin-hooks-spike` was already checked out. Units 1 to 7 were built one at a time by implementers (commits bb8f008, 9e6e860, fbdfd7d, adff798, a9a9568, e0f7561, 60870e9). Unit 4 was restarted after a network error. Build phase finished.
+- 2026-12-03, executor run 1: moved #139 to "in progress" with `cstack tracker move`. Branch `gambitl/plugin-hooks-spike` was already checked out. Units 1 to 7 were built one at a time by implementers (commits bb8f008, 9e6e860, fbdfd7d, adff798, a9a9568, e0f7561, 60870e9). Unit 4 was restarted after a network error. Build phase finished. The same run then did the review, the independent review, the update of the branch (rebased onto main), the documentation, the briefing and the draft of the pull request, and returned a done report.
 
 <one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
