@@ -144,6 +144,40 @@ describe("the implementer prompt", () => {
       expect(has("Report stuck at once, quote the message, and never commit")).toBe(true);
     });
 
+    it("goes on in order when cstack unit commit refuses files that differ from the passing run", () => {
+      const start = text.indexOf("## When a cstack command refuses");
+      const end = text.indexOf("## When to stop");
+      const section = text.slice(start, end);
+      const line = section.split("\n").find((l) => l.startsWith("- `cstack unit commit` exits with `1` because files of the unit differ from its saved passing run")) ?? "";
+      expect(line).toContain("or because that passing run holds no hash of the files of the unit");
+      const green = line.indexOf("Run `cstack unit green <n>` again");
+      const brk = line.indexOf("run `cstack unit break <n>` again for each of them");
+      const commit = line.indexOf("Then run `cstack unit commit <n>` again");
+      expect(green).toBeGreaterThanOrEqual(0);
+      expect(brk).toBeGreaterThan(green);
+      expect(commit).toBeGreaterThan(brk);
+      expect(has("Do what its message says, in this order")).toBe(true);
+      expect(has("When your unit has negative criteria", "as step 7 says")).toBe(true);
+      expect(has("When a break is refused because its case still passes", "do not report stuck")).toBe(true);
+      expect(has("Change the case as step 7 says", "start this list again from `cstack unit green <n>`")).toBe(true);
+      expect(has("Report stuck, and quote the message, when `cstack unit green <n>` fails", "when a break is refused for another reason")).toBe(true);
+      expect(line).not.toContain("Report stuck only when one of these steps fails");
+      expect(has("refuses again because files of the unit differ from its saved passing run", "report stuck", "quote the message")).toBe(true);
+    });
+
+    it("runs every break of the unit again after a new cstack unit green", () => {
+      const line = text.split("\n").find((l) => l.startsWith("7. ")) ?? "";
+      const stepSentences = line.split(/(?<=[.!?])\s+/);
+      const inStep = (...parts: string[]) => stepSentences.some((s) => parts.every((p) => s.includes(p)));
+      expect(inStep("Every new `cstack unit green <n>` makes the earlier breaks of your unit too old")).toBe(true);
+      expect(inStep("`cstack unit commit` accepts only a break that is newer than the last passing run")).toBe(true);
+      expect(inStep("after each new passing run", "run every break of your unit again", "before `cstack unit commit <n>`")).toBe(true);
+      const before = line.indexOf("and run the break again.");
+      const added = line.indexOf("Every new `cstack unit green <n>`");
+      expect(before).toBeGreaterThanOrEqual(0);
+      expect(added).toBeGreaterThan(before);
+    });
+
     it("names the failing case of each negative criterion in the done report", () => {
       expect(has("for each negative criterion", "case that failed under the patch")).toBe(true);
     });
