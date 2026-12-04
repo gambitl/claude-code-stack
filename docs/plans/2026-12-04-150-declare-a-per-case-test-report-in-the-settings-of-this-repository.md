@@ -412,6 +412,8 @@ Reviewers. The correctness, security, conventions and simplicity reviewers found
 
 Fixes. None. The type check and the full test run passed (111 files, 2018 tests).
 
+Independent review: none. The reviewer changed nothing. One judgment call for the pull request body: the negative criterion is proven only by the evidence in this plan, not by a test that stays in the repository. Nothing will catch it if someone later removes the `report` key from the settings. The settings test could check that the key is present, if the team wants that protection. This was a deliberate decision of the run (blocking question 1).
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
