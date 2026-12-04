@@ -309,6 +309,11 @@ Reviewer findings (2026-12-04):
 - Simplicity: one optional note. The sentence "holds no hash of the files of the unit, because an older cstack saved it" is written in `cstack/src/commands/unit-commit.ts` and in `cstack/src/commands/unit-break.ts`. A shared helper would save about two lines, but the plan forbids changing `cstack/src/unit-break.ts`, and it asks for the same words. Recorded as a follow-up, no change made.
 - No fix commit was needed.
 
+Independent review (2026-12-04): no changes, no bug, no missing criterion. The reviewer ran typecheck and the full `npm test` (1936 tests passed) and broke each new refusal once: the error refusal of `cstack unit red` failed 3 cases, the "files differ" refusal failed 6, and the "no hash" refusal failed 1. Judgment calls for the pull request:
+1. The README paragraph of `cstack unit green` still says the hashes in `green.json` serve `cstack unit break`, but `cstack unit commit` reads them too. The plan limits this ticket to the paragraphs of `cstack unit red` and `cstack unit commit`, so it is left as a follow-up of one sentence.
+2. The implementer prompt `cstack/skills/resolve-issue/agents/implementer.md` lists the refusals of `cstack unit commit` but not the new "files differ" refusal. Ticket #103 owns that folder, so this belongs to #103 or a follow-up.
+3. `cstack unit green` still accepts an older saved failing run where a named case ended with an error. The plan records this as deliberate, because no release saved such a run.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
