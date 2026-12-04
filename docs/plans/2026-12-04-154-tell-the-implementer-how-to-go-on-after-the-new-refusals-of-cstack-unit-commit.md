@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/implementer-commit-rules
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-04T09:19:35+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-04T09:34:30+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -291,9 +291,31 @@ none
 
 ## Pull request
 
-<!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
+Title: feat(skill): tell the implementer how to go on after a refused commit
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+````markdown
+## What this changes
+
+The implementer prompt now says what to do when `cstack unit commit` refuses a unit because its files changed after the passing run. It also says to run every break of the unit again after each new passing run.
+
+In `cstack/skills/resolve-issue/agents/implementer.md`, a new bullet in the list "When a cstack command refuses" gives the order: run `cstack unit green <n>` again, run `cstack unit break <n>` again for each negative criterion, then run `cstack unit commit <n>` again. If the commit refuses again for changed files, the implementer reports stuck and quotes the message. Step 7 gets three sentences that explain why the breaks must run again.
+
+Two new test cases in `cstack/test/prompts.test.ts` check these sentences. Each failed before the change. We also removed each new sentence for a moment, and the matching case failed every time.
+
+## Decisions
+
+The words of the new text were fixed in the plan before the build. No command of `cstack` changed, and neither did the version or the plan format.
+
+## For the reviewer
+
+The independent review found nothing to change. It raised two judgment calls. First, "Report stuck only when one of these steps fails" could be read as "any refused break means stuck", although step 7 says to fix the case and try again. The plan fixes these words, so they stay. Second, the refusal "no accepted break is newer than its saved passing run" has no bullet of its own. The new step 7 sentence prevents it, and its message names the command to run. A later ticket can add a bullet if implementers still hit it.
+
+The simplicity review suggested cutting one sentence and merging two others. We kept the words that the plan fixes.
+
+The plan file is `docs/plans/2026-12-04-154-tell-the-implementer-how-to-go-on-after-the-new-refusals-of-cstack-unit-commit.md`.
+
+Fixes #154
+````
 
 ## Documentation
 
@@ -306,10 +328,11 @@ none
 - Unit 1 refusals: the 7 sentences of the new bullet. The implementer removed each one by hand, and each time only the case "goes on in order when cstack unit commit refuses files that differ from the passing run" failed.
 - Unit 2 refusals: the 3 new sentences of step 7. The implementer removed each one by hand, and each time only the case "runs every break of the unit again after a new cstack unit green" failed.
 - The sub-agent of unit 1 sent its report as a message, not with `cstack helper done`, so `cstack helper wait` exited with 1 ("finished without an accepted report"). I saved its report with `cstack helper done done` and went on. For unit 2 I told the prompt to use `cstack helper done`, and the wait worked.
+- One of my own shell calls waited on standard input because of a stray `cat` and hit the 120 second limit. I stopped it and ran it again.
 
 ## Hand-off log
 
-- 2026-12-04: Executor run for the build phase. Moved #154 to "in progress" with `cstack tracker move`. Committed the plan file. Built unit 1 (40c06dc) and unit 2 (8c13d03) one at a time with implementer sub-agents.
+- 2026-12-04: Executor run for the build phase. Moved #154 to "in progress" with `cstack tracker move`. Committed the plan file. Built unit 1 (40c06dc) and unit 2 (8c13d03) one at a time with implementer sub-agents. Then ran the review, the independent review, the update-branch check (nothing to rebase), the documentation, the briefing and the pull request draft. Returned a done report.
 
 ## History
 
