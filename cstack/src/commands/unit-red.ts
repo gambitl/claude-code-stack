@@ -1,6 +1,6 @@
 import type { Io } from "../io.js";
 import { runTests, testScript, usesReport } from "../test-run.js";
-import { caseName, checkNamedCases, fileSha256, headCommit, headTestFile, prepareUnitTest, printTestOutput, unnamedPassingCases } from "../unit-test-command.js";
+import { caseName, checkNamedCases, fileSha256, headCommit, headTestFile, prepareUnitTest, printTestOutput, unnamedPassingCases, setupErrorCases } from "../unit-test-command.js";
 import { isTestFile, readUnitStatus, restartText } from "../unit-files.js";
 import { buildNote, caseProblemText, describeReport, noteFailed, printFallback, saveFailingRun, writeUnitNote } from "../unit-test-runs.js";
 import { failWith } from "./errors.js";
@@ -51,11 +51,16 @@ export async function unitRed(args: string[], io: Io, cwd: string = process.cwd(
   const { caseRun, problem: reportProblem } = describeReport(report);
   if (report !== undefined && "cases" in report) {
     const problems = checkNamedCases(unit.test!.cases, report.cases, "fail");
-    if (problems.length > 0) {
+    const setupErrors = setupErrorCases(unit.test!.cases, report.cases);
+    if (problems.length > 0 || setupErrors.length > 0) {
       const text = caseProblemText("red");
       io.stderr(
         `${prefix}These cases that unit ${unit.number} names do not fail before the code exists:\n` +
           problems.map((p) => `  ${caseName(p.name)} ${text[p.kind]}\n`).join("") +
+          setupErrors.map((n) => `  ${caseName(n)} ended with an error, so its setup broke before its own check ran.\n`).join("") +
+          (setupErrors.length > 0
+            ? "Fix the setup of each case that ended with an error, such as a fixture or a hook, so that the check of the case itself fails. When the setup calls the code of the unit, move that call into the test itself.\n"
+            : "") +
           'Each case that the plan names must fail before the code exists. Write each case name exactly as the test report names it. For vitest, that is the titles of the describe blocks and the title of the test, joined by " > ". Nothing is saved.\n',
       );
       return 1;
