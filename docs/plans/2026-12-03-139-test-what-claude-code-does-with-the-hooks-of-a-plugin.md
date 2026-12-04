@@ -307,6 +307,8 @@ May the spike answer whether Claude Code loads `hooks/hooks.json` from `~/.claud
 
 **Follow-ups, not done.** Three managed settings can skip the whole plugin without an error (`strictPluginOnlyCustomization`, a `strictKnownMarketplaces` list without the `skills-dir` source, and `blockedMarketplaces` with it). The start check of #147 may want to name them. An "ask" answer on a `SubagentHandback` call shows no prompt, according to the documentation. Neither was tested.
 
+**Independent review (opus).** It made one commit (4807725): the timing sentence now says plainly that `cstack version` does not exist in cstack 0.3.2 either. The full suite passed (107 files, 1869 tests). Judgment calls for the pull request body: (1) the claims that a force-enabled plugin must be named `resolve-issue@skills-dir` and that Claude Code then shows no error are inferred from the documentation, not tested; (2) the rule that a wrapper passes exit code 2 through came from review and was not tested, only the wrapper that turns other failures into "ask" was; (3) the evidence files number the questions differently from the ticket, so the outcome comment must follow the ticket's numbering.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
