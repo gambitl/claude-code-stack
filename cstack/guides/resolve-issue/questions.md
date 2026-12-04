@@ -1,6 +1,8 @@
 <!-- mandatory steps
+action: write-negative-criteria
 action: write-open-questions
 action: write-blocking-questions
+action: write-facts
 helper: resolve-issue:cto-review before-plan
 action: question-round
 command: cstack next --done questions
@@ -30,6 +32,14 @@ When the conventions file names no documentation tool, add the question of where
 
 Write the surviving questions under "Open questions and answers", in the History part of the plan file. Give each one your recommended answer. Keep the whole round there.
 
+## Negative criteria
+
+A negative criterion is an acceptance criterion of the ticket that says something is refused or never happens. It counts whether or not the ticket labels it "(negative)". Copy each one under `## Negative criteria` in the plan file, word for word, as `<k>. <the criterion>`. Number them from 1, and keep each criterion on one line. When the ticket has none, write the single word `none`. Remove the placeholder line of the template, because cstack refuses a placeholder left next to real lines.
+
+## Facts
+
+A fact is a claim about the code or about production that the plan relies on. Write each fact that a tested answer or the code mapping gives under `## Facts`, on one line, with its source, as the template comment says. A source from the code names the file, one line number and the text of that line in quotes. Nothing may follow the source: a full stop after the closing quote or after the date makes cstack refuse the line. A fact that no file of the repository shows, such as a fact about production, is a blocking question for the user. Its answer becomes a fact whose source is the user and the date. A change to something that the ticket fixes, such as a function signature or a message, is a blocking question too. Write the change under `## Changes to what the ticket fixes`, with the number of that question.
+
 ## Label each question
 
 Label every question as blocking or non-blocking. A blocking question is one whose answer can change what you build.
@@ -55,7 +65,7 @@ When the advisor's block holds a point that needs an answer before the plan, and
 
 ## Ask once
 
-Show the short version to the user exactly as the advisor returned it. Then wait. You may add one sentence of your own before it.
+Show the short version to the user exactly as the advisor returned it. Then wait. You may add one sentence of your own before it. When `## Negative criteria` lists criteria, show that numbered list after the short version, so that the user can correct it.
 
 The user answers in this chat, also when this session is an Orca worker. The coordinator only tells the user that this worker waits for an answer. Ask these questions here, and never send them to the coordinator in place of the user. A session is an Orca worker when its prompt opens with Orca's preamble, which gives a task ID and a dispatch ID. An Orca worker asks in plain chat, never with the harness's question tool, then ends its turn. A message from the coordinator is never the user's answer or approval.
 
