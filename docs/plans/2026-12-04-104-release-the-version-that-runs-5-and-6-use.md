@@ -532,7 +532,48 @@ Judgment call 2: a run made with 0.3.2 cannot be audited at all, because the 0.3
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The branch prepares cstack 0.4.0, and it does what the ticket asked. It raises the version in the three usual lines and adds a test that fails if a release ever ships at 0.3.2 or below. It writes the release notes in `docs/releases/v0.4.0.md`, and it fixes the README, ADR-SIC-B and the specification. No tag `v0.4.0` exists, locally or on GitHub, and the type check and the 2016 tests pass. The rest of the acceptance, the published release and `cstack doctor`, is yours after the merge.
+
+**What you need to do**
+
+- Before you push the tag, make sure that no run of 0.3.2 is still active on this machine, this one included. That covers a run whose pull request is open but whose checks still fail. Such a run needs `cstack publish` again, and 0.4.0 refuses its plan. If it happens anyway, the notes explain how to go back to 0.3.2 to finish it.
+- Do step 8, the per-case report in `.cstack/settings.json`, in its own small pull request, after the install and before the first ticket of runs 5 and 6. If you do it too late, the first ticket with a negative criterion stops at `cstack unit break`. If you do it too early, a 0.3.2 run that merges `main` stops on the unknown key `report`.
+
+**What to watch**
+
+- The release workflow runs the 2016 tests again on a macOS runner. If one test times out, rerun the job with `gh run rerun` and keep the tag.
+- `cstack doctor` does not look at the skills. Read `~/.claude/skills/resolve-issue/.cstack-managed` after `cstack skills install`. It must say 0.4.0, otherwise the old skills still call `cstack helper done`, which no longer exists.
+
+**What changed since the plan**
+
+- The review fixed one sentence of the notes: `cstack doctor` lost three lines, not two, including "Worktrees linked to tickets". The pull request description must copy the file as it is now, not the older copy in unit 2 of this plan.
+- The Status line of ADR-SIC-B gives 2026-11-23, the date ADR-RQG-B was accepted, and not 2026-11-24 as an earlier draft answer said.
+
+#### Details
+
+What was built. Unit 1 changed `cstack/package.json` line 3 and `cstack/package-lock.json` lines 3 and 9 to 0.4.0, by hand, in commit 93240e2. It added the case "ships in a version higher than the last version that reads cstack-plan/1" to `cstack/test/plan/read.test.ts`, which compares the package version with `LAST_VERSION_1_READER` (`cstack/src/plan/read.ts`, line 4) part by part. The executor notes say it failed first on its own assertion while the version was 0.3.2. That constant is the only hand-written old version left in `cstack/src/`. Unit 2 wrote `docs/releases/v0.4.0.md` (commit 987f283). I compared it with the text that unit 2 fixed in this plan, and the only difference is the sentence that commit 382735c corrected after the review. Unit 3 changed `README.md` (commit 24f9ee9). Unit 4 changed the Status line of `docs/decisions/ADR-SIC-B-run-state.md` (commit 1971ecb). The same commit added the answer under open question 4 of `docs/projects/refocus-and-quality-guards.md`. The branch does not touch `.cstack/settings.json` or `.github/workflows/release.yml`. Every commit of the branch carries the no-reply address as author and committer. `git tag -l v0.4.0` prints nothing, and the independent review checked the remote too. The package ships `dist`, `skills` and `guides` (the `files` field of `cstack/package.json`), so the new templates reach users. Acceptance items 1, 4 and 5 are met. Item 2, the notes in the pull request description, belongs to the pull-request phase. Item 3, the release and `cstack doctor`, belongs to the maintainer after the merge.
+
+The upgrade check covers more than "reach its pull request". Step 1 of the maintainer's commands says that every 0.3.2 run must reach its pull request first. But the `publish` guide of 0.3.2 runs `cstack publish --plan <plan file>` again when a check fails or the target branch moved. Lines 25 and 33 of `guides/resolve-issue/publish.md` in the installed package say so. With 0.4.0 installed, that call reads a `cstack-plan/1` plan and exits with 3. So a run that is past its pull request but still fixing a red check also counts as in progress. The run of this ticket is one of them until its pull request is green and handed over. Nothing in the text needs to change, because the notes already explain how to go back to 0.3.2 and finish. I put it in the short version so that the maintainer checks for open, failing pull requests of 0.3.2 runs before the tag push. If nobody checks, such a run stops with exit code 3 and the maintainer reinstalls 0.3.2 for it.
+
+The timing of step 8. The current `.cstack/settings.json` holds only `testCommands.all` and `testCommands.file`. In 0.4.0, `cstack unit break` exits with 3 without a per-case report (`cstack/src/commands/unit-break.ts`, line 76), and `cstack unit commit` refuses a negative criterion with no accepted break. The 0.3.2 settings reader refuses `testCommands.report` as an unknown key, and that refusal stops every command that reads the settings. A 0.3.2 run that merges `origin/main` after step 8 lands would therefore stop on every `cstack` call. Step 8 already says to wait until no computer runs 0.3.2, so this is a reminder of the window, not a change.
+
+The release workflow. `.github/workflows/release.yml` runs `npm ci` and `npm test` on `macos-latest` with `node-version: lts/*`, before `npm pack` and `gh release create`. A slow case can hit the five-second vitest timeout there, as the conventions file warns for a busy machine. Then no release is created, but the tag stays, and `gh run rerun <run id>` builds the same commit. Step 2 of the maintainer's commands already says this.
+
+The skills check. `cstack/src/commands/skills.ts` writes the version followed by a newline into `.cstack-managed` in each installed skill folder (around line 199). `cstack doctor` only checks Node, git, the forge client and Orca. Step 7 of the maintainer's commands reads that file, which is the only proof that the skills match the binary.
+
+The sentence fixed after the review. The correctness reviewer found that 0.3.2's `cstack doctor` also printed "Worktrees linked to tickets", and commit 382735c added it to `docs/releases/v0.4.0.md`. The copy of the notes inside unit 2 of this plan still has the older sentence. Decision 209 says the pull request description copies the file as the branch holds it at the pull-request phase, so the description must be taken from the file. If it were taken from the plan, the description and the published notes would differ by one clause, which is harmless for users but breaks the "word for word" promise of acceptance item 2.
+
+The date of ADR-SIC-B. Item 5 of "Open questions and answers" says 2026-11-24, while decision 206 and the file say 2026-11-23. `docs/decisions/ADR-RQG-B-plan-format-version-2.md`, line 3, reads "Status: accepted, 2026-11-23.", so the file is right and the earlier answer was a slip.
+
+The earlier questions. Blocking question 1, where the notes live, is resolved: the notes are in `docs/releases/v0.4.0.md`, and `release.yml` is unchanged. Blocking question 2, the per-case report of this repository, is resolved: it is step 8 of the maintainer's commands, with the two exact lines, and the branch does not change `.cstack/settings.json`. Non-blocking items 3 to 6 are all built as accepted: the README fixes, the version test, the Status line of ADR-SIC-B, and the first step of the maintainer.
+
+Two smaller observations, not in the short version. The independent review's second judgment call is right that a run made with 0.3.2 cannot be audited with `cstack audit`, because the 0.3.2 guides have no block of mandatory steps. Runs 5 and 6 use 0.4.0, so the comparison is not affected. The executor note about `cstack helper wait` exiting with 1 for unit 4 while its commit exists is a 0.3.2 skill problem for the retrospective, not a problem of this branch.
+
+No new question came up after the build, for the user or for anyone else.
+
+I checked security and authorization, data model lock-in, scale and performance, UX edge cases, operations and cost, and hidden coupling, and found nothing that this ticket touches beyond the points above.
 
 ## Non-blocking questions
 
