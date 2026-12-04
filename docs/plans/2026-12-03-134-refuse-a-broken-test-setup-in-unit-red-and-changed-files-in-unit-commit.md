@@ -357,7 +357,36 @@ I checked security and authorization, data model lock-in, scale and performance,
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): refuse a broken test setup in unit red and changed files in unit commit
+
+````markdown
+This pull request makes two commands stricter. `cstack unit red` now refuses a named case whose setup broke, and `cstack unit commit` now refuses a unit whose files changed after its passing run.
+
+For the red run, a named case counts as failing only when the report says it failed. A named case with the outcome `error` is refused. The message says that its setup broke before its own check ran, and it asks you to fix the setup, such as a fixture or a hook. A case that the plan does not name behaves as before. The check is a new pure function, `setupErrorCases()`, next to `checkNamedCases()`. `cstack unit green` is unchanged.
+
+For the commit, `cstack unit commit` compares the files of the unit with the hashes that `cstack unit green` saved. It lists each file that differs and asks you to run `cstack unit green` again. It does the same when the passing run holds no hash, which means an older cstack saved it. It compares content, never modification times. While a break marker exists, only the marker refusal speaks, because the patch may still be on disk. Both new refusals exit with 1.
+
+The files touched are `cstack/src/unit-test-command.ts`, `cstack/src/commands/unit-red.ts`, `cstack/src/commands/unit-commit.ts`, `cstack/src/manifest.ts`, the two test files `cstack/test/unit-red-green.test.ts` and `cstack/test/unit-commit.test.ts`, and two paragraphs of `README.md`. The plan is `docs/plans/2026-12-03-134-refuse-a-broken-test-setup-in-unit-red-and-changed-files-in-unit-commit.md`.
+
+Known limits. vitest writes `failure`, not `error`, for a broken `beforeEach`, so the new red refusal changes only reporters such as pytest. A git hook that rewrites files during `git commit` still runs after the check. `cstack unit green` still accepts an old saved failing run with an `error` case, because no release ever saved one.
+
+Judgment calls from the independent review, which found no bug:
+
+- The README paragraph of `cstack unit green` still says the saved hashes serve `cstack unit break`, but `cstack unit commit` reads them too. The plan limits this ticket to two paragraphs, so this is a follow-up of one sentence.
+- The implementer prompt `cstack/skills/resolve-issue/agents/implementer.md` does not list the new commit refusal. That folder belongs to #103, so it is left for #103 or a follow-up.
+- The sentence "holds no hash of the files of the unit, because an older cstack saved it" now appears in `unit-commit.ts` and `unit-break.ts`. A shared helper would save two lines, but the plan keeps `unit-break.ts` unchanged.
+
+Because no release has the hashes yet, a unit whose passing run was saved by 0.3.2 gets the "older cstack" refusal after the next release. One more `cstack unit green` per unit fixes it.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+- "Should this repository's `.cstack/settings.json` declare the JUnit per-case report for vitest, so that `cstack unit red` and `cstack unit green` check each named case on this repository's own tickets?" For: the maintainer of `cstack`.
+- "Ticket #134 adds a refusal to `cstack unit commit`: a unit whose files differ from its saved passing run, or whose passing run holds no hash, is refused with exit code 1, and the message asks to run `cstack unit green <n>` again. The implementer prompt `cstack/skills/resolve-issue/agents/implementer.md` belongs to #103. Can #103 add one line about this refusal to step 8 or to the stop conditions of that prompt? If not, a small follow-up ticket will do it after #103 merges." For: the coordinator of the wave.
+
+Fixes #134
+````
 
 ## Documentation
 
@@ -378,6 +407,7 @@ I checked security and authorization, data model lock-in, scale and performance,
 
 - 2026-12-04, executor run 1: moved the ticket to "in progress" with `cstack tracker move`; committed the plan file; started the build.
 - 2026-12-04, executor run 1, build: units 1, 2 and 3 done one at a time (82b8936, 9e9ff89, cf92e12).
+- 2026-12-04, executor run 1, end: review, independent review, documentation (comments on #134, #141, #104), briefing and pull request draft done. Returned a done report.
 
 ## History
 
