@@ -517,7 +517,13 @@ This repository's `.cstack/settings.json` declares no per-case report. After the
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Review (phase review), 2026-12-04.
+
+Impact notes: the only symbol of the branch that other files depend on is the version of `cstack/package.json`. `cstack/test/pack.test.ts` reads it and expects `gambitl-cstack-0.4.0.tgz`, and the full test run passed. Other files that mention 0.3.2 are older plan files and the README, where it names an old release on purpose. The usual companions of `README.md` are `cstack/src/manifest.ts` and `cstack/src/commands/audit.ts`. The README changes were checked against both.
+
+Correctness reviewer: one finding. The release notes said that `cstack doctor` no longer prints its lines about Orca workers and child worktrees, but 0.3.2 also printed "Worktrees linked to tickets". Fixed in commit 382735c. It also noted that "reads only version 2" is loose, because `measure` and `audit` still read version 1. The next sentence of the notes already says so, so nothing changed.
+Security reviewer: no finding. Conventions reviewer: no finding. Simplicity reviewer: nothing to cut.
+Tests: the unit 1 run passed typecheck and the full `npm test` (111 files, 2016 tests). Later commits changed only prose.
 
 ## Briefing
 
