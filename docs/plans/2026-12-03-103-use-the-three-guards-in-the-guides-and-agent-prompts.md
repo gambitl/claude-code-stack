@@ -447,7 +447,49 @@ I checked security, data model lock-in, scale, failure modes and rollback, user-
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(skill): use the three quality guards in the guides and agent prompts
+
+````markdown
+This pull request teaches the guides and the agent prompts of `resolve-issue` to use the three quality guards. A run now copies the negative criteria of the ticket, gives a source for every fact, and breaks the rule of each negative criterion before it commits a unit.
+
+## What was built
+
+- The `questions` guide copies the negative criteria into `## Negative criteria`, and writes each fact with its source. A criterion counts as negative when it says something is refused or never happens, whether or not the ticket labels it.
+- The `plan` guide asks each unit to name its test cases and the criteria it covers. It also asks the agent to run `cstack next --done plan` once before the approval gate, and to fix everything it lists except "Status is not `approved`.".
+- The `build` guide and the implementer prompt run `cstack unit break` for each negative criterion, after green and before commit. The implementer makes the patch with `diff -u` on a copy of the file outside the repository.
+- The CTO advisor and the independent reviewer read the conventions file once. The advisor asks for the source of each fact.
+- `cstack audit` prints one break line for each negative criterion of a unit. A call proves it only when its `--criterion` value matches. Otherwise `units/<n>/break-<k>.json` proves it. ADR-RQG-C and the README say so.
+- The settings template has a vitest example with a per-case report.
+- The end-to-end test runs a unit with a negative criterion through red, green, break and commit. It also checks that a fact without a source and a fact with a wrong quote are refused.
+
+## Decisions and why
+
+The early plan check and the broad definition of a negative criterion were decided by the user in the question round. The break patch is made mechanically, because a patch made from `git diff` on an uncommitted unit would hold the whole unit. The settings of this repository declare no per-case report, so `cstack unit break` exits with 3 here until #150 adds it. The shared `.cstack/settings.json` is not changed.
+
+## Judgment calls from the independent review
+
+The reviewer changed nothing. It raised these points, and none needs a change here.
+
+- The early plan check makes the `phase plan` line of the audit show the time of the early call. ADR-RQG-C and the README record this limit.
+- After a refused break, an implementer that runs `cstack unit green` again must run its other breaks again. The refusal message says so, but the prompt does not.
+- The escalation prompt says the plain unit number makes `cstack unit commit <n>` prove the unit. The audit also uses the red and green calls, so the sentence is narrower than the rule.
+
+## Review findings fixed
+
+The saved-break reader now shares the reader of the red and green runs. A sentence about comparison runs was removed from the shipped prompts. One README sentence now names the right audit line.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+- Should a later ticket make `cstack next --done questions` refuse a `## Negative criteria` section that still holds its template placeholder? Today a placeholder reads as an empty list, so a run that forgets to copy the criteria gets no break step. For: the maintainer of the repository.
+- Should the `questions` guide say that an acceptance criterion counts as negative only when this ticket writes or changes the rule it describes, so that a criterion that checks an existing refusal of another tool, such as the exit code 3 of `cstack unit break` in #150, stays out of `## Negative criteria`? For: the maintainer of the repository.
+- The follow-up ticket that adds the new commit refusal of #134 to `cstack/skills/resolve-issue/agents/implementer.md` could also add one sentence to step 7 of that prompt: after a new `cstack unit green <n>`, run every break of the unit again, because `cstack unit commit` accepts only breaks newer than the last passing run. Can that follow-up carry this sentence too? For: the coordinator of the wave.
+
+The plan file is `docs/plans/2026-12-03-103-use-the-three-guards-in-the-guides-and-agent-prompts.md`.
+
+Fixes #103
+````
 
 ## Documentation
 
@@ -471,7 +513,7 @@ I checked security, data model lock-in, scale, failure modes and rollback, user-
 
 ## Hand-off log
 
-- 2026-12-04: The executor moved #103 to "in progress", committed the plan file, and built units 1 to 10 one at a time with sub-agent implementers. It then ran `cstack next --done build`.
+- 2026-12-04: The executor moved #103 to "in progress", committed the plan file, and built units 1 to 10 one at a time with sub-agent implementers. It then ran the review, update-branch, document, briefing and ready phases, and drafted the pull request. It returned a done report.
 
 ## History
 
