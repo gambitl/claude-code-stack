@@ -247,10 +247,18 @@ describe("the example settings file", () => {
     const text = readFileSync(examplePath, "utf8");
     const s = readSettings(repo(text));
     expect(s.found).toBe(true);
-    expect(s.values).toEqual(DEFAULTS);
+    expect(s.values).toEqual({ ...DEFAULTS, testCommands: s.values.testCommands });
     const keys = Object.keys(JSON.parse(text)).sort();
-    const expected = ["version", ...Object.keys(DEFAULTS).filter((k) => k !== "testCommands" && k !== "review")].sort();
+    const expected = ["version", ...Object.keys(DEFAULTS).filter((k) => k !== "review")].sort();
     expect(keys).toEqual(expected);
+  });
+  it("the example settings file declares the vitest commands with a per-case report", () => {
+    const parsed = JSON.parse(readFileSync(examplePath, "utf8"));
+    expect(parsed.testCommands).toEqual({
+      all: "npx vitest run",
+      file: "npx vitest run --reporter=default --reporter=junit --outputFile.junit={report} {file}",
+      report: "junit",
+    });
   });
 });
 

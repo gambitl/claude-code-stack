@@ -35,7 +35,7 @@ If `cstack` itself is missing, say so, give this install command and stop: `npm 
 
 ## Settings
 
-`cstack next` prints the values of `.cstack/settings.json` above each guide. These values win over any default that a guide gives. If the repository has no `.cstack/settings.json`, tell the user and point to the example `templates/settings.json` in the skill folder. The example has no `testCommands`, so tell the user to add their own, or a command that runs tests exits with `3`.
+`cstack next` prints the values of `.cstack/settings.json` above each guide. These values win over any default that a guide gives. If the repository has no `.cstack/settings.json`, tell the user and point to the example `templates/settings.json` in the skill folder. The example declares test commands for vitest, so tell the user to replace them when the repository does not use vitest.
 
 ## Vocabulary
 
