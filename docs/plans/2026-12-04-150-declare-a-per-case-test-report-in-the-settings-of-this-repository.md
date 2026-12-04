@@ -151,6 +151,8 @@ The ticket changes one file, `.cstack/settings.json`, and no code. The mapping b
 - `cstack unit break` reads the settings inside the block whose errors become exit code 3. Source: `cstack/src/commands/unit-break.ts`, line 72: "const commands = readSettings(located.root).values.testCommands;"
 - The installed `cstack` and the installed skill are both 0.4.0. Source: the user, on 2026-12-04
 - The two lines of the last comment on #150 worked with the vitest of this repository in the run of #104, and the JUnit file held the 94 cases of `cstack/test/plan/read.test.ts`. Source: the user, on 2026-12-04
+- With the report declared, a case that a unit names and that the report does not hold is refused. Source: `cstack/src/unit-test-runs.ts`, line 158: "missing: "is not in the test report.","
+- Without the report, red and green fall back to the whole test file and give this reason in their note. Source: `cstack/src/unit-test-runs.ts`, line 13: ""no-report": "the settings declare no per-case report","
 
 ## Decisions
 
@@ -416,7 +418,35 @@ Independent review: none. The reviewer changed nothing. One judgment call for th
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The branch changes one file. `.cstack/settings.json` now declares the per-case test report, with the two lines from the last comment on the ticket. It does what the ticket asked. In a throwaway copy of the branch, red and green checked each test case by name, `cstack unit break` accepted a real break, and both negative checks exited with 3. The type check and the full test run pass.
+
+**What you need to do**
+
+- Merge the pull request yourself once its check is green. Any merge button works, because the branch only changes one settings line and adds the plan file.
+- Start the ticket that shares the patch mechanism (#141) and the ticket that declares test changes (#142) from `main` after this merge. A branch made earlier keeps the old settings, and `cstack unit break` refuses there with exit code 3.
+
+**What to watch**
+
+- Those two tickets are the first real users of the report. A unit's test line must name a case exactly as vitest writes it: the `describe` titles and the test title, joined by " > ". A wrong name is now refused with "is not in the test report". That refusal means the check works, not that the settings are broken.
+- Nothing in the repository tests that the report stays declared. If someone removes it, `cstack unit break` fails loudly. But red and green quietly go back to checking the whole file, and they only leave a note under the unit in the plan. If you see such a note, look at the settings first.
+
+#### Details
+
+Commit 4cb5ec4 changes the `file` line of `testCommands` and adds `"report": "junit"`. The file on the branch now holds exactly the text that `## Decisions` fixes. The diff against `origin/main` touches only `.cstack/settings.json` and this plan file. `origin/main` has no commit that the branch lacks, so nothing needs to be merged in before the pull request. Every commit of the branch carries the `@users.noreply.github.com` address as author and committer.
+
+Each acceptance line is met by the evidence under Unit 1. `cstack doctor` exited with 0, `npm run typecheck` passed, and `npm test` passed with 111 files and 2018 tests. The saved red and green runs had `caseCheck` "cases" and listed both cases. The throwaway plan held no note of red or green. `cstack unit break` saved `break-1.json`. The negative line was proven in the two steps that the user chose. The first step exited with 3 and the message of the settings reader. The second step exited with 3 and the message "The settings declare no per-case report". After the restore, `git diff --exit-code` printed nothing. `cstack doctor` does not read the settings, as the briefing before the plan said. So the real proof that the reader of 0.4.0 accepts the new file is that `cstack unit commit 1` succeeded in this worktree.
+
+Blocking question 1, about the negative criterion, was resolved as the user chose. The plan writes "none" under `## Negative criteria`, a line in `## Decisions` explains why, and the evidence sits under Unit 1. Blocking question 2, about what the negative check proves, was resolved by running both steps. The three points accepted by default all held. The negative check ran in the clone, never in this worktree. The clone was made with `--branch` after the settings commit, and its settings were checked before the first unit command. The evidence was copied into the plan before the clone was removed, with no path of this machine. The build followed the plan. The executor notes record two incidents: the implementer stopped twice with an interim report, and its first negative check wrote invalid JSON because of shell quoting. Neither changed the result. Both negative checks were redone with valid JSON, and the final `git diff` was clean.
+
+The next tickets will meet the case names for the first time. With the report declared, a case that a unit names and that the report does not hold is refused (`cstack/src/unit-test-runs.ts`, line 158). Vitest names a case by its `describe` titles and its test title, joined by " > ". The throwaway proof showed it with "countWords > refuses an empty text". Until now, the runs on this repository checked the whole file, so a loose case name in a plan never failed. The first units of #141 and #142 are where a mismatch will show up. Titles built with `it.each` or with template strings are the usual trap, because the report holds the expanded title. If nobody pays attention, the first red step of those tickets is refused. The implementer then reports the unit as stuck, which costs a round trip but breaks nothing.
+
+The independent review pointed out that no test keeps the report declared. If someone removes it, `cstack unit break` refuses loudly with exit code 3 (`cstack/src/commands/unit-break.ts`, line 74). Red and green stay quiet. They fall back to the whole file and only write a note under the unit (`cstack/src/unit-test-runs.ts`, line 139). The note gives the reason "the settings declare no per-case report" (`cstack/src/unit-test-runs.ts`, line 13). I recommend no new test for now. The file changed only three times in its history, and the plan note is visible in every review. This leaves one non-blocking question for the user, word for word: "Should a later ticket add a test that fails when `.cstack/settings.json` of this repository stops declaring the per-case report? My recommendation is no, because removing it already makes `cstack unit break` refuse with exit code 3, and red and green leave a note in the plan." It is non-blocking, because this ticket is complete and correct whatever the answer.
+
+Once the merge lands, any machine with a `cstack` older than 0.4.0 stops at its first call in this repository. An older reader refuses the key `testCommands.report` (`README.md`, line 116, and ADR-SIC-D). Today only this machine works on the repository, and it runs 0.4.0, so nobody needs to act. A revert of one commit undoes the change. A plan whose units already ran with the report keeps its saved runs, and its later runs would fall back to the whole file. The reviewer also made a low-confidence note about a stray file named `{report}`. It appears only when someone runs the `file` command by hand and replaces only `{file}`. That needs a misuse of the command, so it needs no change.
+
+I did not reopen the locked decisions: ADR-SIC-D on unknown keys, the decisions of epic #137, and the two lines for `testCommands` from the last comment on #150. I checked security, data model lock-in, scale, operations and cost, and user-facing edge cases, and found nothing in them for this ticket.
 
 ## Non-blocking questions
 
