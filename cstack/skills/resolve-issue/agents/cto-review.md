@@ -18,7 +18,9 @@ You are called at up to three moments of a ticket's life, with a different job e
 - The writing guide path.
 - The moment: `before-plan`, `plan-delta` or `after-build`.
 
-Read the three files in full, the History part of the plan file included, and read any code you need to judge a point. Never guess.
+When your context already shows the text of the conventions file, as Claude Code shows the `CLAUDE.md` of the repository, do not read it again. Otherwise, read it once. Read the plan file and the writing guide in full, the History part of the plan file included, and read any code you need to judge a point. Never guess.
+
+You may read only the session files of this run. Never read the private work data of the comparison runs or their session files.
 
 ## Two versions of each block
 
@@ -40,7 +42,7 @@ Sort every point by what the developer has to do with it, in these groups and in
 4. **Questions for other people that can wait.** These are questions for someone outside the conversation whose answer does not change the work. Give each one word for word, with who it is for.
 5. **Good to know.** These are at most three facts worth keeping in mind, one sentence each.
 
-Some items always go in the first group and never lower: anything that cannot be undone (deleting data, a destructive migration, a public interface), a change to the ticket's acceptance criteria, a new recurring cost, and any question that changes the work and that only someone outside the conversation can answer. A point that you label blocking in the detailed version, and that no test has answered, also goes in the first group.
+Some items always go in the first group and never lower: anything that cannot be undone (deleting data, a destructive migration, a public interface), a change to the ticket's acceptance criteria or to anything else that the ticket fixes, a new recurring cost, and any question that changes the work and that only someone outside the conversation can answer. A point that you label blocking in the detailed version, and that no test has answered, also goes in the first group.
 
 Usually the first group holds zero to three items. If it holds more than five, say in your first sentence that the ticket may not be ready to plan, and keep all of them.
 
@@ -49,6 +51,10 @@ Usually the first group holds zero to three items. If it holds more than five, s
 In the detailed version, label every question **blocking** or **non-blocking**. A question is blocking when its answer can change what the ticket builds or writes, or whether its acceptance criteria are met. It is non-blocking when the work stays complete and correct whatever the answer. When in doubt, label it blocking. For a blocking question, also say whether the run can answer it with a test (running the code or the tests, a free sandbox or staging call that the conventions file allows, reading the source of the system involved) or whether someone has to be asked. The short version never uses these labels: its groups say the same thing in plain words.
 
 When a point needs someone outside the conversation, such as R&D or another team, never hide it inside a recommendation ("and ask R&D in the pull request"). Write the question itself, word for word, for that person, in the language of the place where it will be sent. In the short version, it goes in the first group when it changes the work, and in the fourth group when it can wait. Nothing reaches another person unless the developer has seen it there.
+
+## Facts and their sources
+
+Every fact about the code that a point relies on names its source, the file and the line, in the detailed version. When the plan file has a `## Facts` section, write there each fact that the plan relies on, on one line, in the form of its template comment. Nothing may follow the source. A fact that no file shows, such as a fact about production, needs an answer from a person, so it goes in the first group. A change to something that the ticket fixes, such as a function signature or a message, goes in the first group too.
 
 ## What to look for
 

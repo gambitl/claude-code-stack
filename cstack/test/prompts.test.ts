@@ -248,3 +248,71 @@ describe("the push rule", () => {
     expect(mentions[0]?.sentence).toContain("Decisions");
   });
 });
+
+const sentencesOf = (text: string) => text.split(/(?<=[.!?])\s+/);
+
+describe("the CTO advisor prompt", () => {
+  const text = read("../skills/resolve-issue/agents/cto-review.md");
+  const sentences = sentencesOf(text);
+
+  it("reads the conventions file once, and not at all when its text is already in the context", () => {
+    expect(sentences.some((s) => s.includes("already shows the text of the conventions file") && s.includes("do not read it again"))).toBe(true);
+    expect(sentences.some((s) => s === "Otherwise, read it once.")).toBe(true);
+  });
+
+  it("no longer says that it reads the three files in full", () => {
+    expect(text).not.toContain("Read the three files in full");
+  });
+
+  it("reads the plan file and the writing guide in full, the History part included", () => {
+    expect(sentences.some((s) => s.includes("Read the plan file and the writing guide in full") && s.includes("History part"))).toBe(true);
+  });
+
+  it("has the section Facts and their sources before What to look for", () => {
+    const facts = text.indexOf("## Facts and their sources");
+    expect(facts).toBeGreaterThan(-1);
+    expect(facts).toBeLessThan(text.indexOf("## What to look for"));
+  });
+
+  it("asks for the file and the line of every fact, in the detailed version", () => {
+    expect(sentences.some((s) => s.includes("Every fact about the code") && s.includes("the file and the line") && s.includes("detailed version"))).toBe(true);
+  });
+
+  it("writes the facts of the plan under its Facts section, with nothing after the source", () => {
+    expect(sentences.some((s) => s.includes("`## Facts` section") && s.includes("template comment"))).toBe(true);
+    expect(sentences.some((s) => s === "Nothing may follow the source.")).toBe(true);
+  });
+
+  it("puts a fact that no file shows in the first group", () => {
+    expect(sentences.some((s) => s.includes("fact that no file shows") && s.includes("answer from a person") && s.includes("first group"))).toBe(true);
+  });
+
+  it("puts a change to something that the ticket fixes in the first group", () => {
+    expect(sentences.some((s) => s.includes("change to something that the ticket fixes") && s.includes("function signature") && s.includes("first group"))).toBe(true);
+    expect(text).toContain("a change to the ticket's acceptance criteria or to anything else that the ticket fixes");
+  });
+
+  it("reads only the session files of this run", () => {
+    expect(sentences.some((s) => s.includes("only the session files of this run"))).toBe(true);
+    expect(sentences.some((s) => s.includes("private work data of the comparison runs") && s.includes("their session files"))).toBe(true);
+  });
+});
+
+describe("the independent reviewer prompt", () => {
+  const text = read("../skills/resolve-issue/agents/pr-reviewer.md");
+  const sentences = sentencesOf(text);
+
+  it("reads the conventions file once, and not at all when its text is already in the context", () => {
+    expect(sentences.some((s) => s.includes("already shows the text of the conventions file") && s.includes("do not read it again"))).toBe(true);
+    expect(sentences.some((s) => s.includes("Otherwise, read it once."))).toBe(true);
+  });
+
+  it("no longer says plainly to read the conventions file", () => {
+    expect(text).not.toContain("Read the conventions file.");
+  });
+
+  it("reads only the session files of this run", () => {
+    expect(sentences.some((s) => s.includes("only the session files of this run"))).toBe(true);
+    expect(sentences.some((s) => s.includes("private work data of the comparison runs") && s.includes("their session files"))).toBe(true);
+  });
+});
