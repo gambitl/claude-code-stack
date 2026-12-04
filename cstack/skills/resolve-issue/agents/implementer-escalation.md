@@ -16,3 +16,4 @@ Your instructions are in the file `~/.claude/skills/resolve-issue/agents/impleme
 - You may build the unit differently from the way it is written when that is what it takes to meet its intent. You may never go against a decision in the plan file or against the acceptance criteria.
 - In your report, list every place where you departed from the unit as written, and why, so the executor can record it in the plan file.
 - If the unit cannot be done without breaking a recorded decision, or without a choice that belongs to the user, report **stuck** with that reason and the options you see. Do not choose for the user.
+- Run every `cstack unit` command with the plain number of your unit, as the first implementer does, so that `cstack unit commit <n>` proves your unit.

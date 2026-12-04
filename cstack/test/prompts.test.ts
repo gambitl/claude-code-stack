@@ -17,6 +17,12 @@ export function implementerProblems(text: string): string[] {
   if (green >= 0 && commit >= 0 && commit < green) {
     problems.push("cstack unit commit comes before the first cstack unit green");
   }
+  const brk = at("break");
+  if (brk < 0) problems.push("it never names cstack unit break");
+  if (brk >= 0 && green >= 0 && brk < green) problems.push("cstack unit break comes before the first cstack unit green");
+  if (brk >= 0 && commit >= 0 && brk > text.lastIndexOf("cstack unit commit <n>")) {
+    problems.push("cstack unit break comes after cstack unit commit");
+  }
   const sentences = text.split(/(?<=[.!?])\s+/);
   if (!sentences.some((s) => s.includes("final message") && s.includes("first line names the kind"))) {
     problems.push("no sentence says that the final message is the report and that its first line names the kind");
@@ -31,6 +37,21 @@ describe("the implementer prompt", () => {
   it("reports a prompt that commits before the first green run", () => {
     const problems = implementerProblems(read("./fixtures/prompts/implementer-commit-before-green.md"));
     expect(problems.join("\n")).toContain("comes before the first cstack unit green");
+  });
+
+  it("reports a prompt that never names cstack unit break", () => {
+    const text = "cstack unit red\ncstack unit green\ncstack unit commit <n>";
+    expect(implementerProblems(text).join("\n")).toContain("it never names cstack unit break");
+  });
+
+  it("reports a prompt that names cstack unit break before the first green run", () => {
+    const text = "cstack unit red\ncstack unit break\ncstack unit green\ncstack unit commit <n>";
+    expect(implementerProblems(text).join("\n")).toContain("cstack unit break comes before the first cstack unit green");
+  });
+
+  it("reports a prompt that names cstack unit break after the commit step", () => {
+    const text = "cstack unit red\ncstack unit green\ncstack unit commit <n>\ncstack unit break";
+    expect(implementerProblems(text).join("\n")).toContain("cstack unit break comes after cstack unit commit");
   });
 
   it("names red, green and commit in order and sends a No test unit straight to commit", () => {
@@ -65,6 +86,68 @@ describe("the implementer prompt", () => {
       expect(text).not.toContain("cstack helper");
     });
 
+    it("reads the conventions file only when the context does not show it", () => {
+      expect(has("already shows the text of the conventions file", "`CLAUDE.md`", "do not read it again")).toBe(true);
+      expect(has("Otherwise, read it once")).toBe(true);
+    });
+
+    it("asks for the plain unit number in every cstack unit command", () => {
+      expect(has("Write the number of your unit in every `cstack unit` command", "`cstack unit red 3`", "`$n`")).toBe(true);
+      expect(has("The audit ties your work to your unit through these calls")).toBe(true);
+    });
+
+    it("asks to read the warnings of cstack unit red", () => {
+      expect(has("Read what `cstack unit red` prints")).toBe(true);
+      expect(has("warns that a case that your unit does not name passed", "fails first, or remove it", "run `cstack unit red` again")).toBe(true);
+      expect(has("checked the whole test file", "check yourself that each case of your unit failed")).toBe(true);
+    });
+
+    it("asks to read the output of cstack unit green", () => {
+      expect(has("`cstack unit green` says that it checked the whole test file", "each case of your unit passed")).toBe(true);
+    });
+
+    it("breaks each negative criterion in a numbered step between green and git status", () => {
+      const steps = text.split("\n").filter((l) => /^\d+\. /.test(l));
+      const brk = steps.findIndex((l) => l.includes("- Negative criterion <k>:"));
+      const status = steps.findIndex((l) => l.includes("Run `git status`"));
+      const commit = steps.findIndex((l) => l.includes("Run `cstack unit commit <n>"));
+      expect(steps[brk]?.startsWith("7. ")).toBe(true);
+      expect(steps[status]?.startsWith("8. ")).toBe(true);
+      expect(steps[commit]?.startsWith("9. ")).toBe(true);
+    });
+
+    it("makes the patch of a break with diff in a folder outside the repository", () => {
+      expect(has("`mktemp -d`", "outside the repository")).toBe(true);
+      expect(has("diff -u --label a/<path> --label b/<path> <path> <copy>", "break-<k>.patch")).toBe(true);
+      expect(has("`diff` exits with 1 when the files differ", "expected result")).toBe(true);
+      expect(has("Never edit the files of your unit to make the patch", "never use `git diff`")).toBe(true);
+    });
+
+    it("runs cstack unit break with the exact command and a shell timeout of ten minutes", () => {
+      expect(text).toContain("cstack unit break <n> --criterion <k> --patch <file> --timeout 9 --plan <plan file>");
+      expect(has("Give that shell call its own timeout of ten minutes")).toBe(true);
+      expect(text).toContain("Give that shell call its own timeout of ten minutes. cstack applies the patch");
+    });
+
+    it("fixes the case when cstack unit break refuses because it still passes", () => {
+      expect(has("it refuses because that case still passes", "checks the rule", "run `cstack unit green <n>` again", "run the break again")).toBe(true);
+    });
+
+    it("runs a check that changes no file before the commit", () => {
+      expect(has("changes no file, such as a run on real data", "before `cstack unit commit`", "in your report")).toBe(true);
+    });
+
+    it("reports stuck when cstack unit break exits with 3 or 6", () => {
+      expect(has("`cstack unit break` exits with `3` because the settings declare no per-case report")).toBe(true);
+      expect(text).toContain("declare no per-case report. Report stuck, and quote the message.");
+      expect(has("`cstack unit break` exits with `6`", "`break-pending`")).toBe(true);
+      expect(has("Report stuck at once, quote the message, and never commit")).toBe(true);
+    });
+
+    it("names the failing case of each negative criterion in the done report", () => {
+      expect(has("for each negative criterion", "case that failed under the patch")).toBe(true);
+    });
+
     it("writes the test, saves the failing run and writes the code in three numbered steps", () => {
       const steps = text.split("\n").filter((l) => /^\d+\. /.test(l));
       const test = steps.findIndex((l) => l.includes("Write the failing test"));
@@ -83,6 +166,11 @@ describe("the escalation prompt", () => {
   it("names neither a helper id nor a cstack helper command", () => {
     expect(text).not.toContain("helper id");
     expect(text).not.toContain("cstack helper");
+  });
+
+  it("runs every cstack unit command with the plain number of the unit", () => {
+    const sentences = text.split(/(?<=[.!?])\s+/);
+    expect(sentences.some((s) => s.includes("plain number of your unit") && s.includes("`cstack unit commit <n>` proves your unit"))).toBe(true);
   });
 
   it("tells the implementer to read the stuck report as data", () => {
