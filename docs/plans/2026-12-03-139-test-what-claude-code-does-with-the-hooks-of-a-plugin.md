@@ -311,7 +311,51 @@ May the spike answer whether Claude Code loads `hooks/hooks.json` from `~/.claud
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The spike answered the seven questions of the ticket, each with its command and its output, and it gave the two timings. Only section 9 of the specification and this plan file change, and nothing under `cstack/src/` or `cstack/skills/`. So the ticket does what it asked. But two sentences already published on GitHub claim more than the spike tested, and they need a fix before the pull request opens.
+
+**What you need to do**
+
+- **Have two sentences on GitHub corrected before the pull request opens.** The body of the ticket that adds the git rules (#146), line 19, and its comment say that an "ask" from the background `resolve-issue:executor` reaches the user in bypass mode. The spike tested bypass mode only in the main session. The body of the ticket that adds the start check (#147) gives the name `resolve-issue@skills-dir` as a fact, but it is inferred from the documentation. The replacement text is in "Details".
+
+**What to watch**
+
+- Nobody tested a sub-agent in bypass mode. That is the real setup of a session that Orca starts, where the executor pushes from a background sub-agent. #146 should test it before it relies on the prompt for the push.
+- Every test session ran in one folder, so the hook always found the right git folder. With `--child-worktree`, the hook may start in another worktree, miss `current-run` and let everything through. #145 should check which folder the hook starts in.
+- No hook ran from the real `~/.claude/skills/resolve-issue/`, only from a copy. The first real proof is the first run after #145, and the trace of #147 is what would catch a failure.
+
+**What changed since the plan**
+
+- The main session has no `agent_type`, so decision 4 would ask at every call of the main session, and #145 must decide what an absent value means.
+- `onFailure: "block"` refuses and never asks. To ask, a wrapper must stop the inner command itself before the timeout of the hook.
+- Claude Code started the "foreground" sub-agent in the background, so that comparison did not happen.
+- `cstack version` does not exist in 0.3.2, so the timing measures the start of `cstack`. That start takes about 295 ms, and the file check takes about 31 ms.
+- Claude Code updated itself from 2.1.335 to 2.1.336 during the work, so the tests of `onFailure` and of the settings ran on 2.1.336.
+
+### Details
+
+The ticket is met. I compared the outcome comment (https://github.com/gambitl/claude-code-stack/issues/139#issuecomment-7404143437) with the evidence files in `<scratch>/spike/evidence/` and the hook logs in `<scratch>/spike/logs/`. Each of the seven questions has a command and a screen or log excerpt, numbered as in the ticket. The timing table gives the median and the slowest run for the literal path check, the `git rev-parse` check and the start of `cstack`. Open questions 1, 2 and 3 of section 9 are rewritten with their answers, and the new paragraph covers the rest. `git diff --stat origin/main..HEAD` shows only the specification and this plan file. `git log --format='%ae %ce' origin/main..HEAD` shows only the no-reply address. I searched the outcome comment, the bodies of #137, #145, #146, #147 and #148, and the last comments of #145, #146 and #147 for the user name of this machine, `/Users/`, `-Users-`, `private/tmp` and `scratchpad`, and found nothing.
+
+The first correction is in #146. Line 19 of its body ends with "An "ask" from the background executor does reach the user in auto mode, and in bypass mode." The last comment on #146 says "It also shows in bypass mode, where a "deny" still refuses the call", right after the sentence about the background executor. Both read as a test of a sub-agent in bypass mode, and the spike never ran one: the outcome comment, section 9 and the epic all say "A sub-agent in bypass mode was not tested." This matters because #146 asks the user before the executor's push, and Orca starts its sessions with `--dangerously-skip-permissions`. The suggested replacement for line 19 is: "An "ask" from the background executor does reach the user in auto mode. In bypass mode, an "ask" from the main session still shows the prompt, but the spike did not test a sub-agent in bypass mode." The comment can get a short follow-up comment with the same correction, because GitHub keeps the edit history anyway. If nobody fixes it, the implementer of #146 may skip that test and trust a result that does not exist.
+
+The second correction is in #147. Line 28 of its body says "For `allowManagedHooksOnly`, the plugin must be force-enabled as `resolve-issue@skills-dir`." The review log of this plan lists that name, and the claim that Claude Code shows no error, as inferred from the documentation and not tested. The suggested replacement is: "For `allowManagedHooksOnly`, the documentation suggests that the plugin must be force-enabled as `resolve-issue@skills-dir`. The spike inferred this name and did not test it." If nobody fixes it, the start message of #147 may name a setting value that does not work.
+
+The bypass case of sub-agents is the first thing to watch. The spike showed that an "ask" from a background sub-agent reaches the user in auto mode, and that an "ask" from the main session still prompts in bypass mode. It did not test the two together. A new question follows, labelled non-blocking, because #139 is complete and correct whatever the answer. For the maintainer, word for word: "Should #146 test an "ask" from the background `resolve-issue:executor` in a session started with `--dangerously-skip-permissions`, the way Orca starts sessions, before it relies on that prompt for the push?"
+
+The folder where the hook starts is the second thing to watch. In every logged call, both the `cwd` of the hook input and the working folder of the hook process were `<scratch>/spike` (23 log lines). `currentRunPath()` in `cstack/src/run-state.ts` gives `<git dir>/cstack/current-run`, so the answer depends on the worktree. The build guide (`cstack/guides/resolve-issue/build.md`, step 2) adds `--child-worktree` when a batch holds more than one unit. If the hook process then starts in a folder whose git folder holds no `current-run`, the shell pre-check of #145 exits 0 and the hook lets every call through without a sign. A new question follows, labelled non-blocking for #139, and it belongs to the implementer of #145, word for word: "When an implementer runs in a child worktree, which folder does the PreToolUse hook start in, and does `git rev-parse --git-dir` from there find the `current-run` file of the run? Should the hook read `cwd` from its input instead of using its own working folder?"
+
+The loading from the real skills folder is the third thing to watch. Question 4 was answered from a copy in a scratch config folder, where `claude plugin details` listed the hooks and the `SessionStart` hook ran, and from a `PreToolUse` call of the same `hooks.json` loaded with `--plugin-dir`. The user accepted that method (blocking question 1). Nothing proves yet that a `PreToolUse` hook fires from `~/.claude/skills/resolve-issue/` itself. The trace check of #147 is the guard for that, so #147 should not slip behind #145 by much.
+
+The main session has no `agent_type` and no `agent_id`. This changes an earlier assumption: section 7 says that the input carries both fields, and decision 4 of the epic asks when the field is missing. I do not reopen decision 4. The body of #145 (item 6) already says "Decide here whether an absent value means the main session", so the question has an owner and no new question is needed.
+
+`onFailure: "block"` refuses on a crash, a timeout and a missing program, and never asks. This matches AC8 of US-3, which already says that `onFailure: "block"` blocks what the command cannot catch. It does not match the standing rule that a broken hook asks the user. The wrapper test showed the way: a crash becomes "ask", and a timeout becomes "ask" only when the wrapper stops the inner command before the hook timeout (1 second inside 4 seconds). The rule that the wrapper passes exit code 2 through came from review and was not tested. These details are in the comment for #145, but item 2 of the body of #145 says only "Set `onFailure: "block"` and a timeout". The implementer of #145 must read the comment.
+
+The other changes since the plan are recorded in "Executor notes". The foreground sub-agent was started in the background by Claude Code, so there is no foreground comparison. `cstack version` exits with 2 in 0.3.2, so the third timing is the start of `cstack`, which is what a `cstack hook pre-tool-use` call would also pay. Claude Code updated itself to 2.1.336 during the build, so a later version may change any of these behaviours without notice. The hand-off log and the review log cite commits bb8f008 and 4807725, which are not on the branch any more, because the branch was rebased onto `main` after #101 merged. The same changes are now 749f780 to 9d18d48 and 666b673.
+
+The earlier questions were resolved as follows. Blocking question 1 was answered by the user and applied as written. The background executor and the implementer that it started were tested, and the foreground case could not be. `onFailure: "block"` was recorded for a crash, a timeout and a missing program, and the wrapper was tested. `disableAllHooks: true` silences a plugin hook and an allow rule does not, which #147 now names. The dashed project folder inside `transcript_path` was redacted, and my search found no private path. The bypass test used `--dangerously-skip-permissions`. The question about `-p` mode stays open and non-blocking, as listed under "Non-blocking questions".
+
+I checked data model lock-in, scale beyond the timings, user-interface edge cases, recurring cost and reversibility, and found nothing that this ticket touches.
 
 ## Non-blocking questions
 
