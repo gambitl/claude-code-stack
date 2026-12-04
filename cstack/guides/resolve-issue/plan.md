@@ -2,8 +2,10 @@
 action: write-architecture
 helper: resolve-issue:cto-review plan-delta | new-structural-decision
 action: write-decisions
+action: write-facts
 action: write-implementation-units
 action: write-documentation-duties
+command: cstack next --done plan
 action: approval-gate
 command: cstack next --done plan
 helper: resolve-issue:executor
@@ -30,7 +32,9 @@ Write the work as numbered units under `## Implementation units`, in the format 
 - **Decisions first.** Write `## Decisions` before the units, one rule per line, as the template says. It holds every final answer of the question round, every assumption, every change of scope from the ticket comments, and every upstream decision this work must respect. Implementers read this list and skip the History, the ticket comments and the upstream block. A rule missing here is a rule they never see. Each line must make sense on its own. Never refer to a question number, to an assumption label, or to a point of the advisor's block.
 - **Files.** The `Files` line of a unit lists every file the unit touches. Units may share a file, because `cstack unit order` runs them one after the other. Some tests check every item of a kind, such as every command or every shipped skill. When a unit adds such an item, read those tests, and put on its `Files` line every file they will make it change.
 - **Tests.** Each unit has either a `Test` line or a `No test` line with a reason. Every new function, route or component starts with a failing test. Give each behaviour and its test to the same unit. When an earlier unit already builds what a later unit's test checks, that test passes at once and can never fail first. So never put the negative cases of a command in a last unit of their own: put each one in the unit that writes the code it guards. A check that changes no file, such as a run on real data, is never a unit of its own, because every unit needs a commit. Put the check in the unit whose code it checks, before the commit of that unit. When it checks the whole build, put it in the last unit.
-- **Settings.** When a unit has a `Test` line and the settings that `cstack next` printed have no `testCommands`, tell the user before the gate. The build would stop there, because the test commands are missing.
+- **Test cases.** Write one `Test` line for each new case of a unit, with the case named exactly as the test report names it. A case that the plan does not name is not checked on its own, so a new case that passes before its code exists goes unseen. For each negative criterion, add a `- Negative criterion <k>:` line to the unit whose test proves it, with the case that proves it. That unit also lists, on its `Files` line, the code file that holds the rule, because `cstack unit break` changes only the code files of the unit.
+- **Facts.** Every fact about the code or about production that the plan relies on goes under `## Facts`, on one line, with its source, as the template comment says. Nothing may follow the source. A fact that no file shows becomes a blocking question, and you ask it before the gate. A change to something that the ticket fixes goes under `## Changes to what the ticket fixes`, with its blocking question.
+- **Settings.** When a unit has a `Test` line and the settings that `cstack next` printed have no `testCommands`, tell the user before the gate. The build would stop there, because the test commands are missing. When a unit names a negative criterion and the settings declare no per-case report, tell the user before the gate too, because `cstack unit break` then exits with `3`.
 - **Security by design.** Suppose the change touches an endpoint, a database query or external input. Then a unit placed before the implementation covers these points. An authenticated but unauthorized actor gets a 403 or 404 and never the data. SQL is parameterised. Writes to several tables use transactions and are idempotent. No secret is hardcoded. No error response shows a stack trace. When none applies, write "no security surface, skip".
 - **User interface.** A unit that creates or changes a user interface must point to the approved design specification, which the ticket or its paired design ticket references. Without it, you cannot code that unit. Mark it "blocked, waiting for the open-design specification" and say so at the gate. Plan the other units normally. Never invent a design.
 - **Documentation.** List the documentation duties of this ticket under `## Documentation duties`, each as "applies, written to <place>" or "does not apply". Documentation is not optional.
@@ -42,6 +46,8 @@ Write the work as numbered units under `## Implementation units`, in the format 
 This is a mandatory stop. It overrides any auto, accept-edits or "no questions" mode of the harness.
 
 When a coordinator started this run, read its new messages just before you show the gate. Write each rule or answer they give into `## Decisions`, ending with "(<date>, from the coordinator)". The executor reads only `## Decisions`, so a message kept anywhere else never reaches it.
+
+Before you show the gate, run `cstack next --done plan` once. It checks the facts, the changes and the negative criteria of the plan. While the Status is not `approved`, it always refuses with "Status is not `approved`.", and that refusal is expected. Fix every other problem that it lists before you show the gate. Never set the Status to `approved` to make it pass.
 
 Tell the user the path of the plan file, and that its `## Decisions` section lists every decision in one place. Show the short version of any `plan-delta` points in full.
 
