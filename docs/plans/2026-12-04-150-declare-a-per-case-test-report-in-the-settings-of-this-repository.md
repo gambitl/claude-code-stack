@@ -430,7 +430,10 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Ticket comment on #150: https://github.com/gambitl/claude-code-stack/issues/150 (posted by `cstack tracker comment`).
+- Comment on #141: https://github.com/gambitl/claude-code-stack/issues/141, with the context about the settings of `main`.
+- Comment on #142: https://github.com/gambitl/claude-code-stack/issues/142, with the same context.
+- No decision record, README change or specification page change, as "Documentation duties" says.
 
 ## Executor notes
 
