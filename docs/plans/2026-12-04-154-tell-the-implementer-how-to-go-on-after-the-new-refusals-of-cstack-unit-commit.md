@@ -255,6 +255,8 @@ Simplicity reviewer: two suggestions. Cut the last sentence of the new bullet, a
 
 Tests: `npm run typecheck` passes. The full `npm test` passes, with 111 files and 2013 tests.
 
+Independent review (opus): no change, no finding. It removed each new sentence and saw the matching case fail. Typecheck and the full test run pass. Two judgment calls for the pull request body. First, "Report stuck only when one of these steps fails" could be read as "any refused break is stuck", but step 7 says to fix the case and run the break again, and `## Decisions` fixes these words. Second, the refusal "no accepted break is newer than its saved passing run" has no bullet of its own, on purpose: the new step 7 sentence prevents it and its message names the command to run. A later ticket can add the bullet if implementers still hit it.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
