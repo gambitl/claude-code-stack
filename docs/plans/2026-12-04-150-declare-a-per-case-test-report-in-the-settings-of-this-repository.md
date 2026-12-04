@@ -471,7 +471,7 @@ The proof ran in a temporary clone of this branch, on a throwaway unit with two 
 
 ## Files and risks
 
-The branch changes `.cstack/settings.json` and adds the plan file. An older `cstack` than 0.4.0 refuses the new `report` key, so this needs the installed `cstack` to be 0.4.0 or newer, which holds on this machine. A branch made from `main` before this merge keeps the old settings, so `cstack unit break` still refuses there.
+The branch changes `.cstack/settings.json`, and it adds the plan file and the retrospective of this run. An older `cstack` than 0.4.0 refuses the new `report` key, so this needs the installed `cstack` to be 0.4.0 or newer, which holds on this machine. A branch made from `main` before this merge keeps the old settings, so `cstack unit break` still refuses there.
 
 ## Judgment call from the independent review
 
