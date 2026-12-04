@@ -388,6 +388,13 @@ Impact notes.
 - The prompts and guides are read by `cstack/test/prompts.test.ts`, `cstack/test/manifest.test.ts`, `cstack/test/skill-size.test.ts` and the tests under `cstack/test/guides/`. The full `npm test` passed after unit 10.
 - ADR-RQG-C is updated by unit 10. The `WHY:` comment in `evaluate.ts` points to its new section, and no recorded decision conflicts with the branch.
 
+Reviewer findings and fixes.
+
+- Correctness: no bug in the code. One README sentence named the wrong audit line for the early plan check. Fixed, as it now names the `plan: cstack next --done plan` line after the gate. Two notes were not fixed: a documentation duty line needs "ADR" or "decision record" before the colon for the audit, and an implementer that reruns green after a refused break must run its breaks again, which the refusal message already says.
+- Security: nothing found. A remark about `npx` in the vitest example was left as is, because `## Decisions` fixes those commands and accepts that risk.
+- Conventions: two findings. The saved-break reader copied `savedTime`, and it now shares it. The comparison-run sentence of unit 3 does not belong in the shipped prompts, because it was a rule of this run for helpers, so it was removed from `cto-review.md`, `pr-reviewer.md` and their tests.
+- Simplicity: the same duplicated reader, fixed. The suggested merge of two replace steps was skipped, because it saves little.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
