@@ -450,13 +450,43 @@ I did not reopen the locked decisions: ADR-SIC-D on unknown keys, the decisions 
 
 ## Non-blocking questions
 
-none
+- For: the user. "Should a later ticket add a test that fails when `.cstack/settings.json` of this repository stops declaring the per-case report? My recommendation is no, because removing it already makes `cstack unit break` refuse with exit code 3, and red and green leave a note in the plan."
 
 ## Pull request
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: chore: declare the per-case test report in the settings of this repository
+
+````markdown
+## What this changes
+
+This pull request turns on the per-case test report in `.cstack/settings.json`. The `file` command now writes a JUnit report with the vitest reporter and the `{report}` placeholder, and the settings gain the key `"report": "junit"`. No code of `cstack` changes.
+
+With the report on, `cstack unit red` and `cstack unit green` check each named test case. `cstack unit break` can prove a negative criterion, where it used to refuse with exit code 3. The tickets #141 and #142 have negative criteria, so they needed this first.
+
+## How it was proven
+
+The proof ran in a temporary clone of this branch, on a throwaway unit with two cases. Red and green both saved `caseCheck` as "cases" and listed each case. `cstack unit break` accepted a patch that removed a rule, and the files came back. With only the `report` key removed, `cstack unit break` exited with code 3. With the old `file` command put back too, it exited with code 3 and the message "The settings declare no per-case report". The type check and the full test run pass. The evidence is in the plan file, under Unit 1.
+
+## Files and risks
+
+The branch changes `.cstack/settings.json` and adds the plan file. An older `cstack` than 0.4.0 refuses the new `report` key, so this needs the installed `cstack` to be 0.4.0 or newer, which holds on this machine. A branch made from `main` before this merge keeps the old settings, so `cstack unit break` still refuses there.
+
+## Judgment call from the independent review
+
+The negative criterion of the ticket is proven by the evidence in the plan, not by a test that stays in the repository. Nothing will catch it if someone later removes the `report` key. This was a deliberate decision, because this branch holds no test.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+- For the user: "Should a later ticket add a test that fails when `.cstack/settings.json` of this repository stops declaring the per-case report? My recommendation is no, because removing it already makes `cstack unit break` refuse with exit code 3, and red and green leave a note in the plan."
+
+Plan file: `docs/plans/2026-12-04-150-declare-a-per-case-test-report-in-the-settings-of-this-repository.md`
+
+Fixes #150
+````
 
 ## Documentation
 
@@ -469,6 +499,7 @@ none
 
 - The implementer of Unit 1 stopped twice with an interim report after status-check messages, so it was resumed twice before it gave the final report.
 - The implementer's first negative check wrote an invalid settings file in the clone because of shell quoting. It redid both checks with valid JSON and restored the settings.
+- While recording the non-blocking question, my first edit cut the wrong section, the one inside the throwaway plan block. I saw it in the diff, reset my own unpushed commit and redid the edit.
 
 ## Hand-off log
 
