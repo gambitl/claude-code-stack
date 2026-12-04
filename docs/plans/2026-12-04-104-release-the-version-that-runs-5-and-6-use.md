@@ -577,7 +577,9 @@ I checked security and authorization, data model lock-in, scale and performance,
 
 ## Non-blocking questions
 
-none
+- For the user: the release notes say that every command except `cstack measure` and `cstack audit` refuses a version 1 plan. Commands that never read a plan refuse nothing. Should the sentence say "every command that reads the plan" instead? The work is complete either way.
+- For the user: a run made with 0.3.2 cannot be audited, because the 0.3.2 guides have no block of mandatory steps. The notes say this only by implication. Should a plain sentence say it? The work is complete either way.
+- For the main conversation: the comments on #105, #140, #142 and #150 need the pull request link, so they are not posted yet. Post them word for word from "Decisions" after `cstack publish`.
 
 ## Pull request
 
