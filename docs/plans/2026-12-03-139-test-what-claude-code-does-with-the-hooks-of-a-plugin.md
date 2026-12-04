@@ -325,7 +325,12 @@ May the spike answer whether Claude Code loads `hooks/hooks.json` from `~/.claud
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Outcome comment on #139, with the seven answers, the commands, the outputs and the timings: https://github.com/gambitl/claude-code-stack/issues/139#issuecomment-7404143437
+- Specification: section 9 of `docs/projects/protect-the-verification-loop.md` (open questions 1, 2 and 3, and the paragraph "What the spike of US-6 found (#139)"), written by the units on this branch.
+- Epic #137: the block "Open questions and decisions" now holds the answers to open questions 1, 2 and 3. https://github.com/gambitl/claude-code-stack/issues/137
+- Ticket bodies changed: #145 (spike line, `hooks.json` and `onFailure`, run-file check, role values, install step, cost), #146 (values of `agent_type`, dated line), #147 (settings that silence a hook, dated line). #148 did not change.
+- Comments for the dependent tickets: #145 (https://github.com/gambitl/claude-code-stack/issues/145), #146 (https://github.com/gambitl/claude-code-stack/issues/146), #147 (https://github.com/gambitl/claude-code-stack/issues/147).
+- No decision record: #146 writes ADR-PVL-B. No `WHY:` comment, because no code changed. The retrospective is written in the `retro` phase.
 
 ## Executor notes
 
