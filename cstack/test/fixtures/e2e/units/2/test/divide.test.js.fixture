@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { divide } from "../src/math.js";
+import * as math from "../src/math.js";
 
-test("divide returns the quotient and refuses zero", () => {
-  assert.equal(divide(6, 3), 2);
-  assert.throws(() => divide(1, 0), RangeError);
+test("divide returns the quotient", () => {
+  assert.equal(math.divide(6, 3), 2);
+});
+
+test("divide refuses zero", () => {
+  assert.throws(() => math.divide(1, 0), RangeError);
 });

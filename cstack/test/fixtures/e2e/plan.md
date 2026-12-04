@@ -18,7 +18,7 @@ Add the functions multiply and divide to the tiny math library, and describe all
 
 ## Negative criteria
 
-none
+<!-- later -->
 
 ## Dependencies
 
@@ -52,7 +52,8 @@ All four functions live in `src/math.js`. Each function has its own test file.
 
 ### Unit 2: Add divide
 - Files: `src/math.js`, `test/divide.test.js`
-- Test: `test/divide.test.js`: divide returns the quotient and refuses zero
+- Test: `test/divide.test.js`: divide returns the quotient
+- Test: `test/divide.test.js`: divide refuses zero
 - Minimum code: Add the function divide to `src/math.js`.
 - Refactor: None.
 - Commit message: `feat(math): add divide to the math library`

@@ -6,6 +6,7 @@ command: cstack unit order --plan <plan file>
 helper: resolve-issue:implementer | each-unit
 command: cstack unit red <n> | each-unit-with-test
 command: cstack unit green <n> | each-unit-with-test
+command: cstack unit break <n> --criterion <k> --patch <file> | each-negative-criterion
 command: cstack unit commit <n> | each-unit
 helper: resolve-issue:implementer-escalation | each-stuck-unit
 command: cstack plan status --plan <plan file>
