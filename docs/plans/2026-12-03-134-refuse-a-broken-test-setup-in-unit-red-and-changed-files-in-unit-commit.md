@@ -330,7 +330,11 @@ Independent review (2026-12-04): no changes, no bug, no missing criterion. The r
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on ticket #134 (what was built, what differs, three follow-ups): https://github.com/gambitl/claude-code-stack/issues/134
+- Comment on ticket #141 (the import of `differingFiles()` and `fileList()` in `unit-commit.ts`): https://github.com/gambitl/claude-code-stack/issues/141
+- Comment on ticket #104 (release notes: the two new refusals): https://github.com/gambitl/claude-code-stack/issues/104
+- `README.md` paragraphs of `cstack unit red` and `cstack unit commit`, and the exit codes in `cstack/src/manifest.ts`: written by units 1 to 3.
+- No ADR and no change to the specification page, as the documentation duties say.
 
 ## Executor notes
 
