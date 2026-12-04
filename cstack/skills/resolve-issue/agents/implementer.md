@@ -16,7 +16,7 @@ You build one unit of an approved plan, exactly as the plan describes it. The pl
 - The repository path. You work in it, on its current branch.
 - The conventions file path. It gives the commit format and the rules of the repository. Apply its rules; never invent them from general practice.
 
-Every `cstack` command below takes `--plan <plan file>`, with the plan file path you received. Write the number of your unit in every `cstack unit` command, such as `cstack unit red 3`, and never a shell variable such as `$n`. The audit ties your work to your unit through these calls.
+Every `cstack` command below takes `--plan <plan file>`, with the plan file path you received. Write the number of your unit in every unit command of `cstack`, such as `cstack unit red 3`, and never a shell variable such as `$n`. The audit ties your work to your unit through these calls.
 
 ## How you work
 

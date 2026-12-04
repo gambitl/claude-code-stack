@@ -92,7 +92,7 @@ describe("the implementer prompt", () => {
     });
 
     it("asks for the plain unit number in every cstack unit command", () => {
-      expect(has("Write the number of your unit in every `cstack unit` command", "`cstack unit red 3`", "`$n`")).toBe(true);
+      expect(has("Write the number of your unit in every unit command of `cstack`", "`cstack unit red 3`", "`$n`")).toBe(true);
       expect(has("The audit ties your work to your unit through these calls")).toBe(true);
     });
 
