@@ -243,7 +243,17 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes: the changed text is prose in the implementer prompt. Its only dependents are `cstack/test/prompts.test.ts` and the escalation prompt, which tells the agent to read and follow the implementer prompt, so it inherits both changes. No guide, manifest entry or code file changes. The usual companions of the prompt (the escalation prompt, the executor prompt, `cstack/guides/resolve-issue/build.md`) need no change, because they do not describe the commit refusal.
+
+Correctness reviewer: no finding. The sentences match `cstack/src/commands/unit-commit.ts` and the new cases cannot pass without them. One note below the threshold: "Report stuck only when one of these steps fails" could be read as "any break refusal means stuck". This is cautious and harmless, and the words are fixed by `## Decisions`, so nothing changed.
+
+Security reviewer: no finding. The new text tells the agent to push, force or stash nothing.
+
+Conventions reviewer: no finding. Commits, trailers and author addresses follow the conventions file. A faint doubt about the words "Runs 5 and 6" in the plan was rated below the threshold: they name internal milestone numbers, not a count from work retrospectives.
+
+Simplicity reviewer: two suggestions. Cut the last sentence of the new bullet, and merge the two explanation sentences of step 7. Both declined: `## Decisions` fixes these exact words, and the user accepted the stuck limit by default. Recorded as follow-ups, not changes.
+
+Tests: `npm run typecheck` passes. The full `npm test` passes, with 111 files and 2013 tests.
 
 ## Briefing
 
