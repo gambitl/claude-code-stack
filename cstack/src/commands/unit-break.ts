@@ -10,7 +10,7 @@ import { readSavedRun } from "../saved-runs.js";
 import { runFolder } from "../run-state.js";
 import { readSettings } from "../settings.js";
 import { runTests, testScript, usesReport } from "../test-run.js";
-import { differingFiles, fileList, runTemporaryPatch } from "../temporary-patch.js";
+import { differingFiles, fileList, gitText, runTemporaryPatch } from "../temporary-patch.js";
 import { forbiddenPatchPaths, markerFolder, notBackText, numstatPaths, saveBreak } from "../unit-break.js";
 import { caseName, headCommit, readTimeout } from "../unit-test-command.js";
 import type { SavedUnitRun } from "../unit-test-runs.js";
@@ -107,7 +107,6 @@ export async function unitBreak(args: string[], io: Io, cwd: string = process.cw
   }
   // WHY: the bytes are read once. The checks below get them on standard input, and the round trip reads
   // the private copy in the marker, so the file the user gave can change without changing what git applies.
-  const gitText = (result: { stdout: string; stderr: string }) => `${result.stdout}${result.stderr}`.trim();
   const checkPatch = (...gitArgs: string[]) =>
     spawnSync("git", [...gitArgs, "--recount", "-"], { cwd: root, encoding: "utf8", input: patch });
   const backLine = (saved: boolean) =>

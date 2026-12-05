@@ -90,4 +90,20 @@ describe("the marker warning", () => {
       reportSubmit(["published", "--plan", PLAN], io, { cwd: dir, readInput: () => Buffer.from("not a real report\n") }),
     );
   });
+
+  it("cstack plan section and unit order still work for a plan file name that has no run folder", async () => {
+    const dir = repo();
+    commitPlan(dir, approved, "docs/plans/_draft.md");
+    for (const command of [
+      (io: ReturnType<typeof collect>["io"]) => planSection(["--plan", "docs/plans/_draft.md", "Ticket"], io, { cwd: dir }),
+      (io: ReturnType<typeof collect>["io"]) => unitOrder(["--plan", "docs/plans/_draft.md"], io, dir),
+    ]) {
+      const { out, io } = collect();
+      const code = await command(io);
+      expect(out.stderr).toBe("");
+      expect(code).toBe(0);
+      expect(out.stdout).not.toBe("");
+      expect(out.stderr).toBe("");
+    }
+  });
 });

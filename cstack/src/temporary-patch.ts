@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpat
 import { basename, dirname, join } from "node:path";
 import { isRunning, withCommitLock } from "./commit-lock.js";
 import type { Io } from "./io.js";
-import { writeFileAtomic } from "./run-state.js";
+import { runFolder, RunStateError, writeFileAtomic } from "./run-state.js";
 import { runTests } from "./test-run.js";
 import type { TestRun } from "./test-run.js";
 import { printTestOutput } from "./unit-test-command.js";
@@ -156,6 +156,18 @@ export function warnForMarkers(io: Io, prefix: string, root: string, runDir: str
   }
 }
 
+/**
+ * Warns for the markers of the run of a plan file.
+ * WHY: some commands accept any plan file name, and a name that has no run folder has no marker to warn about.
+ */
+export function warnForRun(io: Io, prefix: string, root: string, planFile: string): void {
+  try {
+    warnForMarkers(io, prefix, root, runFolder(root, planFile));
+  } catch (error) {
+    if (!(error instanceof RunStateError)) throw error;
+  }
+}
+
 export interface TemporaryPatchOptions<T> {
   root: string;
   runDir: string;
@@ -208,7 +220,7 @@ function writeMarker(folder: string, root: string, files: string[], fingerprints
   }
 }
 
-const gitText = (result: { stdout: string; stderr: string }): string => `${result.stdout}${result.stderr}`.trim();
+export const gitText = (result: { stdout: string; stderr: string }): string => `${result.stdout}${result.stderr}`.trim();
 
 /** Applies a patch, runs the tests and takes the patch off again, while it holds the unit-commit lock. */
 export async function runTemporaryPatch<T = undefined>(o: TemporaryPatchOptions<T>): Promise<TemporaryPatchResult<T>> {
