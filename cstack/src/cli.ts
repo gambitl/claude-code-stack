@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { doctor } from "./commands/doctor.js";
 import { guide } from "./commands/guide.js";
+import { RULES } from "./hook/rules.js";
 import { hookPreToolUse } from "./commands/hook-pre-tool-use.js";
 import { audit } from "./commands/audit.js";
 import { measure } from "./commands/measure.js";
@@ -57,7 +58,7 @@ export const HANDLERS: Record<string, (args: string[], io: Io) => number | Promi
   hook: (args, io) =>
     dispatchSubcommand("hook", args, io, {
       "pre-tool-use": (a, i) =>
-        hookPreToolUse(a, i, { cwd: process.cwd(), readInput: () => readStdin(process.stdin), rules: [] }),
+        hookPreToolUse(a, i, { cwd: process.cwd(), readInput: () => readStdin(process.stdin), rules: RULES }),
     }),
   measure: (args, io) => measure(args, io),
   audit: (args, io) => audit(args, io, { packageRoot }),
