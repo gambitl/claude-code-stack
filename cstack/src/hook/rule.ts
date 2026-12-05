@@ -1,6 +1,6 @@
-// WHY: a rule returns one answer, or a table with one answer for each known role, and judge() alone
-// picks the row. So the "ask when the role is unknown" decision lives in one place.
-// See docs/decisions/ADR-PVL-D-the-shape-of-a-hook-rule.md (ADR-PVL-D).
+// WHY: ADR-PVL-D, docs/decisions/ADR-PVL-D-the-shape-of-a-hook-rule.md. A rule returns one answer, or a table
+// with one answer for each known role, and judge() alone picks the row. So the "ask when the role is unknown"
+// decision lives in one place.
 
 export type KnownRole = "main session" | "executor" | "implementer" | "plugin helper";
 export type Role = KnownRole | "unknown";
