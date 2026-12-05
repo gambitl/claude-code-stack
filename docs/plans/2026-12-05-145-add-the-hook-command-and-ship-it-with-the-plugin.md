@@ -565,6 +565,7 @@ Fixes #145
 
 - 2026-12-05: Moved #145 to "in progress" with `cstack tracker move`. Built units 1 to 8 with fresh implementers, ran the four reviewers and the independent review, rebased onto main (docs only), wrote the ticket and dependent comments, and drafted the pull request. Returned a done report.
 - 2026-12-05, after the pull request opened: the user asked for two more changes. `judge()` now asks when a rule gives an answer that `cstack` does not know, with three new test cases. The hook was tried in one real Claude Code session in auto mode, with the plugin of this branch loaded by `--plugin-dir`, and its three cases passed. The pull request body says both.
+
 ## History
 
 <!-- How the decisions were reached. Helpers skip this part unless their prompt says otherwise. -->
