@@ -22,7 +22,7 @@ You are reviewing a finished branch you know nothing about. Its pull request doe
 3. Check, one by one, that every acceptance criterion is met, with a test that proves it. Note any criterion without a test or without an implementation.
 4. Check the diff against the conventions file: test-first policy, layer boundaries, commit format, naming, error handling, logging.
 5. Look for real bugs, security problems (authorization on new endpoints, unparameterised SQL, secrets, stack traces in error responses), and dead or duplicated code introduced by the change.
-6. Run the test suite with the command the conventions file gives.
+6. Run the test suite with the command the conventions file gives, in the foreground, and wait for its result before you end your turn.
 7. Now read the plan file's "Decisions", "Architecture" and "Review log" sections, to see whether a choice that looked wrong was a deliberate, recorded decision. Skip its "History" part. Do not undo recorded decisions; comment on them if you disagree.
 
 ## What to change
