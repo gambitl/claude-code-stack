@@ -368,6 +368,7 @@ Every existing case of `cstack/test/unit-break.test.ts` must pass without change
 - Depends on: 2
 
 Each case checks the exact refusal, the exit code 1, and that no run was saved.
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack unit green, refusals before the test runs > exits with 2 for --timeout 0", "cstack unit green, refusals before the test runs > exits with 2 for --timeout abc", "cstack unit green, refusals before the test runs > exits with 2 for --timeout 1441", "cstack unit green, running the test > deletes the earlier passing run when the test reaches the timeout", "cstack unit green, running the test > deletes the earlier passing run when the test cannot start".
 
 ### Unit 6: Make cstack unit commit use the common check of the markers
 - Files: `cstack/src/commands/unit-commit.ts`, `cstack/src/unit-break.ts`, `cstack/test/unit-commit.test.ts`
@@ -391,6 +392,7 @@ The case "refuses a unit while a break of it did not finish" is rewritten: it wr
 - Depends on: 2
 
 The case uses the helpers of `cstack/test/helpers/publish-env.js` and checks that no forge client ran.
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack publish input errors > gives 2 for --timeout 0", "cstack publish input errors > gives 2 for --poll abc", "cstack publish input errors > gives 2 for --poll 0", "cstack publish input errors > gives 2 for --grace -1", "cstack publish input errors > gives 2 for --timeout 1.5", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with rebase, names the file and leaves the branch as it was", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with merge, names the file and leaves the branch as it was".
 
 ### Unit 8: Warn in cstack audit while a marker of the run is left
 - Files: `cstack/src/commands/audit.ts`, `cstack/test/audit.test.ts`
@@ -481,9 +483,14 @@ What should a command do when it meets a marker whose process still runs, for ex
 
 ## Executor notes
 
+- Unit 9: the first version made `measure.test.ts` fail, because `runFolder` throws for a plan name with wildcard characters. The implementer fixed it in a second commit (5f40736) after the first `cstack unit commit`.
+- `cstack unit red` appends a note to the plan file for cases that already passed (units 5, 7). The implementers left these notes uncommitted, so the plan file was modified when each unit ended.
+- Unit 10 (README) was not checked against the code of the earlier units, and no full `npm test` ran in the build phase.
+
 ## Hand-off log
 
 - 2026-12-05 (executor, build): moved the ticket #141 to "in progress" with cstack tracker move.
+- 2026-12-05 (executor, build): built units 1 to 10 with one implementer each, none stuck. Commits: 4c4bcc1, 99be348, aba19a1, 84408bc, 43a9756, 9e0dc3f, fec76cb, 5f40736, f4865d7, 7332a7f, 62291c7.
 
 ## History
 
