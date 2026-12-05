@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -314,6 +314,82 @@ describe("cstack hook pre-tool-use", () => {
       const same = { decision: "deny", reason: "same" };
       const agree = { name: "t", check: () => ({ byRole: { "main session": same, executor: same, implementer: same, "plugin helper": same } }) };
       expect(reasonOf(await roleRun({ agent_id: "a" }, [agree]))).toBe("same");
+    });
+  });
+  describe("the log", () => {
+    const rule = (name: string, result: unknown) => ({ name, check: (call: { tool: string }) => (call.tool === "Read" ? { decision: "allow" } : result) });
+    async function logRun(rules: unknown[], raw: Buffer | undefined, cwd = runRepository()) {
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      await hookPreToolUse([], io, { cwd, readInput: async () => raw, rules: rules as never });
+      const file = join(runFolder(cwd, PLAN), "hook-log.jsonl");
+      const lines = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : [];
+      return { out, lines: lines.map((l) => JSON.parse(l) as Record<string, string>), raw: lines };
+    }
+    const withAgent = (fields: Record<string, unknown>, tool = "Bash") =>
+      Buffer.from(JSON.stringify({ tool_name: tool, tool_input: { command: "ls" }, ...fields }));
+
+    it("adds one line to the log for each deny and each ask", async () => {
+      const cwd = runRepository();
+      await logRun([rule("a", { decision: "deny", reason: "No." })], input(), cwd);
+      const { lines } = await logRun([rule("b", { decision: "ask", reason: "Sure?" })], input(), cwd);
+      expect(lines.map((l) => l.decision)).toEqual(["deny", "ask"]);
+    });
+
+    it("writes the time, the agent, the tool, the rule, the decision and the reason", async () => {
+      const { lines } = await logRun(
+        [rule("r1", { decision: "deny", reason: "No." })],
+        withAgent({ agent_type: "resolve-issue:executor", agent_id: "a" }),
+      );
+      expect(lines).toHaveLength(1);
+      const { time, ...rest } = lines[0]!;
+      expect(time).toMatch(/^\d{4}-\d{2}-\d{2}/);
+      expect(rest).toEqual({ agent: "resolve-issue:executor", tool: "Bash", rule: "r1", decision: "deny", reason: "No." });
+      const main = await logRun([rule("r1", { decision: "deny", reason: "No." })], withAgent({}));
+      expect(main.lines[0]!.agent).toBe("main session");
+      const unknown = await logRun([rule("r1", { decision: "deny", reason: "No." })], withAgent({ agent_id: "a" }));
+      expect(unknown.lines[0]!.agent).toBe("unknown agent");
+    });
+
+    it("writes no line for a call that every rule allows", async () => {
+      const cwd = runRepository();
+      const rules = [rule("a", { decision: "deny", reason: "No." })];
+      await logRun(rules, input("Bash"), cwd);
+      const { out, lines } = await logRun(rules, input("Read"), cwd);
+      expect(out.stdout).toBe("");
+      expect(lines).toHaveLength(1);
+      expect(lines[0]!.tool).toBe("Bash");
+    });
+
+    it("logs a failure under the rule guard", async () => {
+      const { lines, out } = await logRun([], Buffer.from("not json"));
+      expect(JSON.parse(out.stdout).hookSpecificOutput.permissionDecision).toBe("ask");
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatchObject({
+        agent: "unknown agent",
+        tool: "unknown tool",
+        rule: "guard",
+        decision: "ask",
+        reason: JSON.parse(out.stdout).hookSpecificOutput.permissionDecisionReason,
+      });
+    });
+
+    it("asks and repeats the reason of the rule when the log cannot be written", async () => {
+      const cwd = repository();
+      writeCurrentRun(cwd, PLAN);
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      await hookPreToolUse([], io, {
+        cwd,
+        readInput: async () => input(),
+        rules: [{ name: "r1", check: () => ({ decision: "deny", reason: "No." }) }] as never,
+      });
+      expect(JSON.parse(out.stdout)).toEqual(
+        answer(
+          "ask",
+          'The guard of this cstack run cannot write its log, so it asks you instead. Its rule r1 answered "deny": No.',
+        ),
+      );
     });
   });
 });
