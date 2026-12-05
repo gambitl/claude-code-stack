@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/hook-command
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-05T14:07:16+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-05T14:45:08+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -498,7 +498,48 @@ I checked data model lock-in, scale, operations and cost, UX edge cases and reve
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): add cstack hook pre-tool-use and ship it with the plugin
+
+````markdown
+## What this adds
+
+This pull request adds the command `cstack hook pre-tool-use` and ships it in the plugin as `hooks/hooks.json`. It ships no rule yet. #146 and #147 add theirs.
+
+Outside a run, the hook does nothing. A short shell command checks whether `<git dir>/cstack/current-run` exists. When it does not, the shell exits at once and never starts `cstack`. During a run, `cstack` reads the call, asks each rule, and prints one answer. It prints nothing when every rule allows the call, so the normal permission check of Claude Code still runs. Each "deny" and each "ask" is also written to `hook-log.jsonl` in the run folder, and `cstack audit` prints those lines.
+
+When the guard itself fails during a run, it asks the user. This covers bad JSON, a git error, a bad run file, a rule that throws and a log that cannot be written. It never lets a call through in silence.
+
+## Key decisions
+
+- A rule never receives the role of the agent. It returns one answer, or a table with one answer for each known role. The function `judge()` asks the user when the role is unknown. ADR-PVL-D explains why.
+- A call with neither `agent_type` nor `agent_id` is the main session.
+- The command in `hooks.json` is inline shell, so the plugin has no script file that could be lost. This differs from the ticket, which asked for a command that starts with `${CLAUDE_PLUGIN_ROOT}`.
+- When `cstack` is not on the PATH during a run, the shell answers "ask" with a reason. The ticket described a refusal by `onFailure: "block"` here.
+
+## Files touched
+
+- New command: `cstack/src/commands/hook-pre-tool-use.ts`, with its code in `cstack/src/hook/` and `cstack/src/agent-types.ts`, and its entry in `cstack/src/manifest.ts` and `cstack/src/cli.ts`.
+- Plugin: `cstack/skills/resolve-issue/hooks/hooks.json`.
+- Audit: `cstack/src/audit/hook-log.ts` and `cstack/src/commands/audit.ts`.
+- Small changes: `readStdin()` takes a limit, and the run folder functions in `cstack/src/run-state.ts` take an optional git folders argument.
+- Prose: `README.md`, `docs/decisions/ADR-PVL-D-the-shape-of-a-hook-rule.md` and the specification page.
+- Plan file: `docs/plans/2026-12-05-145-add-the-hook-command-and-ship-it-with-the-plugin.md`.
+
+## Review
+
+The independent review made four fixes. It completed the `WHY:` comment about the limit of the hook, put the record name on the `WHY:` line of `rule.ts`, added a test that the hook reads more than 65,536 bytes through the real entry, and described the audit lines in the README. It raised two judgment calls. `judge()` treats an unknown decision as "allow", and only the types prevent it, so #146 can add a runtime check. The hook command does not start with `${CLAUDE_PLUGIN_ROOT}`, as decided above.
+
+Follow-ups left for later. The hook judges the run from the current folder, so a call from a nested repository is outside the guard. A "deny" becomes an "ask" when the log cannot be written. On three rare paths the command exits before it reads stdin, so a very large `Write` input could cause a broken pipe. Nobody ran the hook in a real Claude Code session, because the tests simulate its input.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without these answers.
+
+- For whoever takes #147: "The run file stays until `cstack next --new`, so the hook keeps running in a worktree whose run is over. Should the end of a run remove the run file?"
+- For whoever takes #146: "A rule reason that repeats part of a command goes through `quote()`, which keeps its first 60 characters. That text is written to `hook-log.jsonl`, printed by `cstack audit`, and can end up in a public retrospective. Should the rules of #146 leave the command text out of their reasons, or should the hook log mask it?"
+
+Fixes #145
+````
 
 ## Documentation
 
@@ -511,11 +552,16 @@ I checked data model lock-in, scale, operations and cost, UX edge cases and reve
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- The Read tool refused the plan file above the line of `## History`, as it holds over 25,000 tokens, so I read it with `allow_large`.
+- The implementer of unit 3 wrote the source before the tests, caught it, moved the source aside, and ran `cstack unit red` before it put the source back.
+- `cstack unit green` warned for unit 7 that the test file changed after the red run. The implementer had fixed a helper (`join` to `resolve` for an absolute git dir).
+- The implementer of unit 5 did not change `cstack/src/hook/input.ts`, which is outside its Files line, and added `agentName()` in `log.ts`. A review fix removed it later.
+- One full `npm test` run showed one five-second timeout under load, and the rerun passed.
+- The independent reviewer found that the `WHY:` line of `rule.ts` did not name ADR-PVL-D on the same line, which `cstack audit` needs. The `plan` guide does not say that.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-05: Moved #145 to "in progress" with `cstack tracker move`. Built units 1 to 8 with fresh implementers, ran the four reviewers and the independent review, rebased onto main (docs only), wrote the ticket and dependent comments, and drafted the pull request. Returned a done report.
 
 ## History
 
