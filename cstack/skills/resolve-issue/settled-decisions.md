@@ -60,3 +60,4 @@ One line per change applied by `digest-retros`, dated, newest last. The text bef
 - 2026-11-19: the `ticket` guide loses three sentences that other parts already say, which frees room for ticket #31. It comes from `docs/retros/reviewed/2026-11-19-digest.md`.
 - 2026-12-04: the `plan` guide gives each behaviour rule of `## Decisions` its own named case, and has the rule name the unit that builds it. It comes from `docs/retros/reviewed/2026-12-04-digest.md`.
 - 2026-12-04: the `plan` guide asks for the exact words of a text that a test checks word for word. It comes from `docs/retros/reviewed/2026-12-04-digest.md`.
+- 2026-12-04: the `plan` guide asks to check the exact words of the plan against the tests that read the wording of every documentation file. It comes from `docs/retros/reviewed/2026-12-04-digest.md`.
