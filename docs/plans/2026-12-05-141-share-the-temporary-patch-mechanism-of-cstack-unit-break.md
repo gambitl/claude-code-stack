@@ -469,6 +469,17 @@ What should a command do when it meets a marker whose process still runs, for ex
 
 ## Review log
 
+Impact notes (2026-12-05). The branch removed `markerPatch`, `hasMarker`, `removeMarker` and `writeMarker` from `cstack/src/unit-break.ts`, and moved `fileList` and `differingFiles` to `cstack/src/temporary-patch.ts`. A search of `cstack/src`, `cstack/test`, the skills, the guides, the README and `docs/` finds no caller left outside the diff. Only the specification page `docs/projects/protect-the-verification-loop.md` still names these functions as history, and that is fine. The files that usually change with `cstack/src/commands/unit-break.ts` are its test, `cstack/src/unit-break.ts`, `cstack/src/manifest.ts`, `cstack/test/manifest.test.ts` and `cstack/test/cli.test.ts`. The branch touched the first three. The manifest tests run in the full test run below.
+
+Findings of the four reviewers (2026-12-05).
+
+- Correctness: one important finding. `cstack plan section`, `unit order`, `next` and `report submit` failed with exit code 3 for a plan file name without a run folder, such as `_draft.md`, because the new warning called `runFolder`. Fixed in the fix commit with the shared helper `warnForRun`, which skips the warning for such a name. A new case in `cstack/test/marker-warning.test.ts` failed without the fix and passes with it. Two races, a stale marker removed without the lock and two worktrees on one marker, were below the threshold and are recorded as follow-ups.
+- Security: no finding at 80 or above. The two notes are the race of the unlocked marker check in `unit red`, `unit green` and `publish`, and the removal of a live marker by a second worktree. Both are follow-ups, because the plan says the units run one after the other and the old code had no check at all.
+- Conventions: no finding at 80 or above. Notes below the threshold: the import cycle between `temporary-patch.ts` and `unit-test-command.ts`, which is safe because both are used only at call time, and the closing sentence that `publish` types again. Declined: both follow the Decisions as written. The README sentence of `unit break` that carries three conditions stays as the plan words it.
+- Simplicity: four small findings. Fixed: the duplicate `gitText` helper. Declined: the `files` field of the "not back" result (the plan fixes it for the next tickets) and the `!` after `afterBack`, which is safe because the only caller passes it.
+
+Tests: `npm run typecheck` and the full `npm test` pass in `cstack/` (113 files, 2057 tests).
+
 ## Briefing
 
 ## Non-blocking questions
