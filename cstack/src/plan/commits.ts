@@ -13,11 +13,10 @@ function git(cwd: string, args: string[]) {
 }
 
 /**
- * Lists the commits of HEAD that are not on the target branch, grouped by the
- * `Cstack-Unit` trailers of their messages. The target branch is compared by
- * its upstream when it has one, and by the local branch otherwise.
+ * The ref to compare with: the upstream of the target branch when it has one,
+ * and the local branch otherwise. Throws when the name or the branch is wrong.
  */
-export function listUnitCommits(repoDir: string, targetBranch: string): UnitCommits {
+function targetRef(repoDir: string, targetBranch: string): string {
   if (!isBranchName(targetBranch)) {
     throw new PlanFormatError(`"${targetBranch}" is not a valid branch name.`);
   }
@@ -31,7 +30,35 @@ export function listUnitCommits(repoDir: string, targetBranch: string): UnitComm
     "--symbolic-full-name",
     `${targetBranch}@{upstream}`,
   ]);
-  const base = upstream.status === 0 && upstream.stdout.trim() ? upstream.stdout.trim() : targetBranch;
+  return upstream.status === 0 && upstream.stdout.trim() ? upstream.stdout.trim() : targetBranch;
+}
+
+/** Whether a file exists on the target branch. `unreadable` means the branch itself cannot be read. */
+export interface TargetFile {
+  ref: string;
+  state: "exists" | "missing" | "unreadable";
+}
+
+/** Says whether a path exists on the target branch, read from the same ref as `listUnitCommits()`. */
+export function fileOnTarget(repoDir: string, targetBranch: string, path: string): TargetFile {
+  let ref: string;
+  try {
+    ref = targetRef(repoDir, targetBranch);
+  } catch (error) {
+    if (error instanceof PlanFormatError) return { ref: targetBranch, state: "unreadable" };
+    throw error;
+  }
+  const found = git(repoDir, ["cat-file", "-e", `${ref}:${path}`]);
+  return { ref, state: found.status === 0 ? "exists" : "missing" };
+}
+
+/**
+ * Lists the commits of HEAD that are not on the target branch, grouped by the
+ * `Cstack-Unit` trailers of their messages. The target branch is compared by
+ * its upstream when it has one, and by the local branch otherwise.
+ */
+export function listUnitCommits(repoDir: string, targetBranch: string): UnitCommits {
+  const base = targetRef(repoDir, targetBranch);
   const log = git(repoDir, [
     "log",
     "--format=%H%x1f%(trailers:key=Cstack-Unit,valueonly,separator=%x1f)%x1e",

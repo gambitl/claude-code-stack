@@ -79,3 +79,11 @@ A plan written by an older `cstack` cannot be finished with a newer one. The use
 The template `cstack/skills/resolve-issue/templates/plan.md` describes every new line and says who fills it. The plan guides do not tell the agent to fill the new sections yet, so a later ticket adds those steps. A person who edits the template must keep it in step with `readPlan()`.
 
 The format of a line is strict on purpose. A fact line with a small mistake, such as a range of lines, is refused until it is fixed. We accept this cost, because a lenient reader would let the unchecked claims back in.
+
+## Addition of 2026-12-05: the Changes test line
+
+Ticket: https://github.com/gambitl/claude-code-stack/issues/142
+
+A unit can now carry one more line, `- Changes test:`. The line declares a case of an existing test that the unit changes on purpose, with the reason.
+
+The line is optional. A plan without it reads exactly as before. For that reason the format version stays 2.

@@ -28,7 +28,7 @@ export function parseWorktreeList(text: string): WorktreeEntry[] {
 }
 
 const execFileAsync = promisify(execFile);
-const GIT_OPTIONS = ["--literal-pathspecs", "-c", "color.ui=never", "-c", "log.showSignature=false", "-c", "log.follow=false"];
+export const GIT_OPTIONS = ["--literal-pathspecs", "-c", "color.ui=never", "-c", "log.showSignature=false", "-c", "log.follow=false"];
 
 export async function git(cwd: string, args: string[]): Promise<string> {
   const { stdout } = await execFileAsync("git", [...GIT_OPTIONS, ...args], {
@@ -56,7 +56,7 @@ const headerMoment = (value: string): Date | undefined => (value === "not yet" ?
 
 // The header is every line before the first line that starts with "## ".
 // Returns the text after the first "<key>:" line of the header, or undefined when there is none.
-function headerValue(text: string, key: string): string | undefined {
+export function headerValue(text: string, key: string): string | undefined {
   for (const line of text.split("\n")) {
     if (line.startsWith("## ")) return undefined;
     if (line.startsWith(`${key}:`)) return line.slice(key.length + 1).trim();

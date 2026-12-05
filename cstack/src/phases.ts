@@ -1,5 +1,5 @@
-import type { UnitCommits } from "./plan/commits.js";
-import { changeProblems, uncoveredCriteria } from "./plan/approval.js";
+import type { TargetFile, UnitCommits } from "./plan/commits.js";
+import { changeProblems, declarationProblems, uncoveredCriteria } from "./plan/approval.js";
 import type { PlanRead, SectionName } from "./plan/read.js";
 
 export type PhaseName =
@@ -27,6 +27,8 @@ export interface PhaseContext {
   doneAt: Partial<Record<PhaseName, string>>;
   /** ISO time of the last accepted done report of the executor. */
   lastAcceptedDoneReportAt?: string;
+  /** Says whether a path exists on the target branch. Git runs only when it is called. */
+  fileOnTarget: (path: string) => TargetFile;
 }
 
 /** A check returns the missing parts. An empty list means it passes. */
@@ -78,6 +80,7 @@ const planDone: PhaseCheck = (context) => {
   if (plan.units.length === 0) missing.push("The plan has no unit.");
   missing.push(...changeProblems(plan));
   missing.push(...uncoveredCriteria(plan));
+  missing.push(...declarationProblems(plan, context.fileOnTarget));
   return missing;
 };
 

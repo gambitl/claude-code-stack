@@ -624,3 +624,122 @@ describe("the changes to what the ticket fixes", () => {
     );
   });
 });
+
+describe("the Changes test lines of a unit", () => {
+  const base = fixture("version-2");
+  const swap = (from: string, to: string) => {
+    const text = base.replace(from, to);
+    expect(text).not.toBe(base);
+    return text;
+  };
+  const lineOf = (text: string, needle: string) => text.split("\n").findIndex((row) => row.includes(needle)) + 1;
+  // The lines go right before the Minimum code line of Unit 1.
+  const MINIMUM = "- Minimum code: Write a1.\n";
+  const withChanges = (...rows: string[]) => swap(MINIMUM, `${rows.join("\n")}\n${MINIMUM}`);
+  const OUT_OF_ORDER =
+    "The line `- Changes test:` is out of order. It comes after the `- Test:` or `- No test:` line and the `- Negative criterion` lines, and before `- Minimum code:`.";
+  const FORM =
+    "`- Changes test:` holds `<test file>`: <the case> — <the reason>, or `<test file>` — <the reason> for a whole test file, with the file in backticks.";
+  const problemsOf = (text: string) => failureOf(text).problems;
+
+  it("reads each Changes test line into its unit and leaves a unit without one as before", () => {
+    const text = withChanges(
+      "- Changes test: `test/a1.test.ts`: the old case 1 — The unit changes it.",
+      "- Changes test: `test/a1.test.ts` — The unit rewrites the file.",
+    );
+    const plan = readPlan(text);
+    expect(plan.units[0].changesTests).toStrictEqual([
+      { line: lineOf(text, "the old case 1"), file: "test/a1.test.ts", case: "the old case 1", reason: "The unit changes it." },
+      { line: lineOf(text, "rewrites the file"), file: "test/a1.test.ts", reason: "The unit rewrites the file." },
+    ]);
+    expect(plan.units[0].test?.cases).toHaveLength(2);
+    for (const unit of [plan.units[1], plan.units[2]]) expect("changesTests" in unit).toBe(false);
+    expect(readPlan(base).units[0].negativeCriteria).toHaveLength(2);
+  });
+
+  it("reads a Changes test line in a unit with a No test line", () => {
+    const text = swap("- Files: `docs/x.md`\n", "- Files: `docs/x.md`, `test/x.test.ts`\n").replace(
+      "- Minimum code: Write the page,",
+      "- Changes test: `test/x.test.ts` — The unit deletes the file.\n- Minimum code: Write the page,",
+    );
+    const unit = readPlan(text).units[1];
+    expect(unit.noTest).toBe("The unit changes prose only.");
+    expect(unit.changesTests).toStrictEqual([
+      { line: lineOf(text, "deletes the file"), file: "test/x.test.ts", reason: "The unit deletes the file." },
+    ]);
+  });
+
+  it("continues the reason of a Changes test line on a line that starts with two spaces", () => {
+    const text = withChanges("- Changes test: `test/a1.test.ts`: the old case 1 — The unit changes it,\n  and it says why.");
+    const plan = readPlan(text);
+    expect(plan.units[0].changesTests?.[0].reason).toBe("The unit changes it, and it says why.");
+    expect(plan.units[0].minimumCode).toBe("Write a1.");
+  });
+
+  it("refuses a Changes test line that is out of order", () => {
+    const row = "- Changes test: `test/a1.test.ts`: the old case 1 — The unit changes it.";
+    const afterMinimum = swap(MINIMUM, `${MINIMUM}${row}\n`);
+    expect(problemsOf(afterMinimum)).toEqual([{ line: lineOf(afterMinimum, "the old case 1"), rule: OUT_OF_ORDER }]);
+    const afterDepends = swap("- Depends on: none\n", `- Depends on: none\n${row}\n`);
+    expect(problemsOf(afterDepends)).toEqual([{ line: lineOf(afterDepends, "the old case 1"), rule: OUT_OF_ORDER }]);
+    const criterionAfter = withChanges(row, "- Negative criterion 1: the case 1 fails");
+    expect(problemsOf(criterionAfter)).toEqual([{ line: lineOf(criterionAfter, MINIMUM.trim()) - 1, rule: OUT_OF_ORDER }]);
+    expect(readPlan(withChanges(row)).units[0].changesTests).toHaveLength(1);
+  });
+
+  it("refuses a Changes test line that is not in its form", () => {
+    const noBackticks = withChanges("- Changes test: test/a1.test.ts — The unit changes it.");
+    expect(problemsOf(noBackticks)).toEqual([{ line: lineOf(noBackticks, "- Changes test:"), rule: FORM }]);
+    const noDash = withChanges("- Changes test: `test/a1.test.ts`: the old case 1");
+    expect(problemsOf(noDash)).toEqual([{ line: lineOf(noDash, "- Changes test:"), rule: FORM }]);
+    const emptyCase = withChanges("- Changes test: `test/a1.test.ts`:  — The unit changes it.");
+    expect(problemsOf(emptyCase)).toEqual([{ line: lineOf(emptyCase, "- Changes test:"), rule: FORM }]);
+    expect(readPlan(withChanges("- Changes test: `test/a1.test.ts` — The unit changes it.")).units[0].changesTests).toHaveLength(1);
+  });
+
+  it("refuses a Changes test line whose path is not a valid unit path", () => {
+    const text = withChanges("- Changes test: `test/../a1.test.ts` — The unit changes it.");
+    expect(problemsOf(text)).toEqual([
+      {
+        line: lineOf(text, "- Changes test:"),
+        rule: "The path `test/../a1.test.ts` has an empty, . or .. part (the .. part leaves the repository).",
+      },
+    ]);
+  });
+
+  it("refuses a Changes test line whose file is not a test file", () => {
+    const text = withChanges(
+      "- Changes test: `src/a1.ts`: the old case 1 — The unit changes it.",
+      "- Changes test: `test/a1.test.ts`: the old case 2 — The unit changes it.",
+    );
+    expect(problemsOf(text)).toEqual([
+      {
+        line: lineOf(text, "`src/a1.ts`: the old case 1"),
+        rule: "The declared file `src/a1.ts` is not a test file. A `- Changes test:` line names a test file that exists on the target branch.",
+      },
+    ]);
+  });
+
+  it("refuses a Changes test line with an empty reason", () => {
+    const text = withChanges(
+      "- Changes test: `test/a1.test.ts`: the old case 1 —",
+      "- Changes test: `test/a1.test.ts` —    ",
+      "- Changes test: `test/a1.test.ts`: the old case 2 — Fine.",
+    );
+    const rule = "The `- Changes test:` line of `test/a1.test.ts` has an empty reason. Write why the test changes on purpose after \" — \".";
+    expect(problemsOf(text)).toEqual([
+      { line: lineOf(text, "the old case 1"), rule },
+      { line: lineOf(text, "—    "), rule },
+    ]);
+  });
+
+  it("refuses a Changes test line whose file is missing from the Files line", () => {
+    const text = withChanges(
+      "- Changes test: `test/other.test.ts`: the old case 1 — The unit changes it.",
+      "- Changes test: `test/a1.test.ts`: the old case 2 — The unit changes it.",
+    );
+    expect(problemsOf(text)).toEqual([
+      { line: lineOf(text, "other.test.ts"), rule: "The declared test file `test/other.test.ts` is missing from `- Files:`." },
+    ]);
+  });
+});

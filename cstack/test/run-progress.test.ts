@@ -1,7 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { PhaseName } from "../src/phases.js";
+import type { PhaseContext, PhaseName } from "../src/phases.js";
 import { readPlan } from "../src/plan/read.js";
 import {
   clearCurrentRun,
@@ -13,7 +14,7 @@ import {
   phaseContext,
 } from "../src/run-progress.js";
 import { RUN_FORMAT, createRun, currentRunPath, runFolder, writeCurrentRun, type RunState } from "../src/run-state.js";
-import { commitPlan, makeRepo } from "./helpers/plan-repo.js";
+import { commitPlan, git, makeRepo } from "./helpers/plan-repo.js";
 
 const fixture = (name: string) => readFileSync(join(import.meta.dirname, "fixtures/plans", name), "utf8");
 const T = (n: number) => `2026-11-19T0${n}:00:00.000Z`;
@@ -68,7 +69,12 @@ describe("nextPhase", () => {
 
 describe("missingToStart", () => {
   const plan = readPlan(fixture("approved.md"));
-  const context = { plan, commits: { units: {}, invalid: [] }, doneAt: {} };
+  const context: PhaseContext = {
+    plan,
+    commits: { units: {}, invalid: [] },
+    doneAt: {},
+    fileOnTarget: () => ({ ref: "main", state: "exists" }),
+  };
 
   it("names a dependency that is not done", () => {
     expect(missingToStart("briefing", state({}), context)).toEqual(["The phase document is not done."]);
@@ -118,5 +124,41 @@ describe("phaseContext", () => {
     expect(context.doneAt.ticket).toBeDefined();
     expect(() => context.commits).toThrow(/does not exist/);
     expect(context.lastAcceptedDoneReportAt).toBeUndefined();
+  });
+});
+
+describe("the target branch check of the phase context", () => {
+  const setup = () => {
+    const repo = makeRepo();
+    const plan = readPlan(fixture("approved.md"));
+    git(repo, "switch", "-c", "work");
+    const planFile = commitPlan(repo, fixture("approved.md"));
+    return { repo, plan, planFile, s: createRun(repo, planFile, plan) };
+  };
+
+  it("says that a file of the target branch exists and that a file only on HEAD is missing", () => {
+    const { repo, plan, planFile, s } = setup();
+    const context = phaseContext(repo, planFile, plan, s);
+    expect(context.fileOnTarget("README.md")).toEqual({ ref: "main", state: "exists" });
+    expect(context.fileOnTarget(planFile)).toEqual({ ref: "main", state: "missing" });
+  });
+
+  it("reads the upstream of the target branch when it has one", () => {
+    const { repo, plan, planFile, s } = setup();
+    const remote = mkdtempSync(join(tmpdir(), "cstack-remote-"));
+    git(remote, "init", "--bare", "-b", "main");
+    git(repo, "remote", "add", "origin", remote);
+    git(repo, "push", "-u", "origin", "main");
+    git(repo, "push", "origin", "work:main");
+    git(repo, "fetch", "origin");
+    const context = phaseContext(repo, planFile, plan, s);
+    expect(context.fileOnTarget(planFile)).toEqual({ ref: "origin/main", state: "exists" });
+  });
+
+  it("says that it cannot read a target branch that does not exist", () => {
+    const { repo, plan, planFile, s } = setup();
+    const lost = { ...plan, header: { ...plan.header, "Target branch": "no-such-branch" } };
+    const context = phaseContext(repo, planFile, lost, s);
+    expect(context.fileOnTarget("README.md")).toEqual({ ref: "no-such-branch", state: "unreadable" });
   });
 });

@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import { PHASES, type PhaseContext, type PhaseName } from "./phases.js";
-import { listUnitCommits } from "./plan/commits.js";
+import { fileOnTarget, listUnitCommits } from "./plan/commits.js";
 import type { PlanRead } from "./plan/read.js";
 import { lastAcceptedDoneReportAt } from "./report/reports.js";
 import { RunStateError, currentRunPath, readState, writeState, type RunState } from "./run-state.js";
@@ -30,7 +30,11 @@ export function phaseContext(cwd: string, planFile: string, plan: PlanRead, stat
   for (const [name, times] of Object.entries(state.phases)) {
     if (times?.doneAt) doneAt[name as PhaseName] = times.doneAt;
   }
-  const context = { plan, doneAt } as PhaseContext;
+  const context = {
+    plan,
+    doneAt,
+    fileOnTarget: (path: string) => fileOnTarget(cwd, plan.header["Target branch"], path),
+  } as PhaseContext;
   Object.defineProperty(context, "commits", {
     enumerable: true,
     get: () => listUnitCommits(cwd, plan.header["Target branch"]),
