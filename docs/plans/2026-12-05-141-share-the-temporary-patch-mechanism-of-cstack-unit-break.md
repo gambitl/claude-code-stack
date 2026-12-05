@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/shared-temporary-patch
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-05T14:07:14+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-05T14:52:19+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -534,7 +534,54 @@ I checked security, data model lock-in, scale, operations and cost, and reversib
 
 ## Pull request
 
-<!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
+Title: feat(cli): share the temporary patch mechanism of cstack unit break
+
+````markdown
+## What this does
+
+`cstack unit break` proves a negative test by applying a patch for a moment, running the tests and taking the patch off again. This pull request moves that round trip into one shared function, `runTemporaryPatch`, in `cstack/src/temporary-patch.ts`. The next two tickets of the epic, #143 and #144, need the same round trip, so they can now call it instead of writing a second copy.
+
+`cstack unit break` behaves as before. Its existing tests pass without change, and one new case was added at the end of its test file.
+
+## What changes for the commands
+
+A marker is a folder, with a name that ends in `-pending`, that says a patch may still be on the files. The commands that run tests, apply patches or commit now refuse while any marker of the run is left: `unit red`, `unit green`, `unit break`, `unit commit` and `publish`. Their message says how to put the files back.
+
+The other commands that read a run only print the same advice as a warning, and then go on: `next`, `audit`, `measure`, `plan status`, `plan section`, `unit order` and `report submit`. A refusing command removes a marker whose files are back, but only in the worktree that the marker records, and never while the process that wrote the marker still runs. The two old marker checks in `unit break` and `unit commit` are gone.
+
+## Decisions and why
+
+- The marker is written in a temporary folder and renamed in one step. So a folder that ends in `-pending` always holds `marker.json`, and a writer that died before the rename has applied no patch.
+- Markers from cstack 0.4.1 have no fingerprints, so they are checked against the copies in their `files/` folder.
+- No ADR was written. The specification page `docs/projects/protect-the-verification-loop.md` decides these rules, and decision 3 of its section 9 now records the answers of this run.
+
+## Files
+
+The new module is `cstack/src/temporary-patch.ts`, with its tests in `cstack/test/temporary-patch.test.ts` and `cstack/test/marker-warning.test.ts`. The commands `unit-break`, `unit-commit`, `publish`, `audit`, `measure`, `next`, `plan-section`, `plan-status`, `unit-order` and `report-submit`, and `unit-test-command.ts`, call it. `cstack/src/manifest.ts` and `README.md` describe the new refusals. The plan file is `docs/plans/2026-12-05-141-share-the-temporary-patch-mechanism-of-cstack-unit-break.md`.
+
+## Review
+
+The independent review changed nothing and found no bug. The code review found one real bug, which is fixed: `plan section`, `unit order`, `next` and `report submit` failed with exit code 3 for a plan file name without a run folder, such as `_draft.md`. A new test covers it.
+
+Judgment calls and follow-ups:
+
+- `unit red`, `unit green` and `publish` check the markers without holding the commit lock. This cannot happen in a normal run, because the units run one after the other. It is a follow-up.
+- If the system gives the process id of a dead run to another program, the marker counts as running until a person deletes its folder. The message says how.
+- A writer killed before the rename leaves a harmless `<name>.<pid>.tmp` folder in the run folder.
+- `unit break` now reads the HEAD commit after the patch is removed. The result is the same, because the lock is held.
+- There is an import cycle between `temporary-patch.ts` and `unit-test-command.ts`. It is safe, because both are used only when a function is called.
+
+`npm run typecheck` and the full `npm test` pass (113 files, 2057 tests).
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+- The implementer prompt (`cstack/skills/resolve-issue/agents/implementer.md`, line 52) tells the implementer to report stuck when `cstack unit break` exits with 6 or names `break-pending`. After this ticket, `cstack unit red`, `unit green` and `unit commit` can also refuse because of a marker, and the prompt does not name them. Should a follow-up ticket make the prompt cover these refusals? For: the maintainer.
+- `cstack unit red`, `unit green` and `publish` remove a marker whose files are back without holding the unit-commit lock. If one of them runs in the same worktree at the moment a `cstack unit break` starts, it can delete the new marker of that break while its patch is on the files. Should a follow-up ticket make that removal safe, for example by renaming the marker aside and checking its process id again before deleting it? For: the maintainer.
+
+Fixes #141
+````
 
 ## Documentation
 
@@ -550,12 +597,14 @@ I checked security, data model lock-in, scale, operations and cost, and reversib
 
 - Unit 9: the first version made `measure.test.ts` fail, because `runFolder` throws for a plan name with wildcard characters. The implementer fixed it in a second commit (5f40736) after the first `cstack unit commit`.
 - `cstack unit red` appends a note to the plan file for cases that already passed (units 5, 7). The implementers left these notes uncommitted, so the plan file was modified when each unit ended.
+- During the review I stashed `cstack/src/commands` for a moment to show the red run of the fix, then applied and dropped my own entry by its tag. A temporary commit would have been safer.
 - Unit 10 (README) was not checked against the code of the earlier units, and no full `npm test` ran in the build phase.
 
 ## Hand-off log
 
 - 2026-12-05 (executor, build): moved the ticket #141 to "in progress" with cstack tracker move.
 - 2026-12-05 (executor, build): built units 1 to 10 with one implementer each, none stuck. Commits: 4c4bcc1, 99be348, aba19a1, 84408bc, 43a9756, 9e0dc3f, fec76cb, 5f40736, f4865d7, 7332a7f, 62291c7.
+- 2026-12-05 (executor, review to ready): reviewed with four reviewers and fixed one bug (warning for a plan name without a run folder). The independent review changed nothing. Rebased onto origin/main, which had moved by three docs commits, and the tests passed. Documented in #141, #143 and #144, and in the specification page. Pull request drafted.
 
 ## History
 
