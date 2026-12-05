@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { CaseOutcome } from "./junit-report.js";
 import { writeFileAtomic } from "./run-state.js";
@@ -49,7 +48,6 @@ export function forbiddenPatchPaths(paths: string[], unitFiles: string[], testFi
 /** The folder that keeps the patch of a break that may not be finished. It counts as present as soon as it exists. */
 export const markerFolder = (runDir: string, unit: number): string => join(runDir, "units", String(unit), "break-pending");
 
-export const hasMarker = (runDir: string, unit: number): boolean => existsSync(markerFolder(runDir, unit));
 
 /** The text of exit code 6, without its prefix. */
 export function notBackText(n: number, marker: string, differ: string[]): string {

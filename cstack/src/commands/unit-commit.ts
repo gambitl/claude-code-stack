@@ -10,8 +10,7 @@ import { listUnitCommits } from "../plan/commits.js";
 import { PlanFormatError, readPlan, type PlanRead, type PlanUnit } from "../plan/read.js";
 import { gitFolders, runFolder, RunStateError } from "../run-state.js";
 import { readSavedBreak, readSavedRun } from "../saved-runs.js";
-import { hasMarker, markerFolder } from "../unit-break.js";
-import { differingFiles, fileList } from "../temporary-patch.js";
+import { differingFiles, fileList, refuseForMarkers } from "../temporary-patch.js";
 import type { SavedUnitRun } from "../unit-test-runs.js";
 import { readSettings, SettingsError } from "../settings.js";
 
@@ -80,8 +79,7 @@ function checkUnit(
     else if (red && Date.parse(green.time) <= Date.parse(red.time)) {
       problems.push(`Unit ${n} has no saved passing run that is newer than its saved failing run.`);
     }
-    // WHY: while a break marker exists, the patch may still be on disk. Advice to run `cstack unit green` would then fail the negative test and delete the passing run, so only the marker problem speaks.
-    if (green && (!red || Date.parse(green.time) > Date.parse(red.time)) && !hasMarker(runDir, n)) {
+    if (green && (!red || Date.parse(green.time) > Date.parse(red.time))) {
       const again = unit.negativeCriteria.length > 0
         ? `Run \`cstack unit green ${n}\` again, and then \`cstack unit break ${n}\` again for each negative criterion of the unit.`
         : `Run \`cstack unit green ${n}\` again.`;
@@ -104,10 +102,6 @@ function checkUnit(
       problems.push(`Unit ${n} names negative criterion ${criterion}, but no accepted break of it is newer than its saved passing run. Run \`cstack unit break ${n} --criterion ${criterion} --patch <file>\` after \`cstack unit green ${n}\`.`);
     }
   }
-  if (hasMarker(runDir, n)) {
-    problems.push(`An earlier \`cstack unit break\` of unit ${n} did not finish, so its patch may still be on disk. Run \`cstack unit break ${n}\` again with a criterion and a patch: it removes the marker ${markerFolder(runDir, n)} when the files of the unit match the saved passing run, and otherwise it names the files to put back.`);
-  }
-
   const earlier = unitCommits[n] ?? [];
   if (earlier.length > 0) {
     // git log ends each entry with a newline after its NUL, so the last item is a lone newline that trims to "".
@@ -163,7 +157,10 @@ function checkUnit(
   return { problems, entries, own };
 }
 
-function commitUnit(root: string, plan: PlanRead, unit: PlanUnit, runDir: string, attribution: string[], message: string | undefined): Outcome {
+function commitUnit(root: string, plan: PlanRead, unit: PlanUnit, runDir: string, attribution: string[], message: string | undefined, io: Io): Outcome {
+  // WHY: while a marker exists, a patch may still be on disk. Its refusal speaks alone, because any other advice could be wrong.
+  const refused = refuseForMarkers(io, "cstack unit commit: ", root, runDir);
+  if (refused !== undefined) return { code: refused };
   const { problems, entries, own } = checkUnit(root, plan, unit, runDir, message);
 
   if (problems.length > 0) return { code: 1, stderr: `${problems.join("\n")}\n` };
@@ -242,7 +239,7 @@ export async function unitCommit(
     const message = parsed.values.message?.trim();
     const attribution = readSettings(located.root).values.commitAttribution;
     const lockPath = commitLockPath(located.root);
-    const result = await withCommitLock(lockPath, unit.number, lockWaitMs, () => commitUnit(located.root, plan, unit, runFolder(located.root, located.relative), attribution, message));
+    const result = await withCommitLock(lockPath, unit.number, lockWaitMs, () => commitUnit(located.root, plan, unit, runFolder(located.root, located.relative), attribution, message, io));
     if (!result.ok) {
       io.stderr(`cstack unit commit: ${result.message}\n`);
       return 1;
