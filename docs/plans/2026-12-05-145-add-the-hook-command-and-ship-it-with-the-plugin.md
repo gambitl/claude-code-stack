@@ -423,7 +423,24 @@ Can `hooks.json` hold the shell check inline, instead of a command that starts w
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+### Impact notes
+
+- `readStdin()` gained a `limit` argument with the old default, so `cstack report submit` keeps its limit. Its only other caller is `cstack/src/cli.ts`.
+- `runFolder`, `currentRunPath` and `readCurrentRun` gained an optional last `folders` parameter. All other callers (`plan/locate.ts`, `next.ts`, `run-progress.ts`, `unit-*`, `publish.ts`, `reports.ts`, `audit.ts`) pass no value and keep their behaviour.
+- `IMPLEMENTER_TYPES` moved to `cstack/src/agent-types.ts`. `cstack/src/audit/evaluate.ts` and `cstack/src/commands/audit.ts` import it. `cstack/test/audit.test.ts` passes.
+- `cstack audit` now prints hook lines after all other stdout lines. They carry no verdict.
+- The new manifest entry is covered by `cstack/test/manifest.test.ts`, `cstack/test/cli.test.ts` and `cstack/test/manifest-implemented.test.ts`.
+
+### Reviewer findings
+
+- Simplicity and conventions: `agentName()` in `cstack/src/hook/log.ts` parsed the input a second time and repeated the role condition. Fixed: `readHookInput` now returns the agent name, and `agentName()` is gone.
+- Security: `escape()` in `cstack/src/audit/hook-log.ts` let bidirectional controls and U+2028 and U+2029 through. Fixed: they are escaped now.
+- Security: the hook judges the run from the current folder of Claude Code, so a call from a nested repository is outside the guard. Follow-up for #146 and #147, whose rules should judge the target of the call.
+- Security: a git failure in the shell check counts as "no run", and a "deny" becomes an "ask" when the log cannot be written. Both are by design (Decisions). Follow-up: note them in ADR-PVL-B.
+- Correctness: on three rare paths the Node command exits before it reads stdin, so a large `Write` input could give EPIPE. Fails closed, so declined for now. Follow-up.
+- Declined as optional: inline `ask()`, share the escape code with `quote()`, import order in `cli.ts`.
+- Tests: `npm run typecheck` and `npm test` pass in `cstack/` after the fixes. One run showed a single timeout under load, and the rerun was green.
+
 
 ## Briefing
 
