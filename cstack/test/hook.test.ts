@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { runFolder, writeCurrentRun } from "../src/run-state.js";
 
 function repository(): string {
@@ -262,6 +262,33 @@ describe("cstack hook pre-tool-use", () => {
       })) as never;
       const { out } = await attempt(() => readStdin(Readable.from(chunks), Infinity), [measure]);
       expect(JSON.parse(out.stdout)).toEqual(answer("deny", "length 69900"));
+    });
+
+    it("reads an input larger than 65,536 bytes in full from the standard input of the command line", async () => {
+      const { HANDLERS } = await import("../src/cli.js");
+      const cwd = runRepository();
+      const stdin = Object.getOwnPropertyDescriptor(process, "stdin")!;
+      const handle = async (bytes: Buffer) => {
+        // Small chunks, as a pipe gives them, so that a limit on the size would stop the reading early.
+        const chunks: Buffer[] = [];
+        for (let at = 0; at < bytes.length; at += 1000) chunks.push(bytes.subarray(at, at + 1000));
+        Object.defineProperty(process, "stdin", { value: Readable.from(chunks), configurable: true });
+        const { out, io } = capture();
+        const code = await HANDLERS.hook!(["pre-tool-use"], io);
+        return { code, out };
+      };
+      const cwdSpy = vi.spyOn(process, "cwd").mockReturnValue(cwd);
+      try {
+        // A cut input is not valid JSON, so it would give an "ask".
+        const cut = await handle(input("Bash", { command: "a".repeat(69_900) }).subarray(0, 65_537));
+        expect(JSON.parse(cut.out.stdout).hookSpecificOutput.permissionDecision).toBe("ask");
+        const whole = await handle(input("Bash", { command: "a".repeat(69_900) }));
+        expect(whole.code).toBe(0);
+        expect(whole.out).toEqual({ stdout: "", stderr: "" });
+      } finally {
+        cwdSpy.mockRestore();
+        Object.defineProperty(process, "stdin", stdin);
+      }
     });
   });
 
