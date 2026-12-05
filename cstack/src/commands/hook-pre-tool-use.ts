@@ -40,8 +40,8 @@ export async function hookPreToolUse(args: string[], io: Io, deps: HookDeps): Pr
     }
     const raw = await deps.readInput();
     const run = { cwd: deps.cwd, ...folders, planFile, folder };
-    // The role comes in a later unit. Plain answers do not depend on it.
-    const verdict = judge(readHookInput(raw), "unknown", run, deps.rules);
+    const { call, role } = readHookInput(raw);
+    const verdict = judge(call, role, run, deps.rules);
     if (verdict.decision === "allow") return 0;
     const output = { hookEventName: "PreToolUse", permissionDecision: verdict.decision, permissionDecisionReason: verdict.reason };
     io.stdout(`${JSON.stringify({ hookSpecificOutput: output })}\n`);

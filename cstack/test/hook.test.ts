@@ -264,4 +264,56 @@ describe("cstack hook pre-tool-use", () => {
       expect(JSON.parse(out.stdout)).toEqual(answer("deny", "length 69900"));
     });
   });
+
+  describe("the role of the agent", () => {
+    const table = {
+      name: "t",
+      check: () => ({
+        byRole: {
+          "main session": { decision: "deny", reason: "main" },
+          executor: { decision: "deny", reason: "executor" },
+          implementer: { decision: "deny", reason: "implementer" },
+          "plugin helper": { decision: "deny", reason: "helper" },
+        },
+      }),
+    };
+    async function roleRun(fields: Record<string, unknown>, rules: unknown[] = [table]) {
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      const raw = Buffer.from(JSON.stringify({ tool_name: "Bash", tool_input: { command: "ls" }, ...fields }));
+      await hookPreToolUse([], io, { cwd: runRepository(), readInput: async () => raw, rules: rules as never });
+      return JSON.parse(out.stdout) as ReturnType<typeof answer>;
+    }
+    const reasonOf = (a: ReturnType<typeof answer>) => a.hookSpecificOutput.permissionDecisionReason;
+    const UNKNOWN = "cstack cannot tell which agent made this call, so its rule t cannot decide. Look at the call before you answer.";
+
+    it("uses the main session answer when neither agent_type nor agent_id is present", async () => {
+      expect(reasonOf(await roleRun({}))).toBe("main");
+    });
+    it("uses the executor answer for resolve-issue:executor", async () => {
+      expect(reasonOf(await roleRun({ agent_type: "resolve-issue:executor", agent_id: "a" }))).toBe("executor");
+    });
+    it("uses the implementer answer for the implementer and the escalation implementer", async () => {
+      expect(reasonOf(await roleRun({ agent_type: "resolve-issue:implementer", agent_id: "a" }))).toBe("implementer");
+      expect(reasonOf(await roleRun({ agent_type: "resolve-issue:implementer-escalation", agent_id: "a" }))).toBe("implementer");
+    });
+    it("uses the plugin helper answer for another resolve-issue agent", async () => {
+      expect(reasonOf(await roleRun({ agent_type: "resolve-issue:code-reviewer", agent_id: "a" }))).toBe("helper");
+    });
+    it("asks when agent_type is missing and agent_id is present", async () => {
+      const a = await roleRun({ agent_id: "a" });
+      expect(a.hookSpecificOutput.permissionDecision).toBe("ask");
+      expect(reasonOf(a)).toBe(UNKNOWN);
+    });
+    it("asks when agent_type is not known", async () => {
+      const a = await roleRun({ agent_type: "Explore", agent_id: "a" });
+      expect(a.hookSpecificOutput.permissionDecision).toBe("ask");
+      expect(reasonOf(a)).toBe(UNKNOWN);
+    });
+    it("uses the answer of a table whose rows all agree when the role is unknown", async () => {
+      const same = { decision: "deny", reason: "same" };
+      const agree = { name: "t", check: () => ({ byRole: { "main session": same, executor: same, implementer: same, "plugin helper": same } }) };
+      expect(reasonOf(await roleRun({ agent_id: "a" }, [agree]))).toBe("same");
+    });
+  });
 });

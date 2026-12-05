@@ -1,4 +1,5 @@
-import type { ToolCall } from "./rule.js";
+import { EXECUTOR_TYPE, IMPLEMENTER_TYPES, PLUGIN_PREFIX } from "../agent-types.js";
+import type { Role, ToolCall } from "./rule.js";
 
 /** A hook input that cannot be used. Its message is one of cstack's own sentences, never text of the input. */
 export class HookInputError extends Error {
@@ -9,7 +10,7 @@ export class HookInputError extends Error {
 }
 
 /** Reads the hook input that Claude Code sends: the tool name and the tool input. */
-export function readHookInput(raw: Buffer | undefined): ToolCall {
+export function readHookInput(raw: Buffer | undefined): { call: ToolCall; role: Role } {
   if (raw === undefined || raw.length === 0) throw new HookInputError("It received no input.");
   let value: unknown;
   try {
@@ -17,10 +18,19 @@ export function readHookInput(raw: Buffer | undefined): ToolCall {
   } catch {
     throw new HookInputError("Its input is not valid JSON.");
   }
-  const v = value as { tool_name?: unknown; tool_input?: unknown } | null;
+  const v = value as { tool_name?: unknown; tool_input?: unknown; agent_type?: unknown; agent_id?: unknown } | null;
   const input = v?.tool_input;
   if (typeof v?.tool_name !== "string" || typeof input !== "object" || input === null || Array.isArray(input)) {
     throw new HookInputError("Its input is not an object with a tool name and a tool input.");
   }
-  return { tool: v.tool_name, input: input as Record<string, unknown> };
+  return { call: { tool: v.tool_name, input: input as Record<string, unknown> }, role: roleOf(v.agent_type, v.agent_id) };
+}
+
+/** The role is "main session" only when the input has neither agent_type nor agent_id. */
+export function roleOf(agentType: unknown, agentId: unknown): Role {
+  if (agentType === undefined) return agentId === undefined ? "main session" : "unknown";
+  if (typeof agentType !== "string") return "unknown";
+  if (agentType === EXECUTOR_TYPE) return "executor";
+  if (IMPLEMENTER_TYPES.includes(agentType)) return "implementer";
+  return agentType.startsWith(PLUGIN_PREFIX) ? "plugin helper" : "unknown";
 }

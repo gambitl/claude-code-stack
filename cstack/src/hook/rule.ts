@@ -40,7 +40,7 @@ export function judge(call: ToolCall, role: Role, run: RunContext, rules: readon
     let answer: Answer;
     try {
       const result = rule.check(call, run);
-      answer = "byRole" in result ? result.byRole[role as KnownRole] : result;
+      answer = "byRole" in result ? pickRow(rule.name, result.byRole, role) : result;
     } catch {
       answer = { decision: "ask", reason: guardFailed(`Its rule ${rule.name} failed.`) };
     }
@@ -48,4 +48,15 @@ export function judge(call: ToolCall, role: Role, run: RunContext, rules: readon
     else if (answer.decision === "ask" && best.decision === "allow") best = { ...answer, rule: rule.name };
   }
   return best;
+}
+
+/** Picks the row of the role. An unknown role gets an "ask", unless every row says the same thing. */
+function pickRow(name: string, table: Readonly<Record<KnownRole, Answer>>, role: Role): Answer {
+  if (role !== "unknown") return table[role];
+  const rows = Object.values(table);
+  if (rows.every((row) => JSON.stringify(row) === JSON.stringify(rows[0]))) return rows[0];
+  return {
+    decision: "ask",
+    reason: `cstack cannot tell which agent made this call, so its rule ${name} cannot decide. Look at the call before you answer.`,
+  };
 }
