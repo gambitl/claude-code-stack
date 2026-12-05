@@ -436,7 +436,47 @@ For the maintainer, when #144 is planned: "Scope item 6 of #144 turns a failing 
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): declare intended changes of existing tests in the plan
+
+````markdown
+## What this adds
+
+A unit of a plan can now declare that an existing test case changes on purpose. The line is `- Changes test: `<test file>`: <the case> — <the reason>`. For a test file that the unit deletes or rewrites, you write the file without a case. The plan reader puts these lines in a new optional field, `changesTests`, of each unit.
+
+A new function, `approvedDeclarations(root, planFile)`, returns the declarations as they were in the first commit of the plan file whose `Approved at` holds a time. A declaration that a later commit adds is never returned. Ticket #144 will use it, so that an agent cannot unblock a push by adding a declaration after the approval.
+
+## Key decisions
+
+- The plan format stays `cstack-plan/2`. The new line is optional, and a plan without it reads as before. ADR-RQG-B has a new dated section that says so.
+- The reader refuses a line whose file is not a test file, whose reason is empty, whose path is not valid, or whose file is missing from the `Files` line of its unit.
+- When you close the plan phase, `cstack` refuses a declared file that does not exist on the target branch, or that it cannot check because it cannot read that branch. This uses a new field of `PhaseContext`, `fileOnTarget`, which runs git only when a check asks.
+- The plan guide asks the agent to show every declaration at the approval gate.
+
+## Files touched
+
+The reader is in `cstack/src/plan/read.ts`. The target branch check is in `cstack/src/plan/commits.ts`, `cstack/src/plan/approval.ts`, `cstack/src/phases.ts`, `cstack/src/run-progress.ts` and `cstack/src/report/reports.ts`. The new function is in `cstack/src/plan/approved.ts`. It reuses the git options and the header reader of `cstack/src/measure/moments.ts`, which now exports them. The template, the plan guide, the README, the specification and ADR-RQG-B describe the line. The plan file is `docs/plans/2026-12-05-142-declare-intended-changes-of-existing-tests-in-the-plan.md`.
+
+## Judgment calls from the independent review
+
+The review changed no code. It raised these points for #144 and for the maintainer.
+
+- The check on the target branch uses `git cat-file -e`, which also accepts a folder. A declared folder under `test/` therefore passes.
+- `approvedDeclarations` keeps the first approved commit, so declarations added at a later second approval never count.
+- The build commits the plan file after the approval, so an edit between the two would count.
+- A declaration that repeats the same file and case is not refused.
+- The function needs a path relative to the repository root, and `approved: false` must count as a refusal.
+- A `- Test:` line after a `- Changes test:` line is refused with the general "out of order" message.
+
+A plan with the new line is refused by `cstack` 0.4.1 with "This line does not belong to the unit.", so nobody should write the line before a release carries this code.
+
+## Open questions, not needed for this pull request
+
+You can merge this pull request without an answer to the question below. It is for the maintainer, when #144 is planned.
+
+"Scope item 6 of #144 turns a failing case that the plan declares only after the approval into a blocking question for the user. When the user answers yes, what lets the next `cstack publish` through? `approvedDeclarations()` in `cstack/src/plan/approved.ts` reads only the first commit of the plan file whose `Approved at` holds a time, and the plan phase closes only once, so it never returns a declaration added later. Should #144 read the user's answer from `## Blocking questions`, or should the run stop for good?"
+
+Fixes #142
+````
 
 ## Documentation
 
@@ -448,11 +488,16 @@ For the maintainer, when #144 is planned: "Scope item 6 of #144 turns a failing 
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- My first run ended early: the harness demanded a hand-back while the independent reviewer still ran, so the main conversation had to resume me.
+- I relaunched the independent reviewer after the resume, although the first one had already delivered. I could not stop the second one, because the stop tool refused an agent that I did not own. It ended with the same result.
+- `cstack unit green` warned about a changed test file in units 1 and 2, because the implementers fixed their own cases after the red run.
+- One test timed out in the second reviewer's full run under load. The file passed alone.
+- The guide's first-hand `cstack next` run line for the build named no change of the plan file, yet each unit left the plan file modified, so I committed it myself after the build.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-05, executor run 1: moved the ticket to "in progress", committed the plan, built units 1 to 7, ran the four reviewers, applied the simplicity findings and started the independent review. It ended early with no report kind.
+- 2026-12-05, executor run 2 (resume): used the independent review, which changed nothing, rebased onto main, documented the ticket and #144, wrote the briefing, drafted the pull request and returned the done report.
 
 ## History
 
