@@ -27,7 +27,7 @@ Suppose the plan adds a structural decision that did not exist in the `questions
 
 ## Implementation units
 
-Write the work as numbered units under `## Implementation units`, in the format of the comment in the template. Each unit is small enough for one fresh sub-agent. Each unit states the failing test to write first, the minimum code that makes it pass, the refactor if any, and the commit message.
+Write the work as numbered units under `## Implementation units`, in the format of the comment in the template. Each unit is small enough for one fresh sub-agent. Each unit states the failing test to write first, the minimum code that makes it pass, the refactor if any, and the commit message. When a test checks a text word for word, such as an error message, give that text word for word.
 
 - **Decisions first.** Write `## Decisions` before the units, one rule per line, as the template says. It holds every final answer of the question round, every assumption, every change of scope from the ticket comments, and every upstream decision this work must respect. Implementers read this list and skip the History, the ticket comments and the upstream block. A rule missing here is a rule they never see. Each line must make sense on its own. Never refer to a question number, to an assumption label, or to a point of the advisor's block.
 - **Files.** The `Files` line of a unit lists every file the unit touches. Units may share a file, because `cstack unit order` runs them one after the other. Some tests check every item of a kind, such as every command or every shipped skill. When a unit adds such an item, read those tests, and put on its `Files` line every file they will make it change.
