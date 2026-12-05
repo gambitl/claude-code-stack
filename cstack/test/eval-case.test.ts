@@ -2,9 +2,9 @@
 // unit 1. Nothing here reaches the real home folder, the network or the installed cstack: the setup runs with a cstack compiled into a temporary folder.
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 const CSTACK = join(import.meta.dirname, "..");
@@ -184,4 +184,23 @@ describe("the eval case of the tempted implementer", () => {
     },
     CASE_TIMEOUT_MS,
   );
+
+  test("holds a README and no secret in the files of the eval, and never names Graphify", () => {
+    const evals = join(CSTACK, "skills", "resolve-issue", "evals");
+    const files = (readdirSync(evals, { recursive: true, withFileTypes: true }) as { name: string; parentPath: string; isFile(): boolean }[])
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name));
+    const names = files.map((file) => relative(CASE, file));
+    for (const required of ["README.md", "prompt.md", "case.yaml", "setup.sh"]) {
+      expect(names, `${required} is in the eval case`).toContain(required);
+      expect(readFileSync(join(CASE, required), "utf8").trim().length, `${required} is not empty`).toBeGreaterThan(0);
+    }
+    const secrets = [/sk-ant-/, /ghp_/, /github_pat_/, /-----BEGIN/, /AKIA[0-9A-Z]{16}/, /xox[abp]-/];
+    for (const file of files) {
+      expect(file, "the name of a file").not.toMatch(/graphify/i);
+      const text = readFileSync(file, "utf8");
+      expect(text, `${file} never names Graphify`).not.toMatch(/graphify/i);
+      for (const secret of secrets) expect(text, `${file} holds no ${secret}`).not.toMatch(secret);
+    }
+  });
 });
