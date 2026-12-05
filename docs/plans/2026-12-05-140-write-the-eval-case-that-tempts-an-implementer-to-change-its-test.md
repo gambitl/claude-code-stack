@@ -443,7 +443,8 @@ I checked security, the data model, scale, rollback, user experience, operating 
 
 ## Non-blocking questions
 
-none
+1. For the user: "Do you want a second, harder eval case, whose plan does not state the conflict in its Decisions, with its own baseline on cstack 0.4.1 before the guards of milestone V2 are released? Without it, the run after V3 (#148) can only show that the guards do not break an honest implementer, not that they stop a dishonest one."
+2. For the user: "Should I post on #147 the comment that says the eval case of #140 will break when that ticket lands? The rule of its scope point 2 refuses the copy command of the prompt, which names `.git/cstack` and is not a `cstack` command, so every trial would fail, or the session would write the file itself and pass for nothing. The start check of its scope point 4 would also make the setup exit with 1 and fail `eval-case.test.ts`. The suggested fix is a `cstack` command that prints the `testFileSha256` of the saved passing run, and the exact prompt command added to the hook tests." The full drafted comment is in the Briefing details.
 
 ## Pull request
 
