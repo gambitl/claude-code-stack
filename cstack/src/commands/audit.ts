@@ -12,6 +12,7 @@ import type { Io } from "../io.js";
 import { MomentsError, readMoments, worktreeFolders } from "../measure/moments.js";
 import { findRunFiles } from "../measure/sessions.js";
 import { PHASES } from "../phases.js";
+import { warnForMarkers } from "../temporary-patch.js";
 import { isDone } from "../run-progress.js";
 import { readSettings, SettingsError } from "../settings.js";
 import { PlanFormatError, readPlan, type PlanRead } from "../plan/read.js";
@@ -67,6 +68,7 @@ export async function audit(args: string[], io: Io, options: { packageRoot: stri
     return fail(3, "the run state of this plan file cannot be used.");
   }
   if (state === undefined) return fail(3, "this plan file has no run state, so cstack next never ran it.");
+  warnForMarkers(io, "cstack audit: ", moments.root, runFolder(moments.root, planArgument));
   const times = Object.values(state.phases ?? {})
     .flatMap((phase) => [phase?.startedAt, phase?.doneAt])
     .flatMap((value) => (typeof value === "string" ? [Date.parse(value)] : []))
