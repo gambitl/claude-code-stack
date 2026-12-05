@@ -92,7 +92,7 @@ As the reviewer of a run, I want `cstack publish` to run the old tests on the ne
 - AC3: It runs only these files, with the per-file test command that `cstack unit` already uses. It does not run the whole suite again.
 - AC4: A case that fails runs once more. A case that fails and then passes does not block the push. The pull request body lists it as unstable.
 - AC5: A case that fails twice blocks the push, unless the approved plan declares it. The message names the file and the case.
-- AC6: The plan template gets an optional section where the plan declares the existing test cases whose behaviour changes on purpose, each with its reason. Older plans without that section still read.
+- AC6: The plan template gets an optional unit line, `- Changes test:`, where the plan declares the existing test cases whose behaviour changes on purpose, each with its reason. Older plans without that line still read.
 - AC7: A declared case does not block the push. The pull request body lists it with the reason from the plan, so the reviewer sees each intended change of behaviour.
 - AC8: After the run, cstack puts every file back and compares the fingerprints, with the same marker as US-1.
 - AC (negative): a declaration counts only when it was already in the plan when the user approved it. cstack reads the plan as it was at approval from git, as `cstack measure` already does. A declaration added after the approval does not count. It stops the run and becomes a blocking question for the user.
