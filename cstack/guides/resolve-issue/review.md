@@ -36,6 +36,8 @@ Write their findings into the plan file's "Review log".
 
 Fix every bug, security issue and broken convention. Fix the other findings when the fix is cheap. Most simplicity findings are cheap, because they remove code. Record the rest as follow-ups.
 
+When a fix would go against a line of `## Decisions` or `## Facts`, do not make it on your own. For a bug, a security issue or a broken convention, return a needs-decision report with the finding and the line. Record any other such finding in the "Review log" as declined, with the line.
+
 The fixes are ordinary commits, written in the commit format of the conventions file. They do not carry the `Cstack-Unit` trailer, because they are not units.
 
 Then run the tests. Run first the tests that the impact notes list. Then run the commands of the `testCommands` setting. Review tools of the harness may run in addition, and never instead.

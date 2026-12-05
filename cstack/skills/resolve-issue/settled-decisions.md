@@ -61,3 +61,4 @@ One line per change applied by `digest-retros`, dated, newest last. The text bef
 - 2026-12-04: the `plan` guide gives each behaviour rule of `## Decisions` its own named case, and has the rule name the unit that builds it. It comes from `docs/retros/reviewed/2026-12-04-digest.md`.
 - 2026-12-04: the `plan` guide asks for the exact words of a text that a test checks word for word. It comes from `docs/retros/reviewed/2026-12-04-digest.md`.
 - 2026-12-04: the `plan` guide asks to check the exact words of the plan against the tests that read the wording of every documentation file. It comes from `docs/retros/reviewed/2026-12-04-digest.md`.
+- 2026-12-04: the `review` guide never makes a fix on its own that goes against a line of `## Decisions` or `## Facts`. For a bug, a security issue or a broken convention, it asks the user with a needs-decision report. It comes from `docs/retros/reviewed/2026-12-04-digest.md`.
