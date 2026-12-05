@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import type { Io } from "../io.js";
 import { MomentsError, readMoments, worktreeFolders } from "../measure/moments.js";
 import { measureSessions, type Totals } from "../measure/sessions.js";
-import { runFolder } from "../run-state.js";
+import { RunStateError, runFolder } from "../run-state.js";
 import { warnForMarkers } from "../temporary-patch.js";
 
 export const MEASURE_USAGE = "Usage: cstack measure <plan file> [--home <folder>]";
@@ -43,7 +43,12 @@ export async function measure(args: string[], io: Io): Promise<number> {
     io.stderr(`cstack measure: ${error.message}\n`);
     return 1;
   }
-  warnForMarkers(io, "cstack measure: ", moments.root, runFolder(moments.root, plan));
+  try {
+    warnForMarkers(io, "cstack measure: ", moments.root, runFolder(moments.root, plan));
+  } catch (error) {
+    // WHY: measure accepts any plan file name, and a name that has no run folder has no marker to warn about.
+    if (!(error instanceof RunStateError)) throw error;
+  }
   let folders;
   try {
     folders = await worktreeFolders(moments.root, moments.worktrees);
