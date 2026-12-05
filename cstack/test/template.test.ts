@@ -82,4 +82,12 @@ describe("the plan template", () => {
     expect(units).toContain("- Negative criterion <k>: <the case that proves it>");
     expect(units).toContain("as the JUnit report names it");
   });
+
+  it("describes the Changes test line in its unit comment", () => {
+    const start = template.indexOf("## Implementation units\n");
+    const units = template.slice(start, template.indexOf("\n## ", start + 1));
+    expect(units).toContain("- Changes test: `<test file>`: <the case> — <the reason>");
+    expect(units).toContain("- Changes test: `<test file>` — <the reason>");
+    expect(units).toContain("as the test report names it on the target branch");
+  });
 });
