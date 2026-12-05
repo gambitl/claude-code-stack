@@ -5,7 +5,8 @@ import { listUnitCommits } from "../plan/commits.js";
 import { locatePlan, PlanLocationError } from "../plan/locate.js";
 import { orderUnits, type UnitOrder } from "../plan/order.js";
 import { PlanFormatError, readPlan } from "../plan/read.js";
-import { RunStateError } from "../run-state.js";
+import { RunStateError, runFolder } from "../run-state.js";
+import { warnForMarkers } from "../temporary-patch.js";
 
 export const UNIT_ORDER_USAGE = "Usage: cstack unit order [--json] [--plan <file>]";
 
@@ -38,6 +39,7 @@ export async function unitOrder(args: string[], io: Io, cwd: string = process.cw
   try {
     const located = locatePlan(cwd, parsed.values.plan);
     const plan = readPlan(readFileSync(located.path, "utf8"));
+    warnForMarkers(io, "cstack unit order: ", located.root, runFolder(located.root, located.relative));
     const commits = listUnitCommits(located.root, plan.header["Target branch"]);
     const committed = new Set(Object.keys(commits.units).map(Number));
     const result = orderUnits(plan.units, committed);

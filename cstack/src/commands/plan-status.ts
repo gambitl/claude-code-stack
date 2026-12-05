@@ -7,6 +7,7 @@ import { listCommitFiles, listUnitCommits } from "../plan/commits.js";
 import { locatePlan } from "../plan/locate.js";
 import { readPlan } from "../plan/read.js";
 import { runFolder } from "../run-state.js";
+import { warnForMarkers } from "../temporary-patch.js";
 
 export const PLAN_STATUS_USAGE = "Usage: cstack plan status [--plan <file>] [--json]";
 
@@ -37,6 +38,7 @@ export function planStatus(args: string[], io: Io, env: { cwd: string }): number
   try {
     const located = locatePlan(env.cwd, parsed.values.plan);
     const plan = readPlan(readFileSync(located.path, "utf8"));
+    warnForMarkers(io, "cstack plan status: ", located.root, runFolder(located.root, located.relative));
     const found = listUnitCommits(located.root, plan.header["Target branch"]);
     const folder = join(runFolder(located.root, located.relative), "units");
 

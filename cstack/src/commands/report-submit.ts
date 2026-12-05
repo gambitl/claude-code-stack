@@ -3,8 +3,9 @@ import type { Io } from "../io.js";
 import { parseArgs } from "node:util";
 import { locatePlan } from "../plan/locate.js";
 import { checkReport, saveReport } from "../report/reports.js";
-import type { SavedReport } from "../run-state.js";
+import { runFolder, type SavedReport } from "../run-state.js";
 import { failWith } from "./errors.js";
+import { warnForMarkers } from "../temporary-patch.js";
 
 export const MAX_BYTES = 65_536;
 const USAGE = "Usage: cstack report submit <kind> [--plan <file>]";
@@ -61,6 +62,7 @@ export async function reportSubmit(
 
   try {
     const located = locatePlan(options.cwd, planFlag);
+    warnForMarkers(io, "cstack report submit: ", located.root, runFolder(located.root, located.relative));
     const where = { root: located.root, planFile: located.relative };
     const reasons = checkReport({ kind, text }, where);
     if (reasons.length > 0) {
