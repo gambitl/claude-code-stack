@@ -129,6 +129,18 @@ export const COMMANDS: CommandEntry[] = [
     ticket: 16,
     built: true,
   }),
+  {
+    usage: "cstack hook pre-tool-use",
+    summary: "Answer Claude Code before a tool call during a run.",
+    flags: [],
+    exitCodes: {
+      0: "The command answered, or there is no run and nothing to answer.",
+      2: USAGE,
+    },
+    file: "hook-pre-tool-use.ts",
+    ticket: 145,
+    built: true,
+  },
   planCommand({
     usage: "cstack report submit <kind> [--plan <file>]",
     summary: "Check and save the report of the executor.",
