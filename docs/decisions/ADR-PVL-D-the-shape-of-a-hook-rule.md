@@ -1,0 +1,48 @@
+# ADR-PVL-D: The shape of a hook rule
+
+Status: accepted, 2026-12-05.
+Ticket: https://github.com/gambitl/claude-code-stack/issues/145
+
+## Context
+
+Claude Code runs `cstack hook pre-tool-use` before each Bash, Edit and Write call of a run. The command asks a list of rules about the call. Ticket #145 ships the list empty. Two later tickets add rules: #146 adds the git rules, and #147 protects the records of a run.
+
+Some rules give the same answer for every agent. For example, `git stash` is refused for everybody. Other rules depend on the agent that made the call. For example, `git push` is refused for every agent, but the executor gets a permission prompt instead.
+
+The hook finds the agent from the `agent_type` field of its input. Sometimes that field does not name a known agent. Decision 4 of the epic #137 says that the hook then asks the user instead of guessing.
+
+So the shape of a rule must settle one thing. When a rule depends on the agent and the agent is unknown, which code asks the user?
+
+## Options
+
+1. A rule receives the role, unknown included, and decides. Every rule then has to handle the unknown role itself. A rule that forgets it would guess, which decision 4 forbids.
+2. A rule declares a fixed flag that says it needs the role. The hook then asks about every call of an unknown agent, even a call like `ls` that the rule does not care about.
+3. A rule returns one answer, or a function that takes a known role and returns an answer. The hook calls that function only with a known role, and asks otherwise. A `default:` branch inside the function can quietly cover a role that someone adds later.
+4. A rule returns one answer, or a table with one answer for each known role. A pure function, `judge()`, picks the row of the role. When the role is unknown, `judge()` asks the user. TypeScript makes each table name every known role.
+
+A pair of functions for each rule, one that matches the call and one that decides, was also rejected. It parses the command twice.
+
+## Decision
+
+We use option 4.
+
+- A rule has a name and a function `check(call, run)`. The `call` argument holds the tool name and the tool input. The `run` argument holds the working folder, the two git folders, the plan file and the run folder. A rule never receives the role.
+- `check` returns one answer, or `{ byRole: ... }` with one answer for each known role. An answer is "allow", or it is "deny" or "ask" with a reason.
+- The known roles are the main session, the executor, an implementer and another helper of the plugin. Any other caller has an unknown role.
+- `judge()` picks the row of the role. When the role is unknown, it answers "ask" for that rule.
+- When every row of a table holds the same answer, `judge()` uses that answer whatever the role, because the role cannot change it.
+- When several rules answer, the strictest answer wins: "deny" comes first, then "ask", then "allow". A rule that throws counts as an "ask".
+- `judge()` reads no git and no file. The command around it reads the input, finds the run, writes the log and prints the answer.
+- The types and `judge()` live in `cstack/src/hook/rule.ts`. The list of rules lives in `cstack/src/hook/rules.ts`.
+
+## Consequences
+
+A rule returns a table only for the calls that it matched. So an agent with an unknown role is asked about only when its call matters to a rule. For example, a built-in agent that runs `ls` during a run never gets a prompt from the hook.
+
+When someone adds a known role later, every table stops compiling until its rule decides for that role.
+
+A rule only answers. So the trace of #147, which the hook writes at the first call of a run, belongs in the command next to the log, not in a rule.
+
+`check` is synchronous. A rule that needs a file, such as a rule that resolves symbolic links, uses synchronous calls. A rule that throws makes the call ask. So a rule that resolves the path of a `Write` must handle a file that does not exist yet.
+
+The four known roles put the independent reviewer in the same row as the other helpers of the plugin. A rule that must treat it apart needs a new known role, and the compiler then shows every table to update.

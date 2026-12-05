@@ -11,14 +11,17 @@ export const MAX_BYTES = 65_536;
 const USAGE = "Usage: cstack report submit <kind> [--plan <file>]";
 
 /** Reads standard input, and stops as soon as more than the limit has arrived. Returns nothing when standard input is a terminal. */
-export async function readStdin(stream: NodeJS.ReadableStream & { isTTY?: boolean } = process.stdin): Promise<Buffer | undefined> {
+export async function readStdin(
+  stream: NodeJS.ReadableStream & { isTTY?: boolean } = process.stdin,
+  limit: number = MAX_BYTES,
+): Promise<Buffer | undefined> {
   if (stream.isTTY) return undefined;
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of stream) {
     chunks.push(Buffer.from(chunk));
     size += chunks.at(-1)!.length;
-    if (size > MAX_BYTES) break;
+    if (size > limit) break;
   }
   return Buffer.concat(chunks);
 }

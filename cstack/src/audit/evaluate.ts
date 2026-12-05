@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ESCALATION_TYPE, IMPLEMENTER_TYPE } from "../agent-types.js";
 import type { Step } from "../guide-steps.js";
 import { localTime } from "../local-time.js";
 import { PHASES, PLANNING_PHASES, type PhaseName } from "../phases.js";
@@ -88,9 +89,6 @@ export type StepInput = {
 
 type Node = { id: string; phase: PhaseName; text: string; words: string[]; unit?: number; before: string[]; helper?: string; action?: string; criterion?: number };
 
-const IMPLEMENTER = "resolve-issue:implementer";
-const ESCALATION = "resolve-issue:implementer-escalation";
-export const IMPLEMENTER_TYPES = [IMPLEMENTER, ESCALATION];
 const UNIT_CALLS = ["red", "green", "commit"].map((word) => stepWords(`unit ${word} <n>`));
 const REPEATED = ["each-unit", "each-unit-with-test", "each-negative-criterion"];
 type Kind = "unit" | "ticket" | "single" | "helper" | "git";
@@ -295,7 +293,7 @@ export function evaluateSteps(input: StepInput): Line[] {
           (launch) =>
             !takenLaunches.has(launch) &&
             (launch.kind === "sub-agent"
-              ? launch.type === node.helper || (node.unit !== undefined && node.helper === IMPLEMENTER && launch.type === ESCALATION)
+              ? launch.type === node.helper || (node.unit !== undefined && node.helper === IMPLEMENTER_TYPE && launch.type === ESCALATION_TYPE)
               : node.helper === "resolve-issue:pr-reviewer" && input.reviewAgent !== "claude") &&
             builtBy(launch) &&
             (earlier === undefined || launch.time >= earlier) &&

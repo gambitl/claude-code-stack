@@ -5,8 +5,10 @@ import { parseArgs } from "node:util";
 import { readCalls } from "../audit/calls.js";
 import { readConditions } from "../audit/conditions.js";
 import { wholeFileLines } from "../audit/whole-file.js";
+import { hookLogLines } from "../audit/hook-log.js";
 import { mainFiles } from "../audit/main-session.js";
-import { evaluatePhases, evaluateSteps, formatLine, IMPLEMENTER_TYPES } from "../audit/evaluate.js";
+import { IMPLEMENTER_TYPES } from "../agent-types.js";
+import { evaluatePhases, evaluateSteps, formatLine } from "../audit/evaluate.js";
 import { readSteps, type Step } from "../guide-steps.js";
 import type { Io } from "../io.js";
 import { MomentsError, readMoments, worktreeFolders } from "../measure/moments.js";
@@ -146,6 +148,7 @@ export async function audit(args: string[], io: Io, options: { packageRoot: stri
     const folder = runFolder(moments.root, planArgument);
     for (const text of wholeFileLines(folder, plan.units.map((unit) => unit.number))) io.stdout(`${text}\n`);
   }
+  for (const text of hookLogLines(runFolder(moments.root, planArgument))) io.stdout(`${text}\n`);
   if (leftOut.length > 0) {
     io.stderr(`cstack audit: these phases are not over yet, so their lines are left out: ${leftOut.join(", ")}.\n`);
   }

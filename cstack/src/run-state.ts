@@ -90,13 +90,13 @@ export function gitFolders(cwd: string): GitFolders {
 }
 
 /** `<common git folder>/cstack/runs/<plan file name without .md>`, the same for every worktree. */
-export function runFolder(cwd: string, planFile: string): string {
-  return join(gitFolders(cwd).commonDir, "cstack", "runs", planFileName(planFile).slice(0, -3));
+export function runFolder(cwd: string, planFile: string, folders: GitFolders = gitFolders(cwd)): string {
+  return join(folders.commonDir, "cstack", "runs", planFileName(planFile).slice(0, -3));
 }
 
 /** `<worktree git folder>/cstack/current-run`, one per worktree. */
-export function currentRunPath(cwd: string): string {
-  return join(gitFolders(cwd).gitDir, "cstack", "current-run");
+export function currentRunPath(cwd: string, folders: GitFolders = gitFolders(cwd)): string {
+  return join(folders.gitDir, "cstack", "current-run");
 }
 
 /** Writes the file whole, through a temporary file in the same folder and a rename. */
@@ -112,9 +112,9 @@ export function writeCurrentRun(cwd: string, planFile: string): void {
 }
 
 /** The plan file name this worktree works on, or undefined when it has none. */
-export function readCurrentRun(cwd: string): string | undefined {
+export function readCurrentRun(cwd: string, folders?: GitFolders): string | undefined {
   try {
-    return planFileName(readFileSync(currentRunPath(cwd), "utf8").trim());
+    return planFileName(readFileSync(currentRunPath(cwd, folders), "utf8").trim());
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw error;

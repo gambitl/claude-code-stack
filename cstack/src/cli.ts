@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { doctor } from "./commands/doctor.js";
 import { guide } from "./commands/guide.js";
+import { RULES } from "./hook/rules.js";
+import { hookPreToolUse } from "./commands/hook-pre-tool-use.js";
 import { audit } from "./commands/audit.js";
 import { measure } from "./commands/measure.js";
 import { next } from "./commands/next.js";
@@ -53,6 +55,11 @@ const packageRoot = fileURLToPath(new URL("..", import.meta.url));
 export const HANDLERS: Record<string, (args: string[], io: Io) => number | Promise<number>> = {
   doctor: (args, io) => (args.length > 0 ? fail(io, "doctor takes no argument") : doctor(io)),
   guide: (args, io) => guide(args, io, { packageRoot }),
+  hook: (args, io) =>
+    dispatchSubcommand("hook", args, io, {
+      "pre-tool-use": (a, i) =>
+        hookPreToolUse(a, i, { cwd: process.cwd(), readInput: () => readStdin(process.stdin, Infinity), rules: RULES }),
+    }),
   measure: (args, io) => measure(args, io),
   audit: (args, io) => audit(args, io, { packageRoot }),
   next: (args, io) => next(args, io, { cwd: process.cwd(), packageRoot }),

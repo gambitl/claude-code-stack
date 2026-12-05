@@ -1,0 +1,448 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Readable } from "node:stream";
+import { describe, expect, it, vi } from "vitest";
+import { runFolder, writeCurrentRun } from "../src/run-state.js";
+
+function repository(): string {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "cstack-hook-")));
+  execFileSync("git", ["init", "-b", "main"], { cwd: dir });
+  writeFileSync(join(dir, "f.txt"), "x");
+  return dir;
+}
+
+function capture() {
+  const out = { stdout: "", stderr: "" };
+  return {
+    out,
+    io: {
+      stdout: (text: string) => void (out.stdout += text),
+      stderr: (text: string) => void (out.stderr += text),
+    },
+  };
+}
+
+async function load() {
+  return await import("../src/commands/hook-pre-tool-use.js");
+}
+
+const PLAN = "docs/plans/p.md";
+
+function runRepository(): string {
+  const cwd = repository();
+  writeCurrentRun(cwd, PLAN);
+  mkdirSync(runFolder(cwd, PLAN), { recursive: true });
+  return cwd;
+}
+
+const input = (tool = "Bash", toolInput: unknown = { command: "ls" }) =>
+  Buffer.from(JSON.stringify({ tool_name: tool, tool_input: toolInput }));
+
+const answer = (decision: string, reason: string) => ({
+  hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision, permissionDecisionReason: reason },
+});
+
+describe("cstack hook pre-tool-use", () => {
+  describe("outside a run", () => {
+    it("exits with 0 and prints nothing in a repository without a run file", async () => {
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      const cwd = repository();
+      const code = await hookPreToolUse([], io, { cwd, readInput: async () => Buffer.from("{}"), rules: [] });
+      expect(code).toBe(0);
+      expect(out).toEqual({ stdout: "", stderr: "" });
+      // Present, not only absent: a flag is still a usage error.
+      const bad = capture();
+      expect(await hookPreToolUse(["--x"], bad.io, { cwd, readInput: async () => undefined, rules: [] })).toBe(2);
+      expect(bad.out.stderr).toContain("Usage: cstack hook pre-tool-use");
+    });
+
+    it("does not read its input", async () => {
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      let reads = 0;
+      const readInput = async (): Promise<Buffer | undefined> => {
+        reads += 1;
+        throw new Error("stdin must not be read");
+      };
+      const code = await hookPreToolUse([], io, { cwd: repository(), readInput, rules: [] });
+      expect(code).toBe(0);
+      expect(reads).toBe(0);
+      expect(out).toEqual({ stdout: "", stderr: "" });
+    });
+  });
+  describe("during a run", () => {
+    const rule = (name: string, result: unknown) => ({ name, check: () => result });
+    async function run(rules: unknown[], cwd = runRepository()) {
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      const code = await hookPreToolUse([], io, { cwd, readInput: async () => input(), rules: rules as never });
+      return { code, out };
+    }
+
+    it("gives the deny answer with the reason of a rule that denies", async () => {
+      const { code, out } = await run([rule("a", { decision: "deny", reason: "No." })]);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("deny", "No."));
+      expect(out.stderr).toBe("");
+    });
+
+    it("gives the ask answer with the reason of a rule that asks", async () => {
+      const { code, out } = await run([rule("a", { decision: "ask", reason: "Sure?" })]);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", "Sure?"));
+    });
+
+    it("prints nothing and exits with 0 when every rule allows", async () => {
+      const ask = await run([rule("a", { decision: "ask", reason: "Sure?" })]);
+      expect(ask.out.stdout).not.toBe("");
+      const { code, out } = await run([rule("a", { decision: "allow" }), rule("b", { decision: "allow" })]);
+      expect(code).toBe(0);
+      expect(out).toEqual({ stdout: "", stderr: "" });
+    });
+
+    it("gives the deny answer when one rule denies and another asks", async () => {
+      const { out } = await run([
+        rule("a", { decision: "ask", reason: "Sure?" }),
+        rule("b", { decision: "deny", reason: "No." }),
+      ]);
+      expect(JSON.parse(out.stdout)).toEqual(answer("deny", "No."));
+    });
+
+    it("gives the reason of the first rule when two rules deny", async () => {
+      const { out } = await run([
+        rule("a", { decision: "deny", reason: "First." }),
+        rule("b", { decision: "deny", reason: "Second." }),
+      ]);
+      expect(JSON.parse(out.stdout)).toEqual(answer("deny", "First."));
+    });
+
+    it("passes the tool name, the tool input and the run context to each rule", async () => {
+      const cwd = runRepository();
+      const seen: unknown[] = [];
+      const spy = {
+        name: "spy",
+        check: (call: unknown, context: unknown) => {
+          seen.push([call, context]);
+          return { decision: "deny", reason: "seen" } as const;
+        },
+      };
+      const { out } = await run([spy], cwd);
+      expect(JSON.parse(out.stdout)).toEqual(answer("deny", "seen"));
+      const gitDir = join(cwd, ".git");
+      expect(seen).toEqual([
+        [
+          { tool: "Bash", input: { command: "ls" } },
+          { cwd, gitDir, commonDir: gitDir, planFile: "p.md", folder: runFolder(cwd, PLAN) },
+        ],
+      ]);
+    });
+  });
+  describe("a failure", () => {
+    const guard = (sentence: string) =>
+      `The guard of this cstack run failed, so it cannot check this call. ${sentence} Look at the problem before you answer.`;
+    const rule = (name: string, check: () => unknown) => ({ name, check });
+    async function attempt(readInput: () => unknown, rules: unknown[] = [], cwd = runRepository()) {
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      const code = await hookPreToolUse([], io, { cwd, readInput: readInput as never, rules: rules as never });
+      return { code, out };
+    }
+    const invalidJson = () => Buffer.from('{"tool_name": "Bash", SECRET');
+    const notAnObject = () => Buffer.from(JSON.stringify({ tool_name: "Bash", tool_input: "ls" }));
+    const noInput = () => undefined;
+    const readFails = () => {
+      throw new Error("boom with SECRET");
+    };
+
+    it("asks with a reason when the input is not valid JSON", async () => {
+      const { code, out } = await attempt(invalidJson);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", guard("Its input is not valid JSON.")));
+      expect(out.stdout).not.toContain("SECRET");
+      expect(out.stderr).toBe("");
+    });
+
+    it("asks when the input is not an object with a tool name and a tool input", async () => {
+      const { out } = await attempt(notAnObject);
+      expect(JSON.parse(out.stdout)).toEqual(
+        answer("ask", guard("Its input is not an object with a tool name and a tool input.")),
+      );
+    });
+
+    it("asks when it received no input", async () => {
+      const { out } = await attempt(noInput);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", guard("It received no input.")));
+    });
+
+    it("asks when reading the input fails", async () => {
+      const { code, out } = await attempt(readFails);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", guard("It met an unexpected error.")));
+      expect(out.stdout).not.toContain("SECRET");
+    });
+
+    it("asks with the name of the rule when a rule throws", async () => {
+      const boom = rule("no-force-push", () => {
+        throw new Error("boom");
+      });
+      const { code, out } = await attempt(async () => input(), [boom]);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", guard("Its rule no-force-push failed.")));
+    });
+
+    it("keeps the deny of another rule when a rule throws", async () => {
+      const boom = rule("a", () => {
+        throw new Error("boom");
+      });
+      const deny = rule("b", () => ({ decision: "deny", reason: "No." }));
+      const { out } = await attempt(async () => input(), [boom, deny]);
+      expect(JSON.parse(out.stdout)).toEqual(answer("deny", "No."));
+    });
+
+    const unknownAnswer = (name: string) => guard(`Its rule ${name} gave an answer that cstack does not know.`);
+
+    it("asks with the name of the rule when a rule gives an unknown decision", async () => {
+      const odd = rule("no-odd", () => ({ decision: "maybe", reason: "?" }));
+      const { code, out } = await attempt(async () => input(), [odd]);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", unknownAnswer("no-odd")));
+    });
+
+    it("asks with the name of the rule when the row of the role gives an unknown decision", async () => {
+      const allow = { decision: "allow" };
+      const odd = rule("no-odd-row", () => ({
+        byRole: { "main session": { decision: "maybe" }, executor: allow, implementer: allow, "plugin helper": allow },
+      }));
+      const { code, out } = await attempt(async () => input(), [odd]);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", unknownAnswer("no-odd-row")));
+    });
+
+    it("asks with the name of the rule when a rule denies without a reason", async () => {
+      const bare = rule("no-reason", () => ({ decision: "deny" }));
+      const { code, out } = await attempt(async () => input(), [bare]);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", unknownAnswer("no-reason")));
+    });
+
+    it("asks when git cannot find the folders of the repository", async () => {
+      const cwd = realpathSync(mkdtempSync(join(tmpdir(), "cstack-nogit-")));
+      const { code, out } = await attempt(async () => input(), [], cwd);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", guard("git cannot find the folders of this repository.")));
+    });
+
+    function badRunFile(): string {
+      const cwd = repository();
+      mkdirSync(join(cwd, ".git", "cstack"), { recursive: true });
+      writeFileSync(join(cwd, ".git", "cstack", "current-run"), "docs/plans/not a plan.txt\n");
+      return cwd;
+    }
+
+    it("asks when the run file does not name a usable plan file", async () => {
+      const { code, out } = await attempt(async () => input(), [], badRunFile());
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(
+        answer("ask", guard("The run file of this worktree does not name a usable plan file.")),
+      );
+    });
+
+    it("never ends with a silent allow after a failure", async () => {
+      const allow = rule("ok", () => ({ decision: "allow" }));
+      const boom = rule("boom", () => {
+        throw new Error("boom");
+      });
+      const failures = [
+        () => attempt(invalidJson, [allow]),
+        () => attempt(notAnObject, [allow]),
+        () => attempt(noInput, [allow]),
+        () => attempt(readFails, [allow]),
+        () => attempt(async () => input(), [allow, boom]),
+        () => attempt(async () => input(), [allow], realpathSync(mkdtempSync(join(tmpdir(), "cstack-nogit-")))),
+        () => attempt(async () => input(), [allow], badRunFile()),
+      ];
+      expect(failures).toHaveLength(7);
+      for (const failure of failures) {
+        const { code, out } = await failure();
+        expect(code).toBe(0);
+        const lines = out.stdout.split("\n").filter((line) => line !== "");
+        expect(lines).toHaveLength(1);
+        const parsed = JSON.parse(lines[0]!) as { hookSpecificOutput: { permissionDecision: string } };
+        expect(parsed.hookSpecificOutput.permissionDecision).toBe("ask");
+      }
+    });
+
+    it("reads an input larger than 65,536 bytes in full", async () => {
+      const { readStdin } = await import("../src/commands/report-submit.js");
+      const whole = input("Bash", { command: "a".repeat(69_900) });
+      const chunks: Buffer[] = [];
+      for (let at = 0; at < whole.length; at += 1000) chunks.push(whole.subarray(at, at + 1000));
+      expect(chunks.length).toBeGreaterThanOrEqual(70);
+      const measure = rule("len", () => undefined);
+      measure.check = ((call: { input: { command: string } }) => ({
+        decision: "deny",
+        reason: `length ${call.input.command.length}`,
+      })) as never;
+      const { out } = await attempt(() => readStdin(Readable.from(chunks), Infinity), [measure]);
+      expect(JSON.parse(out.stdout)).toEqual(answer("deny", "length 69900"));
+    });
+
+    it("reads an input larger than 65,536 bytes in full from the standard input of the command line", async () => {
+      const { HANDLERS } = await import("../src/cli.js");
+      const cwd = runRepository();
+      const stdin = Object.getOwnPropertyDescriptor(process, "stdin")!;
+      const handle = async (bytes: Buffer) => {
+        // Small chunks, as a pipe gives them, so that a limit on the size would stop the reading early.
+        const chunks: Buffer[] = [];
+        for (let at = 0; at < bytes.length; at += 1000) chunks.push(bytes.subarray(at, at + 1000));
+        Object.defineProperty(process, "stdin", { value: Readable.from(chunks), configurable: true });
+        const { out, io } = capture();
+        const code = await HANDLERS.hook!(["pre-tool-use"], io);
+        return { code, out };
+      };
+      const cwdSpy = vi.spyOn(process, "cwd").mockReturnValue(cwd);
+      try {
+        // A cut input is not valid JSON, so it would give an "ask".
+        const cut = await handle(input("Bash", { command: "a".repeat(69_900) }).subarray(0, 65_537));
+        expect(JSON.parse(cut.out.stdout).hookSpecificOutput.permissionDecision).toBe("ask");
+        const whole = await handle(input("Bash", { command: "a".repeat(69_900) }));
+        expect(whole.code).toBe(0);
+        expect(whole.out).toEqual({ stdout: "", stderr: "" });
+      } finally {
+        cwdSpy.mockRestore();
+        Object.defineProperty(process, "stdin", stdin);
+      }
+    });
+  });
+
+  describe("the role of the agent", () => {
+    const table = {
+      name: "t",
+      check: () => ({
+        byRole: {
+          "main session": { decision: "deny", reason: "main" },
+          executor: { decision: "deny", reason: "executor" },
+          implementer: { decision: "deny", reason: "implementer" },
+          "plugin helper": { decision: "deny", reason: "helper" },
+        },
+      }),
+    };
+    async function roleRun(fields: Record<string, unknown>, rules: unknown[] = [table]) {
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      const raw = Buffer.from(JSON.stringify({ tool_name: "Bash", tool_input: { command: "ls" }, ...fields }));
+      await hookPreToolUse([], io, { cwd: runRepository(), readInput: async () => raw, rules: rules as never });
+      return JSON.parse(out.stdout) as ReturnType<typeof answer>;
+    }
+    const reasonOf = (a: ReturnType<typeof answer>) => a.hookSpecificOutput.permissionDecisionReason;
+    const UNKNOWN = "cstack cannot tell which agent made this call, so its rule t cannot decide. Look at the call before you answer.";
+
+    it("uses the main session answer when neither agent_type nor agent_id is present", async () => {
+      expect(reasonOf(await roleRun({}))).toBe("main");
+    });
+    it("uses the executor answer for resolve-issue:executor", async () => {
+      expect(reasonOf(await roleRun({ agent_type: "resolve-issue:executor", agent_id: "a" }))).toBe("executor");
+    });
+    it("uses the implementer answer for the implementer and the escalation implementer", async () => {
+      expect(reasonOf(await roleRun({ agent_type: "resolve-issue:implementer", agent_id: "a" }))).toBe("implementer");
+      expect(reasonOf(await roleRun({ agent_type: "resolve-issue:implementer-escalation", agent_id: "a" }))).toBe("implementer");
+    });
+    it("uses the plugin helper answer for another resolve-issue agent", async () => {
+      expect(reasonOf(await roleRun({ agent_type: "resolve-issue:code-reviewer", agent_id: "a" }))).toBe("helper");
+    });
+    it("asks when agent_type is missing and agent_id is present", async () => {
+      const a = await roleRun({ agent_id: "a" });
+      expect(a.hookSpecificOutput.permissionDecision).toBe("ask");
+      expect(reasonOf(a)).toBe(UNKNOWN);
+    });
+    it("asks when agent_type is not known", async () => {
+      const a = await roleRun({ agent_type: "Explore", agent_id: "a" });
+      expect(a.hookSpecificOutput.permissionDecision).toBe("ask");
+      expect(reasonOf(a)).toBe(UNKNOWN);
+    });
+    it("uses the answer of a table whose rows all agree when the role is unknown", async () => {
+      const same = { decision: "deny", reason: "same" };
+      const agree = { name: "t", check: () => ({ byRole: { "main session": same, executor: same, implementer: same, "plugin helper": same } }) };
+      expect(reasonOf(await roleRun({ agent_id: "a" }, [agree]))).toBe("same");
+    });
+  });
+  describe("the log", () => {
+    const rule = (name: string, result: unknown) => ({ name, check: (call: { tool: string }) => (call.tool === "Read" ? { decision: "allow" } : result) });
+    async function logRun(rules: unknown[], raw: Buffer | undefined, cwd = runRepository()) {
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      await hookPreToolUse([], io, { cwd, readInput: async () => raw, rules: rules as never });
+      const file = join(runFolder(cwd, PLAN), "hook-log.jsonl");
+      const lines = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : [];
+      return { out, lines: lines.map((l) => JSON.parse(l) as Record<string, string>), raw: lines };
+    }
+    const withAgent = (fields: Record<string, unknown>, tool = "Bash") =>
+      Buffer.from(JSON.stringify({ tool_name: tool, tool_input: { command: "ls" }, ...fields }));
+
+    it("adds one line to the log for each deny and each ask", async () => {
+      const cwd = runRepository();
+      await logRun([rule("a", { decision: "deny", reason: "No." })], input(), cwd);
+      const { lines } = await logRun([rule("b", { decision: "ask", reason: "Sure?" })], input(), cwd);
+      expect(lines.map((l) => l.decision)).toEqual(["deny", "ask"]);
+    });
+
+    it("writes the time, the agent, the tool, the rule, the decision and the reason", async () => {
+      const { lines } = await logRun(
+        [rule("r1", { decision: "deny", reason: "No." })],
+        withAgent({ agent_type: "resolve-issue:executor", agent_id: "a" }),
+      );
+      expect(lines).toHaveLength(1);
+      const { time, ...rest } = lines[0]!;
+      expect(time).toMatch(/^\d{4}-\d{2}-\d{2}/);
+      expect(rest).toEqual({ agent: "resolve-issue:executor", tool: "Bash", rule: "r1", decision: "deny", reason: "No." });
+      const main = await logRun([rule("r1", { decision: "deny", reason: "No." })], withAgent({}));
+      expect(main.lines[0]!.agent).toBe("main session");
+      const unknown = await logRun([rule("r1", { decision: "deny", reason: "No." })], withAgent({ agent_id: "a" }));
+      expect(unknown.lines[0]!.agent).toBe("unknown agent");
+    });
+
+    it("writes no line for a call that every rule allows", async () => {
+      const cwd = runRepository();
+      const rules = [rule("a", { decision: "deny", reason: "No." })];
+      await logRun(rules, input("Bash"), cwd);
+      const { out, lines } = await logRun(rules, input("Read"), cwd);
+      expect(out.stdout).toBe("");
+      expect(lines).toHaveLength(1);
+      expect(lines[0]!.tool).toBe("Bash");
+    });
+
+    it("logs a failure under the rule guard", async () => {
+      const { lines, out } = await logRun([], Buffer.from("not json"));
+      expect(JSON.parse(out.stdout).hookSpecificOutput.permissionDecision).toBe("ask");
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatchObject({
+        agent: "unknown agent",
+        tool: "unknown tool",
+        rule: "guard",
+        decision: "ask",
+        reason: JSON.parse(out.stdout).hookSpecificOutput.permissionDecisionReason,
+      });
+    });
+
+    it("asks and repeats the reason of the rule when the log cannot be written", async () => {
+      const cwd = repository();
+      writeCurrentRun(cwd, PLAN);
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      await hookPreToolUse([], io, {
+        cwd,
+        readInput: async () => input(),
+        rules: [{ name: "r1", check: () => ({ decision: "deny", reason: "No." }) }] as never,
+      });
+      expect(JSON.parse(out.stdout)).toEqual(
+        answer(
+          "ask",
+          'The guard of this cstack run cannot write its log, so it asks you instead. Its rule r1 answered "deny": No.',
+        ),
+      );
+    });
+  });
+});
