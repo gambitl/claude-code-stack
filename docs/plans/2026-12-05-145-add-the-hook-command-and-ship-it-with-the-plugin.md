@@ -441,6 +441,13 @@ Can `hooks.json` hold the shell check inline, instead of a command that starts w
 - Declined as optional: inline `ask()`, share the escape code with `quote()`, import order in `cli.ts`.
 - Tests: `npm run typecheck` and `npm test` pass in `cstack/` after the fixes. One run showed a single timeout under load, and the rerun was green.
 
+Independent review: four fixes, all committed on the branch.
+- The `WHY:` comment in `cstack/src/hook/rules.ts` now says the hook stops mistakes, not an agent that hides a command, and points to ADR-PVL-B.
+- The `WHY:` line in `cstack/src/hook/rule.ts` now names ADR-PVL-D on the same line, so `cstack audit` counts it.
+- A new test case checks that `cli.ts` passes `Infinity` to `readStdin` for the hook.
+- The README paragraph on `cstack audit` now describes the hook lines.
+- Judgment calls for the pull request: `judge()` treats an unknown decision as "allow", and only types prevent it (#146 can add a runtime check). The command in `hooks.json` does not start with `${CLAUDE_PLUGIN_ROOT}` and asks when `cstack` is missing, as blocking question 2 decided.
+- After these fixes, `npm run typecheck` and `npm test` pass (113 files, 2063 cases).
 
 ## Briefing
 
