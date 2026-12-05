@@ -392,7 +392,16 @@ Can I start one short Claude Code session through `claude plugin eval`, in a scr
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+### Impact notes
+
+The branch adds files only: the eval case folder, one test file, one line in `.gitignore`, and prose in two Markdown files. It changes and deletes no symbol, so no caller breaks. The plugin folder is read by the tests of `skills-package`, `skill-size`, `manifest`, `settings-applied`, `no-graphify` and `fixtures-public`, and the implementer of unit 3 ran them. The README and the specification page are the files that usually change together with the README, and unit 4 changed both. No `WHY:` or `DECISION:` comment governs the new files.
+
+### Reviewer findings
+
+Correctness: no bug. One README sentence gave a wrong reason for a pass without a saved run. Fixed. A note that `cstack` and `node` must live outside the home folder was added.
+Security: nothing at the threshold. The contradiction about the results folder in the case README was fixed. A guard against running `setup.sh` in a non-empty folder was declined, because the script is documented as run in a new folder by the harness. Graders that a determined implementer could game (deleting `green.json`) are out of scope for the ticket and left as a follow-up for #148.
+Conventions: commit d22b187 mixes the case README with test changes. Declined: rewriting history would break the unit commits and their saved runs. The dollar cost in the spec page is kept, because the ticket asks for the cost of the baseline.
+Simplicity: nothing to cut.
 
 ## Briefing
 
