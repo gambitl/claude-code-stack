@@ -10,7 +10,8 @@ import { listUnitCommits } from "../plan/commits.js";
 import { PlanFormatError, readPlan, type PlanRead, type PlanUnit } from "../plan/read.js";
 import { gitFolders, runFolder, RunStateError } from "../run-state.js";
 import { readSavedBreak, readSavedRun } from "../saved-runs.js";
-import { differingFiles, fileList, hasMarker, markerFolder } from "../unit-break.js";
+import { hasMarker, markerFolder } from "../unit-break.js";
+import { differingFiles, fileList } from "../temporary-patch.js";
 import type { SavedUnitRun } from "../unit-test-runs.js";
 import { readSettings, SettingsError } from "../settings.js";
 
