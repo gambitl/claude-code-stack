@@ -465,7 +465,12 @@ Independent review: four fixes, all committed on the branch.
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on #145: https://github.com/gambitl/claude-code-stack/issues/145, posted 2026-12-05.
+- Comment on #146: https://github.com/gambitl/claude-code-stack/issues/146, with the way to add rules and the two limits for ADR-PVL-B.
+- Comment on #147: https://github.com/gambitl/claude-code-stack/issues/147, with the place of the trace, the `realpathSync` note and the question about the run file.
+- ADR-PVL-D: `docs/decisions/ADR-PVL-D-the-shape-of-a-hook-rule.md`, set to accepted and committed.
+- Specification page: `docs/projects/protect-the-verification-loop.md`, with the main session decision and the missing `cstack` decision.
+- README: `README.md`, written by unit 8 and the independent review.
 
 ## Executor notes
 
