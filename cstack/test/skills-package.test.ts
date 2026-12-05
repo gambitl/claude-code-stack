@@ -56,6 +56,7 @@ describe("the resolve-issue skill as installed", () => {
       "templates/retro.md",
       "templates/tracker-file.json",
       ".claude-plugin/plugin.json",
+      "hooks/hooks.json",
       "writing.md",
       "settled-decisions.md",
     ];

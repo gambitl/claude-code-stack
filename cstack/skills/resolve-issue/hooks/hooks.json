@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "g=$(git rev-parse --git-dir 2>/dev/null) && [ -e \"$g/cstack/current-run\" ] || { cat >/dev/null; exit 0; }\ncommand -v cstack >/dev/null 2>&1 || { cat >/dev/null; printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"The guard of this cstack run cannot start, because cstack is not on the PATH of Claude Code. Start Claude Code from a terminal where cstack works, or look at the problem before you answer.\"}}'; exit 0; }\nexec cstack hook pre-tool-use",
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}
