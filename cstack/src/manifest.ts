@@ -155,7 +155,7 @@ export const COMMANDS: CommandEntry[] = [
     flags: ["--timeout"],
     exitCodes: {
       0: OK,
-      1: "The test passes, a case that the unit names does not fail or ends with an error, the unit has no test, its test file cannot be used, or a file of the unit that is not a test changed before the run.",
+      1: "The test passes, a case that the unit names does not fail or ends with an error, the unit has no test, its test file cannot be used, a file of the unit that is not a test changed before the run, or a marker of the run says that a patch may still be on the files.",
       2: USAGE,
       3: INVALID,
       5: "The test command cannot start, runs past the timeout, git cannot read the status of the unit's files, or cstack cannot write the note into the plan file.",
@@ -170,7 +170,7 @@ export const COMMANDS: CommandEntry[] = [
     flags: ["--timeout"],
     exitCodes: {
       0: OK,
-      1: "No failing run is saved, the test command changed since it, a changed code file is older than the latest failing run, the test still fails, or a named case does not pass or was not seen failing in the saved failing run.",
+      1: "No failing run is saved, the test command changed since it, a changed code file is older than the latest failing run, the test still fails, a named case does not pass or was not seen failing in the saved failing run, or a marker of the run says that a patch may still be on the files.",
       2: USAGE,
       3: INVALID,
       5: "The test command cannot start, runs past the timeout, git cannot read the status of the unit's files, or cstack cannot write the note into the plan file.",
@@ -185,7 +185,7 @@ export const COMMANDS: CommandEntry[] = [
     flags: ["--criterion", "--patch", "--timeout"],
     exitCodes: {
       0: OK,
-      1: "The unit does not name the criterion, its passing run is missing, older than its failing run or without the hash of its files, its files differ from the passing run, an earlier break did not finish, the patch cannot be used, the lock does not come, or the named case does not fail under the patch.",
+      1: "The unit does not name the criterion, its passing run is missing, older than its failing run or without the hash of its files, its files differ from the passing run, a marker of the run says that a patch may still be on the files, the patch cannot be used, the lock does not come, or the named case does not fail under the patch.",
       2: USAGE,
       3: "Invalid input: the plan file, the settings file or the run state cannot be used, or the settings declare no per-case report.",
       5: "The test command cannot start or runs past the timeout.",

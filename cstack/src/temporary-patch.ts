@@ -1,0 +1,283 @@
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { isRunning, withCommitLock } from "./commit-lock.js";
+import type { Io } from "./io.js";
+import { runFolder, RunStateError, writeFileAtomic } from "./run-state.js";
+import { runTests } from "./test-run.js";
+import type { TestRun } from "./test-run.js";
+import { printTestOutput } from "./unit-test-command.js";
+import { unitFileHashes } from "./unit-test-runs.js";
+
+/** The lines of a list of files, each indented by two spaces. */
+export const fileList = (files: string[]): string => files.map((file) => `  ${file}\n`).join("");
+
+/** Returns the files whose hash differs from the saved hashes. */
+export function differingFiles(root: string, files: string[], saved: Record<string, string | null> | undefined): string[] {
+  const now = unitFileHashes(root, files);
+  return files.filter((file) => now[file] !== saved?.[file]);
+}
+
+const subfolders = (dir: string): string[] => {
+  try {
+    return readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
+  } catch {
+    return [];
+  }
+};
+
+/** Returns the marker folders of a run: the unit folders first, by unit number, then the run folder itself. */
+export function markersOfRun(runDir: string): string[] {
+  const pending = (dir: string) => subfolders(dir).filter((name) => name.endsWith("-pending")).map((name) => join(dir, name));
+  const units = subfolders(join(runDir, "units")).filter((name) => /^\d+$/.test(name)).sort((a, b) => Number(a) - Number(b));
+  return [...units.flatMap((unit) => pending(join(runDir, "units", unit))), ...pending(runDir)];
+}
+
+export type MarkerState =
+  | { state: "running"; pid: number }
+  | { state: "another worktree"; root: string }
+  | { state: "not back"; files: string[] }
+  | { state: "back" };
+
+const real = (path: string): string | undefined => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return undefined;
+  }
+};
+
+const filesUnder = (dir: string, prefix = ""): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? filesUnder(join(dir, e.name), `${prefix}${e.name}/`) : [`${prefix}${e.name}`],
+  );
+
+// A marker of cstack 0.4.1 has no fingerprints. Its copies in `files` are the files before the patch.
+function differFromCopies(folder: string, root: string): string[] {
+  const copies = join(folder, "files");
+  if (!existsSync(copies)) return [];
+  return filesUnder(copies).sort().filter((file) => {
+    try {
+      return !readFileSync(join(root, file)).equals(readFileSync(join(copies, file)));
+    } catch {
+      return true;
+    }
+  });
+}
+
+/** Gives the state of one marker for a command that runs in the worktree `root`. */
+export function markerState(folder: string, root: string): MarkerState {
+  let body: { pid?: unknown; root?: unknown; fingerprints?: unknown } | undefined;
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(join(folder, "marker.json"), "utf8"));
+    if (parsed !== null && typeof parsed === "object") body = parsed;
+  } catch {
+    body = undefined;
+  }
+  if (typeof body?.pid === "number" && body.pid !== process.pid && isRunning(body.pid)) return { state: "running", pid: body.pid };
+  if (typeof body?.root === "string") {
+    const here = real(root);
+    const there = real(body.root);
+    if (there === undefined || there !== here) return { state: "another worktree", root: body.root };
+  }
+  const prints = body?.fingerprints;
+  const files =
+    prints !== null && typeof prints === "object"
+      ? differingFiles(root, Object.keys(prints), prints as Record<string, string | null>)
+      : differFromCopies(folder, root);
+  return files.length === 0 ? { state: "back" } : { state: "not back", files };
+}
+
+// The words of a marker come from its place: a break of a unit, or any other temporary patch.
+function words(folder: string): { what: string; files: string; reference: string } {
+  const unit = /^\d+$/.test(basename(dirname(folder))) && basename(dirname(dirname(folder))) === "units" ? basename(dirname(folder)) : undefined;
+  return basename(folder) === "break-pending" && unit !== undefined
+    ? { what: `break of unit ${unit}`, files: "files of the unit", reference: "its saved passing run" }
+    : { what: "temporary patch", files: "files", reference: "their state before the patch" };
+}
+
+const undoAdvice = (m: string, where: string): string =>
+  `\`git apply -R --recount ${m}/break.patch\` from the root of ${where}, or copy the files back from ${m}/files.`;
+
+export type MarkerText = { folder: string; text: string; state: MarkerState["state"] };
+
+/** Gives the texts of the markers of a run. With `remove`, it deletes each marker whose files are back. */
+export function reviewMarkers(root: string, runDir: string, remove: boolean): { back: MarkerText[]; others: MarkerText[] } {
+  const back: MarkerText[] = [];
+  const others: MarkerText[] = [];
+  for (const folder of markersOfRun(runDir)) {
+    const w = words(folder);
+    const state = markerState(folder, root);
+    const add = (text: string) => others.push({ folder, text, state: state.state });
+    if (state.state === "back") {
+      back.push({
+        folder,
+        state: "back",
+        text: `An earlier ${w.what} did not finish, but the ${w.files} match ${w.reference}, so cstack removed its marker.`,
+      });
+      if (remove) rmSync(folder, { recursive: true, force: true });
+    } else if (state.state === "running") {
+      add(
+        `Process ${state.pid} is running a ${w.what} right now, so its patch may be on the files. Wait until it ends. To see whether it still runs, use \`ps -p ${state.pid}\`. If that process is not cstack, put the files back: remove the patch with ${undoAdvice(folder, "the repository")}`,
+      );
+    } else if (state.state === "another worktree") {
+      add(
+        `An earlier ${w.what} did not finish in another worktree, ${state.root}, so its patch may still be on the files there. Run this command in that worktree, or put the files back there: remove the patch with ${undoAdvice(folder, "that worktree")}`,
+      );
+    } else {
+      add(
+        `An earlier ${w.what} did not finish, and these ${w.files} differ from ${w.reference}:\n${fileList(state.files)}Its patch may still be on disk. Remove it with ${undoAdvice(folder, "the repository")}`,
+      );
+    }
+  }
+  return { back, others };
+}
+
+/** Removes the markers whose files are back and refuses, with exit code 1, while another marker is left. */
+export function refuseForMarkers(io: Io, prefix: string, root: string, runDir: string, own?: string): number | undefined {
+  const { back, others } = reviewMarkers(root, runDir, true);
+  for (const marker of back) io.stdout(`${prefix}${marker.text}\n`);
+  for (const marker of others) {
+    const closing =
+      own === undefined
+        ? ` When the files are right, you may delete the folder ${marker.folder} yourself. Then run this command again.`
+        : marker.folder === own && marker.state === "not back"
+          ? " Then run this command again. Nothing was applied."
+          : ` When the files are right, you may delete the folder ${marker.folder} yourself. Then run this command again. Nothing was applied.`;
+    io.stderr(`${prefix}${marker.text}${closing}\n`);
+  }
+  return others.length > 0 ? 1 : undefined;
+}
+
+/** Warns about each marker that is not back, and never removes a marker. */
+export function warnForMarkers(io: Io, prefix: string, root: string, runDir: string): void {
+  for (const marker of reviewMarkers(root, runDir, false).others) {
+    io.stderr(`${prefix}Warning: ${marker.text} When the files are right, you may delete the folder ${marker.folder} yourself.\n`);
+  }
+}
+
+/**
+ * Warns for the markers of the run of a plan file.
+ * WHY: some commands accept any plan file name, and a name that has no run folder has no marker to warn about.
+ */
+export function warnForRun(io: Io, prefix: string, root: string, planFile: string): void {
+  try {
+    warnForMarkers(io, prefix, root, runFolder(root, planFile));
+  } catch (error) {
+    if (!(error instanceof RunStateError)) throw error;
+  }
+}
+
+export interface TemporaryPatchOptions<T> {
+  root: string;
+  runDir: string;
+  /** The marker folder to write. Its name ends with `-pending`. */
+  marker: string;
+  /** The bytes of the patch, read once by the caller. */
+  patch: Buffer;
+  patchFiles: string[];
+  /** The files whose fingerprints are taken before the patch and compared after it. */
+  watched: string[];
+  test: { script: string; testFile?: string; timeoutMs: number; report: boolean };
+  lock: { path: string; number: number; waitMs: number };
+  /** More fields for `marker.json`. */
+  info: Record<string, unknown>;
+  io: Io;
+  prefix: string;
+  words: { stoppedBack: string; notBack: (marker: string, files: string[]) => string };
+  /** Runs inside the lock before anything is applied. It may return an exit code to stop. */
+  beforeApply?: () => number | undefined;
+  /** Runs inside the lock after every file is back and the marker is removed. */
+  afterBack?: (run: TestRun) => T;
+}
+
+export type TemporaryPatchResult<T> =
+  | { kind: "stopped"; code: number }
+  | { kind: "locked"; message: string }
+  | { kind: "does not apply"; says: string }
+  | { kind: "not back"; files: string[]; run: TestRun }
+  | { kind: "back"; run: TestRun; value: T | undefined };
+
+// WHY: a killed cstack runs no `finally` block, so only a marker on disk keeps the patch visible to the next command.
+// The marker is built in a folder whose name does not end with `-pending` and renamed in one step. So a `-pending`
+// folder always holds `marker.json`, and a writer that died before the rename has applied no patch.
+function writeMarker(folder: string, root: string, files: string[], fingerprints: Record<string, string | null>, info: Record<string, unknown>, patch: Buffer): void {
+  const tmp = `${folder}.${process.pid}.tmp`;
+  try {
+    rmSync(tmp, { recursive: true, force: true });
+    for (const file of files) {
+      const copy = join(tmp, "files", file);
+      mkdirSync(dirname(copy), { recursive: true });
+      copyFileSync(join(root, file), copy);
+    }
+    writeFileAtomic(join(tmp, "break.patch"), patch);
+    writeFileAtomic(join(tmp, "marker.json"), `${JSON.stringify({ time: new Date().toISOString(), pid: process.pid, root, fingerprints, ...info }, null, 2)}\n`);
+    rmSync(folder, { recursive: true, force: true });
+    renameSync(tmp, folder);
+  } catch (error) {
+    rmSync(tmp, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+export const gitText = (result: { stdout: string; stderr: string }): string => `${result.stdout}${result.stderr}`.trim();
+
+/** Applies a patch, runs the tests and takes the patch off again, while it holds the unit-commit lock. */
+export async function runTemporaryPatch<T = undefined>(o: TemporaryPatchOptions<T>): Promise<TemporaryPatchResult<T>> {
+  const { root, marker, io, prefix } = o;
+  const copy = join(marker, "break.patch");
+  const applyCopy = (...args: string[]) => spawnSync("git", ["apply", ...args, "--recount", copy], { cwd: root, encoding: "utf8" });
+  const underLock = async (): Promise<TemporaryPatchResult<T>> => {
+    const refused = refuseForMarkers(io, prefix, root, o.runDir, marker);
+    if (refused !== undefined) return { kind: "stopped", code: refused };
+    const early = o.beforeApply?.();
+    if (early !== undefined) return { kind: "stopped", code: early };
+    const checked = spawnSync("git", ["apply", "--check", "--recount", "-"], { cwd: root, encoding: "utf8", input: o.patch });
+    if (checked.status !== 0) return { kind: "does not apply", says: gitText(checked) };
+    const fingerprints = unitFileHashes(root, o.watched);
+    try {
+      writeMarker(marker, root, o.patchFiles, fingerprints, o.info, o.patch);
+    } catch (error) {
+      rmSync(marker, { recursive: true, force: true });
+      throw error;
+    }
+    const applied = applyCopy();
+    if (applied.status !== 0) {
+      rmSync(marker, { recursive: true, force: true });
+      return { kind: "does not apply", says: gitText(applied) };
+    }
+    // The signal handler puts the files back before cstack ends itself, and it never throws.
+    const onSignal = () => {
+      try {
+        applyCopy("-R");
+        const left = differingFiles(root, o.watched, fingerprints);
+        if (left.length === 0) {
+          rmSync(marker, { recursive: true, force: true });
+          io.stderr(`${prefix}${o.words.stoppedBack}\n`);
+        } else {
+          io.stderr(`${prefix}${o.words.notBack(marker, left)}`);
+        }
+      } catch {
+        // Ignored on purpose: the marker stays, and cstack still ends with the signal.
+      }
+    };
+    let removed;
+    let run: TestRun;
+    try {
+      run = await runTests(root, o.test.script, o.test.testFile, o.test.timeoutMs, { report: o.test.report, onSignal });
+    } finally {
+      removed = applyCopy("-R");
+    }
+    printTestOutput(io, run.output);
+    const left = differingFiles(root, o.watched, fingerprints);
+    if (removed.status !== 0 || left.length > 0) {
+      if (removed.status !== 0) io.stderr(`${prefix}git apply -R says: ${gitText(removed)}\n`);
+      io.stderr(`${prefix}${o.words.notBack(marker, left)}`);
+      return { kind: "not back", files: left, run };
+    }
+    rmSync(marker, { recursive: true, force: true });
+    return { kind: "back", run, value: o.afterBack?.(run) };
+  };
+  const locked = await withCommitLock(o.lock.path, o.lock.number, o.lock.waitMs, underLock);
+  return locked.ok ? locked.value : { kind: "locked", message: locked.message };
+}

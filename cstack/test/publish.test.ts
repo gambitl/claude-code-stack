@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -85,6 +85,21 @@ describe("cstack publish refusals before any push", () => {
     expect(out.stderr).toContain("renamed-name.txt");
     expect(out.stderr).toContain("original-name.txt");
     expect(env.pushes()).toEqual([]);
+  });
+
+  it("refuses while a marker of the run differs, and pushes nothing", async () => {
+    const env = makePublishEnv({ plan: (t) => t.replace("Status: ready for review", "Status: review") });
+    const marker = join(runFolder(env.repo, PLAN_PATH), "patch-pending");
+    mkdirSync(marker, { recursive: true });
+    writeFileSync(join(marker, "marker.json"), JSON.stringify({ pid: 2 ** 31 - 2, fingerprints: { "README.md": "0".repeat(64) } }));
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("2 rule(s) are broken");
+    expect(out.stderr).toContain("- An earlier temporary patch did not finish, and these files differ from their state before the patch:\n  README.md\n");
+    expect(out.stderr).toContain(`you may delete the folder ${marker} yourself. Then run this command again.\n`);
+    expect(out.stderr.indexOf("temporary patch")).toBeLessThan(out.stderr.indexOf("Status is"));
+    expect(existsSync(marker)).toBe(true);
+    refused(env);
   });
 
   it("does not touch a forge client before the rules pass", async () => {

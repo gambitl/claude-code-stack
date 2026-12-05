@@ -13,6 +13,7 @@ import { clearCurrentRun, isDone, markDone, markStarted, missingToStart, nextPha
 import { createRun, cstackVersion, readCurrentRun, readState, RunStateError, writeCurrentRun, writeFileAtomic } from "../run-state.js";
 import { readSettings } from "../settings.js";
 import { settingsBlock } from "../settings-block.js";
+import { warnForRun } from "../temporary-patch.js";
 import { failWith } from "./errors.js";
 import { withoutBlock } from "../guide-steps.js";
 import { readGuide } from "./guide.js";
@@ -144,6 +145,7 @@ export function next(args: string[], io: Io, options: NextOptions): number {
       writeCurrentRun(located.root, located.relative);
     }
     if (!state) state = createRun(located.root, located.relative, plan);
+    warnForRun(io, "cstack next: ", located.root, located.relative);
     const context = phaseContext(located.root, located.relative, plan, state);
 
     let notice = "";

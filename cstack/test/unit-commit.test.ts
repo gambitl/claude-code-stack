@@ -150,12 +150,25 @@ describe("cstack unit commit", () => {
     saveBreak(dir, 1, 1, "2026-01-01T00:02:00Z");
     const marker = join(dir, ".git/cstack/runs/plan/units/1/break-pending");
     mkdirSync(marker, { recursive: true });
+    writeFileSync(join(marker, "marker.json"), JSON.stringify({ fingerprints: { "src/a.ts": "0".repeat(64) } }));
     const r = await commit(dir);
     expect(r.code).toBe(1);
     expect(r.stderr).toContain(
-      `An earlier \`cstack unit break\` of unit 1 did not finish, so its patch may still be on disk. Run \`cstack unit break 1\` again with a criterion and a patch: it removes the marker ${marker} when the files of the unit match the saved passing run, and otherwise it names the files to put back.`,
+      `cstack unit commit: An earlier break of unit 1 did not finish, and these files of the unit differ from its saved passing run:\n  src/a.ts\nIts patch may still be on disk. Remove it with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository, or copy the files back from ${marker}/files. When the files are right, you may delete the folder ${marker} yourself. Then run this command again.\n`,
     );
     expect(r.stderr).not.toContain("names negative criterion");
+  });
+
+  it("refuses a unit while a marker of another unit of the run differs", async () => {
+    const dir = setup([{ files: ["src/a.ts"] }]);
+    write(dir, "src/a.ts");
+    const marker = join(dir, ".git/cstack/runs/plan/units/2/break-pending");
+    mkdirSync(marker, { recursive: true });
+    writeFileSync(join(marker, "marker.json"), JSON.stringify({ fingerprints: { "src/a.ts": "0".repeat(64) } }));
+    const r = await commit(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain("An earlier break of unit 2 did not finish");
+    expect(git(dir, "log", "--oneline").split("\n")).toHaveLength(1 + 1);
   });
 
   const differ = (n: number, files: string[], advice = `Run \`cstack unit green ${n}\` again.`) =>
@@ -240,11 +253,13 @@ describe("cstack unit commit", () => {
     saveBreak(dir, 1, 1, "2026-01-01T00:02:00Z");
     write(dir, "src/a.ts", "edited after the run");
     expect((await commit(dir)).stderr).toContain("differ from its saved passing run");
-    mkdirSync(join(dir, ".git/cstack/runs/plan/units/1/break-pending"), { recursive: true });
+    const marker = join(dir, ".git/cstack/runs/plan/units/1/break-pending");
+    mkdirSync(marker, { recursive: true });
+    writeFileSync(join(marker, "marker.json"), JSON.stringify({ fingerprints: { "src/a.ts": "0".repeat(64) } }));
     const r = await commit(dir);
     expect(r.code).toBe(1);
     expect(r.stderr).toContain("did not finish");
-    expect(r.stderr).not.toContain("differ from its saved passing run");
+    expect(r.stderr).not.toContain("The commit must hold the files that");
   });
 
   it("checks the files only against a passing run newer than the failing run", async () => {

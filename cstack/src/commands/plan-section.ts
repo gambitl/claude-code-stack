@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { locatePlan } from "../plan/locate.js";
 import { readPlan, type PlanHeading } from "../plan/read.js";
 import { failWith } from "./errors.js";
+import { warnForRun } from "../temporary-patch.js";
 
 const USAGE = "Usage: cstack plan section <name> [--plan <file>]";
 
@@ -31,6 +32,7 @@ export async function planSection(args: string[], io: Io, options: { cwd: string
     const located = locatePlan(options.cwd, planFlag);
     const text = readFileSync(located.path, "utf8");
     const plan = readPlan(text);
+    warnForRun(io, "cstack plan section: ", located.root, located.relative);
     const found = plan.headings.filter((heading) => matches(heading, name));
     const level2 = found.filter((heading) => heading.level === 2);
     const chosen = level2.length === 1 ? level2[0] : found.length === 1 ? found[0] : undefined;

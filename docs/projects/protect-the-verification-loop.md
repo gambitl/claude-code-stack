@@ -215,7 +215,7 @@ No design surface. This project changes a command-line tool and the prose of a s
 
 1. The hook stops mistakes, not an agent that hides a command on purpose. A command such as `g""it push`, or a script that pushes, can escape it. The checks of `cstack` at the commit and at the publish step stay the real safety net. ADR-PVL-B records this limit.
 2. US-2 runs only the test files concerned, with the per-file test command, so that the cost stays low in a large repository.
-3. US-1 and US-2 reuse the marker of #101. Every `cstack` command refuses to run while a marker exists, and says how to put the files back.
+3. US-1 and US-2 reuse the marker of #101. Every `cstack` command refuses to run while a marker exists, and says how to put the files back. The commands that run tests, apply patches or commit refuse, and the other commands only print a warning. A refusing command removes a marker whose files are back, but only in the worktree that the marker records. It never removes a marker whose process still runs. Only the commands that work on a run print the warning.
 4. When `agent_type` is missing or unknown, the hook asks the user instead of guessing.
 5. US-2 runs a failing case once more. A case that fails and then passes does not block, and the pull request body lists it as unstable.
 

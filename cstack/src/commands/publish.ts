@@ -26,6 +26,7 @@ import { runProgram } from "../publish/program.js";
 import { redact } from "../publish/remote.js";
 import { runFolder, type PublishRecord } from "../run-state.js";
 import { readSettings, SettingsError } from "../settings.js";
+import { reviewMarkers } from "../temporary-patch.js";
 import { lastLines, runTests, testScript } from "../test-run.js";
 import { failWith } from "./errors.js";
 
@@ -192,7 +193,10 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
     const located = locatePlan(deps.cwd, parsed.values.plan);
     const plan = readPlan(readFileSync(located.path, "utf8"));
     const settings = readSettings(located.root).values;
-    const problems = brokenRules(located.root, plan, deps);
+    const markers = reviewMarkers(located.root, runFolder(located.root, located.relative), true);
+    for (const marker of markers.back) io.stdout(`cstack publish: ${marker.text}\n`);
+    const left = markers.others.map((m) => `${m.text} When the files are right, you may delete the folder ${m.folder} yourself. Then run this command again.`);
+    const problems = [...left, ...brokenRules(located.root, plan, deps)];
     if (problems.length > 0) {
       io.stderr(`cstack publish: nothing was pushed, because ${problems.length} rule(s) are broken.\n${problems.map((p) => `- ${p}\n`).join("")}`);
       return 1;

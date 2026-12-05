@@ -3,6 +3,7 @@ import { parseArgs } from "node:util";
 import type { Io } from "../io.js";
 import { MomentsError, readMoments, worktreeFolders } from "../measure/moments.js";
 import { measureSessions, type Totals } from "../measure/sessions.js";
+import { warnForRun } from "../temporary-patch.js";
 
 export const MEASURE_USAGE = "Usage: cstack measure <plan file> [--home <folder>]";
 
@@ -41,6 +42,7 @@ export async function measure(args: string[], io: Io): Promise<number> {
     io.stderr(`cstack measure: ${error.message}\n`);
     return 1;
   }
+  warnForRun(io, "cstack measure: ", moments.root, plan);
   let folders;
   try {
     folders = await worktreeFolders(moments.root, moments.worktrees);

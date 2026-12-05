@@ -1694,3 +1694,24 @@ describe("cstack audit, an implementer launch with no transcript", () => {
     expect(r.code).toBe(0);
   });
 });
+
+describe("cstack audit, a marker of the run", () => {
+  it("prints the warning and still prints the lines of the audit", async () => {
+    const without = setup();
+    const base = await audit([without.plan, "--home", without.home, "--guides", without.guides], without.pkg);
+    expect(base.stdout).toContain("phase ");
+
+    const s = setup();
+    const runDir = join(git(s.repo, "rev-parse", "--path-format=absolute", "--git-common-dir"), "cstack", "runs", "audit");
+    const marker = join(runDir, "someone-pending");
+    mkdirSync(marker, { recursive: true });
+    writeFileSync(join(marker, "marker.json"), JSON.stringify({ fingerprints: { "left.txt": "0".repeat(64) } }));
+    const r = await audit([s.plan, "--home", s.home, "--guides", s.guides], s.pkg);
+    const m = marker;
+    expect(r.stderr).toBe(
+      `cstack audit: Warning: An earlier temporary patch did not finish, and these files differ from their state before the patch:\n  left.txt\nIts patch may still be on disk. Remove it with \`git apply -R --recount ${m}/break.patch\` from the root of the repository, or copy the files back from ${m}/files. When the files are right, you may delete the folder ${m} yourself.\n`,
+    );
+    expect(r.stdout).toBe(base.stdout);
+    expect(r.code).toBe(0);
+  });
+});
