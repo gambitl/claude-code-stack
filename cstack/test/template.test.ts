@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { PHASES } from "../src/phases.js";
+import { PHASES, type PhaseContext } from "../src/phases.js";
 import { HEADER_KEYS, PLAN_FORMAT, SECTION_NAMES, readPlan } from "../src/plan/read.js";
 
 const template = readFileSync(
@@ -54,7 +54,12 @@ describe("the plan template", () => {
     // A fresh template holds only placeholders and the heading of the upstream decisions,
     // so the ticket phase must not count it as a copied ticket.
     const ticket = PHASES.find((phase) => phase.name === "ticket")!;
-    const context = { plan: readPlan(filled), commits: { units: {}, invalid: [] }, doneAt: {} };
+    const context: PhaseContext = {
+      plan: readPlan(filled),
+      commits: { units: {}, invalid: [] },
+      doneAt: {},
+      fileOnTarget: () => ({ ref: "main", state: "exists" }),
+    };
     expect(ticket.done!(context)).toEqual(["Ticket is not filled."]);
   });
 
