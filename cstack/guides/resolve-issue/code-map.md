@@ -15,6 +15,7 @@ Work from the cheapest call to the most expensive.
 2. **Questions.** For every "how does X work" or "where is Y handled" that the ticket raises, search the code for the names and words that the question uses. Open only the lines that the matches point to. Send a "why is Z like this" question to step 4.
 3. **The symbols to change.** Take the symbols the ticket names and the ones you expect to modify.
    - For each one, search the whole repository for its name, including its callers, its tests, fixtures, and mentions inside strings and Markdown files. This shows what depends on it.
+   - Also search the tests for the fake programs and fixtures that stand in for an external tool or a file format that the change alters.
    - For each file to modify, run `git log --oneline -n 10 -- <file>` to see its recent changes and earlier bug fixes.
    - Also run `git log --full-diff --format= --name-only -n 30 -- <file> | sort | uniq -c | sort -rn` to see the files that usually change with it.
    - Put many dependents, or a file that was fixed again and again, into the plan as a risk.
