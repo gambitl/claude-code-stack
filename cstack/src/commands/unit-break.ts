@@ -4,16 +4,15 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Io } from "../io.js";
-import { withCommitLock } from "../commit-lock.js";
 import { locatePlan } from "../plan/locate.js";
 import { readPlan } from "../plan/read.js";
 import { readSavedRun } from "../saved-runs.js";
 import { runFolder } from "../run-state.js";
 import { readSettings } from "../settings.js";
 import { runTests, testScript, usesReport } from "../test-run.js";
-import { differingFiles, fileList } from "../temporary-patch.js";
-import { forbiddenPatchPaths, hasMarker, markerFolder, markerPatch, notBackText, numstatPaths, removeMarker, saveBreak, writeMarker } from "../unit-break.js";
-import { caseName, headCommit, printTestOutput, readTimeout } from "../unit-test-command.js";
+import { differingFiles, fileList, runTemporaryPatch } from "../temporary-patch.js";
+import { forbiddenPatchPaths, markerFolder, notBackText, numstatPaths, saveBreak } from "../unit-break.js";
+import { caseName, headCommit, readTimeout } from "../unit-test-command.js";
 import type { SavedUnitRun } from "../unit-test-runs.js";
 import { failWith } from "./errors.js";
 import { commitLockPath, DEFAULT_LOCK_WAIT_MS } from "./unit-commit.js";
@@ -106,13 +105,11 @@ export async function unitBreak(args: string[], io: Io, cwd: string = process.cw
   } catch {
     return refuseEarly(`The patch file ${rawPatch} cannot be read.`, 1);
   }
-  // WHY: the bytes are read once. The checks below get them on standard input, and every later git call
-  // reads the private copy in the marker, so the file the user gave can change without changing what git applies.
+  // WHY: the bytes are read once. The checks below get them on standard input, and the round trip reads
+  // the private copy in the marker, so the file the user gave can change without changing what git applies.
   const gitText = (result: { stdout: string; stderr: string }) => `${result.stdout}${result.stderr}`.trim();
   const checkPatch = (...gitArgs: string[]) =>
     spawnSync("git", [...gitArgs, "--recount", "-"], { cwd: root, encoding: "utf8", input: patch });
-  const copy = markerPatch(runDir, n);
-  const applyCopy = (...gitArgs: string[]) => spawnSync("git", ["apply", ...gitArgs, "--recount", copy], { cwd: root, encoding: "utf8" });
   const backLine = (saved: boolean) =>
     `The files of unit ${n} are back as its saved passing run had them.${saved ? "" : " Nothing is saved."}\n`;
 
@@ -197,75 +194,48 @@ export async function unitBreak(args: string[], io: Io, cwd: string = process.cw
     return 0;
   };
 
-  // Puts the patch on the files, runs the test and takes the patch off again. It runs while this command holds the lock.
-  const underLock = async (): Promise<number> => {
-    const marker = markerFolder(runDir, n);
+  const beforeApply = (): number | undefined => {
     const differ = differingFiles(root, unit.files, green.unitFiles);
-    if (hasMarker(runDir, n)) {
-      if (differ.length > 0) {
-        io.stderr(
-          `${prefix}An earlier break of unit ${n} did not finish, and these files of the unit differ from its saved passing run:\n${fileList(differ)}Its patch may still be on disk. Remove it with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository, or copy the files back from ${marker}/files. Then run this command again. Nothing was applied.\n`,
-        );
-        return 1;
-      }
-      removeMarker(runDir, n);
-      io.stdout(`${prefix}An earlier break of unit ${n} did not finish, but the files of the unit match its saved passing run, so cstack removed its marker.\n`);
-    } else if (differ.length > 0) {
-      io.stderr(
-        `${prefix}These files of unit ${n} differ from its saved passing run:\n${fileList(differ)}The patch must start from the code that \`cstack unit green ${n}\` tested. Run \`cstack unit green ${n}\` again, or put the files back. Nothing was applied.\n`,
-      );
-      return 1;
-    }
-    const doesNotApply = (says: string) => refuseEarly(`The patch ${rawPatch} does not apply to the files of unit ${n}. git says: ${says}\nNothing was applied.`, 1);
-    const checked = checkPatch("apply", "--check");
-    if (checked.status !== 0) return doesNotApply(gitText(checked));
-    const commit = headCommit(root) ?? "";
-    try {
-      writeMarker(runDir, n, root, { criterion: k, patch: rawPatch, files: patchFiles }, patch);
-    } catch (error) {
-      removeMarker(runDir, n);
-      return failWith(error, io, prefix);
-    }
-    const applied = applyCopy();
-    if (applied.status !== 0) {
-      removeMarker(runDir, n);
-      return doesNotApply(gitText(applied));
-    }
-    // The signal handler puts the files back before cstack ends itself, and it never throws.
-    const onSignal = () => {
-      try {
-        applyCopy("-R");
-        const left = differingFiles(root, unit.files, green.unitFiles);
-        if (left.length === 0) {
-          removeMarker(runDir, n);
-          io.stderr(`${prefix}cstack was stopped, and the files of unit ${n} are back as its saved passing run had them.\n`);
-        } else {
-          io.stderr(`${prefix}${notBackText(n, marker, left)}`);
-        }
-      } catch {
-        // Ignored on purpose: the marker stays, and cstack still ends with the signal.
-      }
-    };
-    let removed;
-    let run;
-    try {
-      run = await runTests(root, testScript(commands, testFile), testFile, timeoutMs, { report: true, onSignal });
-    } finally {
-      removed = applyCopy("-R");
-    }
-    printTestOutput(io, run.output);
-
-    const left = differingFiles(root, unit.files, green.unitFiles);
-    if (removed.status !== 0 || left.length > 0) {
-      io.stderr((removed.status !== 0 ? `${prefix}git apply -R says: ${gitText(removed)}\n` : "") + `${prefix}${notBackText(n, marker, left)}`);
-      return 6;
-    }
-    removeMarker(runDir, n);
-    return judge(run, commit);
+    if (differ.length === 0) return undefined;
+    io.stderr(
+      `${prefix}These files of unit ${n} differ from its saved passing run:\n${fileList(differ)}The patch must start from the code that \`cstack unit green ${n}\` tested. Run \`cstack unit green ${n}\` again, or put the files back. Nothing was applied.\n`,
+    );
+    return 1;
   };
 
   // WHY: a unit commit of the same worktree must never commit a file while the patch is on disk,
-  // so this command holds the lock of `cstack unit commit` from the marker to the saved result.
-  const locked = await withCommitLock(commitLockPath(root), n, lockWaitMs, underLock);
-  return locked.ok ? locked.value : refuseEarly(locked.message, 1);
+  // so the shared round trip holds the lock of `cstack unit commit` from the marker to the saved result.
+  let result;
+  try {
+    result = await runTemporaryPatch({
+      root,
+      runDir,
+      marker: markerFolder(runDir, n),
+      patch,
+      patchFiles,
+      watched: unit.files,
+      test: { script: testScript(commands, testFile), testFile, timeoutMs, report: true },
+      lock: { path: commitLockPath(root), number: n, waitMs: lockWaitMs },
+      info: { criterion: k, patch: rawPatch, files: patchFiles },
+      io,
+      prefix,
+      words: { stoppedBack: `cstack was stopped, and the files of unit ${n} are back as its saved passing run had them.`, notBack: (marker, files) => notBackText(n, marker, files) },
+      beforeApply,
+      afterBack: (run) => judge(run, headCommit(root) ?? ""),
+    });
+  } catch (error) {
+    return failWith(error, io, prefix);
+  }
+  switch (result.kind) {
+    case "stopped":
+      return result.code;
+    case "locked":
+      return refuseEarly(result.message, 1);
+    case "does not apply":
+      return refuseEarly(`The patch ${rawPatch} does not apply to the files of unit ${n}. git says: ${result.says}\nNothing was applied.`, 1);
+    case "not back":
+      return 6;
+    case "back":
+      return result.value!;
+  }
 }

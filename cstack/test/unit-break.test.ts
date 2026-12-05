@@ -679,4 +679,19 @@ describe("cstack unit break, a break that does not finish", () => {
     expect(again.code).toBe(1);
     expect(again.stderr).toContain("An earlier break of unit 1 did not finish, and these files of the unit differ from its saved passing run:\n  src/b.ts\n");
   });
+
+  it("refuses a break while a marker of another unit of the run differs, and applies nothing", async () => {
+    const dir = setup();
+    const other = join(dir, ".git/cstack/runs/plan/units/2/break-pending");
+    mkdirSync(other, { recursive: true });
+    writeFileSync(join(other, "marker.json"), JSON.stringify({ time: new Date().toISOString(), fingerprints: { "src/b.ts": "0" } }));
+    const r = await breakRule(dir, writePatch(dir, "rule", patchOf(BREAK_RULE)));
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain("cstack unit break: An earlier break of unit 2 did not finish, and these files of the unit differ from its saved passing run:\n  src/b.ts\n");
+    expect(r.stderr).toContain(`you may delete the folder ${other} yourself. Then run this command again. Nothing was applied.\n`);
+    expect(readFileSync(join(dir, "src/a.ts"), "utf8")).toBe(ORIGINAL);
+    expect(existsSync(other)).toBe(true);
+    expect(existsSync(markerOf(dir))).toBe(false);
+    expect(existsSync(saved(dir, "break-1.json"))).toBe(false);
+  });
 });

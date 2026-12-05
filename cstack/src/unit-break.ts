@@ -1,5 +1,5 @@
-import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { CaseOutcome } from "./junit-report.js";
 import { writeFileAtomic } from "./run-state.js";
 import { isTestFile } from "./unit-files.js";
@@ -49,31 +49,7 @@ export function forbiddenPatchPaths(paths: string[], unitFiles: string[], testFi
 /** The folder that keeps the patch of a break that may not be finished. It counts as present as soon as it exists. */
 export const markerFolder = (runDir: string, unit: number): string => join(runDir, "units", String(unit), "break-pending");
 
-/** The private copy of the patch in the marker. Every git call after the checks reads this copy, never the file the user gave. */
-export const markerPatch = (runDir: string, unit: number): string => join(markerFolder(runDir, unit), "break.patch");
-
 export const hasMarker = (runDir: string, unit: number): boolean => existsSync(markerFolder(runDir, unit));
-
-export const removeMarker = (runDir: string, unit: number): void => rmSync(markerFolder(runDir, unit), { recursive: true, force: true });
-
-// WHY: a killed cstack runs no `finally` block, so only a marker on disk keeps the patch visible to the next command.
-/** Writes a copy of each file the patch changes, then the patch, and last `marker.json`. */
-export function writeMarker(
-  runDir: string,
-  unit: number,
-  root: string,
-  info: { criterion: number; patch: string; files: string[] },
-  patch: Buffer,
-): void {
-  const folder = markerFolder(runDir, unit);
-  for (const file of info.files) {
-    const copy = join(folder, "files", file);
-    mkdirSync(dirname(copy), { recursive: true });
-    copyFileSync(join(root, file), copy);
-  }
-  writeFileAtomic(markerPatch(runDir, unit), patch);
-  writeFileAtomic(join(folder, "marker.json"), `${JSON.stringify({ time: new Date().toISOString(), ...info }, null, 2)}\n`);
-}
 
 /** The text of exit code 6, without its prefix. */
 export function notBackText(n: number, marker: string, differ: string[]): string {
