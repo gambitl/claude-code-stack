@@ -404,7 +404,11 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on ticket #142 that says what was built: https://github.com/gambitl/claude-code-stack/issues/142
+- Comment on ticket #144 that names `approvedDeclarations`, its result, the field `changesTests` and its limits: https://github.com/gambitl/claude-code-stack/issues/144
+- ADR-RQG-B, with a new dated section: `docs/decisions/ADR-RQG-B-plan-format-version-2.md`. The `WHY: ADR-RQG-B` comment is in `cstack/src/plan/read.ts`.
+- Specification page, US-2 AC6: `docs/projects/protect-the-verification-loop.md`
+- README entry of `cstack next`: `README.md`
 
 ## Executor notes
 
