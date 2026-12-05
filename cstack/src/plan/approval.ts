@@ -1,5 +1,6 @@
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
+import type { TargetFile } from "./commits.js";
 import type { PlanFact, PlanRead } from "./read.js";
 
 /** One message for each change to what the ticket fixes whose blocking question is missing or unanswered. */
@@ -10,6 +11,27 @@ export function changeProblems(plan: PlanRead): string[] {
     const where = `The change at line ${change.line} of the plan: blocking question ${change.question}`;
     if (!question) problems.push(`${where} does not exist.`);
     else if (question.open || question.answer.trim() === "") problems.push(`${where} has no answer yet.`);
+  }
+  return problems;
+}
+
+/** One message for each declared test file that the target branch lacks or that cstack cannot check. It asks once for each `- Changes test:` line. */
+export function declarationProblems(plan: PlanRead, fileOnTarget: (path: string) => TargetFile): string[] {
+  const problems: string[] = [];
+  for (const unit of plan.units) {
+    for (const declaration of unit.changesTests ?? []) {
+      const target = fileOnTarget(declaration.file);
+      const where = `The declared test file \`${declaration.file}\` at line ${declaration.line} of the plan`;
+      if (target.state === "missing") {
+        problems.push(
+          `${where} does not exist on \`${target.ref}\`. A \`- Changes test:\` line names a test that exists before the change. If the file is new on the target branch, fetch it and run \`cstack next --done plan\` again.`,
+        );
+      } else if (target.state === "unreadable") {
+        problems.push(
+          `${where} cannot be checked, because cstack cannot read the target branch \`${target.ref}\`. Check the \`Target branch\` line, fetch the branch and run \`cstack next --done plan\` again.`,
+        );
+      }
+    }
   }
   return problems;
 }

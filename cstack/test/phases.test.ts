@@ -138,6 +138,52 @@ describe("the done checks and start conditions", () => {
     });
   });
 
+  describe("the declared test files", () => {
+    const declared = (lines1: string[], lines3: string[] = []) => {
+      let text = answered(fixture("approved"))
+        .replace("- Files: `src/a1.ts`, `test/a1.test.ts`", "- Files: `src/a1.ts`, `test/a1.test.ts`, `test/old.test.ts`")
+        .replace("- Test: `test/a1.test.ts`: the case 1 fails", `- Test: \`test/a1.test.ts\`: the case 1 fails\n${lines1.join("\n")}`);
+      if (lines3.length > 0) {
+        text = text.replace("- Test: `test/a3.test.ts`: the case 3 fails", `- Test: \`test/a3.test.ts\`: the case 3 fails\n${lines3.join("\n")}`);
+      }
+      return text;
+    };
+    const lineOf = (text: string, needle: string) => text.split("\n").findIndex((l) => l === needle) + 1;
+    const run = (text: string, answer: (path: string) => { ref: string; state: "exists" | "missing" | "unreadable" }) => {
+      const asked: string[] = [];
+      const problems = phase("plan").done!(
+        context(text, { fileOnTarget: (path) => (asked.push(path), answer(path)) }),
+      );
+      return { asked, problems };
+    };
+    const oldLine = "- Changes test: `test/old.test.ts` — the file goes away";
+    const a1Line = "- Changes test: `test/a1.test.ts`: the case 1 fails — the rule moves";
+
+    it("plan refuses a declared test file that does not exist on the target branch", () => {
+      const text = declared([a1Line, oldLine]);
+      const { problems } = run(text, (path) => ({ ref: "origin/main", state: path === "test/old.test.ts" ? "missing" : "exists" }));
+      expect(problems).toEqual([
+        `The declared test file \`test/old.test.ts\` at line ${lineOf(text, oldLine)} of the plan does not exist on \`origin/main\`. A \`- Changes test:\` line names a test that exists before the change. If the file is new on the target branch, fetch it and run \`cstack next --done plan\` again.`,
+      ]);
+    });
+
+    it("plan refuses a declared test file when the target branch cannot be read", () => {
+      const text = declared([oldLine]);
+      const { problems } = run(text, () => ({ ref: "nowhere", state: "unreadable" }));
+      expect(problems).toEqual([
+        `The declared test file \`test/old.test.ts\` at line ${lineOf(text, oldLine)} of the plan cannot be checked, because cstack cannot read the target branch \`nowhere\`. Check the \`Target branch\` line, fetch the branch and run \`cstack next --done plan\` again.`,
+      ]);
+    });
+
+    it("plan asks the target branch only about the declared test files", () => {
+      const a3Line = "- Changes test: `test/a3.test.ts` — the file is rewritten";
+      const { asked, problems } = run(declared([a1Line, oldLine], [a3Line]), () => ({ ref: "main", state: "exists" }));
+      expect(asked).toEqual(["test/a1.test.ts", "test/old.test.ts", "test/a3.test.ts"]);
+      expect(problems).toEqual([]);
+      expect(run(answered(fixture("approved")), () => ({ ref: "main", state: "exists" })).asked).toEqual([]);
+    });
+  });
+
   it("plan fails when the status is not approved", () => {
     const text = answered(fixture("approved")).replace("Status: approved", "Status: draft");
     expect(phase("plan").done!(context(text))).not.toEqual([]);
