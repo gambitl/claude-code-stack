@@ -14,10 +14,3 @@ export interface HookLogEntry {
 export function appendHookLog(folder: string, entry: HookLogEntry): void {
   appendFileSync(join(folder, "hook-log.jsonl"), `${JSON.stringify(entry)}\n`, { flag: "a" });
 }
-
-/** The name of the agent for the log. The input was already checked, so a value that is not usable gives "unknown agent". */
-export function agentName(raw: Buffer): string {
-  const v = JSON.parse(raw.toString("utf8")) as { agent_type?: unknown; agent_id?: unknown };
-  if (typeof v.agent_type === "string") return v.agent_type;
-  return v.agent_type === undefined && v.agent_id === undefined ? "main session" : "unknown agent";
-}

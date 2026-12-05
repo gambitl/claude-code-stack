@@ -2,7 +2,7 @@
 import { parseArgs } from "node:util";
 import type { Io } from "../io.js";
 import { HookInputError, readHookInput } from "../hook/input.js";
-import { agentName, appendHookLog } from "../hook/log.js";
+import { appendHookLog } from "../hook/log.js";
 import { localTime } from "../local-time.js";
 import { guardFailed, judge, type Rule } from "../hook/rule.js";
 import { gitFolders, readCurrentRun, RunStateError, runFolder } from "../run-state.js";
@@ -43,8 +43,8 @@ export async function hookPreToolUse(args: string[], io: Io, deps: HookDeps): Pr
     }
     const raw = await deps.readInput();
     const run = { cwd: deps.cwd, ...folders, planFile, folder };
-    const { call, role } = readHookInput(raw);
-    who = { agent: agentName(raw!), tool: call.tool };
+    const { call, role, agent } = readHookInput(raw);
+    who = { agent, tool: call.tool };
     const verdict = judge(call, role, run, deps.rules);
     if (verdict.decision === "allow") return 0;
     try {
