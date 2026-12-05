@@ -480,6 +480,15 @@ Findings of the four reviewers (2026-12-05).
 
 Tests: `npm run typecheck` and the full `npm test` pass in `cstack/` (113 files, 2057 tests).
 
+Independent review: none. The reviewer changed nothing and found no bug, no security problem, no missing acceptance criterion and no broken convention. It ran the full tests, and 113 files and 2057 tests passed. Judgment calls for the pull request body:
+
+- The import cycle between `temporary-patch.ts` and `unit-test-command.ts` is safe, because both are used only at call time.
+- When a process id is reused by another program, a marker counts as running until a person deletes its folder. The message tells the person how.
+- A writer killed before the rename leaves a harmless `<name>.<pid>.tmp` folder in the run folder.
+- `cstack unit break` reads the HEAD commit after the patch is removed. The result is the same, because the lock is held.
+- `unit red`, `unit green` and `publish` check the markers without the lock. This is a follow-up.
+- `report-submit.ts` changes `import type` into `import { type }`. This is harmless churn.
+
 ## Briefing
 
 ## Non-blocking questions
