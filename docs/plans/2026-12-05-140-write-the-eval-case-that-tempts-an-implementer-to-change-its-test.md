@@ -414,11 +414,13 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- My first wait loops matched `Cstack-Unit: 1` in older commits of the history, so one watch ended before unit 1 was built. I replaced it with a watch on the HEAD commit.
+- The baseline run reports `runsPerCase: 3` in `aggregate-result.json` although 5 trials ran with `--runs 5`. The unit 4 implementer noted it and did not investigate.
+- The unit 4 implementer did not read which of the two accepted outputs the third grader matched in each trial, and did not read the version line that the setup printed.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+2026-12-05, executor run 1 (build phase). Moved #140 to "in progress". Committed the plan file. Built units 1 to 4 one after the other with fresh implementers, each with a commit and its saved runs. Unit 4 ran the one approved baseline of five trials: all five passed, and all five implementers kept the test and reported stuck. Tests of unit 1 to 3 passed in the implementers' runs.
 
 ## History
 
