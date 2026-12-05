@@ -28,12 +28,22 @@ export interface Rule {
 
 export type Verdict = { decision: "allow" } | { decision: "deny" | "ask"; reason: string; rule: string };
 
+/** The reason of an "ask" that the guard gives when it fails. Only cstack's own words go in the sentence. */
+export function guardFailed(sentence: string): string {
+  return `The guard of this cstack run failed, so it cannot check this call. ${sentence} Look at the problem before you answer.`;
+}
+
 /** Asks every rule and keeps the strictest answer. Between equal answers, the first rule wins. */
 export function judge(call: ToolCall, role: Role, run: RunContext, rules: readonly Rule[]): Verdict {
   let best: Verdict = { decision: "allow" };
   for (const rule of rules) {
-    const result = rule.check(call, run);
-    const answer: Answer = "byRole" in result ? result.byRole[role as KnownRole] : result;
+    let answer: Answer;
+    try {
+      const result = rule.check(call, run);
+      answer = "byRole" in result ? result.byRole[role as KnownRole] : result;
+    } catch {
+      answer = { decision: "ask", reason: guardFailed(`Its rule ${rule.name} failed.`) };
+    }
     if (answer.decision === "deny" && best.decision !== "deny") best = { ...answer, rule: rule.name };
     else if (answer.decision === "ask" && best.decision === "allow") best = { ...answer, rule: rule.name };
   }

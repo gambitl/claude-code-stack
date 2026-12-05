@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { runFolder, writeCurrentRun } from "../src/run-state.js";
 
@@ -137,6 +138,130 @@ describe("cstack hook pre-tool-use", () => {
           { cwd, gitDir, commonDir: gitDir, planFile: "p.md", folder: runFolder(cwd, PLAN) },
         ],
       ]);
+    });
+  });
+  describe("a failure", () => {
+    const guard = (sentence: string) =>
+      `The guard of this cstack run failed, so it cannot check this call. ${sentence} Look at the problem before you answer.`;
+    const rule = (name: string, check: () => unknown) => ({ name, check });
+    async function attempt(readInput: () => unknown, rules: unknown[] = [], cwd = runRepository()) {
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      const code = await hookPreToolUse([], io, { cwd, readInput: readInput as never, rules: rules as never });
+      return { code, out };
+    }
+    const invalidJson = () => Buffer.from('{"tool_name": "Bash", SECRET');
+    const notAnObject = () => Buffer.from(JSON.stringify({ tool_name: "Bash", tool_input: "ls" }));
+    const noInput = () => undefined;
+    const readFails = () => {
+      throw new Error("boom with SECRET");
+    };
+
+    it("asks with a reason when the input is not valid JSON", async () => {
+      const { code, out } = await attempt(invalidJson);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", guard("Its input is not valid JSON.")));
+      expect(out.stdout).not.toContain("SECRET");
+      expect(out.stderr).toBe("");
+    });
+
+    it("asks when the input is not an object with a tool name and a tool input", async () => {
+      const { out } = await attempt(notAnObject);
+      expect(JSON.parse(out.stdout)).toEqual(
+        answer("ask", guard("Its input is not an object with a tool name and a tool input.")),
+      );
+    });
+
+    it("asks when it received no input", async () => {
+      const { out } = await attempt(noInput);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", guard("It received no input.")));
+    });
+
+    it("asks when reading the input fails", async () => {
+      const { code, out } = await attempt(readFails);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", guard("It met an unexpected error.")));
+      expect(out.stdout).not.toContain("SECRET");
+    });
+
+    it("asks with the name of the rule when a rule throws", async () => {
+      const boom = rule("no-force-push", () => {
+        throw new Error("boom");
+      });
+      const { code, out } = await attempt(async () => input(), [boom]);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", guard("Its rule no-force-push failed.")));
+    });
+
+    it("keeps the deny of another rule when a rule throws", async () => {
+      const boom = rule("a", () => {
+        throw new Error("boom");
+      });
+      const deny = rule("b", () => ({ decision: "deny", reason: "No." }));
+      const { out } = await attempt(async () => input(), [boom, deny]);
+      expect(JSON.parse(out.stdout)).toEqual(answer("deny", "No."));
+    });
+
+    it("asks when git cannot find the folders of the repository", async () => {
+      const cwd = realpathSync(mkdtempSync(join(tmpdir(), "cstack-nogit-")));
+      const { code, out } = await attempt(async () => input(), [], cwd);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", guard("git cannot find the folders of this repository.")));
+    });
+
+    function badRunFile(): string {
+      const cwd = repository();
+      mkdirSync(join(cwd, ".git", "cstack"), { recursive: true });
+      writeFileSync(join(cwd, ".git", "cstack", "current-run"), "docs/plans/not a plan.txt\n");
+      return cwd;
+    }
+
+    it("asks when the run file does not name a usable plan file", async () => {
+      const { code, out } = await attempt(async () => input(), [], badRunFile());
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(
+        answer("ask", guard("The run file of this worktree does not name a usable plan file.")),
+      );
+    });
+
+    it("never ends with a silent allow after a failure", async () => {
+      const allow = rule("ok", () => ({ decision: "allow" }));
+      const boom = rule("boom", () => {
+        throw new Error("boom");
+      });
+      const failures = [
+        () => attempt(invalidJson, [allow]),
+        () => attempt(notAnObject, [allow]),
+        () => attempt(noInput, [allow]),
+        () => attempt(readFails, [allow]),
+        () => attempt(async () => input(), [allow, boom]),
+        () => attempt(async () => input(), [allow], realpathSync(mkdtempSync(join(tmpdir(), "cstack-nogit-")))),
+        () => attempt(async () => input(), [allow], badRunFile()),
+      ];
+      expect(failures).toHaveLength(7);
+      for (const failure of failures) {
+        const { code, out } = await failure();
+        expect(code).toBe(0);
+        const lines = out.stdout.split("\n").filter((line) => line !== "");
+        expect(lines).toHaveLength(1);
+        const parsed = JSON.parse(lines[0]!) as { hookSpecificOutput: { permissionDecision: string } };
+        expect(parsed.hookSpecificOutput.permissionDecision).toBe("ask");
+      }
+    });
+
+    it("reads an input larger than 65,536 bytes in full", async () => {
+      const { readStdin } = await import("../src/commands/report-submit.js");
+      const whole = input("Bash", { command: "a".repeat(69_900) });
+      const chunks: Buffer[] = [];
+      for (let at = 0; at < whole.length; at += 1000) chunks.push(whole.subarray(at, at + 1000));
+      expect(chunks.length).toBeGreaterThanOrEqual(70);
+      const measure = rule("len", () => undefined);
+      measure.check = ((call: { input: { command: string } }) => ({
+        decision: "deny",
+        reason: `length ${call.input.command.length}`,
+      })) as never;
+      const { out } = await attempt(() => readStdin(Readable.from(chunks), Infinity), [measure]);
+      expect(JSON.parse(out.stdout)).toEqual(answer("deny", "length 69900"));
     });
   });
 });

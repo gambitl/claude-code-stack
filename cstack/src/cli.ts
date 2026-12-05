@@ -58,7 +58,7 @@ export const HANDLERS: Record<string, (args: string[], io: Io) => number | Promi
   hook: (args, io) =>
     dispatchSubcommand("hook", args, io, {
       "pre-tool-use": (a, i) =>
-        hookPreToolUse(a, i, { cwd: process.cwd(), readInput: () => readStdin(process.stdin), rules: RULES }),
+        hookPreToolUse(a, i, { cwd: process.cwd(), readInput: () => readStdin(process.stdin, Infinity), rules: RULES }),
     }),
   measure: (args, io) => measure(args, io),
   audit: (args, io) => audit(args, io, { packageRoot }),
