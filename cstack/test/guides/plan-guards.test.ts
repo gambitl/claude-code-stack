@@ -91,3 +91,30 @@ describe("plan guide: the three guards", () => {
     ]);
   });
 });
+
+const EXISTING =
+  "- **Existing tests.** When a unit changes a behaviour that an existing test checks, the plan declares each case of that test that changes on purpose. Write one `- Changes test:` line for each such case in that unit, with its reason, as the template comment says. Name the case as the test report names it on the target branch, before the change. When the unit deletes or rewrites a whole test file, name the file without a case. Only the declarations of the approved plan count, so write them all before the gate.";
+
+const SHOW =
+  "Show every `- Changes test:` line of the plan to the user, with its unit, its test and its reason. These are the existing tests that the plan changes on purpose, and the user approves them with the plan. When the plan has none, say so in one sentence.";
+
+describe("plan guide: the declared changes of existing tests", () => {
+  const units = () => section(guide(), "Implementation units");
+  it("puts the Existing tests bullet right after the Facts bullet", () => {
+    const names = [...units().matchAll(/^- \*\*(.*?)\.\*\*/gm)].map((m) => m[1]);
+    expect(names.indexOf("Facts")).toBeGreaterThanOrEqual(0);
+    expect(names[names.indexOf("Facts") + 1]).toBe("Existing tests");
+    expect(names[names.indexOf("Existing tests") + 1]).toBe("Settings");
+  });
+  it("the Existing tests bullet asks for a Changes test line with the case name of the target branch", () => {
+    expect(bullet(units(), "Existing tests").trimEnd()).toBe(EXISTING);
+  });
+  it("the gate shows every declared change of an existing test", () => {
+    const gate = section(guide(), "The approval gate");
+    const path = gate.indexOf("Tell the user the path of the plan file");
+    expect(path).toBeGreaterThanOrEqual(0);
+    const paragraphEnd = gate.indexOf("\n\n", path);
+    expect(gate.slice(paragraphEnd + 2).startsWith(SHOW + "\n\n")).toBe(true);
+    expect(gate).toContain("Before you show the gate, run");
+  });
+});
