@@ -390,7 +390,43 @@ Independent review: none. Two independent reviewers changed no code and made no 
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The branch adds the optional `- Changes test:` unit line and the refusals of the plan reader. It also adds the approval check against the target branch, and `approvedDeclarations()`, which reads the declarations from the first approved commit of the plan. It does what the ticket asked, and each acceptance criterion has its test. I ran the type check and the full test suite again myself: all 2046 tests pass.
+
+**What you need to do**
+
+- Merge the pull request yourself once its checks are green. Nothing else needs a decision from you.
+
+**What to watch**
+
+- Do not write a `- Changes test:` line in a plan until a release of `cstack` ships this code. The installed 0.4.1 refuses the line with "This line does not belong to the unit.", and that message says nothing about the version.
+- The ticket that runs the old tests before the push (#144) must use the new function strictly. It passes a path relative to the repository root, and it treats `approved: false` as a refusal. It also compares declared files by exact path, because the approval check accepts a folder too. The comment left on #144 already says all of this.
+
+**What changed since the plan**
+
+- A `- Test:` line placed after a `- Changes test:` line is refused with the general "repeated or out of order" message, not with the message of the new line. The plan only asked for a refusal, so I kept it.
+- The new module reuses the git options and the header reader of `cstack measure`, which `cstack/src/measure/moments.ts` now exports. A later change to those options also changes how the approved declarations are read.
+
+### Details
+
+The build matches the plan. The seven units are committed, and the review found nothing in correctness, security or conventions. The simplicity review led to one refactor commit (d8848b0). I re-ran `npm run typecheck` and `npm test` in `cstack/` on 2026-12-05: the type check is clean, and 112 test files with 2046 tests pass. The seven test files that the ticket touches pass on their own too, with 183 tests.
+
+Merging. The repository has no special merge rule for this branch, and the user merges every pull request. #144 is blocked by this ticket, so merging it unblocks #144. The other tickets of the wave (#140, #141, #145) change `cstack/src/run-state.ts` and `cstack/src/manifest.ts`, which this branch does not touch. The `update-branch` phase has already run.
+
+The new line and cstack 0.4.1. The plan format stays `cstack-plan/2`, as the ticket's CTO review block decided on 2026-12-03, and I do not reopen that. The cost was accepted in `## Decisions`. cstack 0.4.1 refuses a `- Changes test:` line before `- Depends on:` with "This line does not belong to the unit." (`cstack/src/plan/read.ts` at 0.4.1, line 408, quoted in `## Facts`). The template and the guide that ask for the line ship in the same package as the reader, so a run that follows its own installed guide never meets that refusal. The risk is a person or an agent who copies the new form from `main` or from the README into a plan while 0.4.1 is still installed. No ticket changes the version in `cstack/package.json`, so the next release decides when the line becomes usable. Until #144 ships, a declaration only feeds the approval check, so waiting costs nothing.
+
+The contract of `approvedDeclarations()` for #144. `cstack/src/plan/approved.ts` line 29 skips a commit where `git show <hash>:<plan file>` fails. So an absolute path, or a path relative to another folder, makes every commit fail and returns `{ approved: false }` (line 38) without an error. That fails closed only if #144 treats `approved: false` as a refusal. `fileOnTarget()` in `cstack/src/plan/commits.ts` line 51 uses `git cat-file -e`, which also succeeds for a tree. A path under a test folder, such as `cstack/test/plan`, passes `isTestFile()` (`cstack/src/unit-files.ts`, line 6, the folder list) and then passes the approval check. If #144 compares a failing file with the declared file by exact path, a folder declaration covers nothing, and the push stops, which is the safe direction. If #144 matched by prefix, one line would cover a whole folder. The decision in `## Decisions` names `-e`, so the build kept it. The one-line fix is `git cat-file -t` and a check for `blob`. I leave that to #144, because #144 decides how declarations are matched. The comment on #144 (https://github.com/gambitl/claude-code-stack/issues/144) already names the relative path, the `approved: false` rule, the folder gap and the repeated declaration. By default, if nobody acts, #144 reads that comment while it plans.
+
+The message of a Test line after a Changes test line. `## Decisions` says that a `- Negative criterion` line or a `- Test:` line after a `- Changes test:` line is refused, with the out-of-order message of the new line. The build gives that message for a criterion line (`cstack/src/plan/read.ts`, line 389). A Test line there reaches the older slot check and gets the general message. The plan is still refused, and no test names that message. The review log records this as a judgment call, and I agree with keeping it.
+
+The reuse of `cstack measure` code. `cstack/src/plan/approved.ts` line 2 imports `GIT_OPTIONS` and `headerValue` from `cstack/src/measure/moments.ts`, which the review fix exported. The plan already asked for the git options of `moments.ts`, so only `headerValue` is new coupling. `GIT_OPTIONS` holds `--literal-pathspecs` and `log.follow=false`, and the reading of the approved commit relies on both. Someone who changes them for `cstack measure` changes the publish check of #144 too. Moving both into a small shared git module would remove that coupling. It is a refactor that no ticket needs now, so I do not propose it in this branch.
+
+A new question, non-blocking, for the maintainer when #144 is planned. It goes word for word, in English, to ticket #144: "Scope item 6 of #144 turns a failing case that the plan declares only after the approval into a blocking question for the user. When the user answers yes, what lets the next `cstack publish` through? `approvedDeclarations()` in `cstack/src/plan/approved.ts` reads only the first commit of the plan file whose `Approved at` holds a time, and the plan phase closes only once, so it never returns a declaration added later. Should #144 read the user's answer from `## Blocking questions`, or should the run stop for good?" It is non-blocking for this ticket, because #142 only fixes how the approved declarations are read, and its acceptance is met whatever the answer. The answer changes the design of #144 and its ADR-PVL-C. By default, #144 meets the question while it plans.
+
+The earlier questions are all resolved. Blocking question 1 was answered yes by the user, and the reader refuses a declared file that is missing from `- Files:` (`cstack/src/plan/read.ts`, line 529), with its own test case. Draft questions 3 to 7 were built as recommended. The line has the form and the place that the round gave. The reader calls `isTestFile()` with the Test file of the unit (line 526). `fileOnTarget()` and `listUnitCommits()` share the ref rule through `targetRef()`. The README, US-2 AC6 and ADR-RQG-B carry the new line, and the dated section of the ADR starts at its line 83. The two refusals of the acceptance are two separate negative criteria. The window between the approval and the first commit of the plan file stays as the earlier block described, and the comment on #144 names it. The two locked decisions, the format at version 2 and "only the approved declarations count", are kept.
+
+I checked security and authorization, scale and performance, operations and cost, failure modes and rollback, and the user interface, and found nothing more in them for this ticket.
 
 ## Non-blocking questions
 
