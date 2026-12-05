@@ -9,6 +9,7 @@ import type { TestCase } from "./junit-report.js";
 import { locatePlan } from "./plan/locate.js";
 import { readPlan, type PlanUnit } from "./plan/read.js";
 import { runFolder } from "./run-state.js";
+import { refuseForMarkers } from "./temporary-patch.js";
 import { readSettings, SettingsError, type TestCommands } from "./settings.js";
 import { DEFAULT_TEST_TIMEOUT_MS, lastLines } from "./test-run.js";
 
@@ -99,6 +100,9 @@ export function prepareUnitTest(
     if (!unit.test) return refuse(`Unit ${n} has neither a \`Test\` line nor a \`No test\` line.`, 3);
 
     const base = { root: located.root, runDir: runFolder(located.root, located.relative), unit, planPath: located.path };
+    // A marker of the run may mean that a patch is still on the files, so no test runs before it is dealt with.
+    const marked = refuseForMarkers(io, prefix, base.root, base.runDir);
+    if (marked !== undefined) return marked;
     const early = beforeSettings?.(base);
     if (early !== undefined) return early;
 

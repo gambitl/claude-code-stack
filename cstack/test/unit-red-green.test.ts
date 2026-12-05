@@ -1151,3 +1151,41 @@ describe("cstack unit green, the hash of each file of the unit", () => {
     expect(saved.unitFiles["src/a.ts"]).toBeNull();
   });
 });
+
+describe("cstack unit red and unit green, a marker of the run", () => {
+  function leaveMarker(dir: string) {
+    const marker = join(runDir(dir), "units", "1", "break-pending");
+    mkdirSync(marker, { recursive: true });
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(join(dir, "src/a.ts"), "broken\n");
+    const fingerprints = { "src/a.ts": createHash("sha256").update("original\n").digest("hex") };
+    writeFileSync(join(marker, "marker.json"), JSON.stringify({ time: new Date().toISOString(), pid: process.pid, root: dir, fingerprints }));
+    return marker;
+  }
+  const refusal = (command: string, marker: string) =>
+    `cstack unit ${command}: An earlier break of unit 1 did not finish, and these files of the unit differ from its saved passing run:\n  src/a.ts\n` +
+    `Its patch may still be on disk. Remove it with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository, or copy the files back from ${marker}/files.` +
+    ` When the files are right, you may delete the folder ${marker} yourself. Then run this command again.\n`;
+
+  it("cstack unit green refuses while a marker of the run differs, and gives the advice", async () => {
+    const dir = setup([TEST_LINE], FILE_SETTINGS);
+    saveRed(dir);
+    const marker = leaveMarker(dir);
+    const r = await green(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toBe(refusal("green", marker));
+    expect(existsSync(marker)).toBe(true);
+    expect(existsSync(join(unitFiles(dir), "green.json"))).toBe(false);
+    expect(existsSync(join(unitFiles(dir), "red.json"))).toBe(true);
+  });
+
+  it("cstack unit red refuses while a marker of the run differs, and gives the advice", async () => {
+    const dir = setup([TEST_LINE], FILE_SETTINGS);
+    const marker = leaveMarker(dir);
+    const r = await red(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toBe(refusal("red", marker));
+    expect(existsSync(marker)).toBe(true);
+    expect(existsSync(join(unitFiles(dir), "red.json"))).toBe(false);
+  });
+});
