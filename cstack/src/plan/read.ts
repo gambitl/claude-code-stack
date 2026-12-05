@@ -1,3 +1,5 @@
+import { isTestFile } from "../unit-files.js";
+
 export const PLAN_FORMAT = "cstack-plan/2";
 
 /** The last cstack release that reads `cstack-plan/1`. */
@@ -92,6 +94,15 @@ export interface PlanSection {
   contentLines: string[];
 }
 
+export interface TestDeclaration {
+  /** The line of the plan file. */
+  line: number;
+  file: string;
+  /** Absent when the line declares a whole test file. */
+  case?: string;
+  reason: string;
+}
+
 export interface PlanUnit {
   number: number;
   name: string;
@@ -99,6 +110,7 @@ export interface PlanUnit {
   files: string[];
   test?: { file: string; cases: string[] };
   noTest?: string;
+  changesTests?: TestDeclaration[];
   /** The negative criteria that the unit covers, each with the case that proves it. */
   negativeCriteria: { criterion: number; case: string }[];
   minimumCode: string;
@@ -345,6 +357,11 @@ const UNIT_FIELDS = [
 ] as const;
 const REQUIRED_FIELDS = 6;
 const CRITERION_LINE = /^- Negative criterion (\d+):(?: (.*))?$/;
+// WHY: ADR-RQG-B. The Changes test line is optional, so a plan without it reads as before and the format stays cstack-plan/2.
+const CHANGES_LINE = /^- Changes test:(?: (.*))?$/;
+const CHANGES_OUT_OF_ORDER =
+  "The line `- Changes test:` is out of order. It comes after the `- Test:` or `- No test:` line and the `- Negative criterion` lines, and before `- Minimum code:`.";
+const CHANGES_FORM = /^`([^`]+)`(?:: (\S.*?))? —(?: (.*))?$/;
 const FIELD_LINE = /^- (Files|Test|No test|Minimum code|Refactor|Commit message|Depends on|Design specification|Blocked|Worktree):(?: (.*))?$/;
 
 function readUnit(region: Region, number: number, heading: PlanHeading, last: number, criteriaCount: number): PlanUnit {
@@ -352,13 +369,27 @@ function readUnit(region: Region, number: number, heading: PlanHeading, last: nu
   const values: Record<string, { line: number; text: string }> = {};
   const tests: { line: number; text: string }[] = [];
   const criteria: { line: number; criterion: number; text: string }[] = [];
+  const changes: { line: number; text: string }[] = [];
   let slot = -1;
   let current: string | undefined;
   for (let line = heading.line + 1; line <= last; line++) {
     const text = region.lines[line - 1];
     if (region.comments.has(line)) continue;
+    if (CHANGES_LINE.test(text)) {
+      if (slot !== 1) {
+        problems.push({ line, rule: CHANGES_OUT_OF_ORDER });
+        continue;
+      }
+      current = "Changes test";
+      changes.push({ line, text: (CHANGES_LINE.exec(text)?.[1] ?? "").trim() });
+      continue;
+    }
     const criterion = CRITERION_LINE.exec(text);
     if (criterion) {
+      if (current === "Changes test") {
+        problems.push({ line, rule: CHANGES_OUT_OF_ORDER });
+        continue;
+      }
       // The Negative criterion lines come after the Test lines and before Minimum code.
       if (slot !== 1) {
         problems.push({ line, rule: "The line `- Negative criterion <k>:` is out of order. It comes after the `- Test:` lines and before `- Minimum code:`." });
@@ -395,7 +426,8 @@ function readUnit(region: Region, number: number, heading: PlanHeading, last: nu
     const continues = text.trim() === "" || text.startsWith("  ");
     if (continues && current !== undefined && current !== "Commit message") {
       if (text.trim() !== "") {
-        const target = current === "Negative criterion" ? criteria[criteria.length - 1] : values[current];
+        const target =
+          current === "Negative criterion" ? criteria[criteria.length - 1] : current === "Changes test" ? changes[changes.length - 1] : values[current];
         target.text += ` ${text.trim()}`;
       }
       continue;
@@ -474,6 +506,35 @@ function readUnit(region: Region, number: number, heading: PlanHeading, last: nu
       problems.push({ line, rule: `The case "${text}" of negative criterion ${criterion} is not one of the cases of the \`- Test:\` lines of Unit ${number}.` });
     } else unit.negativeCriteria.push({ criterion, case: text });
     seen.add(criterion);
+  }
+  for (const { line, text } of changes) {
+    const parsed = CHANGES_FORM.exec(text);
+    if (!parsed) {
+      problems.push({
+        line,
+        rule: "`- Changes test:` holds `<test file>`: <the case> — <the reason>, or `<test file>` — <the reason> for a whole test file, with the file in backticks.",
+      });
+      continue;
+    }
+    const file = parsed[1];
+    const pathIssue = pathProblem(file);
+    if (pathIssue) {
+      problems.push({ line, rule: pathIssue });
+      continue;
+    }
+    const reason = (parsed[3] ?? "").trim();
+    if (!isTestFile(file, unit.test?.file ?? "")) {
+      problems.push({ line, rule: `The declared file \`${file}\` is not a test file. A \`- Changes test:\` line names a test file that exists on the target branch.` });
+    }
+    if (!unit.files.includes(file)) {
+      problems.push({ line, rule: `The declared test file \`${file}\` is missing from \`- Files:\`.` });
+    }
+    if (reason === "") {
+      problems.push({ line, rule: `The \`- Changes test:\` line of \`${file}\` has an empty reason. Write why the test changes on purpose after " — ".` });
+    }
+    const declaration: TestDeclaration = { line, file, reason };
+    if (parsed[2] !== undefined) declaration.case = parsed[2].trim();
+    (unit.changesTests ??= []).push(declaration);
   }
   if (values["No test"]) unit.noTest = values["No test"].text;
   if (values["Design specification"]) unit.designSpecification = values["Design specification"].text;
