@@ -13,6 +13,8 @@ In this phase you write down what happened, in the ticket, in the dependent tick
 
 You write in the tracker with `cstack tracker comment`, and in the documentation tool with your own connection. These writes are not commits, so they start no checks.
 
+Never quote in a comment a question that the build or the reviews raised, because the user sees it first in your done report.
+
 ## Write back into the ticket
 
 Add one comment to the ticket. Someone who opens the ticket in six months should understand what happened without reading the code. Say what the pull request body will carry, what was left out of scope, and anything that differs from what the ticket asked for. If the tracker has a field for a resolution note, fill it too.
