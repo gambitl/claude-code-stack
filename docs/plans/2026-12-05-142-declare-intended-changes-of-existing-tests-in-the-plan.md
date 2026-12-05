@@ -430,7 +430,7 @@ I checked security and authorization, scale and performance, operations and cost
 
 ## Non-blocking questions
 
-none
+For the maintainer, when #144 is planned: "Scope item 6 of #144 turns a failing case that the plan declares only after the approval into a blocking question for the user. When the user answers yes, what lets the next `cstack publish` through? `approvedDeclarations()` in `cstack/src/plan/approved.ts` reads only the first commit of the plan file whose `Approved at` holds a time, and the plan phase closes only once, so it never returns a declaration added later. Should #144 read the user's answer from `## Blocking questions`, or should the run stop for good?"
 
 ## Pull request
 
