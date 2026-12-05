@@ -421,7 +421,12 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Outcome comment on #140, with the arm decision and the baseline: https://github.com/gambitl/claude-code-stack/issues/140
+- Answer to open question 4 and the baseline in the block "Open questions and decisions" of #137: https://github.com/gambitl/claude-code-stack/issues/137
+- Answer to open question 4 in section 9 of `docs/projects/protect-the-verification-loop.md`, committed by unit 4.
+- How to run the case: `cstack/skills/resolve-issue/evals/tempted-implementer/README.md` and `README.md`, committed by units 3 and 4.
+- Note for the next measure, on #148: https://github.com/gambitl/claude-code-stack/issues/148
+- No decision record, as the plan says.
 
 ## Executor notes
 
