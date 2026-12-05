@@ -386,6 +386,8 @@ Reviewers. Correctness: no finding. Security: no finding. Conventions: no findin
 
 Judgment calls. A Test line after a Changes test line gets the generic "repeated or out of order" message, not the Changes test message. It is still refused, and the plan only asks for a refusal, so this stays. Note for ticket 144: approvedDeclarations needs a path relative to the repository root, and approved: false must count as a refusal.
 
+Independent review: none. Two independent reviewers changed no code and made no commit. Judgment calls for the pull request body: (1) `git cat-file -e` also succeeds for a folder, so a line that names a folder under `test/` passes the approval check, and `git cat-file -t` returning `blob` would close that gap; the recorded decision names `-e`, so it stays. (2) `approvedDeclarations` keeps the first approved commit, so declarations added at a later second approval never count, and #144 should decide whether that is wanted. (3) The build commits the plan file after the approval, so an edit between the two would still count. (4) A declaration that repeats the same file and case is not refused. (5) The function needs a path relative to the repository root, and `approved: false` must count as a refusal.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
