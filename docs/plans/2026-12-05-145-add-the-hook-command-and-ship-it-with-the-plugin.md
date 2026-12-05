@@ -492,6 +492,7 @@ I checked data model lock-in, scale, operations and cost, UX edge cases and reve
 ## Non-blocking questions
 
 - For whoever takes #147: "The run file stays until `cstack next --new`, so the hook keeps running in a worktree whose run is over. Should the end of a run remove the run file?"
+- For whoever takes #146: "A rule reason that repeats part of a command goes through `quote()`, which keeps its first 60 characters. That text is written to `hook-log.jsonl`, printed by `cstack audit`, and can end up in a public retrospective. Should the rules of #146 leave the command text out of their reasons, or should the hook log mask it?"
 
 ## Pull request
 
