@@ -1715,3 +1715,58 @@ describe("cstack audit, a marker of the run", () => {
     expect(r.code).toBe(0);
   });
 });
+
+describe("cstack audit, the hook log", () => {
+  const run = async (s: Setup) => await audit([s.plan, "--home", s.home, "--guides", s.guides], s.pkg);
+  const writeLog = (s: Setup, lines: string[]): void => {
+    const common = git(s.repo, "rev-parse", "--path-format=absolute", "--git-common-dir");
+    const folder = join(common, "cstack", "runs", "audit");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "hook-log.jsonl"), lines.map((l) => `${l}\n`).join(""));
+  };
+  const entry = (extra: Record<string, unknown> = {}): string =>
+    JSON.stringify({ time: "2026-12-05T10:00:00.000Z", agent: "resolve-issue:implementer", tool: "Bash", rule: "no-push", decision: "deny", reason: "pushing is not allowed", ...extra });
+  const hookLines = (stdout: string): string[] => stdout.split("\n").filter((l) => l.startsWith("hook: "));
+
+  it("prints one line for each line of the hook log, and exits with 0", async () => {
+    const s = setup();
+    writeLog(s, [entry(), entry({ decision: "ask", tool: "Edit", agent: "main session", rule: "r2", reason: "why" })]);
+    const r = await run(s);
+    expect(hookLines(r.stdout)).toEqual([
+      "hook: 2026-12-05T10:00:00.000Z, rule no-push, deny on a Bash call of resolve-issue:implementer: pushing is not allowed",
+      "hook: 2026-12-05T10:00:00.000Z, rule r2, ask on a Edit call of main session: why",
+    ]);
+    expect(r.stdout.trimEnd().split("\n").at(-1)).toBe(hookLines(r.stdout).at(-1));
+    expect(r.code).toBe(0);
+  });
+
+  it("prints the hook lines while the build phase is not over", async () => {
+    const phases = fullPhases() as Record<string, { startedAt?: string; doneAt?: string }>;
+    delete phases.build!.doneAt;
+    const s = setup({ phases });
+    writeLog(s, [entry()]);
+    expect(hookLines((await run(s)).stdout)).toHaveLength(1);
+  });
+
+  it("escapes a control character of the hook log", async () => {
+    const s = setup();
+    writeLog(s, [entry({ reason: "a\u001b[31m b\u0085c \"q\" \\ d\ne" })]);
+    const r = await run(s);
+    expect(hookLines(r.stdout)).toEqual([
+      'hook: 2026-12-05T10:00:00.000Z, rule no-push, deny on a Bash call of resolve-issue:implementer: a\\u001b[31m b\\u0085c \\"q\\" \\\\ d\\ne',
+    ]);
+    expect(r.stdout).not.toContain("\u001b");
+    expect(r.stdout).not.toContain("\u0085");
+  });
+
+  it("prints a line for a line of the hook log that cannot be read", async () => {
+    const s = setup();
+    writeLog(s, [entry(), "not json", JSON.stringify({ time: "t", agent: "a", tool: "t", rule: "r", decision: "deny" }), "[1]"]);
+    const r = await run(s);
+    expect(hookLines(r.stdout).slice(1)).toEqual([
+      "hook: line 2 of the hook log cannot be read",
+      "hook: line 3 of the hook log cannot be read",
+      "hook: line 4 of the hook log cannot be read",
+    ]);
+  });
+});
