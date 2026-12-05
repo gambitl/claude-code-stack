@@ -58,3 +58,11 @@ One line per change applied by `digest-retros`, dated, newest last. The text bef
 - 2026-11-19: the implementer's prompt asks for a test case for each behaviour, exit code and message. It comes from `docs/retros/reviewed/2026-11-19-digest.md`.
 - 2026-11-19: the implementer's prompt forbids `git stash` and `git commit --amend`. It comes from `docs/retros/reviewed/2026-11-19-digest.md`.
 - 2026-11-19: the `ticket` guide loses three sentences that other parts already say, which frees room for ticket #31. It comes from `docs/retros/reviewed/2026-11-19-digest.md`.
+- 2026-12-04: the `plan` guide gives each behaviour rule of `## Decisions` its own named case, and has the rule name the unit that builds it. It comes from `docs/retros/reviewed/2026-12-04-digest.md`.
+- 2026-12-04: the `plan` guide asks for the exact words of a text that a test checks word for word. It comes from `docs/retros/reviewed/2026-12-04-digest.md`.
+- 2026-12-04: the `plan` guide asks to check the exact words of the plan against the tests that read the wording of every documentation file. It comes from `docs/retros/reviewed/2026-12-04-digest.md`.
+- 2026-12-04: the `review` guide never makes a fix on its own that goes against a line of `## Decisions` or `## Facts`. For a bug, a security issue or a broken convention, it asks the user with a needs-decision report. It comes from `docs/retros/reviewed/2026-12-04-digest.md`.
+- 2026-12-04: the independent reviewer runs the test suite in the foreground and waits for its result before it ends its turn. It comes from `docs/retros/reviewed/2026-12-04-digest.md`.
+- 2026-12-04: the executor never ends its turn while a sub-agent or a command that it started still runs, never sends a message to a running sub-agent, and writes in "Executor notes" a result that the main conversation relayed. It comes from `docs/retros/reviewed/2026-12-04-digest.md`.
+- 2026-12-04: the `document` guide forbids quoting in a comment a question that the build or the reviews raised. It comes from `docs/retros/reviewed/2026-12-04-digest.md`.
+- 2026-12-04: the `code-map` guide asks to search the tests for the fake programs and fixtures that stand in for an external tool or a file format that the change alters. It comes from `docs/retros/reviewed/2026-12-04-digest.md`.

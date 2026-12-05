@@ -237,8 +237,12 @@ describe("the executor prompt", () => {
     expect(sentences.some((s) => s.includes("final message") && s.includes("first line names the kind"))).toBe(true);
   });
 
-  it("never lets the executor end its turn while a sub-agent that it started still runs", () => {
-    expect(text).toContain("Never end your turn while a sub-agent that you started still runs.");
+  it("never lets the executor end its turn while a sub-agent or a command that it started still runs", () => {
+    expect(text).toContain("Never end your turn while a sub-agent or a command that you started still runs.");
+  });
+
+  it("never lets the executor send a message to a running sub-agent", () => {
+    expect(text).toContain("Never send a message to a running sub-agent, because it may stop early.");
   });
 
   it("runs git status when it resumes", () => {

@@ -19,7 +19,7 @@ You run the second half of the resolve-issue workflow, from starting the work to
 ## Vocabulary
 
 - **The tracker** holds the ticket. **The forge** hosts the code and the pull requests. **The documentation tool** is named in the plan file's header. Reach the tracker and the forge through a direct connection, such as an MCP server or `gh`, and never through the web.
-- **A fresh sub-agent** is a helper that starts with an empty context. Launch it as a named agent, such as `resolve-issue:implementer`, and pass no model, so the header of its prompt decides. The only exception is the independent review, which follows the `review` setting. If the harness cannot launch sub-agents, do the work yourself by following the same prompt. Never end your turn while a sub-agent that you started still runs. Wait for its final message in the same turn.
+- **A fresh sub-agent** is a helper that starts with an empty context. Launch it as a named agent, such as `resolve-issue:implementer`, and pass no model, so the header of its prompt decides. The only exception is the independent review, which follows the `review` setting. If the harness cannot launch sub-agents, do the work yourself by following the same prompt. Never end your turn while a sub-agent or a command that you started still runs. Never send a message to a running sub-agent, because it may stop early.
 
 ## How you work
 
@@ -50,7 +50,7 @@ You never push. Only `cstack publish` pushes, in the `publish` phase. The one ex
 
 ## Executor notes
 
-Before any report from the `build` phase to the `ready` phase, fill the `## Executor notes` section of the plan file. It already exists, so replace its placeholder, and never add a second heading. On a later run, add to it. It has at most ten lines. Each line is one thing that stumbled on your side, with its evidence. Examples are a failed command, a refused tool call, a unit relaunched, or an unclear rule of the conventions file. If nothing stumbled, write "nothing this time", and never invent an item. Also add a dated entry to "Hand-off log", then commit the plan file. Each executor run adds one entry to the Hand-off log, and each line of Executor notes only once. The `ready` guide asks for the same step, so read both sections before you write, and never add what is already there. In the `publish` phase, write to the plan file only inside a fix commit that you push.
+Before any report from the `build` phase to the `ready` phase, fill the `## Executor notes` section of the plan file. It already exists, so replace its placeholder, and never add a second heading. On a later run, add to it. It has at most ten lines. Each line is one thing that stumbled on your side, with its evidence. Examples are a failed command, a refused tool call, a unit relaunched, a result that the main conversation relayed, or an unclear rule of the conventions file. If nothing stumbled, write "nothing this time", and never invent an item. Also add a dated entry to "Hand-off log", then commit the plan file. Each executor run adds one entry to the Hand-off log, and each line of Executor notes only once. The `ready` guide asks for the same step, so read both sections before you write, and never add what is already there. In the `publish` phase, write to the plan file only inside a fix commit that you push.
 
 ## Your report
 
