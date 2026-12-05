@@ -507,7 +507,7 @@ This pull request adds the command `cstack hook pre-tool-use` and ships it in th
 
 Outside a run, the hook does nothing. A short shell command checks whether `<git dir>/cstack/current-run` exists. When it does not, the shell exits at once and never starts `cstack`. During a run, `cstack` reads the call, asks each rule, and prints one answer. It prints nothing when every rule allows the call, so the normal permission check of Claude Code still runs. Each "deny" and each "ask" is also written to `hook-log.jsonl` in the run folder, and `cstack audit` prints those lines.
 
-When the guard itself fails during a run, it asks the user. This covers bad JSON, a git error, a bad run file, a rule that throws and a log that cannot be written. It never lets a call through in silence.
+When the guard itself fails during a run, it asks the user. This covers bad JSON, a git error, a bad run file, a rule that throws, a rule that gives an answer that `cstack` does not know, and a log that cannot be written. It never lets a call through in silence.
 
 ## Key decisions
 
@@ -527,9 +527,11 @@ When the guard itself fails during a run, it asks the user. This covers bad JSON
 
 ## Review
 
-The independent review made four fixes. It completed the `WHY:` comment about the limit of the hook, put the record name on the `WHY:` line of `rule.ts`, added a test that the hook reads more than 65,536 bytes through the real entry, and described the audit lines in the README. It raised two judgment calls. `judge()` treats an unknown decision as "allow", and only the types prevent it, so #146 can add a runtime check. The hook command does not start with `${CLAUDE_PLUGIN_ROOT}`, as decided above.
+The independent review made four fixes. It completed the `WHY:` comment about the limit of the hook, put the record name on the `WHY:` line of `rule.ts`, added a test that the hook reads more than 65,536 bytes through the real entry, and described the audit lines in the README. It raised two judgment calls. The first was that `judge()` let a call through when a rule gave a decision other than "allow", "deny" or "ask", because only the types prevented it. A later commit fixed it. `judge()` now checks each answer at run time. An unknown decision, or a "deny" or an "ask" without a reason, becomes an "ask" whose reason names the rule. The second is that the hook command does not start with `${CLAUDE_PLUGIN_ROOT}`, as decided above.
 
-Follow-ups left for later. The hook judges the run from the current folder, so a call from a nested repository is outside the guard. A "deny" becomes an "ask" when the log cannot be written. On three rare paths the command exits before it reads stdin, so a very large `Write` input could cause a broken pipe. Nobody ran the hook in a real Claude Code session, because the tests simulate its input.
+Follow-ups left for later. The hook judges the run from the current folder, so a call from a nested repository is outside the guard. A "deny" becomes an "ask" when the log cannot be written. On three rare paths the command exits before it reads stdin, so a very large `Write` input could cause a broken pipe.
+
+The hook was also tried in one real Claude Code session, version 2.1.337, in auto mode. The session ran in a throwaway git repository. It loaded the plugin of this branch with `--plugin-dir`, and it reached the `cstack` of this branch through a small wrapper on its PATH. The `/hooks` menu listed the `PreToolUse` hook of the plugin on `Bash|Edit|Write`. Outside a run, `echo` ran with no prompt, and the wrapper showed that `cstack` never started. During a run with no rule, `echo` also ran with no prompt, and the wrapper showed one call to `cstack hook pre-tool-use`. During a run with `cstack` missing from the PATH, Claude Code showed the prompt "Hook PreToolUse:Bash requires confirmation" with the reason of the guard. After the answer "No", the screen said "Did not run 1 call".
 
 ## Open questions, not needed for this pull request
 
@@ -562,7 +564,7 @@ Fixes #145
 ## Hand-off log
 
 - 2026-12-05: Moved #145 to "in progress" with `cstack tracker move`. Built units 1 to 8 with fresh implementers, ran the four reviewers and the independent review, rebased onto main (docs only), wrote the ticket and dependent comments, and drafted the pull request. Returned a done report.
-
+- 2026-12-05, after the pull request opened: the user asked for two more changes. `judge()` now asks when a rule gives an answer that `cstack` does not know, with three new test cases. The hook was tried in one real Claude Code session in auto mode, with the plugin of this branch loaded by `--plugin-dir`, and its three cases passed. The pull request body says both.
 ## History
 
 <!-- How the decisions were reached. Helpers skip this part unless their prompt says otherwise. -->
