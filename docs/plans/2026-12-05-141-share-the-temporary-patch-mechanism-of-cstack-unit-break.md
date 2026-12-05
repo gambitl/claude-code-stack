@@ -501,6 +501,14 @@ Independent review: none. The reviewer changed nothing and found no bug, no secu
 
 ## Documentation
 
+- Comment on the ticket #141: https://github.com/gambitl/claude-code-stack/issues/141
+- Comment on the dependent ticket #143: https://github.com/gambitl/claude-code-stack/issues/143
+- Comment on the dependent ticket #144: https://github.com/gambitl/claude-code-stack/issues/144
+- `README.md`, the paragraphs of the five refusing commands and the warning bullet (unit 10).
+- `cstack/src/manifest.ts`, the exit codes of `unit red`, `unit green` and `unit break` (units 4 and 5).
+- `docs/projects/protect-the-verification-loop.md`, decision 3 of section 9, one added passage (commit 4a5c602).
+- No ADR: the plan says the specification decides the rules.
+
 ## Executor notes
 
 - Unit 9: the first version made `measure.test.ts` fail, because `runFolder` throws for a plan name with wildcard characters. The implementer fixed it in a second commit (5f40736) after the first `cstack unit commit`.
