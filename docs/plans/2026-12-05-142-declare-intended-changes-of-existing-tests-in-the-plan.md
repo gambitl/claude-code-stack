@@ -380,7 +380,11 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes. PhaseContext gained the required field fileOnTarget. Its five builders (phaseContext, reports.ts and three test files) all set it, and the type check confirms it. PlanUnit gained the optional field changesTests, so readers of PlanUnit see no change when it is absent. listUnitCommits now shares targetRef() with fileOnTarget, and test/plan/commits.test.ts still passes. The companion files of the changed files (read.ts with read.test.ts, phases.ts with phases.test.ts, the template with template.test.ts, the guide with plan-guards.test.ts) are all in the branch. No WHY or DECISION comment conflicts with the change.
+
+Reviewers. Correctness: no finding. Security: no finding. Conventions: no finding. Simplicity: four findings, all fixed in one commit (reuse GIT_OPTIONS and headerValue from moments.ts, and a flatMap in approved.ts). The regex exec/test pair in read.ts was left as it is, because the gain is one line.
+
+Judgment calls. A Test line after a Changes test line gets the generic "repeated or out of order" message, not the Changes test message. It is still refused, and the plan only asks for a refusal, so this stays. Note for ticket 144: approvedDeclarations needs a path relative to the repository root, and approved: false must count as a refusal.
 
 ## Briefing
 
