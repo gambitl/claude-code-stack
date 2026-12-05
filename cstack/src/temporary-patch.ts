@@ -1,7 +1,12 @@
-import { existsSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { isRunning } from "./commit-lock.js";
+import { isRunning, withCommitLock } from "./commit-lock.js";
 import type { Io } from "./io.js";
+import { writeFileAtomic } from "./run-state.js";
+import { runTests } from "./test-run.js";
+import type { TestRun } from "./test-run.js";
+import { printTestOutput } from "./unit-test-command.js";
 import { unitFileHashes } from "./unit-test-runs.js";
 
 /** The lines of a list of files, each indented by two spaces. */
@@ -149,4 +154,118 @@ export function warnForMarkers(io: Io, prefix: string, root: string, runDir: str
   for (const marker of reviewMarkers(root, runDir, false).others) {
     io.stderr(`${prefix}Warning: ${marker.text} When the files are right, you may delete the folder ${marker.folder} yourself.\n`);
   }
+}
+
+export interface TemporaryPatchOptions<T> {
+  root: string;
+  runDir: string;
+  /** The marker folder to write. Its name ends with `-pending`. */
+  marker: string;
+  /** The bytes of the patch, read once by the caller. */
+  patch: Buffer;
+  patchFiles: string[];
+  /** The files whose fingerprints are taken before the patch and compared after it. */
+  watched: string[];
+  test: { script: string; testFile?: string; timeoutMs: number; report: boolean };
+  lock: { path: string; number: number; waitMs: number };
+  /** More fields for `marker.json`. */
+  info: Record<string, unknown>;
+  io: Io;
+  prefix: string;
+  words: { stoppedBack: string; notBack: (marker: string, files: string[]) => string };
+  /** Runs inside the lock before anything is applied. It may return an exit code to stop. */
+  beforeApply?: () => number | undefined;
+  /** Runs inside the lock after every file is back and the marker is removed. */
+  afterBack?: (run: TestRun) => T;
+}
+
+export type TemporaryPatchResult<T> =
+  | { kind: "stopped"; code: number }
+  | { kind: "locked"; message: string }
+  | { kind: "does not apply"; says: string }
+  | { kind: "not back"; files: string[]; run: TestRun }
+  | { kind: "back"; run: TestRun; value: T | undefined };
+
+// WHY: a killed cstack runs no `finally` block, so only a marker on disk keeps the patch visible to the next command.
+// The marker is built in a folder whose name does not end with `-pending` and renamed in one step. So a `-pending`
+// folder always holds `marker.json`, and a writer that died before the rename has applied no patch.
+function writeMarker(folder: string, root: string, files: string[], fingerprints: Record<string, string | null>, info: Record<string, unknown>, patch: Buffer): void {
+  const tmp = `${folder}.${process.pid}.tmp`;
+  try {
+    rmSync(tmp, { recursive: true, force: true });
+    for (const file of files) {
+      const copy = join(tmp, "files", file);
+      mkdirSync(dirname(copy), { recursive: true });
+      copyFileSync(join(root, file), copy);
+    }
+    writeFileAtomic(join(tmp, "break.patch"), patch);
+    writeFileAtomic(join(tmp, "marker.json"), `${JSON.stringify({ time: new Date().toISOString(), pid: process.pid, root, fingerprints, ...info }, null, 2)}\n`);
+    rmSync(folder, { recursive: true, force: true });
+    renameSync(tmp, folder);
+  } catch (error) {
+    rmSync(tmp, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+const gitText = (result: { stdout: string; stderr: string }): string => `${result.stdout}${result.stderr}`.trim();
+
+/** Applies a patch, runs the tests and takes the patch off again, while it holds the unit-commit lock. */
+export async function runTemporaryPatch<T = undefined>(o: TemporaryPatchOptions<T>): Promise<TemporaryPatchResult<T>> {
+  const { root, marker, io, prefix } = o;
+  const copy = join(marker, "break.patch");
+  const applyCopy = (...args: string[]) => spawnSync("git", ["apply", ...args, "--recount", copy], { cwd: root, encoding: "utf8" });
+  const underLock = async (): Promise<TemporaryPatchResult<T>> => {
+    const refused = refuseForMarkers(io, prefix, root, o.runDir, marker);
+    if (refused !== undefined) return { kind: "stopped", code: refused };
+    const early = o.beforeApply?.();
+    if (early !== undefined) return { kind: "stopped", code: early };
+    const checked = spawnSync("git", ["apply", "--check", "--recount", "-"], { cwd: root, encoding: "utf8", input: o.patch });
+    if (checked.status !== 0) return { kind: "does not apply", says: gitText(checked) };
+    const fingerprints = unitFileHashes(root, o.watched);
+    try {
+      writeMarker(marker, root, o.patchFiles, fingerprints, o.info, o.patch);
+    } catch (error) {
+      rmSync(marker, { recursive: true, force: true });
+      throw error;
+    }
+    const applied = applyCopy();
+    if (applied.status !== 0) {
+      rmSync(marker, { recursive: true, force: true });
+      return { kind: "does not apply", says: gitText(applied) };
+    }
+    // The signal handler puts the files back before cstack ends itself, and it never throws.
+    const onSignal = () => {
+      try {
+        applyCopy("-R");
+        const left = differingFiles(root, o.watched, fingerprints);
+        if (left.length === 0) {
+          rmSync(marker, { recursive: true, force: true });
+          io.stderr(`${prefix}${o.words.stoppedBack}\n`);
+        } else {
+          io.stderr(`${prefix}${o.words.notBack(marker, left)}`);
+        }
+      } catch {
+        // Ignored on purpose: the marker stays, and cstack still ends with the signal.
+      }
+    };
+    let removed;
+    let run: TestRun;
+    try {
+      run = await runTests(root, o.test.script, o.test.testFile, o.test.timeoutMs, { report: o.test.report, onSignal });
+    } finally {
+      removed = applyCopy("-R");
+    }
+    printTestOutput(io, run.output);
+    const left = differingFiles(root, o.watched, fingerprints);
+    if (removed.status !== 0 || left.length > 0) {
+      if (removed.status !== 0) io.stderr(`${prefix}git apply -R says: ${gitText(removed)}\n`);
+      io.stderr(`${prefix}${o.words.notBack(marker, left)}`);
+      return { kind: "not back", files: left, run };
+    }
+    rmSync(marker, { recursive: true, force: true });
+    return { kind: "back", run, value: o.afterBack?.(run) };
+  };
+  const locked = await withCommitLock(o.lock.path, o.lock.number, o.lock.waitMs, underLock);
+  return locked.ok ? locked.value : { kind: "locked", message: locked.message };
 }

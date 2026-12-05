@@ -1,7 +1,8 @@
-import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { unitFileHashes } from "../src/unit-test-runs.js";
 
@@ -246,5 +247,155 @@ describe("the check of the markers", () => {
     } finally {
       child.kill();
     }
+  });
+});
+
+describe("the temporary patch", () => {
+  const PATCH = "--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-original\n+patched\n";
+  const git = (root: string, ...args: string[]) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
+  // Makes a git repository with two watched files, an empty run folder and a place for what the fake test leaves.
+  const repo = () => {
+    const root = temp();
+    git(root, "init", "-q");
+    put(join(root, "src/a.ts"), "original\n");
+    put(join(root, "src/b.ts"), "other\n");
+    return { root, runDir: temp(), out: temp() };
+  };
+  const options = (
+    r: { root: string; runDir: string; out: string },
+    script: string,
+    over: Record<string, unknown> = {},
+  ) => {
+    const out = { stdout: "", stderr: "" };
+    const marker = join(r.runDir, "units/1/break-pending");
+    return {
+      out,
+      marker,
+      options: {
+        root: r.root,
+        runDir: r.runDir,
+        marker,
+        patch: Buffer.from(PATCH),
+        patchFiles: ["src/a.ts"],
+        watched: ["src/a.ts", "src/b.ts"],
+        test: { script, testFile: "t.test.ts", timeoutMs: 60_000, report: false },
+        lock: { path: join(r.root, ".git/cstack/unit-commit.lock"), number: 1, waitMs: 50 },
+        info: { criterion: 1 },
+        io: { stdout: (t: string) => (out.stdout += t), stderr: (t: string) => (out.stderr += t) },
+        prefix: "tp: ",
+        words: { stoppedBack: "stopped, files back.", notBack: (m: string, files: string[]) => `not back in ${m}: ${files.join(",")}\n` },
+        ...over,
+      },
+    };
+  };
+
+  it("applies the patch, runs the tests and puts every file back with the same fingerprint", async () => {
+    const { runTemporaryPatch } = await load();
+    const r = repo();
+    const before = unitFileHashes(r.root, ["src/a.ts", "src/b.ts"]);
+    const o = options(r, `cat src/a.ts > ${r.out}/seen.txt; echo ran-the-tests`, { afterBack: () => "after" });
+    const result = await runTemporaryPatch(o.options);
+    expect(result).toMatchObject({ kind: "back", value: "after" });
+    expect(readFileSync(join(r.out, "seen.txt"), "utf8")).toBe("patched\n");
+    expect(o.out.stdout).toContain("ran-the-tests");
+    expect(unitFileHashes(r.root, ["src/a.ts", "src/b.ts"])).toEqual(before);
+    expect(existsSync(o.marker)).toBe(false);
+  });
+
+  it("returns the files that are not back and keeps the marker when the patch cannot be removed", async () => {
+    const { runTemporaryPatch } = await load();
+    const r = repo();
+    const o = options(r, "echo tamper >> src/b.ts; echo tamper >> src/a.ts");
+    const result = await runTemporaryPatch(o.options);
+    expect(result).toMatchObject({ kind: "not back", files: ["src/a.ts", "src/b.ts"] });
+    expect(o.out.stderr).toContain("tp: git apply -R says: ");
+    expect(o.out.stderr).toContain(`tp: not back in ${o.marker}: src/a.ts,src/b.ts\n`);
+    expect(existsSync(join(o.marker, "marker.json"))).toBe(true);
+    expect(readFileSync(join(r.root, "src/b.ts"), "utf8")).toBe("other\ntamper\n");
+  });
+
+  it("puts the files back when the process is stopped during the test run", async () => {
+    const r = repo();
+    const o = options(r, `touch ${r.root}/.git/sleeping; sleep 30`);
+    const source = new URL("../src/temporary-patch.ts", import.meta.url).href;
+    const hookPath = join(r.out, "hook.mjs");
+    writeFileSync(hookPath, `
+      import { transformWithOxc } from ${JSON.stringify(import.meta.resolve("vite"))};
+      import { readFileSync } from "node:fs";
+      export async function resolve(s, c, next) {
+        try { return await next(s, c); } catch (e) { if (s.endsWith(".js")) return next(s.slice(0, -3) + ".ts", c); throw e; }
+      }
+      export async function load(url, c, next) {
+        if (!url.endsWith(".ts")) return next(url, c);
+        const out = await transformWithOxc(readFileSync(new URL(url), "utf8"), new URL(url).pathname);
+        return { format: "module", shortCircuit: true, source: out.code };
+      }
+    `);
+    const { io: _io, ...plain } = o.options;
+    const script = `
+      import { register } from "node:module";
+      register(${JSON.stringify(pathToFileURL(hookPath).href)});
+      const { runTemporaryPatch } = await import(${JSON.stringify(source)});
+      const o = JSON.parse(process.argv[1]);
+      o.patch = Buffer.from(o.patch);
+      o.words = { stoppedBack: "stopped, files back.", notBack: (m, f) => "not back " + f.join(",") + "\\n" };
+      o.io = { stdout() {}, stderr: (t) => process.stderr.write(t) };
+      await runTemporaryPatch(o);
+    `;
+    const child = spawn(process.execPath, ["--input-type=module", "-e", script, JSON.stringify(plain)], { stdio: ["ignore", "ignore", "pipe"] });
+    let stderr = "";
+    child.stderr.on("data", (d) => (stderr += d));
+    const ended = new Promise<string | null>((resolve) => child.on("exit", (_c, signal) => resolve(signal)));
+    for (let i = 0; i < 400 && !existsSync(join(r.root, ".git/sleeping")); i++) await new Promise((x) => setTimeout(x, 50));
+    expect(readFileSync(join(r.root, "src/a.ts"), "utf8")).toBe("patched\n");
+    child.kill("SIGTERM");
+    expect(await ended).toBe("SIGTERM");
+    expect(stderr).toContain("tp: stopped, files back.\n");
+    expect(readFileSync(join(r.root, "src/a.ts"), "utf8")).toBe("original\n");
+    expect(existsSync(o.marker)).toBe(false);
+  }, 30_000);
+
+  it("writes marker.json with the process, the worktree and the fingerprints before it applies the patch", async () => {
+    const { runTemporaryPatch } = await load();
+    const r = repo();
+    const before = unitFileHashes(r.root, ["src/a.ts", "src/b.ts"]);
+    const o = options(r, `cp -R ${join(r.runDir, "units/1/break-pending")} ${r.out}/seen; ls ${r.runDir}/units/1 > ${r.out}/siblings.txt; cat src/a.ts > ${r.out}/a.txt`);
+    await runTemporaryPatch(o.options);
+    const body = JSON.parse(readFileSync(join(r.out, "seen/marker.json"), "utf8"));
+    expect(body).toMatchObject({ pid: process.pid, root: r.root, fingerprints: before, criterion: 1 });
+    expect(typeof body.time).toBe("string");
+    expect(readFileSync(join(r.out, "seen/files/src/a.ts"), "utf8")).toBe("original\n");
+    expect(readFileSync(join(r.out, "seen/break.patch"), "utf8")).toBe(PATCH);
+    expect(readFileSync(join(r.out, "a.txt"), "utf8")).toBe("patched\n");
+    expect(readFileSync(join(r.out, "siblings.txt"), "utf8")).toBe("break-pending\n");
+  });
+
+  it("keeps its marker in the run folder when the caller places it there", async () => {
+    const { runTemporaryPatch } = await load();
+    const r = repo();
+    const marker = join(r.runDir, "publish-pending");
+    const o = options(r, `test -f ${marker}/marker.json && echo found > ${r.out}/found.txt`, { marker });
+    const result = await runTemporaryPatch(o.options);
+    expect(result).toMatchObject({ kind: "back" });
+    expect(readFileSync(join(r.out, "found.txt"), "utf8")).toBe("found\n");
+    expect(existsSync(marker)).toBe(false);
+    expect(existsSync(join(r.runDir, "units"))).toBe(false);
+  });
+
+  it("applies nothing while another marker of the run differs", async () => {
+    const { runTemporaryPatch } = await load();
+    const r = repo();
+    const other = join(r.runDir, "units/2/break-pending");
+    mkdirSync(other, { recursive: true });
+    writeFileSync(join(other, "marker.json"), JSON.stringify({ root: r.root, fingerprints: { "src/b.ts": "0".repeat(64) } }));
+    const o = options(r, `echo ran > ${r.out}/ran.txt`);
+    const result = await runTemporaryPatch(o.options);
+    expect(result).toEqual({ kind: "stopped", code: 1 });
+    expect(o.out.stderr).toContain(other);
+    expect(o.out.stderr.startsWith("tp: ")).toBe(true);
+    expect(existsSync(join(r.out, "ran.txt"))).toBe(false);
+    expect(existsSync(o.marker)).toBe(false);
+    expect(readFileSync(join(r.root, "src/a.ts"), "utf8")).toBe("original\n");
+    expect(existsSync(join(other, "marker.json"))).toBe(true);
   });
 });
