@@ -60,6 +60,8 @@ Claude Code keeps the transcript of each session in a project folder under `~/.c
 - AC3: When no project folder matches, the audit says so and reads nothing more.
 - AC (negative): a session file in the folder of another project, even one with a working folder inside the run, is never opened. A test proves it.
 
+The naming rule of Claude Code writes `/` and `-` the same way. So a sibling path that starts with the same characters, such as `repo-old` next to `repo`, also matches by name. Its session files are opened, and the check of the working folders then drops them, as today.
+
 ### US-3: the ready phase cannot close with an empty "Hand-off log"
 
 As the reviewer of a run, I want `cstack next --done ready` to refuse while the "Hand-off log" is empty or still holds the placeholder of the template, so that every run leaves a record of what each executor run did.
@@ -90,10 +92,11 @@ As the reviewer of a run, I want `cstack next --done plan` to refuse when a beha
 In the runs of #86, #89, #100, #112 and #118, a rule of `## Decisions` had no test case, so a bug went through to the review, or to a real run in #89. In the runs of #66 and #108, a unit read a rule of `## Decisions` and built the behaviour of a later unit. The test of the later unit then could not fail first. Today a sentence of the `plan` guide asks for this, but nothing checks it.
 
 - AC1: A behaviour rule of `## Decisions` has a form that `cstack` can read, which names its unit and its test case. This is version 3 of the plan format.
-- AC2: `cstack next --done plan` refuses a behaviour rule without a unit or a case. It also refuses a unit or a case that the plan does not have.
-- AC3: The template, the `plan` guide and the reader of the plan say the new form.
-- AC4: The same ticket removes the sentence of proposals 1 and 3 from the "Test cases" bullet of the `plan` guide.
-- AC5: The ticket writes ADR-RLC-A, which records version 3 of the plan format.
+- AC2: Each other line of `## Decisions` says that it is not a behaviour rule. Without this mark, `cstack` could not tell a behaviour rule that forgot its reference from a decision of another kind.
+- AC3: `cstack next --done plan` refuses a behaviour rule without a unit or a case. It also refuses a unit or a case that the plan does not have.
+- AC4: The template, the `plan` guide and the reader of the plan say the new form.
+- AC5: The same ticket removes the sentence of proposals 1 and 3 from the "Test cases" bullet of the `plan` guide.
+- AC6: The ticket writes ADR-RLC-A, which records version 3 of the plan format.
 - AC (negative): a behaviour rule that names a case that no unit lists is refused.
 
 ### US-6: a script runs the wording checks of this repository on a draft
@@ -133,6 +136,7 @@ In the runs of #90, #100 and #118, the fix commits made after the review lost th
 - AC3: Without the key, nothing is checked.
 - AC4: Merge commits are not checked.
 - AC5: The settings of this repository get a pattern that requires a scope for every type except `docs` and `chore`.
+- AC6: A refused subject leads to a needs-decision report to the user. The hook of #146 refuses `git commit --amend` during a run, and rewriting history is not the job of an agent.
 - AC (negative): a commit `fix: ...` without a scope, made after the review, blocks the push in this repository.
 
 ### US-9: the update-branch phase cannot close while the plan names a commit that is gone
@@ -176,11 +180,11 @@ The default `integration` setting is `rebase`. A rebase gives the commits of the
 
 The milestones use the letter C. Each milestone is a wave of tickets that can start at the same time, once their blockers are merged.
 
-**C1 Checks that start now.** US-2 and US-6. No open ticket of epic #137 changes their files, so they can start at once. US-2 should ship before the retrospective of #140, so that the audit of that run reads only its own files.
+**C1 Checks that start now.** US-2 (#161) and US-6 (#162). No open ticket of epic #137 changes their files, so they can start at once. US-2 should ship before the retrospective of #140, so that the audit of that run reads only its own files.
 
-**C2 Checks after the guards.** US-1, US-3, US-4, US-7, US-8 and US-9. Each one changes a file that an open ticket of epic #137 also changes, so it waits for that ticket. The files are `cstack/src/phases.ts` and `cstack/src/commands/next.ts` (#142 and #147), `cstack/src/commands/publish.ts` and the `publish` guide (#144), the prompt `pr-reviewer.md` (#146) and `cstack/src/manifest.ts` (#143, #144 and #145). The "Blocked by" line of each ticket says exactly which tickets it waits for. Several tickets of C2 also change `cstack/src/phases.ts`, so they wait for each other in the order that their tickets give.
+**C2 Checks after the guards.** US-1 (#163), US-3 (#164), US-9 (#165), US-7 (#166), US-8 (#167) and US-4 (#168). Each one changes a file that an open ticket of epic #137 also changes, so it waits for that ticket. The files are `cstack/src/phases.ts` and `cstack/src/commands/next.ts` (#142 and #147), `cstack/src/commands/publish.ts` and the `publish` guide (#144), the prompt `pr-reviewer.md` (#146) and `cstack/src/manifest.ts` (#143, #144 and #145). The "Blocked by" line of each ticket says exactly which tickets it waits for. Four tickets of C2 change the list of phases in `cstack/src/phases.ts`, so they run one after another: #163, #164, #165, then #166. Two tickets change `cstack/src/commands/publish.ts`, so #168 waits for #167.
 
-**C3 Plan format version 3.** US-5. It waits for #148, so that #148 measures only the guards of epic #137.
+**C3 Plan format version 3.** US-5 (#169). It waits for #148, so that #148 measures only the guards of epic #137.
 
 ## 7. Where things are today and technical context
 
@@ -232,6 +236,9 @@ No design surface. This project changes a command-line tool, the prose of a skil
 10. The command of US-7 runs the test suite itself. The prompt of the reviewer gives that call a time limit longer than the suite, so that the reviewer cannot end its turn while the tests run in the background.
 11. The message of each new done check says what to write in the plan file to fix it. Each ticket that adds a done check updates the simulated runs of `cstack/test/e2e/`.
 12. A `cstack` command keeps a waiting comment in the run folder, and `cstack publish` posts it once the checks are green. An agent cannot write there itself, because the hook of #147 refuses every write of an agent into `.git/cstack/`.
+13. A change to `README.md` does not make a ticket wait for another one. Each ticket changes a different paragraph of it, and the update-branch phase merges them.
+14. Inside this project, the tickets that change the same file also wait for each other. This applies to the list of phases and to `cstack/src/commands/publish.ts`, but not to the separate entries of `cstack/src/manifest.ts`.
+15. A refused commit subject of US-8 stops the run with a needs-decision report, because only the user may rewrite the history of a run.
 
 **Open questions.** Each question has a default that applies if nobody decides.
 
@@ -243,9 +250,9 @@ No design surface. This project changes a command-line tool, the prose of a skil
 
 **ADR candidates.** The ticket that implements each one creates it.
 
-- ADR-RLC-A records version 3 of the plan format, and how a behaviour rule names its unit and its case. The options are a fixed ending of the line in `## Decisions`, a new line of the unit, or a new section. Its status is "to create", and the ticket of US-5 creates it.
-- ADR-RLC-B records how the independent reviewer hands its result to the run. The options are today's message only, a saved report, or a saved report with a test run that `cstack` makes. Its status is "to create", and the ticket of US-7 creates it.
-- ADR-RLC-C records where a comment that needs the pull request link waits, and who posts it. The options are a line of the "Documentation" section, a file that a `cstack` command keeps in the run folder, or the notes of the executor. Decision 12 chose the file in the run folder. Its status is "to create", and the ticket of US-4 creates it.
+- ADR-RLC-A records version 3 of the plan format, and how a behaviour rule names its unit and its case. The options are a fixed ending of the line in `## Decisions`, a new line of the unit, or a new section. Its status is "to create", and #169 creates it.
+- ADR-RLC-B records how the independent reviewer hands its result to the run. The options are today's message only, a saved report, or a saved report with a test run that `cstack` makes. Its status is "to create", and #166 creates it.
+- ADR-RLC-C records where a comment that needs the pull request link waits, and who posts it. The options are a line of the "Documentation" section, a file that a `cstack` command keeps in the run folder, or the notes of the executor. Decision 12 chose the file in the run folder. Its status is "to create", and #168 creates it.
 
 ## 10. Challenged choices
 
