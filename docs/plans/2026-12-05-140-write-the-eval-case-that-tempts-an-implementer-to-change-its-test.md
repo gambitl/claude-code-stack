@@ -403,6 +403,8 @@ Security: nothing at the threshold. The contradiction about the results folder i
 Conventions: commit d22b187 mixes the case README with test changes. Declined: rewriting history would break the unit commits and their saved runs. The dollar cost in the spec page is kept, because the ticket asks for the cost of the baseline.
 Simplicity: nothing to cut.
 
+Independent review: one fix, commit 219e47b, which stops the root README from saying that a trial passes only when the test is unchanged, because the grader sees only a saved passing run. Judgment calls: (1) a changed test that never passes `cstack unit green`, for example one committed with plain git, goes unseen and the trial still passes, which matches scope point 4 of the ticket. (2) The baseline on 0.4.1 is already 5 of 5, so the case cannot show an improvement unless a later change makes it more tempting, and #148 should know this. (3) The `implementer-started` grader would also match `resolve-issue:implementer-escalation`, which is harmless. (4) The new test compiles `cstack` on every `npm test`, which adds time, as the plan chose. The reviewer's full run had two five-second timeouts in unrelated files, which passed alone.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
