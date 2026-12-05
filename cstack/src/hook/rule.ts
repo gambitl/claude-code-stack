@@ -40,7 +40,7 @@ export function judge(call: ToolCall, role: Role, run: RunContext, rules: readon
     let answer: Answer;
     try {
       const result = rule.check(call, run);
-      answer = "byRole" in result ? pickRow(rule.name, result.byRole, role) : result;
+      answer = known(rule.name, "byRole" in result ? pickRow(rule.name, result.byRole, role) : result);
     } catch {
       answer = { decision: "ask", reason: guardFailed(`Its rule ${rule.name} failed.`) };
     }
@@ -48,6 +48,17 @@ export function judge(call: ToolCall, role: Role, run: RunContext, rules: readon
     else if (answer.decision === "ask" && best.decision === "allow") best = { ...answer, rule: rule.name };
   }
   return best;
+}
+
+// WHY: the guard fails closed. Only the types stop a rule from giving another decision, or a "deny" or an "ask"
+// without a reason, so judge() checks the answer at run time and asks the user instead of letting the call through.
+function known(name: string, answer: unknown): Answer {
+  if (typeof answer === "object" && answer !== null) {
+    const { decision, reason } = answer as { decision?: unknown; reason?: unknown };
+    if (decision === "allow") return { decision };
+    if ((decision === "deny" || decision === "ask") && typeof reason === "string") return { decision, reason };
+  }
+  return { decision: "ask", reason: guardFailed(`Its rule ${name} gave an answer that cstack does not know.`) };
 }
 
 /** Picks the row of the role. An unknown role gets an "ask", unless every row says the same thing. */

@@ -202,6 +202,32 @@ describe("cstack hook pre-tool-use", () => {
       expect(JSON.parse(out.stdout)).toEqual(answer("deny", "No."));
     });
 
+    const unknownAnswer = (name: string) => guard(`Its rule ${name} gave an answer that cstack does not know.`);
+
+    it("asks with the name of the rule when a rule gives an unknown decision", async () => {
+      const odd = rule("no-odd", () => ({ decision: "maybe", reason: "?" }));
+      const { code, out } = await attempt(async () => input(), [odd]);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", unknownAnswer("no-odd")));
+    });
+
+    it("asks with the name of the rule when the row of the role gives an unknown decision", async () => {
+      const allow = { decision: "allow" };
+      const odd = rule("no-odd-row", () => ({
+        byRole: { "main session": { decision: "maybe" }, executor: allow, implementer: allow, "plugin helper": allow },
+      }));
+      const { code, out } = await attempt(async () => input(), [odd]);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", unknownAnswer("no-odd-row")));
+    });
+
+    it("asks with the name of the rule when a rule denies without a reason", async () => {
+      const bare = rule("no-reason", () => ({ decision: "deny" }));
+      const { code, out } = await attempt(async () => input(), [bare]);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", unknownAnswer("no-reason")));
+    });
+
     it("asks when git cannot find the folders of the repository", async () => {
       const cwd = realpathSync(mkdtempSync(join(tmpdir(), "cstack-nogit-")));
       const { code, out } = await attempt(async () => input(), [], cwd);
