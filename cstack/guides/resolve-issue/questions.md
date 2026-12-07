@@ -77,7 +77,7 @@ Do not list the questions again in text, before or after the short version. The 
 
 Treat the user's replies in this way. If the user says "whatever you think is best", state your recommendations and get an explicit yes. When an answer raises a doubt, explain the doubt in a few sentences, then ask that decision again in the same way. An item under "I will do this unless you say no" counts as accepted when the user picks the option that you recommend. In plain chat, it counts as answered when the reply does not object to it. Write "accepted by default" next to it in the plan file. A dialog that the user closes without an answer is never an answer. Read their next message as a reply in plain chat.
 
-Write every answer into the plan file next to its question. For a blocking question, write the answer, its source and its date after `- Answer:`. If there is no question at all, show the short version, which then says so, and go on without stopping.
+Write every answer into the plan file next to its question. For a blocking question, write the answer, its source and its date after `- Answer:`. When no decision is left to ask, but the short version holds a tested answer or `## Negative criteria` lists criteria, wait for the user's reply in plain chat, so that the user can correct them. If there is no question at all, show the short version, which then says so, and go on without stopping.
 
 ## Questions for someone else
 
