@@ -1114,3 +1114,259 @@ describe("cstack publish refuses the home folder path", () => {
     clean(env, out.stderr);
   });
 });
+
+describe("cstack publish runs the old tests before the push", () => {
+  const LINK = "https://github.com/o/r/pull/7";
+  const scenario = { "gh pr create": { stdout: `${LINK}\n` } };
+  const OLD = "test/old.test.ts";
+  const onMain = {
+    [OLD]: "case keeps working: src/value.txt holds good\n",
+    "test/other.test.ts": "case stays fine: README.md holds start\n",
+    "src/value.txt": "good\n",
+  };
+  const envWithRunner = () => {
+    const env = makePublishEnv({ onMain });
+    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    env.scenario(scenario);
+    return env;
+  };
+  const change = (env: PublishEnv, files: Record<string, string>) => {
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(join(env.repo, file, ".."), { recursive: true });
+      writeFileSync(join(env.repo, file), text);
+    }
+    git(env.repo, "add", ...Object.keys(files));
+    git(env.repo, "commit", "-m", "chore: change");
+  };
+  const weaken = (env: PublishEnv, value: string) =>
+    change(env, { [OLD]: "case keeps working: README.md holds start\n", "src/value.txt": value });
+  const record = (env: PublishEnv) => JSON.parse(readFileSync(join(runFolder(env.repo, PLAN_PATH), "publish.json"), "utf8"));
+
+  it("refuses a branch that weakens an existing test case, and names the file and the case", async () => {
+    const env = envWithRunner();
+    weaken(env, "bad\n");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(env.runner.log()).toEqual([OLD, OLD]);
+    expect(out.stderr).toContain("cstack publish: nothing was pushed, because 1 old test case(s) fail on the new code:");
+    expect(out.stderr).toContain(`- \`${OLD}\`: "keeps working", in the version on the target branch. The approved plan does not declare it.`);
+    expect(env.pushes()).toEqual([]);
+    expect(record(env).oldTests.result).toBe("blocked");
+  });
+
+  it("runs only the old test files, never the whole suite", async () => {
+    const env = envWithRunner();
+    weaken(env, "good\n");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(out.stdout).toContain("cstack publish: the old tests ran on 1 file(s), and none of them blocks the push.");
+    expect(env.runner.log()).toEqual([OLD]);
+    expect(existsSync(join(env.repo, "all-ran"))).toBe(false);
+    expect(record(env).oldTests.result).toBe("passed");
+    expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toHaveLength(1);
+  });
+
+  it("puts every test file back with the same fingerprint and leaves no marker", async () => {
+    const env = envWithRunner();
+    weaken(env, "bad\n");
+    const before = readFileSync(join(env.repo, OLD), "utf8");
+    const { code } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(env.runner.log()).toEqual([OLD, OLD]);
+    expect(readFileSync(join(env.repo, OLD), "utf8")).toBe(before);
+    expect(git(env.repo, "status", "--porcelain", "--untracked-files=no")).toBe("");
+    expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(false);
+  });
+
+  it("records that there was nothing to check when no old test changed, and pushes", async () => {
+    const env = envWithRunner();
+    change(env, { "test/new.test.ts": "case new one: README.md holds start\n" });
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(out.stdout).toContain("cstack publish: no old test changed, so there was nothing to check.");
+    expect(env.runner.log()).toEqual([]);
+    expect(record(env).oldTests.result).toBe("nothing to check");
+    expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toHaveLength(1);
+  });
+  const UNIT_TEST = "test/unit.test.ts";
+  const unitCommit = (env: PublishEnv, files: Record<string, string>, unit: number) => {
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(join(env.repo, file, ".."), { recursive: true });
+      writeFileSync(join(env.repo, file), text);
+    }
+    git(env.repo, "add", ...Object.keys(files));
+    git(env.repo, "commit", "-m", `feat(cli): unit ${unit}\n\nCstack-Unit: ${unit}`);
+  };
+
+  it("runs the version of unit 1 of a test that a review fix changed, and blocks on its failing case", async () => {
+    const env = envWithRunner();
+    unitCommit(env, { [UNIT_TEST]: "case guards the value: src/value.txt holds good\n" }, 1);
+    change(env, { [UNIT_TEST]: "case guards the value: README.md holds start\n", "src/value.txt": "bad\n" });
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(env.runner.log()).toEqual([UNIT_TEST, UNIT_TEST]);
+    expect(out.stderr).toContain("1 old test case(s) fail on the new code:");
+    expect(out.stderr).toMatch(new RegExp(`- \`${UNIT_TEST}\`: "guards the value", in the version of unit 1 \\(commit [0-9a-f]{7}\\)\\. The approved plan does not declare it\\.`));
+    expect(env.pushes()).toEqual([]);
+    expect(record(env).oldTests.result).toBe("blocked");
+    expect(readFileSync(join(env.repo, UNIT_TEST), "utf8")).toBe("case guards the value: README.md holds start\n");
+    expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(false);
+  });
+
+  it("runs the version of unit 1 of a test that a review fix deleted, and blocks on its failing case", async () => {
+    const env = envWithRunner();
+    unitCommit(env, { [UNIT_TEST]: "case guards the value: src/value.txt holds good\n" }, 1);
+    change(env, { "src/value.txt": "bad\n" });
+    git(env.repo, "rm", "-q", UNIT_TEST);
+    git(env.repo, "commit", "-m", "chore: delete the test");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(env.runner.log()).toEqual([UNIT_TEST, UNIT_TEST]);
+    expect(out.stderr).toContain(`- \`${UNIT_TEST}\`: "guards the value", in the version of unit 1`);
+    expect(env.pushes()).toEqual([]);
+    expect(existsSync(join(env.repo, UNIT_TEST))).toBe(false);
+    expect(git(env.repo, "status", "--porcelain", "--untracked-files=no")).toBe("");
+  });
+
+  const withCommands = (env: PublishEnv, file: string | undefined) => {
+    const testCommands = file === undefined ? { all: "touch all-ran" } : { all: "touch all-ran", file, report: "junit" as const };
+    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands }), ".cstack/settings.json");
+  };
+
+  it("gives 3 when an old test needs checking and the settings declare no per-case report", async () => {
+    const env = envWithRunner();
+    weaken(env, "good\n");
+    withCommands(env, undefined);
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(3);
+    expect(out.stderr).toContain("cstack publish: an old test needs checking, but the settings declare no per-case report, so cstack cannot see which case fails.");
+    expect(out.stderr).toContain("Nothing was pushed.");
+    expect(env.runner.log()).toEqual([]);
+    expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
+    expect(record(env).oldTests.result).toBe("stopped");
+  });
+
+  it("gives 5 when an old test file writes no report, with every file back", async () => {
+    const env = envWithRunner();
+    weaken(env, "good\n");
+    withCommands(env, "true {file} {report}");
+    const before = readFileSync(join(env.repo, OLD), "utf8");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(5);
+    expect(out.stderr).toContain(`cstack publish: the old version of ${OLD} could not run, because it wrote no report that cstack can read:`);
+    expect(out.stderr).toContain("Every file is back. Nothing was pushed.");
+    expect(readFileSync(join(env.repo, OLD), "utf8")).toBe(before);
+    expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(false);
+    expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
+    expect(record(env).oldTests.result).toBe("stopped");
+  });
+
+  it("gives 5 and keeps the marker when a test file is not back after the check, and the next call refuses", async () => {
+    const env = envWithRunner();
+    weaken(env, "good\n");
+    withCommands(env, `echo changed >> "$1" && ${env.runner.commands.file}`);
+    const first = await run(env, ["--grace", "0"]);
+    expect(first.code).toBe(5);
+    expect(first.out.stderr).toContain("These test files do not match the branch after cstack removed the old versions:");
+    expect(first.out.stderr).toContain(OLD);
+    expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(true);
+    expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
+    expect(record(env).oldTests.result).toBe("stopped");
+    const second = await run(env, ["--grace", "0"]);
+    expect(second.code).toBe(1);
+    expect(env.runner.log()).toEqual([OLD]);
+    expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
+  });
+
+  it("gives 1 when HEAD moves while the old tests run", async () => {
+    const env = envWithRunner();
+    weaken(env, "good\n");
+    withCommands(env, `git commit --allow-empty -q -m move && ${env.runner.commands.file}`);
+    const before = git(env.repo, "rev-parse", "HEAD");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain(`cstack publish: HEAD moved from ${before.slice(0, 7)} to `);
+    expect(out.stderr).toContain("while the old tests ran, so the check does not cover the commit to push. Run cstack publish again. Nothing was pushed.");
+    expect(env.runner.log()).toEqual([OLD]);
+    expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
+  });
+
+  const TEST_LINE = "- Test: `test/a1.test.ts`: the case 1 fails\n";
+  const DECLARATION = "- Changes test: `test/old.test.ts`: keeps working — the rule moves on purpose\n";
+  const declare = (text: string) =>
+    text.replace("- Files: `src/a1.ts`, `test/a1.test.ts`", "- Files: `src/a1.ts`, `test/a1.test.ts`, `test/old.test.ts`").replace(TEST_LINE, TEST_LINE + DECLARATION);
+  const ask = (answer: string, words: string) =>
+    `## Blocking questions\n\n### Question 1: The old case\n${words} fails on purpose. Is that right?\n- For: the user\n- Answer: ${answer}`;
+  const lateEnv = () => {
+    const env = envWithRunner();
+    weaken(env, "bad\n");
+    return env;
+  };
+  const recommit = (env: PublishEnv, edit: (text: string) => string) =>
+    commitPlan(env.repo, edit(readFileSync(join(env.repo, PLAN_PATH), "utf8")), PLAN_PATH);
+  const pushedUnits = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"));
+
+  it("lets a case that the approved plan declares through, and lists it with its reason in the body of the new pull request", async () => {
+    const env = makePublishEnv({ onMain, plan: declare });
+    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    env.scenario(scenario);
+    weaken(env, "bad\n");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(env.runner.log()).toEqual([OLD, OLD]);
+    expect(pushedUnits(env)).toHaveLength(1);
+    const body = env.bodies()[0];
+    expect(body).toContain("## Old tests run before the push");
+    expect(body).toContain(`- \`${OLD}\`: "keeps working", in the version on the target branch: the rule moves on purpose`);
+    expect(record(env).oldTests.result).toBe("passed");
+    expect(record(env).oldTests.declared).toHaveLength(1);
+    expect(out.stderr).not.toContain("fail on the new code");
+  });
+
+  it("runs a failing file once more, lets a case that fails and then passes through, and lists it as unstable in the body of the new pull request", async () => {
+    const env = makePublishEnv({ onMain: { ...onMain, [OLD]: "case keeps working: src/value.txt holds good\nflaky wobbles\n" } });
+    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    env.scenario(scenario);
+    change(env, { [OLD]: "case keeps working: src/value.txt holds good\nflaky wobbles\nflaky extra\n", "src/other.txt": "x\n" });
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(env.runner.log()).toEqual([OLD, OLD]);
+    expect(pushedUnits(env)).toHaveLength(1);
+    const body = env.bodies()[0];
+    expect(body).toContain("These cases failed once and then passed, so they look unstable:");
+    expect(body).toContain(`- \`${OLD}\`: "wobbles", in the version on the target branch.`);
+    const runs = record(env).oldTests.runs;
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ file: OLD, rerun: true, failedTwice: [], unstable: ["wobbles"] });
+    expect(record(env).oldTests.result).toBe("passed");
+    expect(out.stderr).not.toContain("fail on the new code");
+  });
+
+  it("blocks a case that the plan declares only after the approval, and says that this is a blocking question for the user", async () => {
+    const env = lateEnv();
+    recommit(env, declare);
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(env.runner.log()).toEqual([OLD, OLD]);
+    expect(out.stderr).toContain(`- \`${OLD}\`: "keeps working", in the version on the target branch. The plan declares it only after its approval, so this is a blocking question for the user.`);
+    expect(pushedUnits(env)).toEqual([]);
+    expect(record(env).oldTests.result).toBe("blocked");
+  });
+
+  it("lets a declaration added after the approval through only with a blocking question that holds its words and an answer that starts with Yes", async () => {
+    const env = lateEnv();
+    const words = `\`${OLD}\`: "keeps working"`;
+    recommit(env, declare);
+    const alone = await run(env, ["--grace", "0"]);
+    expect(alone.code).toBe(1);
+    recommit(env, (text) => text.replace("## Blocking questions\n\nnone", ask("No", words)));
+    const no = await run(env, ["--grace", "0"]);
+    expect(no.code).toBe(1);
+    expect(no.out.stderr).toContain("The plan declares it only after its approval");
+    recommit(env, (text) => text.replace(ask("No", words), ask("Yes, it is on purpose.", words)));
+    const yes = await run(env, ["--grace", "0"]);
+    expect(yes.code).toBe(0);
+    expect(pushedUnits(env)).toHaveLength(1);
+    expect(env.bodies()[0]).toContain("The user accepted it in blocking question 1.");
+  });
+});

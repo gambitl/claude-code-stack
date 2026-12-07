@@ -10,7 +10,7 @@ const MAX_PATH = 80;
 const MAX_BUFFER = 256 * 1024 * 1024;
 
 /** The home folder as given, and its real path when that is another value. */
-function homeForms(home: string | undefined): string[] {
+export function homeForms(home: string | undefined): string[] {
   if (home === undefined) return [];
   const given = home.replace(/\/+$/, "");
   const forms = [given];
@@ -46,7 +46,7 @@ function matcher(forms: string[]): (text: string) => string | undefined {
 }
 
 /** Replaces every form of the home folder by `~` and removes control characters. */
-const hideHome = (forms: string[], text: string) =>
+export const hideHome = (forms: string[], text: string) =>
   plain(text.replace(new RegExp([...forms].sort((a, b) => b.length - a.length).map(escapeRegex).join("|"), "g"), "~"));
 
 interface Place {

@@ -6,6 +6,7 @@ import { locatePlan } from "../plan/locate.js";
 import { listUnitCommits } from "../plan/commits.js";
 import { PlanFormatError, readPlan, type PlanRead } from "../plan/read.js";
 import { buildDone } from "../phases.js";
+import { checkOldTests } from "../publish/old-tests.js";
 import { pushBranch, PublishFailure, remoteBranchHead, updateBranch } from "../publish/branch.js";
 import { waitForChecks, type ChecksOutcome } from "../publish/checks.js";
 import {
@@ -29,6 +30,7 @@ import { readSettings, SettingsError } from "../settings.js";
 import { reviewMarkers } from "../temporary-patch.js";
 import { lastLines, runTests, testScript } from "../test-run.js";
 import { failWith } from "./errors.js";
+import { commitLockPath, DEFAULT_LOCK_WAIT_MS } from "./unit-commit.js";
 
 export const PUBLISH_USAGE =
   "Usage: cstack publish [--timeout <minutes>] [--poll <seconds>] [--grace <seconds>] [--plan <file>]";
@@ -231,6 +233,25 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
           removeTestMarker(folder);
         }
       }
+      const checkIo: Io = { stdout: (t) => io.stdout(redact(t)), stderr: (t) => io.stderr(redact(t)) };
+      const old = await checkOldTests({
+        root: located.root,
+        runDir: folder,
+        targetBranch: plan.header["Target branch"],
+        plan,
+        planFile: located.relative,
+        commands: settings.testCommands,
+        io: checkIo,
+        home: deps.env ? deps.env.HOME : homedir(),
+        lock: { path: commitLockPath(located.root), waitMs: DEFAULT_LOCK_WAIT_MS },
+        now: deps.now,
+      });
+      record.oldTests = old.record;
+      writePublishRecord(folder, record);
+      if (old.exitCode !== 0) {
+        io.stderr(summary(record, madeNow));
+        return old.exitCode;
+      }
       const pushed = pushBranch(plan.header.Branch, options);
       if (pushed !== undefined) {
         record.pushes.push({ commit: pushed, time: new Date(deps.now()).toISOString() });
@@ -246,7 +267,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         found ??
         create(
           forge,
-          { branch: plan.header.Branch, target: plan.header["Target branch"], title: plan.pullRequest!.title, body: plan.pullRequest!.body },
+          { branch: plan.header.Branch, target: plan.header["Target branch"], title: plan.pullRequest!.title, body: old.section === "" ? plan.pullRequest!.body : `${plan.pullRequest!.body}\n\n${old.section}` },
           options,
         );
       writePublishRecord(folder, record);

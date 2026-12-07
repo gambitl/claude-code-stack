@@ -16,7 +16,7 @@ function git(cwd: string, args: string[]) {
  * The ref to compare with: the upstream of the target branch when it has one,
  * and the local branch otherwise. Throws when the name or the branch is wrong.
  */
-function targetRef(repoDir: string, targetBranch: string): string {
+export function targetRef(repoDir: string, targetBranch: string): string {
   if (!isBranchName(targetBranch)) {
     throw new PlanFormatError(`"${targetBranch}" is not a valid branch name.`);
   }

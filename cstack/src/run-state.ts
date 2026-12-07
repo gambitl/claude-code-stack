@@ -46,12 +46,27 @@ export interface SavedReport {
   time: string;
 }
 
+/** The result of the run of the old tests before a push. */
+export interface OldTestsRecord {
+  time: string;
+  /** `HEAD` when the check ran. */
+  commit: string;
+  result: "nothing to check" | "passed" | "blocked" | "stopped";
+  /** Why the check stopped. Only for the result `stopped`. */
+  reason?: string;
+  /** One entry per old test file that ran. */
+  runs: { file: string; version: string; cases: number; rerun: boolean; failedTwice: string[]; unstable: string[] }[];
+  declared: { file: string; case?: string; version: string; reason: string; question?: number }[];
+}
+
 /** `publish.json`. */
 export interface PublishRecord {
   pullRequest: string;
   pushes: { commit: string; time: string }[];
   /** The result of the checks on the last push. */
   checks?: string;
+  /** The result of the run of the old tests before the last push. */
+  oldTests?: OldTestsRecord;
 }
 
 const PLAN_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;

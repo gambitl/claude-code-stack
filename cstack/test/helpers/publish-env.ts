@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { commitFiles, commitPlan, git, makeRepo } from "./plan-repo.js";
 
 const FIXTURE = join(import.meta.dirname, "..", "fixtures", "plans", "ready-for-review.md");
@@ -41,7 +41,33 @@ export interface PublishEnv {
   deps: { cwd: string; env: NodeJS.ProcessEnv; sleep: (ms: number) => Promise<void>; now: () => number };
   /** The fake clock, in milliseconds. */
   clock: { value: number };
+  /** The test runner of the old-test cases: its `testCommands` for the settings, and the test files it ran. */
+  runner: { commands: { all: string; file: string; report: "junit" }; log(): string[] };
 }
+
+// The runner reads lines `case <name>: <path> holds <text>` and `flaky <name>` from the test file it gets.
+const RUNNER = String.raw`const fs = require("node:fs");
+const path = require("node:path");
+const [file, report] = process.argv.slice(2);
+fs.appendFileSync(path.join(__dirname, "runner.log"), file + "\n");
+const cases = [];
+for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+  let m;
+  if ((m = /^case (.+?): (\S+) holds (.*)$/.exec(line))) {
+    let ok = false;
+    try { ok = fs.readFileSync(m[2], "utf8").includes(m[3]); } catch {}
+    cases.push([m[1], ok]);
+  } else if ((m = /^flaky (.+)$/.exec(line))) {
+    const counter = path.join(__dirname, "flaky-" + Buffer.from(file + m[1]).toString("hex"));
+    cases.push([m[1], fs.existsSync(counter)]);
+    fs.writeFileSync(counter, "x");
+  }
+}
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const body = cases.map(([n, ok]) => '<testcase name="' + esc(n) + '">' + (ok ? "" : "<failure/>") + "</testcase>").join("");
+fs.writeFileSync(report, "<testsuites><testsuite>" + body + "</testsuite></testsuites>");
+process.exit(cases.some(([, ok]) => !ok) ? 1 : 0);
+`;
 
 const FAKE = `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -92,8 +118,8 @@ export function writeFakePrograms(folder: string): void {
   }
 }
 
-/** Options: `plan` replaces the text of the committed plan. */
-export function makePublishEnv(options: { plan?: (text: string, home: string) => string } = {}): PublishEnv {
+/** Options: `plan` replaces the text of the committed plan. `onMain` commits these files on main before the branch starts. */
+export function makePublishEnv(options: { plan?: (text: string, home: string) => string; onMain?: Record<string, string> } = {}): PublishEnv {
   const base = mkdtempSync(join(tmpdir(), "cstack-publish-"));
   const repo = makeRepo();
   const bare = join(base, "remote.git");
@@ -107,6 +133,12 @@ export function makePublishEnv(options: { plan?: (text: string, home: string) =>
   git(repo, "config", "user.name", "t");
   git(repo, "config", "user.email", "t@example.com");
   git(repo, "config", "commit.gpgsign", "false");
+  for (const [file, text] of Object.entries(options.onMain ?? {})) {
+    mkdirSync(dirname(join(repo, file)), { recursive: true });
+    writeFileSync(join(repo, file), text);
+    git(repo, "add", file);
+  }
+  if (options.onMain !== undefined) git(repo, "commit", "-m", "test: put files on main");
   git(repo, "remote", "add", "origin", REMOTE_URL);
   git(repo, "config", `url.${bare}.insteadOf`, REMOTE_URL);
   git(repo, "push", "origin", "main");
@@ -123,6 +155,8 @@ export function makePublishEnv(options: { plan?: (text: string, home: string) =>
   commitFiles(repo, ["docs/x.md"], 2);
 
   writeFakePrograms(fakes);
+  const runner = join(base, "runner.cjs");
+  writeFileSync(runner, RUNNER);
   const clock = { value: Date.parse("2026-11-19T12:00:00Z") };
   const env: NodeJS.ProcessEnv = {
     ...process.env,
@@ -153,5 +187,9 @@ export function makePublishEnv(options: { plan?: (text: string, home: string) =>
       now: () => clock.value,
     },
     clock,
+    runner: {
+      commands: { all: "touch all-ran", file: `node ${runner} {file} {report}`, report: "junit" },
+      log: () => lines(join(base, "runner.log")),
+    },
   };
 }

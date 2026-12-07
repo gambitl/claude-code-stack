@@ -496,7 +496,7 @@ describe("cstack audit inputs", () => {
 
 describe("cstack audit command steps", () => {
   const run = async (s: Setup) => await audit([s.plan, "--home", s.home, "--guides", s.guides], s.pkg);
-  const stepLines = (stdout: string) => stdout.split("\n").filter((l) => l !== "" && !l.startsWith("phase "));
+  const stepLines = (stdout: string) => stdout.split("\n").filter((l) => l !== "" && !l.startsWith("phase ") && !l.startsWith("publish: old test"));
 
   it("prints every command line as done for a full run", async () => {
     const s = setup();
@@ -748,7 +748,7 @@ describe("cstack audit steps of the main conversation", () => {
     const split = withImplementerTranscripts([...worker, wait(at(buildAt, 50))], (i) => `worker.jsonl#${i}`, "s/subagents/agent-impl");
     const s = setup({ calls: main, files: [{ file: "worker.jsonl", calls: split.calls }, ...split.files] });
     const r = await run(s);
-    const executorLines = r.stdout.split("\n").filter((l) => PHASES.some((p) => p.runsIn === "executor" && l.startsWith(`${p.name}: `)));
+    const executorLines = r.stdout.split("\n").filter((l) => PHASES.some((p) => p.runsIn === "executor" && l.startsWith(`${p.name}: `)) && !l.startsWith("publish: old test"));
     expect(executorLines.length).toBeGreaterThan(5);
     expect(executorLines.every((l) => / done /.test(l))).toBe(true);
     expect(r.stdout).toContain(planWait(at(readyAt + 1, 5)));
@@ -803,7 +803,7 @@ describe("cstack audit steps of the main conversation", () => {
     );
     expect(r.code).toBe(1);
     noPath(r.stderr, s);
-    for (const line of r.stdout.split("\n").filter((l) => l !== "")) {
+    for (const line of r.stdout.split("\n").filter((l) => l !== "" && !l.startsWith("publish: old test"))) {
       expect(/^(phase [a-z-]+( started)?|[a-z-]+: .+): (done \S+ (session|run state|git)|skipped|out of order \S+ (session|run state|git))$/.test(line), line).toBe(true);
     }
     noPath(r.stdout, s);
@@ -1345,7 +1345,7 @@ describe("cstack audit helper steps", () => {
 
   it("prints every helper line after every command line", async () => {
     const r = await run([launch("questions", CTO, 10), launch("review", DEEP, 10)]);
-    const lines = r.stdout.split("\n").filter((l) => l !== "" && !l.startsWith("phase "));
+    const lines = r.stdout.split("\n").filter((l) => l !== "" && !l.startsWith("phase ") && !l.startsWith("publish: old test"));
     const isHelper = (l: string) => /^[a-z-]+: resolve-issue:/.test(l);
     expect(lines.some(isHelper)).toBe(true);
     expect(lines.some((l) => !isHelper(l))).toBe(true);
@@ -1466,7 +1466,7 @@ describe("nothing private leaves the command", () => {
     withMarker(s);
     const r = await audit([s.plan, "--home", s.home, "--guides", s.guides], s.pkg);
     expect(r.stdout + r.stderr).not.toContain(MARK);
-    const lines = r.stdout.split("\n").filter((l) => l !== "");
+    const lines = r.stdout.split("\n").filter((l) => l !== "" && !l.startsWith("publish: old test"));
     expect(lines.filter((l) => !l.startsWith("phase ")).length).toBeGreaterThan(0);
     for (const line of lines) expect(allowed.some((pattern) => pattern.test(line)), line).toBe(true);
   });
@@ -1696,7 +1696,7 @@ describe("cstack audit, an implementer launch with no transcript", () => {
     const s = setup({ calls: [...fullCalls(), lone("resolve-issue:implementer-escalation")] });
     const r = await run(s);
     expect(r.stderr).toBe(SENTENCE);
-    expect(r.stdout.split("\n").filter((l) => l !== "").every((l) => /: done /.test(l))).toBe(true);
+    expect(r.stdout.split("\n").filter((l) => l !== "" && !l.startsWith("publish: old test")).every((l) => /: done /.test(l))).toBe(true);
     expect(r.code).toBe(0);
   });
 });
@@ -1719,6 +1719,71 @@ describe("cstack audit, a marker of the run", () => {
     );
     expect(r.stdout).toBe(base.stdout);
     expect(r.code).toBe(0);
+  });
+});
+
+describe("cstack audit: the check of the old tests", () => {
+  const run = async (s: Setup) => await audit([s.plan, "--home", s.home, "--guides", s.guides], s.pkg);
+  const writeRecord = (s: Setup, record: Record<string, unknown>): void => {
+    const common = git(s.repo, "rev-parse", "--path-format=absolute", "--git-common-dir");
+    const folder = join(common, "cstack", "runs", "audit");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "publish.json"), JSON.stringify({ pullRequest: "https://example.test/pr/1", pushes: [], ...record }));
+  };
+  const oldLines = (stdout: string): string[] => stdout.split("\n").filter((l) => l.startsWith("publish: old test"));
+  const hash = "0123456789abcdef0123456789abcdef01234567";
+
+  it("prints the result and the file runs of the check from publish.json", async () => {
+    const s = setup();
+    const common = git(s.repo, "rev-parse", "--path-format=absolute", "--git-common-dir");
+    const folder = join(common, "cstack", "runs", "audit");
+    mkdirSync(join(folder, "units", "1"), { recursive: true });
+    writeFileSync(join(folder, "units", "1", "red.json"), JSON.stringify({ caseCheck: "file", fallback: "missing" }));
+    writeFileSync(join(folder, "hook-log.jsonl"), JSON.stringify({ time: "t", agent: "a", tool: "Bash", rule: "r", decision: "deny", reason: "why" }) + "\n");
+    writeRecord(s, {
+      oldTests: {
+        time: "t",
+        commit: hash,
+        result: "passed",
+        runs: [
+          { file: "test/a.test.ts", version: "the target branch", cases: 3, rerun: false, failedTwice: [], unstable: [] },
+          { file: "test/b.test.ts", version: "unit 2", cases: 4, rerun: true, failedTwice: [], unstable: ["x"] },
+        ],
+        declared: [{ file: "test/b.test.ts", version: "unit 2", reason: "r" }],
+      },
+    });
+    const r = await run(s);
+    expect(oldLines(r.stdout)).toEqual([
+      "publish: old tests: passed on commit 0123456, 2 file run(s), 1 declared case(s), 1 unstable case(s)",
+      'publish: old test "test/a.test.ts" in the target branch: 3 case(s)',
+      'publish: old test "test/b.test.ts" in unit 2: 4 case(s), run twice',
+    ]);
+    const out = r.stdout.split("\n");
+    const first = out.findIndex((l) => l.startsWith("publish: old tests:"));
+    expect(out.findIndex((l) => l.includes("the whole test file was checked"))).toBeLessThan(first);
+    expect(out.findIndex((l) => l.startsWith("hook: "))).toBeGreaterThan(first + 2);
+    expect(r.code).toBe(0);
+  });
+
+  it("prints the nothing-to-check line and the stopped reason", async () => {
+    const s = setup();
+    writeRecord(s, { oldTests: { time: "t", commit: hash, result: "nothing to check", runs: [], declared: [] } });
+    expect(oldLines((await run(s)).stdout)).toEqual(["publish: old tests: nothing to check on commit 0123456"]);
+    const t = setup();
+    writeRecord(t, { oldTests: { time: "t", commit: hash, result: "stopped", reason: "the report is missing", runs: [], declared: [] } });
+    expect(oldLines((await run(t)).stdout)).toEqual([
+      "publish: old tests: stopped on commit 0123456, 0 file run(s), 0 declared case(s), 0 unstable case(s), because the report is missing",
+    ]);
+  });
+
+  it("says that publish.json holds no result of the check once the publish phase is over", async () => {
+    const s = setup();
+    writeRecord(s, {});
+    const r = await run(s);
+    expect(oldLines(r.stdout)).toEqual(["publish: old tests: publish.json holds no result of the check"]);
+    expect(r.code).toBe(0);
+    const none = setup();
+    expect(oldLines((await run(none)).stdout)).toEqual(["publish: old tests: publish.json holds no result of the check"]);
   });
 });
 
