@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/protect-run-records
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-07T11:14:56+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-07T11:56:09+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -570,7 +570,40 @@ I did not add lines to `## Facts`, because the plan is approved and these points
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): protect the run records and stop the build without the hook
+
+````markdown
+## What this does
+
+During a run, the hook now refuses any direct change to the run records. These are the files that `cstack` keeps in `<git dir>/cstack` and `<common git dir>/cstack`, such as `green.json`. An `Edit` or a `Write` into those folders is refused. A shell command that names them is refused too, unless the whole command is one `cstack` command.
+
+The hook also writes `hook-trace.json` in the run folder at its first call of a run. `cstack next` refuses to start the build until that file exists. Its message names four things to check: install the skills and start a new session, the managed setting `allowManagedHooksOnly`, the Claude Code version, and `disableAllHooks`. When a run ends, `cstack next` removes the run file of the worktree.
+
+Three smaller changes come from decisions of the user on 2026-12-07. The hook refuses `git checkout .` and allows `git restore --staged .`. The message of `cstack publish` about a home folder path now names `git commit --fixup` and an autosquash rebase, which the hook allows. `cstack plan status --json` gets a field `passingRunTestFileSha256`, so the first eval case can read the saved passing run without naming the run records.
+
+## Key decisions
+
+- One new rule, `run-records`, answers the same way for every role, so the main session is refused too. The path is resolved with `realpathSync.native`, so `..`, symbolic links and the letter case of macOS do not get through.
+- A trace that cannot be written makes the hook ask, as a log that cannot be written does. The user chose the start check to name a fourth thing to check.
+- The decision records ADR-PVL-B and ADR-PVL-D have dated amendments. The README and the specification page are updated.
+
+## Review
+
+The four reviewers and the independent reviewer found three real gaps in the `git restore` rule (`--work`, `-sSTABLE`) and one repeated path resolution. All are fixed. The independent reviewer also added a test that `cstack audit` reads a finished run without its run file.
+
+Judgment calls of the independent review. When the trace cannot be written, a "deny" of a rule becomes an "ask" for the main session. The Bash rule refuses any mention of `.git/cstack`, a `grep` of this repository included. The new publish message suggests a rebase onto the target ref, which would need a force push if that ref moved. The hook does not see a `NotebookEdit`.
+
+Files touched: `cstack/src/hook/` (new `trace.ts` and `run-records.ts`, and `git-rules.ts`, `rules.ts`), `cstack/src/commands/` (`hook-pre-tool-use.ts`, `next.ts`, `plan-status.ts`), `cstack/src/phases.ts`, `cstack/src/run-progress.ts`, `cstack/src/publish/home-folder.ts`, the first eval case, its tests, and the documentation. The plan is `docs/plans/2026-12-07-147-protect-the-run-records-and-stop-the-build-without-the-hook.md`. `npm test` and `npm run typecheck` pass.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+1. The advice of `cstack unit break` for a leftover marker folder tells the agent to run `git apply -R` on, or delete, a folder inside the run records. The new rule `run-records` refuses those commands, so the agent has to stop. Should the advice change to the Read and Write tools, or should cstack get a command that removes a marker? For: the user.
+2. The ticket that runs the old tests before the push (#144) tells the agent, when old test files stay patched, to copy them from `<marker>/files` or to run `git apply -R --recount <marker>/break.patch`. The marker lives in the run folder, so the hook rule of #147 refuses both as shell commands. Should the answer to non-blocking question 1 also cover this message? For: the user.
+
+Fixes #147
+````
 
 ## Documentation
 
