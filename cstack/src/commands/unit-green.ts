@@ -1,12 +1,12 @@
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import type { Io } from "../io.js";
-import { changedTestRefusal, runWithoutCode } from "../changed-test.js";
+import { changedTestRefusal, runRedTestWithCode, runWithoutCode } from "../changed-test.js";
 import { readSavedRun } from "../saved-runs.js";
 import { runTests, testScript, usesReport } from "../test-run.js";
 import { caseName, checkNamedCases, fileSha256, headCommit, prepareUnitTest, printTestOutput } from "../unit-test-command.js";
 import { isTestFile, readUnitStatus, restartText } from "../unit-files.js";
-import { deletePassingRun, unitFileHashes, buildNote, caseProblemText, describeReport, noteFailed, printFallback, writeUnitNote, savePassingRun, type FailingUnitRun } from "../unit-test-runs.js";
+import { deletePassingRun, unitFileHashes, buildNote, caseProblemText, describeReport, noteFailed, printFallback, writeUnitNote, savePassingRun, type FailingUnitRun, type TestChange } from "../unit-test-runs.js";
 import { failWith } from "./errors.js";
 
 export async function unitGreen(args: string[], io: Io, cwd: string = process.cwd()): Promise<number> {
@@ -108,17 +108,25 @@ export async function unitGreen(args: string[], io: Io, cwd: string = process.cw
 
   // WHY: the --timeout covers the whole command, so each run gets only the time that is left.
   const timeLeftMs = () => timeoutMs - (Date.now() - startedMs);
+  let testChange: TestChange | undefined;
   if (saved.testFileSha256 !== fileSha256(root, testFile)) {
-    const extra = await runWithoutCode({ root, runDir, unit, testFile, commands, commit: saved.commit!, timeLeftMs, timeoutMs, io, prefix });
-    if (extra !== undefined) {
-      if (extra.deletePassingRun) {
+    const redTestFileSha256 = saved.testFileSha256!;
+    const greenTestFileSha256 = fileSha256(root, testFile);
+    const input = { root, runDir, unit, testFile, commands, commit: saved.commit!, timeLeftMs, timeoutMs, io, prefix };
+    const first = await runWithoutCode(input);
+    const second = "record" in first ? await runRedTestWithCode(input) : first;
+    if ("record" in first && "record" in second) {
+      testChange = { redTestFileSha256, greenTestFileSha256, withoutCode: first.record, redTestWithCode: second.record };
+    } else {
+      const refused = "code" in second ? second : (first as { code: number; deletePassingRun: boolean });
+      if (refused.deletePassingRun) {
         try {
           deletePassingRun(runDir, unit.number);
         } catch (error) {
           return failWith(error, io, prefix);
         }
       }
-      return extra.code;
+      return refused.code;
     }
   }
 
@@ -183,14 +191,11 @@ export async function unitGreen(args: string[], io: Io, cwd: string = process.cw
     savePassingRun(
       runDir,
       unit.number,
-      { time: new Date().toISOString(), command: run.script, exitCode: 0, commit, testFile, testFileSha256, unitFiles, ...caseRun },
+      { time: new Date().toISOString(), command: run.script, exitCode: 0, commit, testFile, testFileSha256, unitFiles, ...caseRun, ...(testChange !== undefined ? { testChange } : {}) },
       run.output,
     );
   } catch (error) {
     return failWith(error, io, prefix);
-  }
-  if (saved.testFileSha256 !== undefined && saved.testFileSha256 !== testFileSha256) {
-    io.stderr(`${prefix}Warning: the test file ${testFile} changed since the failing run of unit ${unit.number}. Say in your report what changed in the test and why.\n`);
   }
   io.stdout(`${prefix}Unit ${unit.number} passes. The passing run is saved in ${runDir}/units/${unit.number}/green.json.\n`);
   if (caseRun.caseCheck === "file") printFallback(io, "green", unit.number, caseRun.fallback!, reportProblem);

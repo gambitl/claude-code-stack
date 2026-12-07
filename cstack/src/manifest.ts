@@ -182,10 +182,11 @@ export const COMMANDS: CommandEntry[] = [
     flags: ["--timeout"],
     exitCodes: {
       0: OK,
-      1: "No failing run is saved, the test command changed since it, a changed code file is older than the latest failing run, the test still fails, a named case does not pass or was not seen failing in the saved failing run, or a marker of the run says that a patch may still be on the files.",
+      1: "No failing run is saved, the test command changed since it, a changed code file is older than the latest failing run, the test still fails, a named case does not pass or was not seen failing in the saved failing run, the failing run kept no usable copy of the test, a test that changed after it passes without the code or has a named case that does not fail without it, the test of the failing run does not pass with the code, another unit commit holds the lock, or a marker of the run says that a patch may still be on the files.",
       2: USAGE,
       3: INVALID,
-      5: "The test command cannot start, runs past the timeout, git cannot read the status of the unit's files, or cstack cannot write the note into the plan file.",
+      5: "The test command cannot start, runs past the timeout, git cannot read the status of the unit's files, cstack cannot build or apply the patch of an extra run, or cstack cannot write the note into the plan file.",
+      6: "The files of the unit do not match their state before an extra run, after cstack removed its patch. Put them back before anything else.",
     },
     file: "unit-green.ts",
     ticket: 17,

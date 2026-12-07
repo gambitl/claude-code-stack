@@ -17,6 +17,21 @@ export const FALLBACK_REASONS = {
 
 export type Fallback = keyof typeof FALLBACK_REASONS;
 
+/** The result of one extra run of a changed test. It holds cases only when caseCheck is "cases". */
+export interface ExtraRunRecord {
+  exitCode: number | null;
+  caseCheck: "cases" | "file";
+  cases?: Array<{ name: string; outcome: CaseOutcome }>;
+}
+
+/** What cstack saves with a passing run when the test file changed after the failing run and both extra runs succeeded. */
+export interface TestChange {
+  redTestFileSha256: string;
+  greenTestFileSha256: string;
+  withoutCode: ExtraRunRecord;
+  redTestWithCode: ExtraRunRecord;
+}
+
 /** A saved run of a unit's test, with the hash of the test file at the time of the run. */
 export interface SavedUnitRun extends SavedTestRun {
   testFileSha256: string;
@@ -28,6 +43,8 @@ export interface SavedUnitRun extends SavedTestRun {
   cases?: Array<{ name: string; outcome: CaseOutcome }>;
   /** The SHA-256 of each file of the unit when the test passed. A file that does not exist is null. Older files lack it. */
   unitFiles?: Record<string, string | null>;
+  /** Present only when the test file changed after the failing run and both extra runs succeeded. */
+  testChange?: TestChange;
 }
 
 const isRegularFile = (root: string, file: string) => {

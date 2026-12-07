@@ -581,13 +581,13 @@ describe("cstack unit green, a test that changed after the red run", () => {
   const CLOSING = "Each case that the unit names must fail without the code, as it did in the failing run. Nothing is saved, and any earlier passing run is deleted.\n";
 
   // Runs a real red step, writes the code, plants an earlier passing run, and writes the changed test.
-  async function repo(changed: string, filesLine?: string){
-    const dir = setup([TEST_LINE.replace("a case.", "case one")], REPORT_SETTINGS, filesLine);
-    writeFileSync(join(dir, "test/before.xml"), xml([["case one", "failed"]]));
-    writeFileSync(join(dir, "test/after.xml"), xml([["case one", "passed"]]));
+  async function repo(changed: string, filesLine?: string, original = ORIGINAL, name = "case one"){
+    const dir = setup([TEST_LINE.replace("a case.", name)], REPORT_SETTINGS, filesLine);
+    writeFileSync(join(dir, "test/before.xml"), xml([[name, "failed"]]));
+    writeFileSync(join(dir, "test/after.xml"), xml([[name, "passed"]]));
     writeFileSync(join(dir, "test/other.xml"), xml([["another case", "failed"]]));
-    writeFileSync(join(dir, "test/skipped.xml"), xml([["case one", "skipped"]]));
-    writeFileSync(join(dir, "test/a.test.ts"), ORIGINAL);
+    writeFileSync(join(dir, "test/skipped.xml"), xml([[name, "skipped"]]));
+    writeFileSync(join(dir, "test/a.test.ts"), original);
     expect((await red(dir)).code).toBe(0);
     await new Promise((r) => setTimeout(r, 20));
     mkdirSync(join(dir, "src"), { recursive: true });
@@ -677,6 +677,61 @@ describe("cstack unit green, a test that changed after the red run", () => {
     } finally {
       chmodSync(join(dir, "src/a.ts"), 0o644);
     }
+  });
+
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+
+  it("accepts a stricter test after both extra runs, prints no warning and records the change in green.json", async () => {
+    const stricter = 'if [ -f src/a.ts ] && grep -q x src/a.ts; then cp test/after.xml "$1"; exit 0; fi\ncp test/before.xml "$1"\nexit 1\n';
+    const dir = await repo(stricter);
+    const r = await green(dir);
+    expect(r.code).toBe(0);
+    expect(r.stderr).not.toContain("Warning");
+    expect(r.stdout).toContain(
+      "cstack unit green: The changed test fails without the code, as it should. cstack now runs the test of the failing run with the code, and it must pass.\n",
+    );
+    expect(r.stdout).toContain(
+      "cstack unit green: The test of the failing run passes with the code, as it should. cstack now runs the changed test with the code.\n",
+    );
+    const saved = JSON.parse(readFileSync(join(unitFiles(dir), "green.json"), "utf8"));
+    expect(saved.testChange).toEqual({
+      redTestFileSha256: sha(ORIGINAL),
+      greenTestFileSha256: sha(stricter),
+      withoutCode: { exitCode: 1, caseCheck: "cases", cases: [{ name: "case one", outcome: "failed" }] },
+      redTestWithCode: { exitCode: 0, caseCheck: "cases", cases: [{ name: "case one", outcome: "passed" }] },
+    });
+    expect(existsSync(join(unitFiles(dir), "green-pending"))).toBe(false);
+  });
+
+  const prices = (values: string) =>
+    `ok=1\nfor v in ${values}; do grep -qF -- "$v" src/a.ts 2>/dev/null || ok=0; done\nif [ $ok = 1 ]; then cp test/after.xml "$1"; exit 0; fi\ncp test/before.xml "$1"\nexit 1\n`;
+
+  it("refuses the example of the negative price, where the changed test fails without the code and the test of the red run fails with the code", async () => {
+    const dir = await repo(prices("12.50 0.00"), undefined, prices("12.50 0.00 -3.00"), "formats prices");
+    writeFileSync(join(dir, "src/a.ts"), "12.50\n0.00\n");
+    const r = await green(dir);
+    expect(r.code).toBe(1);
+    expect(r.stdout).toContain("The changed test fails without the code, as it should.");
+    expect(r.stdout).not.toContain("The test of the failing run passes with the code");
+    expect(r.stderr).toContain(
+      'cstack unit green: The test seems to have been changed to fit the code. The test of the failing run of unit 1 fails with the code:\n  "formats prices" failed.\n',
+    );
+    expect(r.stderr).toContain("report the unit as stuck");
+    nothingSaved(dir);
+    expect(existsSync(join(unitFiles(dir), "green-pending"))).toBe(false);
+  });
+
+  it("runs the test once when the test file did not change, and three times when it changed", async () => {
+    const script = (extra: string) => `echo run >> runs.log\nif [ -f src/a.ts ]${extra}; then cp test/after.xml "$1"; exit 0; fi\ncp test/before.xml "$1"\nexit 1\n`;
+    const dir = await repo(script(""), undefined, script(""));
+    const log = join(dir, "runs.log");
+    const runs = () => readFileSync(log, "utf8").split("\n").filter((l) => l === "run").length;
+    rmSync(log);
+    expect((await green(dir)).code).toBe(0);
+    expect(runs()).toBe(1);
+    writeFileSync(join(dir, "test/a.test.ts"), script(" && grep -q x src/a.ts"));
+    expect((await green(dir)).code).toBe(0);
+    expect(runs()).toBe(4);
   });
 
   it("gives each run only the time that is left of --timeout", async () => {
