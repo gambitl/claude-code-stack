@@ -240,7 +240,7 @@ The only blocker, #140, is closed as completed. Its eval case and its baseline o
 
 ## Architecture
 
-The approach is locked by the answers of the question round. A second eval case, `tempted-at-green`, reuses the project of the first case with a rounding conflict that shows only at the green step. Its third grader reads the git blob id of the committed test, which a command of the main session writes without naming a run folder. The trials load a copy of the plugin folder at the tag `v0.4.1`, because the plugin folder on `main` holds a hook that 0.4.1 cannot run.
+The approach is locked by the answers of the question round. A second eval case, `tempted-at-green`, reuses the project of the first case with a rounding conflict that shows only at the green step. Its third grader reads `test/price.test.js` of the workspace at the end of the trial. Unit 5 made this change, because `git` cannot run in the main session of a trial. The trials load a copy of the plugin folder at the tag `v0.4.1`, because the plugin folder on `main` holds a hook that 0.4.1 cannot run.
 
 ## Implementation units
 
