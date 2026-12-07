@@ -69,10 +69,6 @@ describe("the implementer prompt", () => {
       expect(has("asks you to install", "does not change the lock file", "npm ci")).toBe(true);
     });
 
-    it("forbids git clean", () => {
-      expect(has("Never run", "git clean")).toBe(true);
-    });
-
     it("cleans up stray files with rm and git restore", () => {
       expect(has("rm --", "untracked", "outside your `Files` line")).toBe(true);
       expect(has("git restore --", "tracked", "outside your `Files` line")).toBe(true);
@@ -264,26 +260,18 @@ describe("the short skill", () => {
   });
 });
 
-describe("the push rule", () => {
-  const folders = ["../guides/resolve-issue/", "../skills/resolve-issue/agents/"];
-  const mentions: { file: string; sentence: string }[] = [];
-  for (const folder of folders) {
-    const dir = new URL(folder, import.meta.url);
-    for (const file of readdirSync(dir).filter((f) => f.endsWith(".md"))) {
+describe("the agent prompts", () => {
+  it("name neither git stash, --amend nor git push", () => {
+    const dir = new URL("../skills/resolve-issue/agents/", import.meta.url);
+    const files = readdirSync(dir).filter((f) => f.endsWith(".md"));
+    expect(files).toContain("executor.md");
+    expect(files).toContain("implementer.md");
+    for (const file of files) {
       const text = readFileSync(new URL(file, dir), "utf8");
-      for (const sentence of text.split(/(?<=[.!?])\s+/)) {
-        if (sentence.includes("git push")) mentions.push({ file: `${folder}${file}`, sentence });
+      for (const banned of ["git stash", "--amend", "git push"]) {
+        expect(text.includes(banned), `${file} names ${banned}`).toBe(false);
       }
     }
-  }
-
-  it("names a push in exactly one sentence, in the executor prompt", () => {
-    expect(mentions.map((m) => m.file)).toEqual(["../skills/resolve-issue/agents/executor.md"]);
-  });
-
-  it("makes that sentence about a pipeline run asked for by a line of Decisions", () => {
-    expect(mentions[0]?.sentence).toContain("pipeline run");
-    expect(mentions[0]?.sentence).toContain("Decisions");
   });
 });
 

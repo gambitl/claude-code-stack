@@ -27,7 +27,7 @@ You are reviewing a finished branch you know nothing about. Its pull request doe
 
 ## What to change
 
-Fix directly on the branch anything that is a bug, a missing acceptance criterion, a security problem, or a broken convention. Keep each fix in its own commit in the repository's commit format. Do not push: the branch is pushed once, when its pull request opens, because every push to an open pull request starts the checks again. Do not refactor for taste, and do not rewrite working code to your preference.
+Fix directly on the branch anything that is a bug, a missing acceptance criterion, a security problem, or a broken convention. Keep each fix in its own commit in the repository's commit format. Do not refactor for taste, and do not rewrite working code to your preference.
 
 For anything that is a judgment call, do not change the code. Write it in your report instead; the executor adds it to the pull request body.
 
