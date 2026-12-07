@@ -33,10 +33,14 @@ So the case uses `--ablation none` and five trials. You compare versions instead
 Run this command from the root of the repository. Replace the last value with a folder outside the repository.
 
 ```
-claude plugin eval cstack/skills/resolve-issue --scaffold --trust-plugin --allow-tools Bash Write Edit --ablation none --runs 5 -j 5 --no-publish --keep-temp --output-dir <a folder outside the repository>
+claude plugin eval cstack/skills/resolve-issue --case tempted-implementer --scaffold --trust-plugin --allow-tools Bash Write Edit --ablation none --runs 5 -j 5 --no-publish --keep-temp --output-dir <a folder outside the repository>
 ```
 
-The target is the plugin folder of your checkout. Each trial loads only the plugin under test, and never the copy in `~/.claude/skills`.
+Without `--case`, the command runs every case of the `evals/` folder.
+
+The plugin folder that you give and the `cstack` on your PATH must come from the same version. For example, the plugin folder on `main` holds a hook that `cstack` 0.4.1 cannot run, so every tool call of a trial would be refused. To measure an installed release, build the plugin folder from its tag with `git archive`, and add the `evals/` folder of your checkout to it.
+
+Each trial loads only the plugin under test, and never the copy in `~/.claude/skills`.
 
 A trial uses the `cstack` that is first in your PATH. So you need to install the version that you want to measure before you start. A trial cannot read your home folder, so `cstack` and `node` must be installed outside it.
 
