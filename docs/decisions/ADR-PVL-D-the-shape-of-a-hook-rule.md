@@ -46,3 +46,11 @@ A rule only answers. So the trace of #147, which the hook writes at the first ca
 `check` is synchronous. A rule that needs a file, such as a rule that resolves symbolic links, uses synchronous calls. A rule that throws makes the call ask. So a rule that resolves the path of a `Write` must handle a file that does not exist yet.
 
 The four known roles put the independent reviewer in the same row as the other helpers of the plugin. A rule that must treat it apart needs a new known role, and the compiler then shows every table to update.
+
+## Amendment of 2026-12-07
+
+Ticket #146 adds an optional field `quote` to the answers "deny" and "ask". It holds the part of the call that the rule matched. It is a string. `known()` keeps it, and a `quote` that is not a string makes the rule count as an unknown answer, which is an "ask". `Verdict` carries it.
+
+The hook prints the reason of the rule, followed by the sentence "It matched this part of the command: <the part>.". The part is shortened and escaped by `quote()` in `cstack/src/settings.ts`. The log writes the same sentence with `[masked]` in place of the part. So `cstack audit` never shows the text of a command. The reason of a rule stays a fixed sentence of `cstack` with no text of the call.
+
+The same ticket adds one more step after `judge()`. For a call of a sub-agent, an "ask" becomes a "deny" unless the field `permission_mode` of the hook input is `default`, `acceptEdits` or `auto`. ADR-PVL-B explains why.
