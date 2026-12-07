@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/audit-session-folders
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-07T07:30:50+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-07T07:59:46+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -328,7 +328,42 @@ I checked security, data model lock-in, scale, failure and rollback, user-facing
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): make cstack audit and cstack measure open only the project folders of the run
+
+````markdown
+## What this changes
+
+`cstack audit` and `cstack measure` used to open the session files of every project on the computer. Now they open only the project folders that belong to the run.
+
+Claude Code names a project folder after its working folder, with every character other than a letter or a digit turned into a dash. The search computes that name for the root of the run and for each planned worktree, in the written form and in the resolved form. It opens a folder only when its name equals one of these names or starts with one of them followed by a dash. There is no fallback that reads all folders.
+
+When the audit finds no session, it still exits with 3. Its message now names the folders it looked for. The part that comes from the real home folder is shown as `<home>`, because the retrospective copies this message into a public file. The message of `cstack measure` does not change.
+
+## Decisions and limits
+
+The naming rule was confirmed by the user, and the `WHY:` comment in `cstack/src/measure/sessions.ts` states it with an invented sample path. Three limits were accepted by the review of the ticket. A sibling folder such as `repo-old` next to `repo` is opened, and its sessions are then dropped by the check of the working folders. A session that started outside the run and moved into it is not found. In some modes Claude Code names the folder another way, and then the audit fails and shows the names it looked for. The README says the first two limits.
+
+## Beyond the ticket
+
+The test helper `findHomePaths()` now also reports a home path written with dashes, because the new message could carry one. Every test that builds a project folder now uses the same naming function, including `audit-chained-close.test.ts` and the end-to-end test, which the ticket did not name.
+
+## Files touched
+
+`cstack/src/measure/sessions.ts`, `cstack/src/commands/audit.ts`, the tests in `cstack/test/`, `README.md` and the project page `docs/projects/run-lessons-into-checks.md`. The plan is `docs/plans/2026-12-07-161-make-cstack-audit-read-only-the-session-folders-of-the-run.md`.
+
+## Review
+
+Four reviewers and an independent reviewer found no bug. One simplicity cut and one naming fix were applied as refactor commits. Two follow-ups are left. A planned path that equals the home folder would make the search open every project folder under it. The test that uses `chmod 000` proves less when it runs as the root user. `npm run typecheck` and `npm test` pass.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without these answers.
+
+- In some modes, Claude Code names the project folder in another way, and this run did not find which modes. When a run happens in such a mode, the audit fails and names the folders it looked for. For: the maintainer of `cstack`.
+- Should the session search refuse a root or a planned path that is the home folder, so that it never opens every project folder of the account? For: the maintainer of `cstack`.
+
+Fixes #161
+````
 
 ## Documentation
 
@@ -342,6 +377,7 @@ I checked security, data model lock-in, scale, failure and rollback, user-facing
 
 - Unit 5 got stuck at first: the public-text test of plan files matched dashed home samples in this plan (for example the sample for the new pattern). I reworded those samples in the plan and resumed the implementer, which then committed.
 - `cstack unit red` added a long note to the plan file about passing cases; I left it in.
+- The simplicity review asked for a refactor that I did myself, and it created a shadowed variable that the independent reviewer caught; I renamed it.
 
 ## Hand-off log
 
@@ -349,6 +385,7 @@ I checked security, data model lock-in, scale, failure and rollback, user-facing
 
 - 2026-12-07, executor run 1: moved #161 to "in progress", created the branch gambitl/audit-session-folders, started the build.
 - 2026-12-07, executor run 1, build phase: all six units committed (unit 5 after one rewording of the plan). Rebased onto main without conflicts (20 new commits); typecheck and the full test run pass (2156 tests).
+- 2026-12-07, executor run 1, ready phase: drafted the pull request, closed the build and returned a done report.
 
 ## History
 
