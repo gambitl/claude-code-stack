@@ -307,7 +307,11 @@ Independent review: it changed nothing and found no bug. It raised one point tha
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on ticket #161 (https://github.com/gambitl/claude-code-stack/issues/161): posted with `cstack tracker comment`.
+- Specification page `docs/projects/run-lessons-into-checks.md`: open question 1 of section 9 now has its answer. The link to the pull request is not there yet, because the pull request does not exist before the push.
+- Dependent tickets: none, because the ticket feeds none.
+- Decision record: none, as the plan says.
+- README, section "Measure a run" and the `WHY:` comment in `cstack/src/measure/sessions.ts`: written by units 6 and 1.
 
 ## Executor notes
 
