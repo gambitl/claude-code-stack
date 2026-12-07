@@ -625,6 +625,15 @@ none
 
 ## Documentation
 
+- ADR-PVL-A: `docs/decisions/ADR-PVL-A-how-cstack-checks-a-changed-test.md`, written by unit 8. A `WHY:` comment in `cstack/src/changed-test.ts` names it.
+- Specification page: `docs/projects/protect-the-verification-loop.md`, section 9 and acceptance criterion 5 of US-1.
+- README: `README.md`, the paragraphs of `cstack unit red`, `cstack unit green` and `cstack audit`.
+- Manifest: `cstack/src/manifest.ts`, the exit codes of `cstack unit green`.
+- Implementer prompt: `cstack/skills/resolve-issue/agents/implementer.md`.
+- Epic #137: https://github.com/gambitl/claude-code-stack/issues/137, the ADR-PVL-A line now says "accepted, 2026-12-07" with its path.
+- Ticket comment on #143: https://github.com/gambitl/claude-code-stack/issues/143
+- Comment on #148: https://github.com/gambitl/claude-code-stack/issues/148
+
 ## Executor notes
 
 - Units 2, 3 and 4 each reported that `cstack unit red` printed a warning about existing cases that already passed before the code. These are old cases, not the new ones.
