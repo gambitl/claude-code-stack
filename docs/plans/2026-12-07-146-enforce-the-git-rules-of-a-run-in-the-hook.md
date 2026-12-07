@@ -390,7 +390,17 @@ The spike #139 did not test whether an "ask" from a sub-agent reaches the user i
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+**Impact notes.** `commandsOf()` now takes a list or a function, and its other caller, `audit/calls.ts`, still passes a list. `quote` was added to `Answer`, `known()` and `Verdict`, and only `hook-pre-tool-use.ts` and `hook.test.ts` use it. `readHookInput()` now also returns `mode`, and has one caller. No other test reads the deleted prompt sentences. The usual companions `cli.ts` and `run-state.ts` need no change. The WHY comments and the README name ADR-PVL-B, which the document phase writes.
+
+**Review.** The correctness, security and conventions reviewers found nothing at confidence 80 or above. The simplicity reviewer found three shrinks. Fixed: the quoted command text of each git rule is now built once (`GitCommand.text`). Declined: the second shrink, which merges two ternaries in `hook-pre-tool-use.ts`, saves two lines and risks the exact texts that tests compare. Declined: the third shrink, since `./` and `:/` are covered by a test.
+
+**Follow-ups, not fixed.**
+- `cstack/src/publish/home-folder.ts` line 142 tells the agent to "rewrite that commit", but the hook now denies `git commit --amend` for every role. The two messages give opposite advice.
+- `git restore --staged .` is denied, and its reason says the command throws away the worktree changes, which is wrong for `--staged`. The plan asks for any `.` argument.
+- Three paths of the hook still print a plain "ask" for a sub-agent in bypass mode: git cannot find the folders, the run file names no plan file, and the input is not valid JSON. They existed before this branch, and none has read the role yet.
+- `git push a && git push --force b` quotes only the first push, and `quote()` cuts at 60 characters.
+- `env -i git stash`, `sudo git` and `nice git` are not found. ADR-PVL-B should list these limits.
+- A commit message heredoc with an odd number of double quotes can make a body line starting with `git stash` look like a command. Decision 1 accepts this.
 
 ## Briefing
 
