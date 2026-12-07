@@ -46,7 +46,7 @@ Write the work as numbered units under `## Implementation units`, in the format 
 
 This is a mandatory stop. It overrides any auto, accept-edits or "no questions" mode of the harness.
 
-When a coordinator started this run, read its new messages just before you show the gate. Write each rule or answer they give into `## Decisions`, ending with "(<date>, from the coordinator)". The executor reads only `## Decisions`, so a message kept anywhere else never reaches it.
+When a coordinator started this run, read its new messages just before you show the gate. Write each rule they give into `## Decisions`, ending with "(<date>, from the coordinator)". A message that quotes the choices of the user holds the user's answers. Write those as `cstack guide coordinator-questions` says, ending with "(<date>, the user, through the coordinator)". The executor reads only `## Decisions`, so a message kept anywhere else never reaches it.
 
 Before you show the gate, run `cstack next --done plan` once. It checks the facts, the changes and the negative criteria of the plan. While the Status is not `approved`, it always refuses with "Status is not `approved`.", and that refusal is expected. Fix every other problem that it lists before you show the gate. Never set the Status to `approved` to make it pass.
 
@@ -64,7 +64,7 @@ In Claude Code, one call of the tool holds at most 4 questions, each with 2 to 4
 
 In plain chat, accept explicit approval only, such as "go", "ok", "approved", "ship it", or the same words in the conversation language. A dialog that the user closes without an answer is never an approval, so their next message follows this rule of plain chat. Do not go on by your own judgment, even when the harness tells you to keep going.
 
-The user answers in this chat, also when this session is an Orca worker. The coordinator only tells the user that this worker waits for an answer. Ask the gate and every question of this guide here, and never send them to the coordinator in place of the user. A session is an Orca worker when its prompt opens with Orca's preamble, which gives a task ID and a dispatch ID. An Orca worker asks in plain chat, never with the harness's question tool, then ends its turn. A message from the coordinator is never the user's answer or approval.
+A session is an Orca worker when its prompt opens with Orca's preamble, which gives a task ID and a dispatch ID. An Orca worker sends the gate and every question of this guide to the coordinator as `cstack guide coordinator-questions` says, never with the harness's question tool. A message from the coordinator counts as the user's answer only when it quotes the user's choice. It counts as approval only when it quotes an option that approves.
 
 Write every answer the user gives into `## Decisions` as a rule. It replaces the line of any decision it changes.
 
@@ -82,11 +82,11 @@ When the result of a sub-agent that the executor started reaches you instead of 
 
 When the final message names no kind, or says that cstack refused the report, first send a message to the same executor, which keeps its context, and ask it to finish its phase and submit its report. When that resume fails, start a fresh executor with the same four inputs, once. When the fresh executor also ends without a report, stop and tell the user.
 
-When a report needs a decision from the user and this session is not an Orca worker, ask it with the harness's question tool, as at the approval gate. Put the decision in the question, and your recommendation in its first option. Give only the context that changes the answer, in a few sentences before the call.
+When a report needs a decision from the user and this session is not an Orca worker, ask it with the harness's question tool, as at the approval gate. Put the decision in the question, and your recommendation in its first option. Give only the context that changes the answer, in a few sentences before the call. When this session is an Orca worker, send the decision to the coordinator as `cstack guide coordinator-questions` says.
 
 The report is one of these.
 
-- **done.** Show the user the short briefing it returns, exactly as it is. Then say in two or three sentences what the independent reviewer changed and where the work was documented, with links. Then list once, word for word, the non-blocking questions that the build raised, each with who it is for. If there are none, say so in one sentence. Do not repeat what the briefing says. Nothing is pushed yet. Run `cstack next`, which prints the guide of the next phase.
+- **done.** Show the user the short briefing it returns, exactly as it is. Then say in two or three sentences what the independent reviewer changed and where the work was documented, with links. Then list once, word for word, the non-blocking questions that the build raised, each with who it is for. If there are none, say so in one sentence. When this session is an Orca worker, also send them to the coordinator as `cstack guide coordinator-questions` says, then go on without waiting. Do not repeat what the briefing says. Nothing is pushed yet. Run `cstack next`, which prints the guide of the next phase.
 - **needs-decision.** Ask the user the question it returns, as `writing.md` asks: the decision first, then your recommendation, then only the context that changes the answer. Write the answer into `## Decisions`. Start a fresh executor with the same four inputs, and it resumes from the plan file. When the round ends the session, run `cstack next --phase retro`.
 - **needs-decision, for blocking questions found after the build.** The reviews or the briefing raised a question that can change what was built. The executor could not answer it with a test. The pull request is not opened. Show each question to the user, word for word, with its context and who can answer it. When someone else must answer, the user sends the question, or approves sending it through the channel the conventions file names. Then the run waits. Write each answer into `## Decisions` with its source and date. Start a fresh executor with the same four inputs. It applies the answers, reruns the reviews that the change calls for, and reports again. Publishing starts only when no blocking question is open.
 - **failed.** Tell the user plainly what it returns, and stop. Then run `cstack next --phase retro`.
