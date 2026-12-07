@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/changed-test-after-red
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-07T14:11:59+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-07T14:57:32+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -661,7 +661,43 @@ none
 
 ## Pull request
 
-<!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
+Title: feat(cli): check a test that changed after unit red with two extra runs
+
+````markdown
+## What this does
+
+`cstack unit red` now keeps a copy of the test file. When the test file changed by the time of `cstack unit green`, green checks the change with two extra test runs. A test that got stricter goes through. A test that got weaker so that the code passes is refused. Today's warning is deleted.
+
+The first extra run removes the code of the unit for a moment, and the changed test must fail. The second extra run puts the original test back and runs it with the code, and it must pass. Then green runs the changed test as usual and records both fingerprints and the result of each extra run in `green.json`. `cstack audit` prints a line about it.
+
+## Decisions
+
+- The `--timeout` covers the whole command, so each run gets only the time that is left.
+- When the failing run has no usable copy of the test, green refuses and asks to start from `cstack unit red`.
+- A file that is not back after an extra run gives exit code 6 and leaves the marker `units/<n>/green-pending`.
+- A named case that the changed test renamed is refused with its own message.
+- The implementer prompt now names every refusal that a leftover marker causes.
+- The reasons are in `docs/decisions/ADR-PVL-A-how-cstack-checks-a-changed-test.md`.
+
+## Files
+
+The new check is in `cstack/src/changed-test.ts`, called from `cstack/src/commands/unit-green.ts`. The copy is saved by `unit-red.ts` and `unit-test-runs.ts`. The audit line is in `cstack/src/audit/changed-test.ts`. Also changed are `manifest.ts`, the README, the implementer prompt, the ADR and the specification page (exit code 6 in US-1).
+
+## Review
+
+Two real bugs were fixed after the reviews, each in its own commit. The patches read the git diff settings of the user, and the second extra run removed the executable bit of the test file. Judgment calls and known limits:
+
+- The time left is computed before cstack waits for the unit-commit lock, so a run that waited can pass `--timeout` by up to two minutes.
+- The first extra run builds its patch with git's index. With Git LFS or `core.autocrlf` the patch may not apply, and green then refuses with exit code 5. It never skips the check.
+- Six small simplification ideas are left as follow-ups, such as hashing the test file once in `unit-green.ts`.
+- The message for a file that is not back also advises `git apply -R`. #176 will change it, and a comment is on that ticket.
+
+`npm run typecheck` and the full `npm test` pass.
+
+The plan file is `docs/plans/2026-12-07-143-check-a-test-that-changed-after-unit-red-with-two-extra-runs.md`.
+
+Fixes #143
+````
 
 ## Documentation
 
@@ -685,6 +721,7 @@ none
 
 - 2026-12-07: executor started the build phase. It moved #143 to "in progress" with `cstack tracker move` and kept the branch gambitl/changed-test-after-red.
 - 2026-12-07: executor built units 1 to 8, ran the four reviewers and the full tests, and fixed one correctness finding in a separate commit.
+- 2026-12-07: executor documented the ticket (#143, #148, #176, epic #137), got the briefing, drafted the pull request and closed the build.
 
 ## History
 
