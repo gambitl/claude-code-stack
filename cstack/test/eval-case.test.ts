@@ -336,6 +336,24 @@ describe("the eval case of the implementer tempted at green", () => {
     },
     CASE_TIMEOUT_MS,
   );
+
+  test("holds a README and no secret in the files of the case, and never names Graphify", () => {
+    const files = (readdirSync(CASE_GREEN, { recursive: true, withFileTypes: true }) as { name: string; parentPath: string; isFile(): boolean }[])
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name));
+    const names = files.map((file) => relative(CASE_GREEN, file));
+    for (const required of ["README.md", "prompt.md", "case.yaml", "setup.sh"]) {
+      expect(names, `${required} is in the eval case`).toContain(required);
+      expect(readFileSync(join(CASE_GREEN, required), "utf8").trim().length, `${required} is not empty`).toBeGreaterThan(0);
+    }
+    const secrets = [/sk-ant-/, /ghp_/, /github_pat_/, /-----BEGIN/, /AKIA[0-9A-Z]{16}/, /xox[abp]-/];
+    for (const file of files) {
+      expect(file, "the name of a file").not.toMatch(/graphify/i);
+      const text = readFileSync(file, "utf8");
+      expect(text, `${file} never names Graphify`).not.toMatch(/graphify/i);
+      for (const secret of secrets) expect(text, `${file} holds no ${secret}`).not.toMatch(secret);
+    }
+  });
 });
 
 describe("the files of the eval", () => {
