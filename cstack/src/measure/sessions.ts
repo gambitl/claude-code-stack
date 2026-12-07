@@ -119,9 +119,9 @@ export async function findRunFiles(
     wanted.add(projectFolderName(path));
     wanted.add(projectFolderName(await resolveLoose(path)));
   }
-  const names = [...wanted];
-  found.folderNames = names;
-  const named = (folder: string): boolean => names.some((name) => folder === name || folder.startsWith(`${name}-`));
+  const wantedNames = [...wanted];
+  found.folderNames = wantedNames;
+  const named = (folder: string): boolean => wantedNames.some((name) => folder === name || folder.startsWith(`${name}-`));
   for (const folder of entries.filter((entry) => entry.isDirectory() && named(entry.name)).map((entry) => entry.name)) {
     const names = await listDir(join(projects, folder), unreadable);
     for (const name of (names ?? []).filter((entry) => entry.endsWith(".jsonl"))) {
