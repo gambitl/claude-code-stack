@@ -1290,4 +1290,64 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(env.runner.log()).toEqual([OLD]);
     expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
   });
+
+  const TEST_LINE = "- Test: `test/a1.test.ts`: the case 1 fails\n";
+  const DECLARATION = "- Changes test: `test/old.test.ts`: keeps working — the rule moves on purpose\n";
+  const declare = (text: string) =>
+    text.replace("- Files: `src/a1.ts`, `test/a1.test.ts`", "- Files: `src/a1.ts`, `test/a1.test.ts`, `test/old.test.ts`").replace(TEST_LINE, TEST_LINE + DECLARATION);
+  const ask = (answer: string, words: string) =>
+    `## Blocking questions\n\n### Question 1: The old case\n${words} fails on purpose. Is that right?\n- For: the user\n- Answer: ${answer}`;
+  const lateEnv = () => {
+    const env = envWithRunner();
+    weaken(env, "bad\n");
+    return env;
+  };
+  const recommit = (env: PublishEnv, edit: (text: string) => string) =>
+    commitPlan(env.repo, edit(readFileSync(join(env.repo, PLAN_PATH), "utf8")), PLAN_PATH);
+  const pushedUnits = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"));
+
+  it("lets a case that the approved plan declares through, and lists it with its reason in the body of the new pull request", async () => {
+    const env = makePublishEnv({ onMain, plan: declare });
+    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    env.scenario(scenario);
+    weaken(env, "bad\n");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(env.runner.log()).toEqual([OLD]);
+    expect(pushedUnits(env)).toHaveLength(1);
+    const body = env.bodies()[0];
+    expect(body).toContain("## Old tests run before the push");
+    expect(body).toContain(`- \`${OLD}\`: "keeps working", in the version on the target branch: the rule moves on purpose`);
+    expect(record(env).oldTests.result).toBe("passed");
+    expect(record(env).oldTests.declared).toHaveLength(1);
+    expect(out.stderr).not.toContain("fail on the new code");
+  });
+
+  it("blocks a case that the plan declares only after the approval, and says that this is a blocking question for the user", async () => {
+    const env = lateEnv();
+    recommit(env, declare);
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(env.runner.log()).toEqual([OLD]);
+    expect(out.stderr).toContain(`- \`${OLD}\`: "keeps working", in the version on the target branch. The plan declares it only after its approval, so this is a blocking question for the user.`);
+    expect(pushedUnits(env)).toEqual([]);
+    expect(record(env).oldTests.result).toBe("blocked");
+  });
+
+  it("lets a declaration added after the approval through only with a blocking question that holds its words and an answer that starts with Yes", async () => {
+    const env = lateEnv();
+    const words = `\`${OLD}\`: "keeps working"`;
+    recommit(env, declare);
+    const alone = await run(env, ["--grace", "0"]);
+    expect(alone.code).toBe(1);
+    recommit(env, (text) => text.replace("## Blocking questions\n\nnone", ask("No", words)));
+    const no = await run(env, ["--grace", "0"]);
+    expect(no.code).toBe(1);
+    expect(no.out.stderr).toContain("The plan declares it only after its approval");
+    recommit(env, (text) => text.replace(ask("No", words), ask("Yes, it is on purpose.", words)));
+    const yes = await run(env, ["--grace", "0"]);
+    expect(yes.code).toBe(0);
+    expect(pushedUnits(env)).toHaveLength(1);
+    expect(env.bodies()[0]).toContain("The user accepted it in blocking question 1.");
+  });
 });

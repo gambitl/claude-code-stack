@@ -9,7 +9,9 @@ import { join } from "node:path";
 import { listCommitFiles, listUnitCommits, targetRef } from "../plan/commits.js";
 import { isTestFile } from "../unit-files.js";
 import { PublishFailure } from "./branch.js";
-import { refusalText, type BlockingCase } from "./old-test-verdict.js";
+import { approvedDeclarations } from "../plan/approved.js";
+import type { PlanRead } from "../plan/read.js";
+import { judgeFailures, pullRequestSection, refusalText, type FileRun } from "./old-test-verdict.js";
 
 /** One test file in the version that an old run puts back. */
 export interface OldTestFile {
@@ -90,6 +92,10 @@ export interface CheckOldTestsOptions {
   /** The run folder, which `runFolder()` gives. */
   runDir: string;
   targetBranch: string;
+  /** The plan as it is now, for the declarations that came after the approval. */
+  plan: Pick<PlanRead, "units" | "blockingQuestions">;
+  /** The path of the plan file, relative to the root. */
+  planFile: string;
   commands: TestCommands | undefined;
   /** Every printed text passes through the redaction of the caller. */
   io: Io;
@@ -125,7 +131,7 @@ const notBack = (marker: string, files: string[]) =>
  * after the approval could hide the very change that the old test exists to catch. A late declaration needs
  * the answer "Yes" of the user in a blocking question.
  */
-export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode: number; record: OldTestsRecord }> {
+export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode: number; record: OldTestsRecord; section: string }> {
   const { root, io } = o;
   const head = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
   const base = { time: new Date(o.now()).toISOString(), commit: head, declared: [] };
@@ -133,7 +139,7 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
   const files = [...listed.target, ...listed.units];
   if (files.length === 0) {
     io.stdout(`${PREFIX}no old test changed, so there was nothing to check.\n`);
-    return { exitCode: 0, record: { ...base, result: "nothing to check", runs: [] } };
+    return { exitCode: 0, record: { ...base, result: "nothing to check", runs: [] }, section: "" };
   }
   const commands = o.commands;
   const record: OldTestsRecord = { ...base, result: "passed", runs: [] };
@@ -141,7 +147,7 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     io.stderr(text);
     record.result = "stopped";
     record.reason = reason;
-    return { exitCode, record };
+    return { exitCode, record, section: "" };
   };
   if (commands === undefined || !usesReport(commands, files[0].file)) {
     return stopHere(
@@ -151,7 +157,7 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     );
   }
   const marker = join(o.runDir, "publish-pending");
-  const blocking: BlockingCase[] = [];
+  const failures: FileRun[] = [];
   // The second pass puts back the versions of the unit commits, with a patch of its own.
   for (const { group, file } of [listed.target, listed.units].flatMap((group) => group.map((file) => ({ group, file })))) {
     const patch = Buffer.concat(group.map((f) => f.patch));
@@ -191,7 +197,7 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     const report = run.report;
     const failed = report.cases.filter((c) => c.outcome === "failed" || c.outcome === "error").map((c) => hideHome(o.home, c.name));
     record.runs.push({ file: file.file, version: file.version, cases: report.cases.length, rerun: false, failedTwice: failed, unstable: [] });
-    for (const name of failed) blocking.push({ file: file.file, case: name, version: file.version, kind: "undeclared" });
+    failures.push({ file: file.file, version: file.version, failedTwice: failed, unstable: [] });
   }
   const after = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
   if (after !== head) {
@@ -201,11 +207,18 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
       `${PREFIX}HEAD moved from ${head.slice(0, 7)} to ${after.slice(0, 7)} while the old tests ran, so the check does not cover the commit to push. Run cstack publish again. Nothing was pushed.\n`,
     );
   }
-  if (blocking.length > 0) {
+  const verdict = judgeFailures(
+    failures,
+    o.plan,
+    failures.some((f) => f.failedTwice.length > 0) ? approvedDeclarations(root, o.planFile) : { approved: false },
+  );
+  record.declared = verdict.declared;
+  const section = pullRequestSection(verdict);
+  if (verdict.blocking.length > 0) {
     record.result = "blocked";
-    io.stderr(refusalText({ blocking, declared: [], unstable: [] }));
-    return { exitCode: 1, record };
+    io.stderr(refusalText(verdict));
+    return { exitCode: 1, record, section };
   }
   io.stdout(`${PREFIX}the old tests ran on ${files.length} file(s), and none of them blocks the push.\n`);
-  return { exitCode: 0, record };
+  return { exitCode: 0, record, section };
 }

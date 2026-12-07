@@ -238,6 +238,8 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         root: located.root,
         runDir: folder,
         targetBranch: plan.header["Target branch"],
+        plan,
+        planFile: located.relative,
         commands: settings.testCommands,
         io: checkIo,
         home: deps.env ? deps.env.HOME : homedir(),
@@ -265,7 +267,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         found ??
         create(
           forge,
-          { branch: plan.header.Branch, target: plan.header["Target branch"], title: plan.pullRequest!.title, body: plan.pullRequest!.body },
+          { branch: plan.header.Branch, target: plan.header["Target branch"], title: plan.pullRequest!.title, body: old.section === "" ? plan.pullRequest!.body : `${plan.pullRequest!.body}\n\n${old.section}` },
           options,
         );
       writePublishRecord(folder, record);
