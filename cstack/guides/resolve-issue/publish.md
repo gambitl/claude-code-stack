@@ -42,10 +42,14 @@ The target branch moved and the update conflicts. You did not read the `update-b
 
 Read the reasons. A blocking question that is still open leads to a needs-decision report that lists it. Fix any other reason, and run the command again.
 
+A reason can say that an old test case fails on the new code. When the plan declares the case only after its approval, the reason says that this is a blocking question for the user. Add the question under `## Blocking questions`, as `after-build-questions.md` says, and copy into it the words of the case that the reason prints. Offer "Yes" as the first answer, because the case counts only when the answer starts with that word. Commit the plan file, then return a needs-decision report that gives the question word for word. When the user answers no, remove the late `- Changes test:` line, and change the code or the test until the old test passes.
+
+When the plan does not declare the case at all, decide whether the change of behaviour is on purpose. When it is, add a `- Changes test:` line for the case to its unit, put the test file on the `- Files:` line of that unit, and add the blocking question as above. When it is not, change the code or the test in a fix commit until the old test passes.
+
 A reason can say that a unit has no commit with its trailer and no Blocked line. Then the plan has a unit that nobody built or blocked. Read `## Decisions`, `## Implementation units`, "Review log" and "Briefing" in the plan file. Build that unit with an implementer, as `cstack guide build` says. Run the reviews that the change calls for on the new commits only, as `cstack guide review` says. Write them into the "Review log". Correct the body under `## Pull request` and the "Briefing", because both were written before the unit existed. In one more commit, add one line about the unit to "Executor notes". In the same commit, add one item to the "Improve" heading of the retrospective, following the rules of the retrospective template. Then run `cstack publish --plan <plan file>` again. If you cannot build the unit, return a needs-decision report. Name the unit in it, and ask the user whether to block it.
 
 ## Exit codes 4 and 5
 
-Exit code `4` means that the forge client is missing. Exit code `5` means that a push or a forge call failed. Submit a failed report that names the problem with `cstack report submit failed --plan <plan file>`.
+Exit code `4` means that the forge client is missing. Exit code `5` means that a push or a forge call failed. Submit a failed report that names the problem with `cstack report submit failed --plan <plan file>`. When the reason says that test files are not back, name the marker folder and those files in the failed report.
 
 When `cstack publish` exits with `0`, finish with `cstack next --done publish --plan <plan file>` and the `published` report.
