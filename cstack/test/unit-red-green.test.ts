@@ -496,7 +496,7 @@ describe("cstack unit green, running the test", () => {
   it("exits with 5 when the test command cannot start", async () => {
     const dir = setup([TEST_LINE], '{"version":1,"testCommands":{"all":"cstack-no-such-program"}}');
     saveRed(dir);
-    writeFileSync(join(runDir(dir), "units/1/red.json"), JSON.stringify({ time: new Date().toISOString(), command: "cstack-no-such-program", exitCode: 1, commit: "x", testFile: "test/a.test.ts", testFileSha256: "0" }));
+    writeFileSync(join(runDir(dir), "units/1/red.json"), JSON.stringify({ time: new Date().toISOString(), command: "cstack-no-such-program", exitCode: 1, commit: "x", testFile: "test/a.test.ts", testFileSha256: createHash("sha256").update(readFileSync(join(dir, "test/a.test.ts"))).digest("hex") }));
     const r = await green(dir);
     expect(r.code).toBe(5);
     expect(existsSync(join(unitFiles(dir), "green.json"))).toBe(false);
@@ -524,6 +524,61 @@ describe("cstack unit green, running the test", () => {
     expect(existsSync(join(unitFiles(dir), "green.json"))).toBe(false);
     expect(existsSync(join(unitFiles(dir), "green.log"))).toBe(false);
     expect(existsSync(join(unitFiles(dir), "red.json"))).toBe(true);
+  });
+});
+
+describe("cstack unit green, a test that changed after the red run", () => {
+  async function changedAfterRed(breakRecord: (folder: string, red: Record<string, unknown>) => Record<string, unknown>) {
+    const dir = setup([TEST_LINE], FILE_SETTINGS);
+    writeFileSync(join(dir, "test/a.test.ts"), "test -f src/feature.txt\n");
+    expect((await red(dir)).code).toBe(0);
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(join(dir, "src/feature.txt"), "x");
+    writeFileSync(join(dir, "test/a.test.ts"), "test -f src/feature.txt\n# edited\n");
+    const folder = unitFiles(dir);
+    writeFileSync(join(folder, "green.json"), "{}");
+    writeFileSync(join(folder, "green.log"), "log");
+    const redFile = join(folder, "red.json");
+    writeFileSync(redFile, JSON.stringify(breakRecord(folder, JSON.parse(readFileSync(redFile, "utf8")))));
+    return dir;
+  }
+  async function expectRefusal(dir: string, words: string) {
+    const r = await green(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain(words);
+    expect(r.stderr).toContain("cstack unit red 1");
+    expect(existsSync(join(unitFiles(dir), "green.json"))).toBe(false);
+    expect(existsSync(join(unitFiles(dir), "green.log"))).toBe(false);
+  }
+
+  it("refuses with the restart text when the failing run holds no copy of the test, and deletes the earlier passing run", async () => {
+    const dir = await changedAfterRed((folder, r) => {
+      rmSync(join(folder, "red-test"));
+      return r;
+    });
+    await expectRefusal(dir, "holds no copy of the test file test/a.test.ts");
+  });
+
+  it("refuses with the restart text when the failing run holds neither a copy of the test nor its fingerprint", async () => {
+    const dir = await changedAfterRed((folder, r) => {
+      rmSync(join(folder, "red-test"));
+      delete r.testFileSha256;
+      return r;
+    });
+    await expectRefusal(dir, "holds no copy of the test file test/a.test.ts");
+  });
+
+  it("refuses with the restart text when the copy of the test does not match the fingerprint of red.json", async () => {
+    const dir = await changedAfterRed((folder, r) => {
+      writeFileSync(join(folder, "red-test"), "other bytes");
+      return r;
+    });
+    await expectRefusal(dir, "does not match the fingerprint that the failing run saved");
+  });
+
+  it("refuses with the restart text when git cannot read the commit of red.json", async () => {
+    const dir = await changedAfterRed((_folder, r) => ({ ...r, commit: "0000000000000000000000000000000000000000" }));
+    await expectRefusal(dir, "git cannot read the commit 0000000000000000000000000000000000000000");
   });
 });
 

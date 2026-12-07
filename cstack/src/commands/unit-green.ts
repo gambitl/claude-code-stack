@@ -1,6 +1,7 @@
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import type { Io } from "../io.js";
+import { changedTestRefusal } from "../changed-test.js";
 import { readSavedRun } from "../saved-runs.js";
 import { runTests, testScript, usesReport } from "../test-run.js";
 import { caseName, checkNamedCases, fileSha256, headCommit, prepareUnitTest, printTestOutput } from "../unit-test-command.js";
@@ -82,6 +83,26 @@ export async function unitGreen(args: string[], io: Io, cwd: string = process.cw
       );
       return 1;
     }
+  }
+
+  // WHY: a test that changed after the red run can be checked only when the failing run kept what it needs.
+  const refusal = changedTestRefusal({
+    root,
+    runDir,
+    unit: unit.number,
+    testFile,
+    savedSha256: saved.testFileSha256,
+    currentSha256: fileSha256(root, testFile),
+    savedCommit: saved.commit,
+  });
+  if (refusal !== undefined) {
+    try {
+      deletePassingRun(runDir, unit.number);
+    } catch (error) {
+      return failWith(error, io, prefix);
+    }
+    io.stderr(`${prefix}${refusal}\n${restartText(unit.number)}\n`);
+    return 1;
   }
 
   // WHY: the commit and the fingerprint are read just before the test runs, so they describe what ran.
