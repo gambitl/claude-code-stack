@@ -553,8 +553,13 @@ describe("the resolve-issue skill, end to end", { timeout: 120_000 }, () => {
     const done = follow(lastGuide, ["next", "--done", "publish", "--plan", PLAN]);
     expect(done.code, done.stderr).toBe(0);
     expect(done.stdout).toContain("The run is finished");
+    expect(existsSync(join(project, ".git", "cstack", "current-run"))).toBe(false);
     const report = follow(lastGuide, ["report", "submit", "published", "--plan", PLAN], `Pull request: ${LINK}\n`);
     expect(report.code, report.stderr).toBe(0);
+
+    // The audit takes the plan file as an argument, so it still reads the finished run without the run file.
+    const audited = run(["audit", PLAN, "--home", writeSession()]);
+    expect(audited.stdout.split("\n").some((l) => l.startsWith("phase publish: done "))).toBe(true);
   });
 
   it("never touched the home folder", () => {
