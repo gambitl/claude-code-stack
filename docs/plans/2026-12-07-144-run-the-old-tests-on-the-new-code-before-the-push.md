@@ -506,7 +506,11 @@ Independent review: none. The reviewer changed nothing and the tests pass. Judgm
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Decision record: `docs/decisions/ADR-PVL-C-which-old-tests-the-publish-step-runs.md`, committed on the branch. The `WHY: ADR-PVL-C` comments are in `cstack/src/publish/old-tests.ts` and `cstack/src/audit/old-tests.ts`.
+- Specification page: `docs/projects/protect-the-verification-loop.md`, section 9, now links ADR-PVL-C.
+- Epic #137: the body line of ADR-PVL-C now says "accepted, 2026-12-07" and links the record (https://github.com/gambitl/claude-code-stack/issues/137).
+- Comment on #144: https://github.com/gambitl/claude-code-stack/issues/144
+- Comments on #148 (what the check records), #147 (where the call sits in `publish.ts`) and #176 (the marker `<run folder>/publish-pending`): https://github.com/gambitl/claude-code-stack/issues/148, https://github.com/gambitl/claude-code-stack/issues/147, https://github.com/gambitl/claude-code-stack/issues/176
 
 ## Executor notes
 
