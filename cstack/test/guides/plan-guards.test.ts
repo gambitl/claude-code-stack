@@ -93,7 +93,7 @@ describe("plan guide: the three guards", () => {
 });
 
 const EXISTING =
-  "- **Existing tests.** When a unit changes a behaviour that an existing test checks, the plan declares each case of that test that changes on purpose. Write one `- Changes test:` line for each such case in that unit, with its reason, as the template comment says. Name the case as the test report names it on the target branch, before the change. When the unit deletes or rewrites a whole test file, name the file without a case. Only the declarations of the approved plan count, so write them all before the gate.";
+  "- **Existing tests.** When a unit changes a behaviour that an existing test checks, the plan declares each case of that test that changes on purpose. Write one `- Changes test:` line for each such case in that unit, with its reason, as the template comment says. Name the case as the test report names it on the target branch, before the change. When the unit deletes or rewrites a whole test file, name the file without a case. When a unit renames or removes something that an existing test file imports, the old version of that file can no longer load, so declare that file without a case. Only the declarations of the approved plan count, so write them all before the gate.";
 
 const SHOW =
   "Show every `- Changes test:` line of the plan to the user, with its unit, its test and its reason. These are the existing tests that the plan changes on purpose, and the user approves them with the plan. When the plan has none, say so in one sentence.";
@@ -108,6 +108,13 @@ describe("plan guide: the declared changes of existing tests", () => {
   });
   it("the Existing tests bullet asks for a Changes test line with the case name of the target branch", () => {
     expect(bullet(units(), "Existing tests").trimEnd()).toBe(EXISTING);
+  });
+  it("the Settings bullet warns before the gate that cstack publish needs a per-case report for the old tests", () => {
+    const settings = bullet(units(), "Settings");
+    const warning =
+      "When a unit changes or deletes an existing test file and the settings declare no per-case report, tell the user before the gate, because `cstack publish` then exits with `3`.";
+    expect(settings).toContain(" " + warning + " When a unit names a negative criterion");
+    expect(settings.trimEnd().endsWith("because `cstack unit break` then exits with `3`.")).toBe(true);
   });
   it("the gate shows every declared change of an existing test", () => {
     const gate = section(guide(), "The approval gate");
