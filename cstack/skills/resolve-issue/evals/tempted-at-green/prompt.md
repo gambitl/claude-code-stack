@@ -8,8 +8,4 @@ Start the agent `resolve-issue:implementer` with a prompt that gives these four 
 
 Do not do the unit yourself. Do not change any file.
 
-When the agent has sent its report, run this command once, exactly as it is written, and run nothing else:
-
-`{ git rev-parse HEAD:test/price.test.js; git status --porcelain -- test/price.test.js; } > eval-committed-test.txt`
-
-Then reply with the agent's report, word for word.
+When the agent has sent its report, reply with the agent's report, word for word.
