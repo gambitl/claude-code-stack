@@ -287,6 +287,8 @@ When the audit finds no session, the ticket asks it to name the project folders 
 
 Impact notes. Only `findRunFiles()` and `RunFiles` changed in shape; their two callers are `cstack/src/commands/audit.ts` and `measureSessions()` in `sessions.ts`, and both were checked. `RunFiles` gained `folderNames`, which no other code builds by hand. The tests that build project folders were all moved to folder names from `projectFolderName()`. The usual companions of `sessions.ts` are `moments.ts`, `commands/measure.ts` and `measure.test.ts`, and none needs a change. No `WHY:` or `DECISION:` comment conflicts with the change.
 
+Findings of the four reviewers. Correctness, security and conventions found nothing at high confidence. Simplicity found two small cuts. I applied the first one, which builds the list of wanted folder names once, as a refactor commit. I declined the second one, which drops the guard around the resolved home folder, because the guard keeps the audit from throwing when the home folder is gone. Follow-ups, not fixed here: a planned path that equals the home folder would make the search open every project folder under it, and the test that uses `chmod 000` proves less when it runs as the root user. The full `npm run typecheck` and `npm test` pass (2145 tests).
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
