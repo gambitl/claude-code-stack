@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Io } from "../src/io.js";
-import { projectFolderName } from "../src/measure/sessions.js";
+import { namesForMessage, projectFolderName } from "../src/measure/sessions.js";
 import { localTime } from "../src/local-time.js";
 import { PHASES } from "../src/phases.js";
 import { commitFiles, commitPlan, git, makeRepo } from "./helpers/plan-repo.js";
@@ -456,11 +456,13 @@ describe("cstack audit inputs", () => {
     noPath(r.stderr, s);
   });
 
-  it("refuses a run with no session file", async () => {
+  it("names the project folders it looked for when it finds no session file", async () => {
     const s = setup({ session: false });
     const r = await audit([s.plan, "--home", s.home, "--guides", s.guides], s.pkg);
     expect(r.code).toBe(3);
-    expect(r.stderr).toBe("cstack audit: no session file of this run was found.\n");
+    expect(r.stderr).toBe(
+      `cstack audit: no session file of this run was found. It looked for these project folders: ${projectFolderName(realpathSync(s.repo))}.\n`,
+    );
     noPath(r.stderr, s);
   });
 
@@ -1772,5 +1774,14 @@ describe("cstack audit, the hook log", () => {
       "hook: line 3 of the hook log cannot be read",
       "hook: line 4 of the hook log cannot be read",
     ]);
+  });
+});
+
+describe("namesForMessage", () => {
+  it("writes <home> in place of the part that comes from the home folder", () => {
+    const other = "-Users-" + "userx-repo";
+    expect(
+      namesForMessage(["-Users-user-work-repo", "-Users-user", other, "-private-var-x", "-Users-user-work-repo"], ["/Users/user"]),
+    ).toEqual(["<home>-work-repo", "<home>", other, "-private-var-x"]);
   });
 });
