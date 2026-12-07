@@ -140,6 +140,17 @@ describe("the implementer prompt", () => {
       expect(has("Report stuck at once, quote the message, and never commit")).toBe(true);
     });
 
+    it("names every refusal that a marker of the run causes, and never lets the implementer touch the files or the marker folder", () => {
+      expect(has("`cstack unit green` exits with `6`")).toBe(true);
+      expect(
+        has(
+          "`cstack unit red`, `cstack unit green`, `cstack unit break` or `cstack unit commit` exits with `1`",
+          "ends with `-pending`",
+        ),
+      ).toBe(true);
+      expect(has("never put the files back", "never delete the marker folder yourself")).toBe(true);
+    });
+
     it("goes on in order when cstack unit commit refuses files that differ from the passing run", () => {
       const start = text.indexOf("## When a cstack command refuses");
       const end = text.indexOf("## When to stop");
