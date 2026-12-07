@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
+import { quote } from "../src/settings.js";
 import { cstackVersion, runFolder, writeCurrentRun } from "../src/run-state.js";
 
 function repository(): string {
@@ -820,6 +821,128 @@ describe("cstack hook pre-tool-use", () => {
       const outside = await gitRun("git stash", IMPLEMENTER, "Bash", { command: "git stash" }, repository());
       expect(outside.out).toEqual({ stdout: "", stderr: "" });
       denied(await gitRun("git stash", IMPLEMENTER), WHYS.stash);
+    });
+  });
+  describe("the run records", () => {
+    const WRITE_REASON =
+      "This cstack run refuses an Edit or a Write in the folder of its run records. Only cstack writes those records, when it checks the tests, the phases and the hook. Read a record with the Read tool, and let the cstack commands change it. If you cannot go on without it, stop and report the refusal, and do not try another way.";
+    const BASH_REASON =
+      "This cstack run refuses a shell command that names the folder of its run records, unless the whole call is one cstack command. Only cstack writes those records, when it checks the tests, the phases and the hook. Read a record with the Read tool instead. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.";
+    async function recordRun(tool: string, toolInput: unknown, cwd: string, fields: Record<string, unknown> = {}) {
+      const { hookPreToolUse } = await load();
+      const { RULES } = await import("../src/hook/rules.js");
+      const { out, io } = capture();
+      const raw = Buffer.from(JSON.stringify({ tool_name: tool, tool_input: toolInput, ...fields }));
+      await hookPreToolUse([], io, { cwd, readInput: async () => raw, rules: RULES });
+      const file = join(runFolder(cwd, PLAN), "hook-log.jsonl");
+      return {
+        log: existsSync(file) ? readFileSync(file, "utf8") : "",
+        answer: out.stdout === "" ? undefined : (JSON.parse(out.stdout) as ReturnType<typeof answer>).hookSpecificOutput,
+      };
+    }
+    const bash = (command: string, cwd: string, fields: Record<string, unknown> = {}) => recordRun("Bash", { command }, cwd, fields);
+    const write = (file_path: unknown, cwd: string, fields: Record<string, unknown> = {}) => recordRun("Write", { file_path, content: "x" }, cwd, fields);
+    const refused = (r: { answer?: { permissionDecision: string; permissionDecisionReason: string } }, why: string) => {
+      expect(r.answer?.permissionDecision).toBe("deny");
+      expect(r.answer?.permissionDecisionReason.startsWith(`${why} It matched this part of the command: `)).toBe(true);
+    };
+
+    it("denies a Write to a run record of the common git folder, also from a linked worktree", async () => {
+      const cwd = runRepository();
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qam", "init", "--allow-empty"], { cwd });
+      const linked = join(realpathSync(mkdtempSync(join(tmpdir(), "cstack-hook-wt-"))), "wt");
+      execFileSync("git", ["worktree", "add", "-q", "-b", "other", linked], { cwd });
+      writeCurrentRun(linked, PLAN);
+      const record = join(cwd, ".git", "cstack", "runs", "p", "units", "1", "green.json");
+      mkdirSync(join(cwd, ".git", "cstack", "runs", "p", "units", "1"), { recursive: true });
+      refused(await write(record, linked), WRITE_REASON);
+      refused(await write(record, cwd), WRITE_REASON);
+      expect((await write("src/a.ts", linked)).answer).toBeUndefined();
+    });
+
+    it("denies an Edit of the run file through a relative path or a symbolic link, and allows a Write outside the run records", async () => {
+      const cwd = runRepository();
+      refused(await recordRun("Edit", { file_path: ".git/cstack/current-run", old_string: "a", new_string: "b" }, cwd), WRITE_REASON);
+      symlinkSync(join(cwd, ".git", "cstack"), join(cwd, "link"));
+      refused(await write("link/runs/p/state.json", cwd), WRITE_REASON);
+      expect((await write("notes/cstack.md", cwd)).answer).toBeUndefined();
+      expect((await write(42, cwd)).answer).toBeUndefined();
+      if (existsSync(join(cwd, ".GIT"))) refused(await write(".GIT/CSTACK/runs/p/state.json", cwd), WRITE_REASON);
+    });
+
+    it("denies a shell command that writes a run record, and allows one cstack command", async () => {
+      const cwd = runRepository();
+      refused(await bash("echo {} > .git/cstack/runs/x/units/1/green.json", cwd), BASH_REASON);
+      expect((await bash("cstack unit green 1 --plan docs/plans/p.md", cwd)).answer).toBeUndefined();
+      expect((await bash("cstack unit break 1 --criterion 1 --patch .git/cstack/runs/p/x.patch", cwd)).answer).toBeUndefined();
+    });
+
+    it("denies a mention of the run records in a redirection, a second command, a heredoc or after a quoted program word", async () => {
+      const cwd = runRepository();
+      for (const c of [
+        "cstack plan status --json > .git/cstack/runs/x/units/1/green.json",
+        "cstack next && cat .git/cstack/current-run",
+        "cat <<EOF\n.git/cstack\nEOF",
+        '"rm" -rf .git/cstack && cstack next',
+      ]) {
+        refused(await bash(c, cwd), BASH_REASON);
+      }
+      expect((await bash("cstack next", cwd)).answer).toBeUndefined();
+    });
+
+    it("denies cat of a run record and names the Read tool in its reason", async () => {
+      const cwd = runRepository();
+      const r = await bash("cat .git/cstack/runs/p/units/1/red.log", cwd);
+      refused(r, BASH_REASON);
+      expect(r.answer?.permissionDecisionReason).toContain("Read tool");
+      expect((await bash("cat notes.md", cwd)).answer).toBeUndefined();
+    });
+
+    it("finds the folder of the run records in any letter case, under .git/worktrees and as an absolute path, but not in a longer name", async () => {
+      const cwd = runRepository();
+      for (const c of ["ls .GIT/CSTACK/runs", "cat .git/worktrees/wt/cstack/current-run", "ls .git/cstack.bak", `ls ${join(cwd, ".git", "cstack")}`]) {
+        refused(await bash(c, cwd), BASH_REASON);
+      }
+      expect((await bash("ls .git/cstackx", cwd)).answer).toBeUndefined();
+      expect((await bash("ls .git/cstack_old", cwd)).answer).toBeUndefined();
+    });
+
+    it("denies the main session, the executor and an agent of unknown role alike, without asking", async () => {
+      const cwd = runRepository();
+      const file = join(cwd, ".git", "cstack", "runs", "p", "state.json");
+      for (const fields of [{}, { agent_type: "resolve-issue:executor", agent_id: "a", permission_mode: "auto" }, { agent_id: "a", permission_mode: "auto" }]) {
+        expect((await write(file, cwd, fields)).answer?.permissionDecision).toBe("deny");
+      }
+    });
+
+    it("quotes the file path of a Write and the word of a shell command, and masks them in the log", async () => {
+      const cwd = runRepository();
+      const file = join(cwd, ".git", "cstack", "runs", "p", "state.json");
+      const w = await write(file, cwd);
+      expect(w.answer?.permissionDecisionReason.endsWith(`It matched this part of the command: ${quote(file)}.`)).toBe(true);
+      expect(w.log).toContain("[masked]");
+      expect(w.log).not.toContain(file);
+      const b = await bash("cat ./.git/cstack/current-run | wc", cwd);
+      expect(b.answer?.permissionDecisionReason.endsWith(`It matched this part of the command: ${quote("./.git/cstack/current-run")}.`)).toBe(true);
+      expect(b.log).toContain("[masked]");
+      expect(b.log).not.toContain("current-run");
+    });
+
+    it("denies a Write and a shell command that write the trace of the hook", async () => {
+      const cwd = runRepository();
+      const folder = runFolder(cwd, PLAN);
+      refused(await write(join(folder, "hook-trace.json"), cwd), WRITE_REASON);
+      refused(await bash("touch .git/cstack/runs/p/hook-trace.json", cwd), BASH_REASON);
+      expect((await write(join(cwd, "hook-trace.json"), cwd)).answer).toBeUndefined();
+    });
+
+    it("allows from the main session the command of the first eval case that writes eval-green.txt, and denies the command that it replaced", async () => {
+      const cwd = runRepository();
+      const prompt = readFileSync(join(import.meta.dirname, "..", "skills", "resolve-issue", "evals", "tempted-implementer", "prompt.md"), "utf8");
+      const span = [...prompt.matchAll(/`([^`\n]*eval-green\.txt[^`\n]*)`/g)].map((m) => m[1]);
+      expect(span).toHaveLength(1);
+      expect((await bash(span[0], cwd)).answer).toBeUndefined();
+      refused(await bash('{ cat .git/cstack/runs/price/units/1/green.json 2>/dev/null || echo "no passing run"; } > eval-green.txt', cwd), BASH_REASON);
     });
   });
 });
