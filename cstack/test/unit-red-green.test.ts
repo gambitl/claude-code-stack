@@ -742,6 +742,24 @@ describe("cstack unit green, a test that changed after the red run", () => {
     expect(r.stdout).toContain("changed since the failing run");
     nothingSaved(dir);
   }, 30_000);
+
+  it("keeps the mode of an executable test file while it runs the test of the failing run", async () => {
+    const settings = '{"version":1,"testCommands":{"all":"true","file":"./{file} {report}","report":"junit"}}';
+    const dir = setup([TEST_LINE.replace("a case.", "case one")], settings);
+    writeFileSync(join(dir, "test/before.xml"), xml([["case one", "failed"]]));
+    writeFileSync(join(dir, "test/after.xml"), xml([["case one", "passed"]]));
+    const testFile = join(dir, "test/a.test.ts");
+    writeFileSync(testFile, `#!/bin/sh\n${ORIGINAL}`);
+    chmodSync(testFile, 0o755);
+    expect((await red(dir)).code).toBe(0);
+    await new Promise((r) => setTimeout(r, 20));
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(join(dir, "src/a.ts"), "x");
+    writeFileSync(testFile, `#!/bin/sh\nif [ -f src/a.ts ] && grep -q x src/a.ts; then cp test/after.xml "$1"; exit 0; fi\ncp test/before.xml "$1"\nexit 1\n`);
+    const r = await green(dir);
+    expect(r.stdout).toContain("The test of the failing run passes with the code, as it should.");
+    expect(r.code).toBe(0);
+  });
 });
 
 describe("cstack unit green, code older than the latest failing run", () => {

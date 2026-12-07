@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -222,6 +222,9 @@ function buildTestPatch(root: string, testFile: string, copy: string): { patch: 
     mkdirSync(dirname(join(folder, "b", testFile)), { recursive: true });
     copyFileSync(join(root, testFile), join(folder, "a", testFile));
     copyFileSync(copy, join(folder, "b", testFile));
+    // WHY: the copy of the failing run has no mode of its own, so the patch must change the content only.
+    // Otherwise it removes the executable bit of a test file that the test command runs directly.
+    chmodSync(join(folder, "b", testFile), statSync(join(root, testFile)).mode);
     const diff = spawnSync("git", ["diff", "--no-index", "--no-prefix", "--binary", "--no-ext-diff", "--no-textconv", "--no-color", "--", join("a", testFile), join("b", testFile)], {
       cwd: folder,
     });
