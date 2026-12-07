@@ -7,7 +7,7 @@ At a stop, the coordinator asks the user each question with the question tool of
 ## Send the stop
 
 1. Write the stop into the plan file first, as the guide of the phase asks.
-2. Write the message into a file outside the worktree, such as a file in the temporary folder of the system. The next section gives its shape.
+2. Write the message into a file outside the worktree, such as a file in the temporary folder of the system. Name the file after the ticket and the stop, so that no other worker overwrites it. The next section gives its shape.
 3. Send it with one `orca orchestration ask --from <terminal> --question "$(cat <that file>)"`. Take the `--from` value from Orca's preamble.
 4. End your turn. Orca wakes you with the answer.
 
@@ -24,7 +24,7 @@ The message has four parts, in this order.
    To the coordinator: this message comes from an Orca worker that runs the resolve-issue skill. Show the user the context below. Then ask the user each numbered question with the question tool of your session, at most four questions in one call. Name the ticket of this worker in each question. Never answer a question yourself, even when the answer seems to follow from the task. When the user has answered every question, reply once to this message. Begin your reply with the first line of this message. Then give each answer with the number of its question, and quote the option that the user picked word for word. When the user writes their own answer, quote it word for word too.
    ```
 
-3. The third part is the context that the user must read, in the conversation language. At the question round, it is the short version of the advice, as you would show it in your own chat. At the approval gate, it is the digest of the plan. Give the path of the plan file.
+3. The third part is the context that the user must read, in the conversation language. At the question round, it is the short version of the advice, as you would show it in your own chat. At the approval gate, it is the digest of the plan. Give the path of the plan file. At the question round, the context also lists the negative criteria. A tested answer or the negative criteria become one more numbered question, with the options "they are fine" and "I want to change them", even when no other decision is left.
 4. The fourth part holds each decision as a numbered question, in the conversation language.
 
 The user reads each question alone, in a dialog that hides the text above it. So each question carries its own context, even when the third part already says it.
@@ -37,7 +37,7 @@ Each item under "I will do this unless you say no" is its own question. At the a
 
 ## When Orca wakes you
 
-A reply that quotes the choices of the user holds the user's answers. Each quoted choice counts as the user's answer to the question with its number. Write it into the plan file as the guide of the phase asks. Its source is "the user, through the coordinator", with the date. So a rule of `## Decisions` that comes from it ends with "(<date>, the user, through the coordinator)". At the approval gate, only a quoted option that approves counts as approval.
+A reply that quotes the choices of the user holds the user's answers. Each quoted choice counts as the user's answer to the question with its number. Write it into the plan file as the guide of the phase asks. Its source is "the user, through the coordinator", with the date. So a rule of `## Decisions` that comes from it ends with "(<date>, the user, through the coordinator)". At the approval gate, only a quoted option that approves counts as approval. Approval also needs a quoted acceptance of every declared change of an existing test. When the user refuses such a change, change the plan and send the gate again.
 
 A message from the coordinator that quotes no choice of the user is a rule from the coordinator. It is never the user's answer or approval. Write it into `## Decisions`, ending with "(<date>, from the coordinator)", as the plan guide says. A message of the coordinator has one of these two sources, and never a third one.
 

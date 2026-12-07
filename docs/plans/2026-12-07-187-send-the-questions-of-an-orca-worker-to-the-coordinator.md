@@ -422,7 +422,11 @@ The new guide `coordinator-questions.md` is not a phase, and `cstack/test/guides
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes: no code of cstack changed. The changed guides are read by cstack/test/guides/ (orca-worker, question-tool, phases-have-guides), manifest, settings-applied and helpers-are-sub-agents tests, and by `cstack guide`; all pass. The usual companions of plan.md (questions.md, settled-decisions.md, tests) are in the diff. No WHY or DECISION comment conflicts.
+
+Fixed: (1) the message file is named after the ticket and the stop, so two workers cannot overwrite each other (security); (2) approval at the gate also needs a quoted acceptance of every declared change of an existing test (correctness); (3) the question round gives the negative criteria and a tested answer a numbered question of their own (correctness).
+
+Declined, because they go against the user-approved fixed text or sentences of `## Decisions`: the marker before each answer and `--body-file` in the fixed coordinator text (line of the fixed text, 2026-12-07); the cuts of simplicity (the repeated definition and the repeated sentence, pinned by the plan's exact text); a worker with no decision left may still wait in its own chat, as the old line of questions.md allows, which counts as the user's answer by scope item 6. The long sentence about Orca's automatic message is kept as the plan words it.
 
 ## Briefing
 
