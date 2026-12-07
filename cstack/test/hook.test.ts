@@ -653,6 +653,38 @@ describe("cstack hook pre-tool-use", () => {
       expect(r.log).not.toContain("private-folder");
     });
 
+    const PUSH_DENY =
+      "Only `cstack publish` pushes during a cstack run, so this run refuses `git push`. The branch is pushed once, when the run reaches its publish phase. If you cannot go on without a push, stop and report the refusal, and do not try another form of the command.";
+    const PUSH_ASK =
+      "The executor of this cstack run wants to run `git push`, but only `cstack publish` pushes during a run. Answer yes only if you asked for this push, for example for a pipeline run, and it goes to the branch of the ticket without force.";
+    const EXECUTOR = { agent_type: "resolve-issue:executor", agent_id: "a", permission_mode: "auto" };
+
+    it("asks the user when the executor pushes in auto mode", async () => {
+      const r = await gitRun("git push origin HEAD", EXECUTOR);
+      expect(r.answer?.permissionDecision).toBe("ask");
+      expect(r.answer?.permissionDecisionReason).toBe(`${PUSH_ASK} It matched this part of the command: \"git push origin HEAD\".`);
+      expect(r.log).toContain("[masked]");
+      expect((await gitRun("git status", EXECUTOR)).answer).toBeUndefined();
+    });
+
+    it("denies a push of an implementer and of the main session", async () => {
+      denied(await gitRun("git push", IMPLEMENTER), PUSH_DENY);
+      denied(await gitRun("git -C sub push --force", {}), PUSH_DENY);
+      expect((await gitRun("git pull", IMPLEMENTER)).answer).toBeUndefined();
+    });
+
+    it("denies a push of the executor in bypass mode", async () => {
+      const r = await gitRun("git push", { ...EXECUTOR, permission_mode: "bypassPermissions" });
+      expect(r.answer?.permissionDecision).toBe("deny");
+      expect(r.answer?.permissionDecisionReason).toContain(PUSH_ASK);
+    });
+
+    it("denies a push of a plugin helper and asks for an agent of unknown role in auto mode", async () => {
+      denied(await gitRun("git push", { agent_type: "resolve-issue:code-reviewer", agent_id: "a", permission_mode: "auto" }), PUSH_DENY);
+      const r = await gitRun("git push", { agent_id: "a", permission_mode: "auto" });
+      expect(r.answer?.permissionDecision).toBe("ask");
+    });
+
     it("allows git stash outside a run and denies it during a run", async () => {
       const outside = await gitRun("git stash", IMPLEMENTER, "Bash", { command: "git stash" }, repository());
       expect(outside.out).toEqual({ stdout: "", stderr: "" });

@@ -1,5 +1,5 @@
 import { commandsOf } from "../audit/shell.js";
-import type { Answer, Rule, ToolCall } from "./rule.js";
+import type { Answer, Rule, RuleResult, ToolCall } from "./rule.js";
 
 const OPTIONS_WITH_VALUE = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"]);
 
@@ -51,5 +51,29 @@ export const gitUnsafe: Rule = {
       }
     }
     return { decision: "allow" };
+  },
+};
+
+const PUSH_DENY =
+  "Only `cstack publish` pushes during a cstack run, so this run refuses `git push`. The branch is pushed once, when the run reaches its publish phase. If you cannot go on without a push, stop and report the refusal, and do not try another form of the command.";
+const PUSH_ASK =
+  "The executor of this cstack run wants to run `git push`, but only `cstack publish` pushes during a run. Answer yes only if you asked for this push, for example for a pipeline run, and it goes to the branch of the ticket without force.";
+
+/** Refuses `git push` for every agent but the executor, which the user is asked about. */
+export const gitPush: Rule = {
+  name: "git-push",
+  check(call): RuleResult {
+    const git = gitCommands(call).find((g) => g.subcommand === "push");
+    if (git === undefined) return { decision: "allow" };
+    const quote = ["git", ...git.args].join(" ");
+    const deny: Answer = { decision: "deny", reason: PUSH_DENY, quote };
+    return {
+      byRole: {
+        "main session": deny,
+        implementer: deny,
+        "plugin helper": deny,
+        executor: { decision: "ask", reason: PUSH_ASK, quote },
+      },
+    };
   },
 };
