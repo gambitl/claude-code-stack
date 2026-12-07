@@ -381,7 +381,9 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on #178: https://github.com/gambitl/claude-code-stack/issues/178
+- Hand-down comments on #144, #163 and #169, the tickets that change the same guides: https://github.com/gambitl/claude-code-stack/issues/144, https://github.com/gambitl/claude-code-stack/issues/163 and https://github.com/gambitl/claude-code-stack/issues/169
+- No decision record and no page changed, as "Documentation duties" says.
 
 ## Executor notes
 
