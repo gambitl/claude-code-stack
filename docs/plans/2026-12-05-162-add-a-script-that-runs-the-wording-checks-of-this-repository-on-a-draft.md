@@ -355,13 +355,16 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- A foreground shell loop with sleep returned at once, and a monitor on `git log | grep 'Cstack-Unit: 1'` matched an old commit. I waited with monitors on the plan status and on the commit subjects instead.
+- `cstack unit break` refused a patch to `cstack/test/helpers/fixtures-public.ts` in unit 3, because it is under a test folder. The implementer broke the script instead, as the plan allows.
+- The implementer of unit 5 added the command mentions check after the Orca check, not in the order of the Decisions list. Nothing reads that order.
 
 ## Hand-off log
 
 <one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
 - 2026-12-07, executor run 1: moved ticket #162 to "in progress" with cstack tracker move. Started the build on the branch gambitl/wording-check-script.
+- 2026-12-07, executor run 1, build: built units 1 to 6, each with its commit and trailer. The full npm test and the type check passed after unit 5.
 
 ## History
 
