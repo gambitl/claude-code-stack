@@ -129,7 +129,8 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
   const { root, io } = o;
   const head = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
   const base = { time: new Date(o.now()).toISOString(), commit: head, declared: [] };
-  const files = listOldTests(root, o.targetBranch).target;
+  const listed = listOldTests(root, o.targetBranch);
+  const files = [...listed.target, ...listed.units];
   if (files.length === 0) {
     io.stdout(`${PREFIX}no old test changed, so there was nothing to check.\n`);
     return { exitCode: 0, record: { ...base, result: "nothing to check", runs: [] } };
@@ -149,12 +150,13 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
       `${PREFIX}an old test needs checking, but the settings declare no per-case report, so cstack cannot see which case fails. Add {report} to testCommands.file and "report": "junit" to testCommands in .cstack/settings.json. Nothing was pushed.\n`,
     );
   }
-  const patch = Buffer.concat(files.map((f) => f.patch));
-  const patchFiles = files.filter((f) => f.atHead).map((f) => f.file);
-  const watched = files.map((f) => f.file);
   const marker = join(o.runDir, "publish-pending");
   const blocking: BlockingCase[] = [];
-  for (const file of files) {
+  // The second pass puts back the versions of the unit commits, with a patch of its own.
+  for (const { group, file } of [listed.target, listed.units].flatMap((group) => group.map((file) => ({ group, file })))) {
+    const patch = Buffer.concat(group.map((f) => f.patch));
+    const patchFiles = group.filter((f) => f.atHead).map((f) => f.file);
+    const watched = group.map((f) => f.file);
     const result = await runTemporaryPatch({
       root,
       runDir: o.runDir,

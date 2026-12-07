@@ -1188,6 +1188,46 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(record(env).oldTests.result).toBe("nothing to check");
     expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toHaveLength(1);
   });
+  const UNIT_TEST = "test/unit.test.ts";
+  const unitCommit = (env: PublishEnv, files: Record<string, string>, unit: number) => {
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(join(env.repo, file, ".."), { recursive: true });
+      writeFileSync(join(env.repo, file), text);
+    }
+    git(env.repo, "add", ...Object.keys(files));
+    git(env.repo, "commit", "-m", `feat(cli): unit ${unit}\n\nCstack-Unit: ${unit}`);
+  };
+
+  it("runs the version of unit 1 of a test that a review fix changed, and blocks on its failing case", async () => {
+    const env = envWithRunner();
+    unitCommit(env, { [UNIT_TEST]: "case guards the value: src/value.txt holds good\n" }, 1);
+    change(env, { [UNIT_TEST]: "case guards the value: README.md holds start\n", "src/value.txt": "bad\n" });
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(env.runner.log()).toEqual([UNIT_TEST]);
+    expect(out.stderr).toContain("1 old test case(s) fail on the new code:");
+    expect(out.stderr).toMatch(new RegExp(`- \`${UNIT_TEST}\`: "guards the value", in the version of unit 1 \\(commit [0-9a-f]{7}\\)\\. The approved plan does not declare it\\.`));
+    expect(env.pushes()).toEqual([]);
+    expect(record(env).oldTests.result).toBe("blocked");
+    expect(readFileSync(join(env.repo, UNIT_TEST), "utf8")).toBe("case guards the value: README.md holds start\n");
+    expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(false);
+  });
+
+  it("runs the version of unit 1 of a test that a review fix deleted, and blocks on its failing case", async () => {
+    const env = envWithRunner();
+    unitCommit(env, { [UNIT_TEST]: "case guards the value: src/value.txt holds good\n" }, 1);
+    change(env, { "src/value.txt": "bad\n" });
+    git(env.repo, "rm", "-q", UNIT_TEST);
+    git(env.repo, "commit", "-m", "chore: delete the test");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(env.runner.log()).toEqual([UNIT_TEST]);
+    expect(out.stderr).toContain(`- \`${UNIT_TEST}\`: "guards the value", in the version of unit 1`);
+    expect(env.pushes()).toEqual([]);
+    expect(existsSync(join(env.repo, UNIT_TEST))).toBe(false);
+    expect(git(env.repo, "status", "--porcelain", "--untracked-files=no")).toBe("");
+  });
+
   const withCommands = (env: PublishEnv, file: string | undefined) => {
     const testCommands = file === undefined ? { all: "touch all-ran" } : { all: "touch all-ran", file, report: "junit" as const };
     commitPlan(env.repo, JSON.stringify({ version: 1, testCommands }), ".cstack/settings.json");
