@@ -503,7 +503,13 @@ The message of the start check of the build names three things to check, as US-4
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes. The new symbols are `hookTraced`, `traceExists`, `writeHookTrace`, `runRecords`, `indexOnly`, `CHECKOUT` and `passingRunTestFileSha256`. Their callers and tests are all inside the diff: `next.ts`, `run-progress.ts`, `phases.ts`, `hook-pre-tool-use.ts`, `rules.ts`, the hook, next, plan-status, eval-case and publish tests, and both eval `setup.sh` files. The full suite passed after the build (2247 tests). The usual companions of `next.ts` and `phases.ts` are their tests, which the units changed. README and the ADRs are written in the document phase.
+
+Findings of the four reviewers and what was done.
+- Simplicity: `.map(realPath)` in `checkFile` repeated work that `protectedFolders` already does. Fixed. The trace-failure branch of `hook-pre-tool-use.ts` repeats some log logic. Declined: the existing tests cover it, but the gain is about six lines and the branch follows decision lines 266 and 267.
+- Security: `git restore --staged --work .` was allowed, because git accepts `--work` for `--worktree`. Fixed, with a new denied case in the existing test. Declined as limits that ADR-PVL-B covers: a two-step change of folder, a link to the run folder in Bash, and the trace that a plain `cstack hook pre-tool-use` call can write. The effect of `clearCurrentRun` when `--plan` names an older plan in a worktree with another active run is also declined, since the run file already moved to that plan before this ticket.
+- Correctness: the advice of `cstack/src/temporary-patch.ts` for a leftover marker names commands on the run folder that the rule `run-records` now refuses. Not fixed here. It needs a choice between new advice and a new cstack command, and the messages are quoted by many tests. It is kept as a non-blocking question. The hook asks the agent to stop and report, so it fails closed.
+- Conventions: nothing at 80 or more. The lenient reader of `green.json` in `plan-status.ts`, the import of `hook/trace.js` by `run-progress.ts` and the `.git` suffix match (`proj.git/cstack`) are noted and left as they are.
 
 ## Briefing
 
@@ -511,7 +517,7 @@ The message of the start check of the build names three things to check, as US-4
 
 ## Non-blocking questions
 
-<phase plan: the non-blocking questions of the question round that stay open. Phase after-build-questions: the questions raised by the reviews or the briefing that do not stop the pull request. Each one word for word, with who it is for, or "none". They go into the pull request body under "Open questions, not needed for this pull request", after the user has seen them.>
+1. The advice of `cstack unit break` for a leftover marker folder tells the agent to run `git apply -R` on, or delete, a folder inside the run records. The new rule `run-records` refuses those commands, so the agent has to stop. Should the advice change to the Read and Write tools, or should cstack get a command that removes a marker? For: the user.
 
 ## Pull request
 
