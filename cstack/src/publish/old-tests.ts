@@ -1,5 +1,4 @@
 import { spawnSync } from "node:child_process";
-import { realpathSync } from "node:fs";
 import type { Io } from "../io.js";
 import type { OldTestsRecord } from "../run-state.js";
 import type { TestCommands } from "../settings.js";
@@ -9,6 +8,8 @@ import { join } from "node:path";
 import { listCommitFiles, listUnitCommits, targetRef } from "../plan/commits.js";
 import { isTestFile } from "../unit-files.js";
 import { PublishFailure } from "./branch.js";
+import { homeForms, hideHome } from "./home-folder.js";
+import { redact } from "./remote.js";
 import { approvedDeclarations } from "../plan/approved.js";
 import type { PlanRead } from "../plan/read.js";
 import type { TestCase } from "../junit-report.js";
@@ -37,7 +38,7 @@ export interface OldTests {
 function git(root: string, args: string[]): Buffer {
   const r = spawnSync("git", ["--literal-pathspecs", "-c", "color.ui=never", ...args], { cwd: root, maxBuffer: 1 << 30 });
   if (r.status !== 0) {
-    throw new PublishFailure(`git ${args[0]} failed: ${(r.stderr ?? Buffer.alloc(0)).toString().trim()}`, 5);
+    throw new PublishFailure(`git ${args[0]} failed: ${redact((r.stderr ?? Buffer.alloc(0)).toString().trim())}`, 5);
   }
   return r.stdout;
 }
@@ -103,22 +104,6 @@ export interface CheckOldTestsOptions {
   home: string | undefined;
   lock: { path: string; waitMs: number };
   now: () => number;
-}
-
-/** Replaces every form of the home folder in a text with `~`. */
-function hideHome(home: string | undefined, text: string): string {
-  if (home === undefined) return text;
-  const forms = [home.replace(/\/+$/, "")];
-  try {
-    forms.push(realpathSync(home));
-  } catch {
-    // The folder does not exist, so only the given form is used.
-  }
-  let hidden = text;
-  for (const form of [...new Set(forms)].filter((f) => f !== "" && f !== "/").sort((a, b) => b.length - a.length)) {
-    hidden = hidden.split(form).join("~");
-  }
-  return hidden;
 }
 
 const PREFIX = "cstack publish: ";
@@ -203,7 +188,8 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
       if (!reports[0].some(isFailure)) break;
     }
     const { failedTwice, unstable } = compareRuns(reports[0], reports[1] ?? []);
-    const hidden = (names: string[]) => names.map((n) => hideHome(o.home, n));
+    const forms = homeForms(o.home);
+    const hidden = (names: string[]) => names.map((n) => (forms.length === 0 ? n : hideHome(forms, n)));
     record.runs.push({ file: file.file, version: file.version, cases: reports[0].length, rerun: reports.length > 1, failedTwice: hidden(failedTwice), unstable: hidden(unstable) });
     failures.push({ file: file.file, version: file.version, failedTwice: hidden(failedTwice), unstable: hidden(unstable) });
   }
