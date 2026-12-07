@@ -139,7 +139,7 @@ export function homeFolderProblems(git: Git, home: string | undefined, target: s
   const lines = places.slice(0, MAX_PLACES).map((p) => `  - ${p.where}: \`${p.shown}\``);
   if (places.length > MAX_PLACES) lines.push(`  - and ${places.length - MAX_PLACES} more places`);
   return [
-    "These places hold a path in your home folder, which this push would make public. Remove the path from each place. A later commit that removes it is not enough, because the push still sends the commit that adds it, so rewrite that commit.\n" +
+    `These places hold a path in your home folder, which this push would make public. Remove the path from each place. A later commit that removes it is not enough, because the push still sends the commit that adds it. For a line of a file, remove the path in a new commit made with \`git commit --fixup=<commit>\`, where \`<commit>\` is the commit that the line names. Then run \`git -c sequence.editor=: rebase -i --autosquash ${ref.replace(/^refs\/(?:remotes|heads)\//, "")}\`, which folds that commit into the one that added the path without opening an editor. For a commit message, stop and ask the user, because git cannot reword a commit message without an editor.\n` +
       lines.join("\n"),
   ];
 }

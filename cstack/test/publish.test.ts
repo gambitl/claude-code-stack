@@ -884,6 +884,18 @@ describe("cstack publish refuses the home folder path", () => {
     clean(env, out.stderr);
   });
 
+  it("names git commit --fixup and the rebase onto the ref that it compared with", async () => {
+    const env = makePublishEnv();
+    commitLines(env, "notes.md", [`see ${env.home}/projects/x`]);
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain(
+      "These places hold a path in your home folder, which this push would make public. Remove the path from each place. A later commit that removes it is not enough, because the push still sends the commit that adds it. For a line of a file, remove the path in a new commit made with `git commit --fixup=<commit>`, where `<commit>` is the commit that the line names. Then run `git -c sequence.editor=: rebase -i --autosquash origin/main`, which folds that commit into the one that added the path without opening an editor. For a commit message, stop and ask the user, because git cannot reword a commit message without an editor.\n",
+    );
+    expect(out.stderr).not.toContain("so rewrite that commit");
+    clean(env, out.stderr);
+  });
+
   it("matches only a real home folder path, not a longer name", async () => {
     const env = makePublishEnv();
     commitLines(env, "notes.md", [
