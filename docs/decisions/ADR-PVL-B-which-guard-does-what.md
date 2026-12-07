@@ -43,7 +43,14 @@ The hook finds a git command in the text of a Bash call. It handles chains joine
 - `git checkout .` and `git checkout -- .`, which throw away the same changes as `git restore .`;
 - an implementer that commits with `git merge`, `git cherry-pick`, `git revert`, `git am` or `git commit-tree`.
 
-The parser can also refuse by mistake. A commit message in a heredoc with an odd number of double quotes can make a body line that starts with `git stash` look like a command. A refusal of an innocent call stops an agent, but a missed command only lets a mistake through, so we accept this error.
+The hook also has limits that come from how Claude Code runs it:
+
+- A call made from inside a nested repository is outside the guard, because the hook finds the run from the folder of the session.
+- When the hook log cannot be written, a "deny" becomes an "ask" for the main session, because the hook cannot record the refusal.
+- An allow rule of the user does not silence an "ask" of the hook. But the setting `disableAllHooks: true` switches off every hook of the plugin.
+- A session without the hook, because it is switched off or not installed, has neither the hook nor the sentence of the prompt. An independent review by an agent other than Claude Code runs without the hook, and `pr-reviewer.md` no longer says "Do not push".
+
+The parser can also refuse by mistake. The rule for `git restore .` also refuses `git restore --staged .`, which only unstages files. A commit message in a heredoc with an odd number of double quotes can make a body line that starts with `git stash` look like a command. A refusal of an innocent call stops an agent, but a missed command only lets a mistake through, so we accept this error.
 
 ## Consequences
 
