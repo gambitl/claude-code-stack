@@ -379,6 +379,7 @@ Note of cstack unit red: these cases are not named in this unit, and they passed
 - Refactor: None.
 - Commit message: feat(cli): run a failing old test file once more and list its unstable cases
 - Depends on: 6
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack publish input errors > gives 2 for --timeout 0", "cstack publish input errors > gives 2 for --poll abc", "cstack publish input errors > gives 2 for --poll 0", "cstack publish input errors > gives 2 for --grace -1", "cstack publish input errors > gives 2 for --timeout 1.5", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with rebase, names the file and leaves the branch as it was", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with merge, names the file and leaves the branch as it was".
 
 ### Unit 8: Print the result of the check in cstack audit
 - Files: `cstack/src/audit/old-tests.ts`, `cstack/src/commands/audit.ts`, `cstack/test/audit.test.ts`
@@ -488,11 +489,16 @@ Scope item 1 of #144 runs the version of a test file from the last unit commit t
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- The monitor I armed to wait for unit commits matched older `Cstack-Unit` lines of earlier tickets, so it fired at once. I limited it to the new commit range and waited again.
+- Several sub-agent notices arrived late or as interim ("waiting on its own background work", unit 6), so I checked `git status` and running processes before the next unit.
+- Unit 3 changed the version words in `listOldTests` from unit 1, because unit 1 had left them out of the plan's wording. Its tests did not check those words.
+- Units 3, 4, 6, 7 and 8 reported that `cstack unit green` warned that the test file changed since the red run, and each gave the reason in its report.
+- Unit 6 wrote source code before a failing run was saved, then restored the files and ran red again.
+- Each `cstack unit red` added a note to the plan file, which I committed after each unit.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-07: moved #144 to "in progress", committed the plan, built units 1 to 11 with fresh implementers in the order of `cstack unit order`, and committed the red notes in the plan file. Build phase finished, with no escalation.
 
 ## History
 
