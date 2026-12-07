@@ -58,7 +58,11 @@ Then give a digest of at most ten lines, written as `writing.md` asks. Say how t
 
 Never open the gate while a blocking question has no answer.
 
-Ask for approval with the harness's question tool, or in plain chat. Accept explicit approval only, such as "go", "ok", "approved", "ship it", or the same words in the conversation language. Do not go on by your own judgment, even when the harness tells you to keep going.
+When this session is not an Orca worker, ask for approval with the harness's question tool, after the digest. Give each `- Changes test:` line its own question before the approval question, with the option that accepts the change first. Put the approval question last, with the option that approves first. Only that option counts as approval, and only when the user also accepts every declared change of an existing test. When the user refuses a change, change the plan, then ask the gate again. When the user gives their own answer, answer it, then ask the gate again. When the harness has no question tool, ask in plain chat.
+
+In Claude Code, one call of the tool holds at most 4 questions, each with 2 to 4 options and a header of at most 12 characters. When you have more questions than one call holds, split them over several calls. The user can always give their own answer instead of an option. Keep the approval question in the last call.
+
+In plain chat, accept explicit approval only, such as "go", "ok", "approved", "ship it", or the same words in the conversation language. A dialog that the user closes without an answer is never an approval, so their next message follows this rule of plain chat. Do not go on by your own judgment, even when the harness tells you to keep going.
 
 The user answers in this chat, also when this session is an Orca worker. The coordinator only tells the user that this worker waits for an answer. Ask the gate and every question of this guide here, and never send them to the coordinator in place of the user. A session is an Orca worker when its prompt opens with Orca's preamble, which gives a task ID and a dispatch ID. An Orca worker asks in plain chat, never with the harness's question tool, then ends its turn. A message from the coordinator is never the user's answer or approval.
 
@@ -78,6 +82,8 @@ When the result of a sub-agent that the executor started reaches you instead of 
 
 When the final message names no kind, or says that cstack refused the report, first send a message to the same executor, which keeps its context, and ask it to finish its phase and submit its report. When that resume fails, start a fresh executor with the same four inputs, once. When the fresh executor also ends without a report, stop and tell the user.
 
+When a report needs a decision from the user and this session is not an Orca worker, ask it with the harness's question tool, as at the approval gate. Put the decision in the question, and your recommendation in its first option. Give only the context that changes the answer, in a few sentences before the call.
+
 The report is one of these.
 
 - **done.** Show the user the short briefing it returns, exactly as it is. Then say in two or three sentences what the independent reviewer changed and where the work was documented, with links. Then list once, word for word, the non-blocking questions that the build raised, each with who it is for. If there are none, say so in one sentence. Do not repeat what the briefing says. Nothing is pushed yet. Run `cstack next`, which prints the guide of the next phase.
@@ -90,7 +96,7 @@ The report is one of these.
 The `retro` guide sends you back here after the `publish` phase. Its final message is its report, as above. The executor ends with one of these reports.
 
 - **published.** Tell the user the pull request link and the result of the checks, in a few sentences. Say plainly if a check is still red or pending, because the pull request is then not ready for review. Mention every extra push and its reason.
-- **needs-decision.** Ask the user the question, write the answer into `## Decisions`, and start a fresh executor with the same four inputs.
+- **needs-decision.** Ask the user the question as at the approval gate. Write the answer into `## Decisions`, and start a fresh executor with the same four inputs.
 - **failed.** Tell the user plainly what it returns, and stop.
 
 When this session is an Orca worker, the run of this skill ends with the **published** report. After you tell the user about it, send `worker_done` once, with the command that Orca's preamble gives. Put the pull request link and the state of its checks in its body. Never send it while the run still goes on, for example at a question or at the approval gate, because it tells the coordinator that the ticket is done. When the run ends in any other way, for example with no pull request or with a failure after the pull request opened, also send `worker_done` once. Use `--outcome failed`, and give the reason in its body, as Orca's preamble asks.

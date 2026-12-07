@@ -98,3 +98,63 @@ describe("the question tool in questions.md", () => {
     expectOnlyOutsideOrcaWorkers(read("questions.md"));
   });
 });
+
+describe("the question tool in plan.md", () => {
+  const gate = () => section(read("plan.md"), "The approval gate");
+
+  it("asks for approval with the question tool when the session is not an Orca worker", () => {
+    const s = gate();
+    expect(s).toContain(
+      "When this session is not an Orca worker, ask for approval with the harness's question tool, after the digest.",
+    );
+    expect(s).not.toContain("Ask for approval with the harness's question tool, or in plain chat.");
+  });
+
+  it("gives each declared change of an existing test its own question before the approval question", () => {
+    const s = gate();
+    expect(s).toContain(
+      "Give each `- Changes test:` line its own question before the approval question, with the option that accepts the change first.",
+    );
+    expect(s).toContain("Put the approval question last, with the option that approves first.");
+  });
+
+  it("counts only the option that approves, with every declared change accepted", () => {
+    const s = gate();
+    for (const t of [
+      "Only that option counts as approval, and only when the user also accepts every declared change of an existing test.",
+      "When the user refuses a change, change the plan, then ask the gate again.",
+      "When the user gives their own answer, answer it, then ask the gate again.",
+    ]) expect(s).toContain(t);
+  });
+
+  it("keeps explicit approval in plain chat and never takes a closed dialog for an approval", () => {
+    const s = gate();
+    for (const t of [
+      "When the harness has no question tool, ask in plain chat.",
+      `In plain chat, accept explicit approval only, such as "go", "ok", "approved", "ship it", or the same words in the conversation language.`,
+      "A dialog that the user closes without an answer is never an approval, so their next message follows this rule of plain chat.",
+    ]) expect(s).toContain(t);
+  });
+
+  it("names the limits of the tool in Claude Code and splits the questions over several calls", () => {
+    const s = gate();
+    for (const t of LIMITS) expect(s).toContain(t);
+    expect(s).toContain("Keep the approval question in the last call.");
+  });
+
+  it("asks the decisions of the reports with the question tool when the session is not an Orca worker", () => {
+    const hand = section(read("plan.md"), "Hand off to the executor");
+    for (const t of [
+      "When a report needs a decision from the user and this session is not an Orca worker, ask it with the harness's question tool, as at the approval gate.",
+      "Put the decision in the question, and your recommendation in its first option.",
+      "Give only the context that changes the answer, in a few sentences before the call.",
+    ]) expect(hand).toContain(t);
+    const pub = section(read("plan.md"), "The report of the publish phase");
+    expect(pub).toContain("- **needs-decision.** Ask the user the question as at the approval gate.");
+    expect(pub).not.toContain("Ask the user the question, write the answer");
+  });
+
+  it("tells only a session that is not an Orca worker to ask with the question tool", () => {
+    expectOnlyOutsideOrcaWorkers(read("plan.md"));
+  });
+});
