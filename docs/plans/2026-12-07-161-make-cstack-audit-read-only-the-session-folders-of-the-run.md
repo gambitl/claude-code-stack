@@ -322,6 +322,7 @@ I checked security, data model lock-in, scale, failure and rollback, user-facing
 ## Non-blocking questions
 
 - In some modes, Claude Code names the project folder in another way, and this run did not find which modes. When a run happens in such a mode, the audit fails and names the folders it looked for. For: the maintainer of `cstack`.
+- Should the session search refuse a root or a planned path that is the home folder, so that it never opens every project folder of the account? For: the maintainer of `cstack`.
 
 ## Pull request
 
