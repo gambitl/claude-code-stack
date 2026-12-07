@@ -471,6 +471,16 @@ Scope item 1 of #144 runs the version of a test file from the last unit commit t
 
 The branch changed `targetRef` (now exported), `PublishRecord` (new optional `oldTests`), the exit-code texts of `publish` in the manifest, `publish.ts`, `audit.ts` and the Existing tests and Settings bullets of `plan.md`. A search of the repository shows these dependents: `cstack/src/publish/record.ts` and `cstack/test/publish-record.test.ts` read `PublishRecord`, `cstack/src/report/reports.ts` reads the record, and `cstack/test/manifest.test.ts` and `manifest-implemented.test.ts` read the manifest. The usual companions of `publish.ts` are `publish.test.ts`, `publish-env.ts`, `forge.ts` and `branch.ts`. The branch changed the first two. `forge.ts` and `branch.ts` need no change, because the check sits between them and writes only the section of the body.
 
+### Reviewer findings (2026-12-07)
+
+The four reviewers found no bug, security issue or broken convention at or above their confidence bar.
+
+Fixed in a fix commit: the check had its own copy of the home folder replacement, so it now reuses `homeForms` and `hideHome` of `cstack/src/publish/home-folder.ts`, which are exported. The error text of a failing git call now goes through `redact()`.
+
+Declined or left as follow-ups. A case name with an at sign in the pull request section could notify a GitHub user, and file names are printed without escaping. When a unit version of a file that an approved declaration covers fails after a review fix, the refusal can say "declares it only after its approval". Two cases with the same name in one file can hide a failure as unstable. The simplicity reviewer's other ideas (shorter guards in the audit module, shared record types, one list of runs, a default for the stop text) would change code that unit tests already fix, and they save few lines. The decision record ADR-PVL-C is written in the document phase. Each of these is an edge case or a style choice, so none blocks the pull request.
+
+Tests: `npm run typecheck` and `npm test` in `cstack/` pass (122 files, 2216 tests).
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
