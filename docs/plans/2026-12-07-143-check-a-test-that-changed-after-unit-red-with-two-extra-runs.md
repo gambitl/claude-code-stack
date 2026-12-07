@@ -610,6 +610,9 @@ Simplicity reviewer: six small cuts of about 25 lines in total, such as hashing 
 
 Tests: `npm run typecheck` and the full `npm test` pass (122 files, 2303 tests) before the fix. After the fix, `unit-red-green.test.ts` and the type check pass again.
 
+Independent review: one fix, commit a28a893. The second extra run turned off the executable bit of the test file, so a test command that runs the file directly could not start and green refused an honest test. The fix copies the mode of the current test file before the diff, with a new case for it. The full suite passes (122 files, 2304 tests).
+Judgment calls for the pull request body. First, the time left of `--timeout` is computed before cstack waits for the unit-commit lock, so a run that waited can pass the limit by up to two minutes. Second, the first extra run builds its patch with `git update-index`, which applies clean filters and end-of-line settings. In a repository with Git LFS or `core.autocrlf`, the patch may not apply, and green then refuses with exit 5. It never skips the check. Third, the simplicity cuts declined above stay follow-ups.
+
 ## Briefing
 
 ## Non-blocking questions
