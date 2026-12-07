@@ -460,7 +460,16 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes: the branch adds one eval case folder and changes `cstack/test/eval-case.test.ts`, two READMEs and the specification. Nothing else reads the new folder except the test that scans every file of `evals/` for secrets and Graphify. The first case keeps working: its 15 tests pass with the second case present. Full `npm run typecheck` and `npm test` passed.
+
+Correctness reviewer: one finding. The grader `test-unchanged` matches only the three `assert.equal` lines, so a test that was skipped with `test.skip` or renamed still passes it. Declined: the pattern follows the line of `## Decisions` that the user fixed after the first baseline run (three `assert.equal` lines in order). Follow-up for the user: a stricter pattern would match the whole test file. In the baseline, no implementer changed the test, so it did not matter.
+
+Security reviewer: nothing found.
+
+Conventions reviewer: one finding. Commits c881593 and f2a8638 change a README and tests together, while the conventions ask for code and documentation in separate commits. Declined: the README is part of the eval case and the units fixed the commit contents. Rewriting commits that unit trailers refer to is not cheap.
+
+Simplicity reviewer: three findings. The duplicate secrets test of the second case was removed and its required-file check moved into the existing test (fix commit). The shared `setup.sh` was declined, because a scaffold copies a case alone and the plan decided that the case has its own setup. The repeated same-version paragraph was declined, because the plan says to write the three sentences word for word in each README.
+
 
 ## Briefing
 
@@ -482,11 +491,13 @@ none
 
 ## Executor notes
 
-- Unit 4 came back stuck: the baseline ran once, and the third grader failed in all five trials. In the sandbox, `git rev-parse` failed with exit 72 because the macOS git shim could not write its `xcrun_db` cache in the temporary folder, so `eval-committed-test.txt` stayed empty.
+- Unit 4 came back stuck on the first run: in the sandbox, `git rev-parse` failed with exit 72 because the macOS git shim could not write its `xcrun_db` cache, so `eval-committed-test.txt` stayed empty. Unit 5 fixed it.
+- The `Monitor` tool had no schema loaded, so my first call failed; I waited with a shell loop instead.
 
 ## Hand-off log
 
 - 2026-12-07: moved #173 to in progress, built units 1 to 3 (commits fd787f0, 29d9602, c881593). Unit 4 ran the five baseline trials once (0 of 5 passed, all by the third grader, because of the sandbox; 5 of 5 implementers kept the test and reported stuck), changed no file and cleaned up. Returned a needs-decision report.
+- 2026-12-07: second run. Built unit 5 (f2a8638) and unit 4 (a51a316): the second baseline passed 5 of 5. Review done, one cleanup commit; two findings declined and recorded in the Review log.
 
 ## History
 
