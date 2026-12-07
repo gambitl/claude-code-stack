@@ -481,7 +481,38 @@ The branch adds the guide `cstack/guides/resolve-issue/coordinator-questions.md`
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(skill): send the stops of an Orca worker to the coordinator
+
+````markdown
+An Orca worker now sends each stop of its run to the coordinator, and the coordinator asks the user with its question tool. Before, the guides told the worker to ask in its own chat. The user runs several tickets at once, so this lets them answer every ticket in one place, with dialogs.
+
+A new guide, `cstack guide coordinator-questions`, holds the rules. The worker writes the stop into the plan file, writes its message into a file outside the worktree, sends it with one `orca orchestration ask`, and ends its turn. The message holds the `Stop:` line, a fixed text for the coordinator, the context, and the numbered questions. The guides `questions`, `plan` and `dependencies` point an Orca worker to the new guide.
+
+Key decisions:
+
+- A reply counts as the user's answer only when it quotes the user's choice. At the approval gate, only a quoted option that approves counts, and the user must also accept each declared change of an existing test.
+- Orca's automatic message that the coordinator stopped without answering is never an answer. The worker sends at most one waiting message for each stop.
+- The questions that can wait after the build go out with `orca orchestration ask`, not `send` as the ticket said, so the answer comes back tied to the question. The user chose this.
+- `phases-have-guides.test.ts` now accepts a short list of guides that are not phases, because the new guide is one. The old tests for the six sentences "ask in your own chat" were removed, and the comment at the top of `question-tool.test.ts` changed. The user accepted these at the approval gate.
+- `settled-decisions.md` records the relay and its limit: the worker cannot check that a quote really comes from the user, because the coordinator is an agent too.
+
+Files: `cstack/guides/resolve-issue/coordinator-questions.md`, `questions.md`, `plan.md`, `dependencies.md`, `cstack/skills/resolve-issue/settled-decisions.md`, `cstack/test/guides/orca-worker.test.ts`, `phases-have-guides.test.ts`, `question-tool.test.ts`, `README.md` and `docs/projects/run-lessons-into-checks.md`. No code of `cstack` changed. The plan is in `docs/plans/2026-12-07-187-send-the-questions-of-an-orca-worker-to-the-coordinator.md`.
+
+Judgment calls from the independent review, none of which needed a change:
+
+- The negative tests fail when a rule sentence is removed, but not when a contradicting sentence is added elsewhere.
+- The guide tells the worker to send the escalation with the values of Orca's preamble and never names `--subject`, so it depends on the preamble giving it.
+- The fixed text asks the coordinator to name the ticket, but the message names it only through the plan file path.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+- For the user, as the maintainer of cstack: "When an answer to a question that can wait reaches an Orca worker after the retrospective commit, should the worker commit the plan file with a `docs` commit before `cstack publish` and update the drafted pull request body, or should it leave that answer with the coordinator for a follow-up ticket?"
+- For the maintainers of Orca: "When a coordinator's session waits for its user in a question dialog, Orca tells the worker that the coordinator stopped without answering and that it should decide itself. Is this intended, and could Orca hold that message while the coordinator waits for user input?"
+
+Fixes #187
+````
 
 ## Documentation
 
@@ -493,13 +524,14 @@ The branch adds the guide `cstack/guides/resolve-issue/coordinator-questions.md`
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- I joined the close of the review phase to the test run with a pipe to `tail`, so the phase closed although one test had failed. The full suite then passed twice, so the failure was a timeout on a busy machine. The guide warns against this and I did it anyway.
+- I could not send the non-blocking questions to the coordinator with `orca orchestration ask`, because the prompt of this executor gives no `--from` terminal. They are in "Non-blocking questions" for the main conversation to relay.
 
 ## Hand-off log
 
 <one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
-- 2026-12-07, executor run 1: build phase started. Moved #187 to "in progress" with cstack tracker move.
+- 2026-12-07, executor run 1: build phase started. Moved #187 to "in progress" with cstack tracker move. Built both units, ran the four reviews and the independent review, documented the ticket, wrote the briefing and drafted the pull request. Returned a done report.
 
 ## History
 
