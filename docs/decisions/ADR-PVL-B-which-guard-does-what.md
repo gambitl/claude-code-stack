@@ -24,7 +24,7 @@ We use option 3.
 
 - `cstack` guards the tests. `cstack unit red`, `cstack unit green`, `cstack unit break` and `cstack publish` check them. They run inside `cstack`, so the hook never sees their git calls.
 - The hook guards git and the records of a run. This ticket builds the git rules. Ticket #147 builds the rules for the run records.
-- During a run, the hook refuses `git stash`, `git commit --amend`, `git clean`, `git restore .` and `git reset --hard` for every agent and for the main session. It refuses `git push` for every agent except the executor, and it asks the user when the executor pushes. It refuses `git add` and `git commit` for the two implementer agents.
+- During a run, the hook refuses `git stash`, `git commit --amend`, `git clean`, `git restore .`, `git checkout .` and `git reset --hard` for every agent and for the main session. It refuses `git push` for every agent except the executor, and it asks the user when the executor pushes. It refuses `git add` and `git commit` for the two implementer agents.
 - A refusal is a plain "deny" that the agent reads. Its reason says why the command is unsafe, what to do instead, and to stop and report rather than try another form.
 - The prompts no longer state these rules. A test checks that no agent prompt names `git stash`, `--amend` or `git push`, so the rules do not come back into the prompts.
 - A sub-agent may not be able to show the user a prompt in bypass mode. So for a call of a sub-agent, the hook turns an "ask" into a "deny" unless the permission mode is `default`, `acceptEdits` or `auto`. The main session keeps its "ask".
@@ -40,7 +40,6 @@ The hook finds a git command in the text of a Bash call. It handles chains joine
 - a git word in quotes, such as `"git" stash`;
 - `env -i git stash`, `sudo git` and `nice git`;
 - a shortened long option, such as `git commit --amen`;
-- `git checkout .` and `git checkout -- .`, which throw away the same changes as `git restore .`;
 - an implementer that commits with `git merge`, `git cherry-pick`, `git revert`, `git am` or `git commit-tree`.
 
 The hook also has limits that come from how Claude Code runs it:
@@ -50,7 +49,7 @@ The hook also has limits that come from how Claude Code runs it:
 - An allow rule of the user does not silence an "ask" of the hook. But the setting `disableAllHooks: true` switches off every hook of the plugin.
 - A session without the hook, because it is switched off or not installed, has neither the hook nor the sentence of the prompt. An independent review by an agent other than Claude Code runs without the hook, and `pr-reviewer.md` no longer says "Do not push".
 
-The parser can also refuse by mistake. The rule for `git restore .` also refuses `git restore --staged .`, which only unstages files. A commit message in a heredoc with an odd number of double quotes can make a body line that starts with `git stash` look like a command. A refusal of an innocent call stops an agent, but a missed command only lets a mistake through, so we accept this error.
+The parser can also refuse by mistake. A commit message in a heredoc with an odd number of double quotes can make a body line that starts with `git stash` look like a command. A refusal of an innocent call stops an agent, but a missed command only lets a mistake through, so we accept this error.
 
 ## Consequences
 
@@ -59,3 +58,19 @@ The prompts get shorter, and the rules apply every time, not only when an agent 
 A new rule of the hook that depends on the agent returns a table, as ADR-PVL-D says. A new check of the tests belongs in `cstack`.
 
 When someone wants to close one of the limits above, they add a rule or improve the parser. They do not add a sentence to a prompt.
+
+## Amendment of 2026-12-07, ticket #147
+
+Ticket #147 builds the rules for the run records. The hook now refuses an `Edit` or a `Write` whose real path is inside `<git dir>/cstack` or `<common git dir>/cstack`. It resolves the path with `realpathSync.native`, so `..`, symbolic links and the letter case of macOS do not get through. It also refuses a Bash command whose text names one of these folders, unless the whole command is one `cstack` command and every mention sits in its arguments. The rule answers the same way for every role, the main session included. Its reason tells the agent to read a record with the Read tool, which the hook does not watch.
+
+The hook also refuses `git checkout .` and `git checkout -- .`, because they throw away the same changes as `git restore .`. It now allows `git restore --staged .`, because that command only removes files from the index. A `git restore` that also names `--worktree` or `-W` stays refused.
+
+The build waits for the trace. The hook writes `hook-trace.json` in the run folder at its first call of a run. `cstack next` refuses to start the build until that file exists, and its message names four things to check. At the end of a run, `cstack next` removes the run file of the worktree, so the hook stops working there.
+
+New limits of the hook:
+
+- A second command whose program word is quoted, such as `"rm"`, is not seen by the check of the one `cstack` command.
+- A Bash call that mentions the folder anywhere is refused, a commit message or a heredoc included. A refusal of an innocent call is accepted, as above.
+- The trace proves that the hook ran once during the run. It does not prove that the hook runs in the current session, and a plain call of `cstack hook pre-tool-use` writes it too.
+- The hook matches only `Bash`, `Edit` and `Write`, so a `NotebookEdit` into the run folder is not seen.
+- The advice of `cstack` for a leftover marker names commands on the run folder that the new rule refuses. The agent has to stop and report. This is an open question of the ticket.

@@ -54,3 +54,11 @@ Ticket #146 adds an optional field `quote` to the answers "deny" and "ask". It h
 The hook prints the reason of the rule, followed by the sentence "It matched this part of the command: <the part>.". The part is shortened and escaped by `quote()` in `cstack/src/settings.ts`. The log writes the same sentence with `[masked]` in place of the part. So `cstack audit` never shows the text of a command. The reason of a rule stays a fixed sentence of `cstack` with no text of the call.
 
 The same ticket adds one more step after `judge()`. For a call of a sub-agent, an "ask" becomes a "deny" unless the field `permission_mode` of the hook input is `default`, `acceptEdits` or `auto`. ADR-PVL-B explains why.
+
+## Amendment of 2026-12-07, ticket #147
+
+The command writes the trace of the hook. It does so after it has read and parsed its input, so it knows the role and the permission mode, and before it calls `judge()`. The trace is the file `hook-trace.json` in the run folder. The command creates it with an exclusive create, so a later call leaves it as it is.
+
+A trace that cannot be written makes the hook ask, as a log that cannot be written does. The main session gets an "ask". A sub-agent whose permission mode cannot show a prompt gets a "deny". The hook still judges the call and repeats the answer of the rule in its reason. It then tries to add the answer to the log under the rule `guard`.
+
+The rule `run-records` is the first rule that resolves a path. It keeps `check` synchronous with `realpathSync.native`, and it resolves the longest part of the path that exists, so a file that does not exist yet is handled.

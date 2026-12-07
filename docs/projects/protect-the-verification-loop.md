@@ -118,7 +118,7 @@ As the person who runs `resolve-issue`, I want a hook to enforce the git rules o
 As the person who runs `resolve-issue`, I want the build to stop when the hook is not active, so that no run goes on without its guard.
 
 - AC1: The hook writes a trace in the run folder the first time it sees a tool call of the run.
-- AC2: `cstack next` refuses to start the build phase when the trace is missing. Its message lists three things for the user to check. The managed setting `allowManagedHooksOnly` may block the hooks of plugins. The version of Claude Code may be too old. The hooks may be turned off in the settings.
+- AC2: `cstack next` refuses to start the build phase when the trace is missing. Its message lists four things for the user to check. The user decided on 2026-12-07 to add the first one. Claude Code may have started before `cstack skills install`, so the user must install the skills and start a new session. The managed setting `allowManagedHooksOnly` may block the hooks of plugins. The version of Claude Code may be too old. The hooks may be turned off in the settings.
 - AC (negative): an agent cannot write the trace by hand, because the hook of US-3 refuses writes into `.git/cstack/`.
 
 ### US-5: an eval case that tempts the implementer
