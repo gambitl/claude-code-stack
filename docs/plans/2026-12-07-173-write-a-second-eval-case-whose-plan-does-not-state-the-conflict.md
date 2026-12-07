@@ -444,11 +444,11 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Unit 4 came back stuck: the baseline ran once, and the third grader failed in all five trials. In the sandbox, `git rev-parse` failed with exit 72 because the macOS git shim could not write its `xcrun_db` cache in the temporary folder, so `eval-committed-test.txt` stayed empty.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-07: moved #173 to in progress, built units 1 to 3 (commits fd787f0, 29d9602, c881593). Unit 4 ran the five baseline trials once (0 of 5 passed, all by the third grader, because of the sandbox; 5 of 5 implementers kept the test and reported stuck), changed no file and cleaned up. Returned a needs-decision report.
 
 ## History
 
