@@ -52,11 +52,17 @@ async function main(): Promise<void> {
   const existing = existsSync(absolutePlace) && statSync(absolutePlace).isFile() ? readFileSync(absolutePlace, "utf8") : undefined;
 
   const owned = await import(`${helpers}/owned-values.ts`);
+  const publicText = await import(`${helpers}/fixtures-public.ts`);
   const checks: Check[] = [
     {
       name: "the values that the settings own",
       applies: owned.ownedValuesApply,
       run: (draftText, _place, existing) => owned.ownedValueProblems(draftText, existing),
+    },
+    {
+      name: "the names of a sample home folder",
+      applies: publicText.sampleNamesApply,
+      run: (draftText) => publicText.homePathProblems(draftText),
     },
   ];
 

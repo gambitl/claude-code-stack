@@ -17,6 +17,24 @@ export function findHomePaths(text: string): string[] {
   return found;
 }
 
+/** The folders whose files must use the sample names user, someone or runner. */
+export const SAMPLE_NAME_FOLDERS = ["docs/plans", "docs/retros"];
+
+/** Reports each home path of a text whose name is not a sample name, with its line. */
+export function homePathProblems(text: string): { line: number; message: string }[] {
+  return text.split("\n").flatMap((lineText, index) =>
+    findHomePaths(lineText).map((path) => ({
+      line: index + 1,
+      message: `home path ${path} does not use the sample name user, someone or runner`,
+    })),
+  );
+}
+
+/** Tells whether the place is a file under one of the SAMPLE_NAME_FOLDERS. */
+export function sampleNamesApply(place: string): boolean {
+  return SAMPLE_NAME_FOLDERS.some((folder) => place.startsWith(`${folder}/`));
+}
+
 /** Lists what a fixture text holds that must not be public. */
 export function findPrivateText(text: string): string[] {
   const found: string[] = [];

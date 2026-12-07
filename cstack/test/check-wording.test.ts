@@ -58,4 +58,15 @@ describe("the wording check script", () => {
     expect(unknown.code).toBe(1);
     expect(unknown.stdout).toContain(':1: "rebase" without the integration setting');
   });
+
+  it("refuses a home folder under another name for a place under docs/plans/, and accepts it for a place under cstack/guides/", () => {
+    const path = "/Users/fictional-tester/work";
+    const draft = `Some text.\nThe run wrote to ${path} on that day.\n`;
+    const plan = check(draft, "docs/plans/2026-01-01-1-example.md");
+    expect(plan.code).toBe(1);
+    expect(plan.stdout).toContain(":2:");
+    expect(plan.stdout).toContain(path);
+    const guide = check(draft, "cstack/guides/resolve-issue/plan.md");
+    expect(guide.code).toBe(0);
+  });
 });
