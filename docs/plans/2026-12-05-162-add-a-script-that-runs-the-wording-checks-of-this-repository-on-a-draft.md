@@ -337,6 +337,8 @@ Impact notes. The moved symbols are `OWNED`, `extractMentions`, `orcaWorkerSente
 
 Findings. The correctness, security and conventions reviewers found nothing at high confidence. Fixed: the script loaded its modules by bare path, which breaks on a path with `#` or `%`, so it now uses `pathToFileURL` (commit "fix(tests): load the check modules of the wording script by file URL"). Declined, because of the Decisions line that says the place resolves from the current folder: a run from `cstack/` with a place written from the repository root silently finds no check. `CLAUDE.md` says to run from the repository root. Follow-up for the user if wanted: make that case exit with 2. Declined, as not worth the change: the simplicity suggestions to drop the `name` field and the wrapper lambdas, and a place folder that starts with two dots is read as outside the repository.
 
+Independent review: no change made, no bug, security problem or broken convention found. The full test suite and the type check passed, and the script alone type-checked with the same strict options. Judgment calls for the pull request body: (1) the script silently exits with 0 when the place is written from the wrong folder, for example from `cstack/`, and a follow-up could make that case exit with 2; (2) the script lists its checks in a slightly different order from the Decisions list, which only changes the order of names in the "No problem found by:" line; (3) the Orca worker rule applies only to the `.md` files under `cstack/guides/` and `cstack/skills/`, as the user chose in blocking question 1.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
