@@ -474,6 +474,7 @@ The branch adds the guide `cstack/guides/resolve-issue/coordinator-questions.md`
 
 ## Non-blocking questions
 
+- For the user, as the maintainer of cstack: "When an answer to a question that can wait reaches an Orca worker after the retrospective commit, should the worker commit the plan file with a `docs` commit before `cstack publish` and update the drafted pull request body, or should it leave that answer with the coordinator for a follow-up ticket?"
 - For the maintainers of Orca: "When a coordinator's session waits for its user in a question dialog, Orca tells the worker that the coordinator stopped without answering and that it should decide itself. Is this intended, and could Orca hold that message while the coordinator waits for user input?"
 
 ## Pull request
