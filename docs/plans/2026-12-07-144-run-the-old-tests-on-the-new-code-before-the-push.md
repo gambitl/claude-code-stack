@@ -386,6 +386,7 @@ Note of cstack unit red: these cases are not named in this unit, and they passed
 - Refactor: None.
 - Commit message: feat(cli): print the check of the old tests in cstack audit
 - Depends on: 3
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack audit: the check of the old tests > prints nothing while the publish phase is not over and publish.json holds no result".
 
 ### Unit 9: Tell the plan about tests that cannot load and about the per-case report
 - Files: `cstack/guides/resolve-issue/plan.md`, `cstack/test/guides/plan-guards.test.ts`
