@@ -329,6 +329,17 @@ describe("the resolve-issue skill, end to end", { timeout: 120_000 }, () => {
 
     expectGuide(follow(lastGuide, ["next", "--done", "ticket", "--plan", PLAN]), "dependencies");
 
+    // Claude Code runs the hook before a tool call. It is run here directly, because run() would record it as a call of the audit.
+    const hook = spawnSync(process.execPath, [bin, "hook", "pre-tool-use"], {
+      cwd: project,
+      env,
+      input: '{"tool_name":"Bash","tool_input":{"command":"true"}}',
+      encoding: "utf8",
+      timeout: 60_000,
+    });
+    expect(hook.status).toBe(0);
+    expect(hook.stdout).toBe("");
+
     // The phase list is enforced: the briefing cannot start before the document phase is done.
     const early = run(["next", "--phase", "briefing"]);
     expect(early.code).toBe(1);
@@ -542,8 +553,13 @@ describe("the resolve-issue skill, end to end", { timeout: 120_000 }, () => {
     const done = follow(lastGuide, ["next", "--done", "publish", "--plan", PLAN]);
     expect(done.code, done.stderr).toBe(0);
     expect(done.stdout).toContain("The run is finished");
+    expect(existsSync(join(project, ".git", "cstack", "current-run"))).toBe(false);
     const report = follow(lastGuide, ["report", "submit", "published", "--plan", PLAN], `Pull request: ${LINK}\n`);
     expect(report.code, report.stderr).toBe(0);
+
+    // The audit takes the plan file as an argument, so it still reads the finished run without the run file.
+    const audited = run(["audit", PLAN, "--home", writeSession()]);
+    expect(audited.stdout.split("\n").some((l) => l.startsWith("phase publish: done "))).toBe(true);
   });
 
   it("never touched the home folder", () => {

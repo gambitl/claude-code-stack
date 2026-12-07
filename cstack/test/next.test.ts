@@ -6,6 +6,7 @@ import { next } from "../src/commands/next.js";
 import type { PhaseName } from "../src/phases.js";
 import { markDone } from "../src/run-progress.js";
 import { readState, runFolder, currentRunPath } from "../src/run-state.js";
+import { TRACE_FILE } from "../src/hook/trace.js";
 import { collect, commitFiles, commitPlan, git, makeRepo } from "./helpers/plan-repo.js";
 
 const packageRoot = join(import.meta.dirname, "fixtures/next");
@@ -17,6 +18,12 @@ async function run(cwd: string, ...args: string[]) {
   const { out, io } = collect();
   const code = await next(args, io, { cwd, packageRoot, now: NOW });
   return { code, ...out };
+}
+/** Writes the trace of the hook in the run folder of a plan, and creates the folder when it is missing. */
+function writeTrace(dir: string, plan: string): void {
+  const folder = runFolder(dir, plan);
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, TRACE_FILE), "{}\n");
 }
 const markers = (text: string) => text.match(/marker-[a-z-]+/g) ?? [];
 
@@ -77,6 +84,7 @@ describe("cstack next", () => {
   it("starts at build for an approved plan and records startedAt", async () => {
     const dir = makeRepo();
     commitPlan(dir, fixture("approved.md"), "docs/plans/x.md");
+    writeTrace(dir, "docs/plans/x.md");
     const result = await run(dir, "--plan", "docs/plans/x.md");
     expect(result.code).toBe(0);
     expect(result.stdout).toContain("Phase 6 of 15: build, in the executor.");
@@ -87,6 +95,7 @@ describe("cstack next", () => {
   it("uses the current run without --plan", async () => {
     const dir = makeRepo();
     commitPlan(dir, fixture("approved.md"), "docs/plans/x.md");
+    writeTrace(dir, "docs/plans/x.md");
     await run(dir, "--plan", "docs/plans/x.md");
     const result = await run(dir);
     expect(result.stdout).toContain("Run: docs/plans/x.md. Phase 6 of 15: build");
@@ -228,6 +237,7 @@ describe("cstack next", () => {
       const dir = makeRepo();
       commitPlan(dir, withFact(GOOD_FACT), PLAN);
       startRun(dir, FOUR);
+      writeTrace(dir, PLAN);
       expect((await run(dir, "--done", "plan")).code).toBe(0);
       const dir2 = makeRepo();
       const text = withFact(BAD_FACT);
@@ -266,6 +276,7 @@ describe("cstack next", () => {
       const dir = makeRepo();
       commitPlan(dir, draft(), PLAN);
       startRun(dir, ["ticket", "dependencies", "code-map", "questions"]);
+      writeTrace(dir, PLAN);
       const result = await run(dir, "--done", "plan");
       expect(result.code).toBe(0);
       expect(planText(dir)).toMatch(new RegExp(`Approved at: ${OFFSET.source}\\n`));
@@ -276,6 +287,7 @@ describe("cstack next", () => {
       const dir = makeRepo();
       commitPlan(dir, draft(), PLAN);
       startRun(dir, ["ticket", "dependencies", "code-map", "questions"]);
+      writeTrace(dir, PLAN);
       await run(dir, "--done", "plan");
       const before = planText(dir);
       const again = await runAt(dir, "2027-01-01T00:00:00.000Z", "--done", "plan");
@@ -356,6 +368,36 @@ describe("cstack next", () => {
       expect(result.stdout).toBe("The run is finished. Submit your published report with cstack report submit published --plan <plan file>.\n");
     });
 
+    it("--done publish removes the run file of the worktree and keeps the run folder, but a run that stops at the retrospective keeps it", async () => {
+      const dir = makeRepo();
+      commitPlan(dir, readyPlan(), PLAN);
+      startRun(dir, [...FIRST_NINE, "document", "briefing", "after-build-questions", "ready"], "2026-11-19T06:00:00.000Z");
+      markDone(dir, PLAN, "retro", new Date("2026-11-19T07:00:00.000Z"));
+      expect(existsSync(currentRunPath(dir))).toBe(true);
+      const result = await run(dir, "--done", "publish");
+      expect(result.code).toBe(0);
+      expect(existsSync(currentRunPath(dir))).toBe(false);
+      expect(existsSync(join(runFolder(dir, PLAN), "state.json"))).toBe(true);
+      const dir2 = makeRepo();
+      commitPlan(dir2, readyPlan(), PLAN);
+      startRun(dir2, ["ticket", "dependencies", "code-map", "questions", "plan"]);
+      const stopped = await run(dir2, "--done", "retro");
+      expect(stopped.stdout).toContain("The run stopped.");
+      expect(existsSync(currentRunPath(dir2))).toBe(true);
+    });
+
+    it("cstack next without --done removes the run file of a finished run", async () => {
+      const dir = makeRepo();
+      commitPlan(dir, readyPlan(), PLAN);
+      startRun(dir, [...FIRST_NINE, "document", "briefing", "after-build-questions", "ready"], "2026-11-19T06:00:00.000Z");
+      markDone(dir, PLAN, "retro", new Date("2026-11-19T07:00:00.000Z"));
+      markDone(dir, PLAN, "publish", new Date("2026-11-19T07:00:00.000Z"));
+      const result = await run(dir);
+      expect(result.code).toBe(0);
+      expect(result.stdout).toBe("Run: docs/plans/x.md. The run is finished.\n");
+      expect(existsSync(currentRunPath(dir))).toBe(false);
+    });
+
     it("--done retro prints the digest notice with ten retros and none with nine", async () => {
       for (const [count, expected] of [[10, true], [9, false]] as const) {
         const dir = makeRepo();
@@ -375,10 +417,67 @@ describe("cstack next", () => {
       }
     });
 
+    const REFUSAL_ITEMS = [
+      "The hook of the resolve-issue plugin has not run in this run, so nothing guards the build.",
+      "Stop and tell the user. Only the user can turn the hook on, so never write its trace or start it yourself.",
+      "Check four things. First, run cstack skills install, then start a new Claude Code session, because Claude Code reads its hooks when a session starts.",
+      "Second, the managed setting allowManagedHooksOnly blocks the hooks of plugins, unless the managed settings force-enable this plugin, probably under the name resolve-issue@skills-dir.",
+      "Third, the hook needs Claude Code 2.1.295 or later.",
+      "Fourth, disableAllHooks: true in any settings file of Claude Code turns off every hook.",
+      "Then run the same cstack next command again.",
+    ];
+    const WARNING =
+      "cstack next: the hook of the resolve-issue plugin has not run in this run yet, so the build will not start. Tell the user now, so that they can turn the hook on before the plan is approved.\n";
+
+    it("--done plan refuses to start the build without the trace of the hook, names the four things to check, and starts it once the trace exists", async () => {
+      const dir = makeRepo();
+      commitPlan(dir, draft(), PLAN);
+      startRun(dir, ["ticket", "dependencies", "code-map", "questions"]);
+      const refused = await run(dir, "--done", "plan");
+      expect(refused.code).toBe(1);
+      expect(refused.stdout).toBe("plan is done.\n");
+      expect(refused.stderr).toContain(`cstack: the phase build cannot start.\n${REFUSAL_ITEMS.map((i) => `${i}\n`).join("")}`);
+      writeTrace(dir, PLAN);
+      const started = await run(dir, "--done", "plan");
+      expect(started.code).toBe(0);
+      expect(started.stdout).toContain("The next phase, build, runs in the executor.");
+    });
+
+    it("refuses --phase build and --done build without the trace of the hook", async () => {
+      const dir = makeRepo();
+      commitPlan(dir, fixture("approved.md"), PLAN);
+      await run(dir, "--plan", PLAN);
+      const phase = await run(dir, "--phase", "build");
+      expect(phase.code).toBe(1);
+      expect(phase.stderr).toContain(REFUSAL_ITEMS[0]);
+      const done = await run(dir, "--done", "build");
+      expect(done.code).toBe(1);
+      expect(done.stderr).toContain(REFUSAL_ITEMS[0]);
+      writeTrace(dir, PLAN);
+      const started = await run(dir, "--phase", "build");
+      expect(started.code).toBe(0);
+      expect(markers(started.stdout)).toEqual(["marker-build"]);
+    });
+
+    it("warns from the phase after the ticket while the trace of the hook is missing, and keeps the exit code", async () => {
+      const dir = makeRepo();
+      commitPlan(dir, draft(), PLAN);
+      const ticket = await run(dir, "--done", "ticket", "--plan", PLAN);
+      expect(ticket.stderr).not.toContain(WARNING);
+      const dependencies = await run(dir, "--done", "dependencies");
+      expect(dependencies.code).toBe(0);
+      expect(dependencies.stderr).toContain(WARNING);
+      writeTrace(dir, PLAN);
+      const codeMap = await run(dir, "--done", "code-map");
+      expect(codeMap.code).toBe(0);
+      expect(codeMap.stderr).not.toContain(WARNING);
+    });
+
     it("a linked worktree joins the run with --plan and marks build done for the main worktree", async () => {
       const dir = makeRepo();
       commitPlan(dir, fixture("approved.md"), PLAN);
       const wt = join(dir, "..", `wt-${Date.now()}`);
+      writeTrace(dir, PLAN);
       git(dir, "worktree", "add", "-b", "feature", wt);
       commitFiles(wt, ["src/a1.ts"], 1);
       commitFiles(wt, ["docs/x.md"], 2);

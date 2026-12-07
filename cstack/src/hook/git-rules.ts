@@ -30,13 +30,26 @@ const STASH = WHY("git stash", "every worktree of the repository shares the stas
 const AMEND = WHY("git commit --amend", "it rewrites a commit that cstack may already have recorded.", "Make a new commit instead.");
 const CLEAN = WHY("git clean", "it deletes untracked files, such as `node_modules` or the new files of the work.", "Delete each stray file with `rm -- <file>` instead.");
 const RESTORE = WHY("git restore .", "it throws away every change of the worktree, the work of the run included.", "Restore each file with `git restore -- <file>` instead.");
+const CHECKOUT = WHY("git checkout .", "it throws away every change of the worktree, the work of the run included.", "Restore each file with `git restore -- <file>` instead.");
 const RESET = WHY("git reset --hard", "it throws away the uncommitted work and can move the branch away from the commits that cstack recorded.", "Restore each file with `git restore -- <file>` instead.");
+
+const WHOLE_TREE = (word: string): boolean => word === "." || word === "./" || word === ":/";
+
+/** True when the options of `git restore` before `--` touch the index only: `--staged` or `-S`, and no `--worktree` or `-W`. */
+function indexOnly(rest: string[]): boolean {
+  const end = rest.indexOf("--");
+  const options = end < 0 ? rest : rest.slice(0, end);
+  // WHY: in a group of short options, `s` takes the rest of the word as its tree, so `-sSTABLE` holds no `-S`.
+  const short = (letter: string): boolean => options.some((w) => /^-[^-]/.test(w) && w.slice(1).split("s")[0]!.includes(letter));
+  return (options.includes("--staged") || short("S")) && !options.some((w) => w.length > 2 && "--worktree".startsWith(w)) && !short("W");
+}
 
 function reasonOf({ subcommand, rest }: GitCommand): string | undefined {
   if (subcommand === "stash") return STASH;
   if (subcommand === "commit" && rest.includes("--amend")) return AMEND;
   if (subcommand === "clean") return CLEAN;
-  if (subcommand === "restore" && rest.some((w) => w === "." || w === "./" || w === ":/")) return RESTORE;
+  if (subcommand === "restore" && rest.some(WHOLE_TREE) && !indexOnly(rest)) return RESTORE;
+  if (subcommand === "checkout" && rest.some(WHOLE_TREE)) return CHECKOUT;
   if (subcommand === "reset" && rest.includes("--hard")) return RESET;
   return undefined;
 }

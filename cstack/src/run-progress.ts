@@ -1,9 +1,10 @@
 import { rmSync } from "node:fs";
+import { traceExists } from "./hook/trace.js";
 import { PHASES, type PhaseContext, type PhaseName } from "./phases.js";
 import { fileOnTarget, listUnitCommits } from "./plan/commits.js";
 import type { PlanRead } from "./plan/read.js";
 import { lastAcceptedDoneReportAt } from "./report/reports.js";
-import { RunStateError, currentRunPath, readState, writeState, type RunState } from "./run-state.js";
+import { RunStateError, currentRunPath, readState, runFolder, writeState, type RunState } from "./run-state.js";
 
 /**
  * A phase is done when `state.json` holds a done time for it.
@@ -42,6 +43,10 @@ export function phaseContext(cwd: string, planFile: string, plan: PlanRead, stat
   Object.defineProperty(context, "lastAcceptedDoneReportAt", {
     enumerable: true,
     get: () => lastAcceptedDoneReportAt({ root: cwd, planFile }),
+  });
+  Object.defineProperty(context, "hookTraced", {
+    enumerable: true,
+    get: () => traceExists(runFolder(cwd, planFile)),
   });
   return context;
 }

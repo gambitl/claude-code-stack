@@ -210,6 +210,7 @@ git commit -q -m "chore: start the project"
 
 cstack next >/dev/null
 cstack next --done ticket --plan docs/plans/price.md >/dev/null
+printf '%s\n' '{"tool_name":"Bash","tool_input":{"command":"true"}}' | cstack hook pre-tool-use >/dev/null
 cstack next --done dependencies >/dev/null
 cstack next --done code-map >/dev/null
 cstack next --done questions >/dev/null

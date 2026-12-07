@@ -20,6 +20,16 @@ interface Problem {
   file?: string;
 }
 
+/** The fingerprint of the test file that a saved passing run holds, or null. */
+function passingRunFingerprint(file: string): string | null {
+  try {
+    const value = (JSON.parse(readFileSync(file, "utf8")) as { testFileSha256?: unknown } | null)?.testFileSha256;
+    return typeof value === "string" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 const short = (hash: string) => hash.slice(0, 7);
 
 export function planStatus(args: string[], io: Io, env: { cwd: string }): number {
@@ -56,6 +66,7 @@ export function planStatus(args: string[], io: Io, env: { cwd: string }): number
       blocked: unit.blocked ?? null,
       failingRunSaved: existsSync(join(folder, String(unit.number), "red.json")),
       passingRunSaved: existsSync(join(folder, String(unit.number), "green.json")),
+      passingRunTestFileSha256: passingRunFingerprint(join(folder, String(unit.number), "green.json")),
     }));
 
     const problems: Problem[] = [];
