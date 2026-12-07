@@ -402,6 +402,11 @@ The spike #139 did not test whether an "ask" from a sub-agent reaches the user i
 - `env -i git stash`, `sudo git` and `nice git` are not found. ADR-PVL-B should list these limits.
 - A commit message heredoc with an odd number of double quotes can make a body line starting with `git stash` look like a command. Decision 1 accepts this.
 
+Independent review: none. The reviewer changed nothing, and the full tests pass. It raised these judgment calls for the pull request body:
+- The last `catch` of `hook-pre-tool-use.ts` still prints a plain "ask", but the reviewer found no error that reaches it after the input is read.
+- The implementer rule covers only `git add` and `git commit`. An implementer can still commit with `git merge`, `git cherry-pick`, `git revert`, `git am` or `git commit-tree`. Decision 1 accepts this.
+- git accepts shortened long options, so `git commit --amen` and `git reset --har` get through. ADR-PVL-B should list this limit.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
