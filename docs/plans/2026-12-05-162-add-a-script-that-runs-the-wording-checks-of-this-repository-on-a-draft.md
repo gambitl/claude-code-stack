@@ -333,7 +333,9 @@ The settings test refuses a guide that says "rebase" only when the whole guide n
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes. The moved symbols are `OWNED`, `extractMentions`, `orcaWorkerSentences`, `findHomePaths` and the scan functions. Outside the diff, only the four test files and the new modules use them, and only older plan files mention them in prose. The four test files were run by their units with the same case counts as before, and the full `npm test` and `npm run typecheck` passed after unit 5. The branch changes no guide, agent prompt, `package.json` or `.cstack/settings.json`.
+
+Findings. The correctness, security and conventions reviewers found nothing at high confidence. Fixed: the script loaded its modules by bare path, which breaks on a path with `#` or `%`, so it now uses `pathToFileURL` (commit "fix(tests): load the check modules of the wording script by file URL"). Declined, because of the Decisions line that says the place resolves from the current folder: a run from `cstack/` with a place written from the repository root silently finds no check. `CLAUDE.md` says to run from the repository root. Follow-up for the user if wanted: make that case exit with 2. Declined, as not worth the change: the simplicity suggestions to drop the `name` field and the wrapper lambdas, and a place folder that starts with two dots is read as outside the repository.
 
 ## Briefing
 
