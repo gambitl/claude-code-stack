@@ -49,4 +49,13 @@ describe("the wording check script", () => {
     expect(run.code).toBe(2);
     expect(run.stderr).toContain("Usage: node cstack/scripts/check-wording.ts <draft> <place>");
   });
+
+  it("lets a draft that says rebase pass when the existing file at the place names the integration setting", () => {
+    const draft = "Then rebase the branch onto the target.\n";
+    const known = check(draft, "cstack/guides/resolve-issue/update-branch.md");
+    expect(known.code).toBe(0);
+    const unknown = check(draft, "cstack/guides/resolve-issue/no-such-phase.md");
+    expect(unknown.code).toBe(1);
+    expect(unknown.stdout).toContain(':1: "rebase" without the integration setting');
+  });
 });

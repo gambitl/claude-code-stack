@@ -16,9 +16,9 @@ export const OWNED = [
 ];
 
 /** Every owned phrase, and every "rebase" without "integration", with its line in the text. */
-export function ownedValueProblems(text: string): { line: number; message: string }[] {
+export function ownedValueProblems(text: string, existing?: string): { line: number; message: string }[] {
   const problems: { line: number; message: string }[] = [];
-  const rebaseAllowed = /`integration`|\bintegration setting\b/i.test(text);
+  const rebaseAllowed = /`integration`|\bintegration setting\b/i.test(`${text}\n${existing ?? ""}`);
   text.split("\n").forEach((line, index) => {
     const lower = line.toLowerCase();
     for (const phrase of OWNED) {

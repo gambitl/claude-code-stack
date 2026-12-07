@@ -9,7 +9,7 @@
  * `.js` ending and Node needs the `.ts` file. The script never ships: "files" in package.json
  * lists only dist, skills and guides.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,7 +29,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const helpers = join(repoRoot, "cstack", "test", "helpers");
 
 type Problem = { line: number; message: string };
-type Check = { name: string; applies: (place: string) => boolean; run: (text: string, place: string) => Problem[] };
+type Check = { name: string; applies: (place: string) => boolean; run: (text: string, place: string, existing?: string) => Problem[] };
 
 function fail(reason: string): void {
   console.error(`${reason}\n${usage}`);
@@ -48,12 +48,15 @@ async function main(): Promise<void> {
   const relativePlace = relative(repoRoot, resolve(place)).split(sep).join("/");
   if (relativePlace.startsWith("..") || relativePlace === "") return fail(`The place ${place} is outside the repository.`);
 
+  const absolutePlace = resolve(place);
+  const existing = existsSync(absolutePlace) && statSync(absolutePlace).isFile() ? readFileSync(absolutePlace, "utf8") : undefined;
+
   const owned = await import(`${helpers}/owned-values.ts`);
   const checks: Check[] = [
     {
       name: "the values that the settings own",
       applies: owned.ownedValuesApply,
-      run: (draftText) => owned.ownedValueProblems(draftText),
+      run: (draftText, _place, existing) => owned.ownedValueProblems(draftText, existing),
     },
   ];
 
@@ -62,7 +65,7 @@ async function main(): Promise<void> {
     console.log(`No wording check applies to ${place}.`);
     return;
   }
-  const problems = ran.flatMap((check) => check.run(text, relativePlace)).sort((a, b) => a.line - b.line);
+  const problems = ran.flatMap((check) => check.run(text, relativePlace, existing)).sort((a, b) => a.line - b.line);
   if (problems.length === 0) {
     console.log(`No problem found by: ${ran.map((check) => check.name).join(", ")}.`);
     return;
