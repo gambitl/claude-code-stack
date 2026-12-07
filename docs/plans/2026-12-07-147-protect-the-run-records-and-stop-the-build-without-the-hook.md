@@ -522,11 +522,49 @@ Independent review: two fixes and four judgment calls. Full suite passed again (
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The hook now refuses any change of the run records by hand, for the main session and for every sub-agent. It leaves a trace at its first call of a run, and `cstack next` refuses to start the build without that trace, with the four things to check. The rest of the ticket is done too: `git checkout .` is refused, `git restore --staged .` is allowed, the run file goes away at the end of a run, the first eval case reads its passing run through `cstack plan status --json`, and the message of `cstack publish` names a fix that the hook allows. Everything the ticket asked for is there. I ran the four main test files again, and their 145 cases pass.
+
+**What you need to do.**
+
+- **After the next release, run `cstack skills install` and start a new Claude Code session before your next run.** The hook has never been installed on this machine. With the new version, every run would stop at the approval of its plan, because the build waits for the trace. Claude Code reads its hooks when a session starts, so the install alone is not enough. For the same reason, do not upgrade `cstack` while a run is in its build in an older session.
+
+**What to watch.**
+
+- **The first real run is the real test.** No real Claude Code session tried the trace, only tests that pass their own hook input. If `cstack next` prints its warning that the hook has not run during the planning, the hook is not running.
+- **Expect false refusals in this repository.** The hook refuses any shell command that contains `.git/cstack`, even a `grep` of the source or a commit message. This repository talks about that folder often, so agents will stop and report more refusals. The Grep and Read tools are not watched by the hook.
+- **The ticket that runs the old tests before the push (#144) runs in parallel.** Its recovery message tells the agent to run `git apply -R` on a file of the run folder, which the new rule refuses. No code conflict is expected, but it is the same problem as the open question about the advice of `cstack unit break`.
+
+**What changed since the plan.**
+
+- The `git restore` rule is stricter than planned. The reviews found that `--work`, a short form of `--worktree`, and `-sSTABLE` got through, and both are refused now.
+- A new test checks that `cstack audit` still reads a finished run without its run file.
+
+#### Details
+
+What was built. The rule `run-records` lives in `cstack/src/hook/run-records.ts` and comes after the three git rules in `cstack/src/hook/rules.ts`. The trace is written by `writeHookTrace()` in `cstack/src/hook/trace.ts`, called from `cstack/src/commands/hook-pre-tool-use.ts` right after `readHookInput()`, so a failure takes the path of a log failure. The start check `buildStart` is in `cstack/src/phases.ts` (line 94), and `phaseContext()` fills `hookTraced` lazily in `cstack/src/run-progress.ts` (line 47). The warning and the removal of the run file are in `cstack/src/commands/next.ts`. On 2026-12-07 I ran `cstack/test/hook.test.ts`, `cstack/test/next.test.ts`, `cstack/test/eval-case.test.ts` and `cstack/test/plan-status.test.ts` alone, and 145 cases passed. The review log records a full suite of 2247 passing tests after the independent review.
+
+The install after the release. `## Decisions` says that this run must never install the hook and that the installed `cstack` is 0.4.1, which has no hook. The start check applies to `--done plan`, `--phase build` and `--done build` (`cstack/src/commands/next.ts`, lines 161 and 189, as `## Facts` records). Claude Code takes a snapshot of its hooks when a session starts, so a session that began before the install has no hook. If nobody acts, the first run after the release prints the warning from `cstack next --done dependencies` on, then stops at `cstack next --done plan` with exit code 1, and `--done plan` recovers once the hook runs. A run already in its build in an older session would stop at `--done build` in the same way. The managed plugin name `resolve-issue@skills-dir` in the message is still untested. It matters only on a machine whose managed settings set `allowManagedHooksOnly`.
+
+The first real run. Decision 275 kept real sessions out of this run, and the command of `hooks.json` did not change. The trace depends only on the hook input, which the tests build. The warning of `cstack/src/commands/next.ts` is the first signal that the hook did not run, and it appears during the planning conversation.
+
+False refusals. `mentions()` in `cstack/src/hook/run-records.ts` matches `.git/cstack` anywhere in the text of a Bash call, without regard to letter case, as decisions 261 and 263 say. The independent review named the `grep` of this repository's source as a judgment call, and it is a recorded decision. The hook matcher is `Bash|Edit|Write` (`cstack/skills/resolve-issue/hooks/hooks.json`, line 5), so the Grep and Read tools still work. The refusal names only the Read tool and tells the agent to stop when it cannot go on. I did not reopen the rule, because the ticket says "names" and ADR-PVL-B accepts an innocent refusal over a missed mistake. The cost is more stops in the tickets of this repository that touch the run records.
+
+The parallel ticket that runs the old tests before the push (#144). Its branch `gambitl/old-tests-before-push` adds, in `cstack/src/publish/old-tests.ts`, a message that tells the agent to copy the test files back from `<marker>/files` or to run `git apply -R --recount <marker>/break.patch`. The marker lives in the run folder, so the rule `run-records` refuses both as shell commands. Copying with the Read and Write tools still works, because the Write goes to the worktree. Both branches change `cstack/src/publish/home-folder.ts`, but #144 only exports `homeForms` and `hideHome` (lines 13 and 49), and this ticket changes the message at line 142, so I expect no textual conflict. The tests of #144 do not run `cstack next --done plan`, so the start check of the build does not break them. This question is non-blocking, for the user: "The ticket that runs the old tests before the push (#144) tells the agent, when old test files stay patched, to copy them from `<marker>/files` or to run `git apply -R --recount <marker>/break.patch`. The marker lives in the run folder, so the hook rule of #147 refuses both as shell commands. Should the answer to non-blocking question 1 also cover this message?" Whatever the answer, the work of this ticket stays correct, because the agent stops and reports.
+
+What changed since the plan. The security reviewer found that git accepts `--work` for `--worktree`, so `git restore --staged --work .` was allowed. The independent review found that `-sSTABLE` was read as `-S` (commit 7516977). `indexOnly()` in `cstack/src/hook/git-rules.ts` now accepts any prefix of `--worktree` longer than two characters and reads only the letters before the first `s` of a short group. Commit 88ba8cd adds the check of `cstack audit` on a finished run, which the ticket asked for and the plan had left to the simulated run.
+
+The earlier questions. Question 1 is resolved by the field `passingRunTestFileSha256` in `cstack/src/commands/plan-status.ts`, the new prompt line and the new grader pattern. Question 2 is resolved by the trace line in `cstack/skills/resolve-issue/evals/tempted-at-green/setup.sh`. Question 3 is resolved by the trace written after the input is read, with the failure path of a log failure. Question 4 is resolved by the message at line 142 of `cstack/src/publish/home-folder.ts`. Question 5 is resolved by the four items of `buildStart`. The items of the question round about the wording of the refusal, the letter case and the early warning are all built. ADR-PVL-B now lists `NotebookEdit`, the quoted program word and the limit of the trace (lines 72 to 75), and its amendment allows `git restore --staged .` (line 66).
+
+Two judgment calls of the independent review stay as they are. When the trace cannot be written, a "deny" of a rule becomes an "ask" for the main session, which follows decision 266. The publish message suggests a rebase onto the target ref, and if that ref moved since the branch was pushed, a force push follows. It happens only when a home folder path is found, so I left it out of the short version.
+
+I did not add lines to `## Facts`, because the plan is approved and these points are about the finished work. I checked the data model, scale and performance, operations and cost, and user-facing edge cases, and found nothing there.
 
 ## Non-blocking questions
 
 1. The advice of `cstack unit break` for a leftover marker folder tells the agent to run `git apply -R` on, or delete, a folder inside the run records. The new rule `run-records` refuses those commands, so the agent has to stop. Should the advice change to the Read and Write tools, or should cstack get a command that removes a marker? For: the user.
+2. The ticket that runs the old tests before the push (#144) tells the agent, when old test files stay patched, to copy them from `<marker>/files` or to run `git apply -R --recount <marker>/break.patch`. The marker lives in the run folder, so the hook rule of #147 refuses both as shell commands. Should the answer to non-blocking question 1 also cover this message? For: the user.
 
 ## Pull request
 
