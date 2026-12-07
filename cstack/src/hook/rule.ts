@@ -18,7 +18,9 @@ export interface RunContext {
   folder: string;
 }
 
-export type Answer = { decision: "allow" } | { decision: "deny" | "ask"; reason: string };
+// WHY: ADR-PVL-D and its amendment of 2026-12-07. The optional quote is the part of the call that the rule matched.
+// The user sees it, but the hook log never holds it.
+export type Answer = { decision: "allow" } | { decision: "deny" | "ask"; reason: string; quote?: string };
 export type RuleResult = Answer | { byRole: Readonly<Record<KnownRole, Answer>> };
 
 export interface Rule {
@@ -26,7 +28,7 @@ export interface Rule {
   check(call: ToolCall, run: RunContext): RuleResult;
 }
 
-export type Verdict = { decision: "allow" } | { decision: "deny" | "ask"; reason: string; rule: string };
+export type Verdict = { decision: "allow" } | { decision: "deny" | "ask"; reason: string; quote?: string; rule: string };
 
 /** The reason of an "ask" that the guard gives when it fails. Only cstack's own words go in the sentence. */
 export function guardFailed(sentence: string): string {
@@ -54,9 +56,12 @@ export function judge(call: ToolCall, role: Role, run: RunContext, rules: readon
 // without a reason, so judge() checks the answer at run time and asks the user instead of letting the call through.
 function known(name: string, answer: unknown): Answer {
   if (typeof answer === "object" && answer !== null) {
-    const { decision, reason } = answer as { decision?: unknown; reason?: unknown };
+    const { decision, reason, quote } = answer as { decision?: unknown; reason?: unknown; quote?: unknown };
     if (decision === "allow") return { decision };
-    if ((decision === "deny" || decision === "ask") && typeof reason === "string") return { decision, reason };
+    if ((decision === "deny" || decision === "ask") && typeof reason === "string") {
+      if (quote === undefined) return { decision, reason };
+      if (typeof quote === "string") return { decision, reason, quote };
+    }
   }
   return { decision: "ask", reason: guardFailed(`Its rule ${name} gave an answer that cstack does not know.`) };
 }

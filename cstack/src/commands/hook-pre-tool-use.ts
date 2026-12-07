@@ -5,6 +5,7 @@ import { HookInputError, readHookInput } from "../hook/input.js";
 import { appendHookLog } from "../hook/log.js";
 import { localTime } from "../local-time.js";
 import { guardFailed, judge, type Rule } from "../hook/rule.js";
+import { quote } from "../settings.js";
 import { gitFolders, readCurrentRun, RunStateError, runFolder } from "../run-state.js";
 
 const USAGE = "Usage: cstack hook pre-tool-use";
@@ -47,13 +48,15 @@ export async function hookPreToolUse(args: string[], io: Io, deps: HookDeps): Pr
     who = { agent, tool: call.tool };
     const verdict = judge(call, role, run, deps.rules);
     if (verdict.decision === "allow") return 0;
+    const shown = verdict.quote === undefined ? verdict.reason : `${verdict.reason} It matched this part of the command: ${quote(verdict.quote)}.`;
+    const logged = verdict.quote === undefined ? verdict.reason : `${verdict.reason} It matched this part of the command: [masked].`;
     try {
-      appendHookLog(folder, { time: localTime(new Date()), ...who, rule: verdict.rule, decision: verdict.decision, reason: verdict.reason });
+      appendHookLog(folder, { time: localTime(new Date()), ...who, rule: verdict.rule, decision: verdict.decision, reason: logged });
     } catch {
-      const reason = `The guard of this cstack run cannot write its log, so it asks you instead. Its rule ${verdict.rule} answered "${verdict.decision}": ${verdict.reason}`;
+      const reason = `The guard of this cstack run cannot write its log, so it asks you instead. Its rule ${verdict.rule} answered "${verdict.decision}": ${shown}`;
       return print(io, "ask", reason);
     }
-    return print(io, verdict.decision, verdict.reason);
+    return print(io, verdict.decision, shown);
   } catch (error) {
     const reason = guardFailed(error instanceof HookInputError ? error.message : "It met an unexpected error.");
     if (folder !== undefined) {

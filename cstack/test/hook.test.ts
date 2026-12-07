@@ -221,6 +221,13 @@ describe("cstack hook pre-tool-use", () => {
       expect(JSON.parse(out.stdout)).toEqual(answer("ask", unknownAnswer("no-odd-row")));
     });
 
+    it("asks with the name of the rule when a rule gives a quote that is not a string", async () => {
+      const odd = rule("no-odd-quote", () => ({ decision: "deny", reason: "No.", quote: 5 }));
+      const { code, out } = await attempt(async () => input(), [odd]);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", unknownAnswer("no-odd-quote")));
+    });
+
     it("asks with the name of the rule when a rule denies without a reason", async () => {
       const bare = rule("no-reason", () => ({ decision: "deny" }));
       const { code, out } = await attempt(async () => input(), [bare]);
@@ -425,6 +432,30 @@ describe("cstack hook pre-tool-use", () => {
         decision: "ask",
         reason: JSON.parse(out.stdout).hookSpecificOutput.permissionDecisionReason,
       });
+    });
+
+    const QUOTING = { decision: "deny", reason: "No.", quote: "git -C private-folder stash" };
+    const QUOTED = 'It matched this part of the command: "git -C private-folder stash".';
+
+    it("prints the quoted part of a rule and writes [masked] in its place in the log", async () => {
+      const { out, raw, lines } = await logRun([rule("r1", QUOTING)], input());
+      expect(JSON.parse(out.stdout)).toEqual(answer("deny", `No. ${QUOTED}`));
+      expect(lines[0]!.reason).toBe("No. It matched this part of the command: [masked].");
+      expect(raw.join("\n")).not.toContain("private-folder");
+    });
+
+    it("keeps the quoted part in the ask when the log cannot be written", async () => {
+      const cwd = repository();
+      writeCurrentRun(cwd, PLAN);
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      await hookPreToolUse([], io, { cwd, readInput: async () => input(), rules: [rule("r1", QUOTING)] as never });
+      expect(JSON.parse(out.stdout)).toEqual(
+        answer(
+          "ask",
+          `The guard of this cstack run cannot write its log, so it asks you instead. Its rule r1 answered "deny": No. ${QUOTED}`,
+        ),
+      );
     });
 
     it("asks and repeats the reason of the rule when the log cannot be written", async () => {
