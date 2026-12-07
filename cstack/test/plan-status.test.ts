@@ -96,9 +96,38 @@ describe("cstack plan status", () => {
       blocked: null,
       failingRunSaved: false,
       passingRunSaved: false,
+      passingRunTestFileSha256: null,
     });
     expect(data.problems).toEqual([
       expect.objectContaining({ kind: "file-outside-unit", commit: hash, units: [2], file: "src/other.ts" }),
+    ]);
+  });
+
+  it("gives with --json the fingerprint of the test file of each saved passing run, and null without one", () => {
+    const { dir, plan } = setup();
+    const units = join(runFolder(dir, plan), "units");
+    mkdirSync(join(units, "1"), { recursive: true });
+    mkdirSync(join(units, "2"), { recursive: true });
+    writeFileSync(join(units, "1", "green.json"), JSON.stringify({ testFileSha256: "abc123" }));
+    writeFileSync(join(units, "2", "green.json"), "{}");
+    const data = JSON.parse(status(dir, "--json").out.stdout);
+    expect(data.units[0].passingRunTestFileSha256).toBe("abc123");
+    expect(data.units[1].passingRunTestFileSha256).toBeNull();
+  });
+
+  it("gives null as the fingerprint with --json when green.json is not valid JSON or holds no fingerprint", () => {
+    const { dir, plan } = setup();
+    const units = join(runFolder(dir, plan), "units");
+    const contents = ["not json {", JSON.stringify({ testFileSha256: 7 }), JSON.stringify({ testFileSha256: "good" })];
+    contents.forEach((content, i) => {
+      mkdirSync(join(units, String(i + 1)), { recursive: true });
+      writeFileSync(join(units, String(i + 1), "green.json"), content);
+    });
+    const data = JSON.parse(status(dir, "--json").out.stdout);
+    expect(data.units.slice(0, 3).map((u: { passingRunTestFileSha256: unknown }) => u.passingRunTestFileSha256)).toEqual([
+      null,
+      null,
+      "good",
     ]);
   });
 
