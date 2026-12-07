@@ -1,7 +1,7 @@
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import type { Io } from "../io.js";
-import { changedTestRefusal } from "../changed-test.js";
+import { changedTestRefusal, runWithoutCode } from "../changed-test.js";
 import { readSavedRun } from "../saved-runs.js";
 import { runTests, testScript, usesReport } from "../test-run.js";
 import { caseName, checkNamedCases, fileSha256, headCommit, prepareUnitTest, printTestOutput } from "../unit-test-command.js";
@@ -11,6 +11,7 @@ import { failWith } from "./errors.js";
 
 export async function unitGreen(args: string[], io: Io, cwd: string = process.cwd()): Promise<number> {
   const prefix = "cstack unit green: ";
+  const startedMs = Date.now();
   const context = prepareUnitTest("green", args, io, cwd, ({ runDir, unit }) => {
     if (readSavedRun(runDir, unit.number, "red")) return undefined;
     io.stderr(
@@ -105,6 +106,22 @@ export async function unitGreen(args: string[], io: Io, cwd: string = process.cw
     return 1;
   }
 
+  // WHY: the --timeout covers the whole command, so each run gets only the time that is left.
+  const timeLeftMs = () => timeoutMs - (Date.now() - startedMs);
+  if (saved.testFileSha256 !== fileSha256(root, testFile)) {
+    const extra = await runWithoutCode({ root, runDir, unit, testFile, commands, commit: saved.commit!, timeLeftMs, timeoutMs, io, prefix });
+    if (extra !== undefined) {
+      if (extra.deletePassingRun) {
+        try {
+          deletePassingRun(runDir, unit.number);
+        } catch (error) {
+          return failWith(error, io, prefix);
+        }
+      }
+      return extra.code;
+    }
+  }
+
   // WHY: the commit and the fingerprint are read just before the test runs, so they describe what ran.
   const commit = headCommit(root);
   if (commit === undefined) {
@@ -113,7 +130,7 @@ export async function unitGreen(args: string[], io: Io, cwd: string = process.cw
   }
   const testFileSha256 = fileSha256(root, testFile);
   const unitFiles = unitFileHashes(root, unit.files);
-  const run = await runTests(root, script, testFile, timeoutMs, { report: usesReport(commands, testFile) });
+  const run = await runTests(root, script, testFile, Math.max(timeLeftMs(), 1), { report: usesReport(commands, testFile) });
   printTestOutput(io, run.output);
 
   if (run.exitCode !== 0) {
