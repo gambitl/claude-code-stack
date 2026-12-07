@@ -103,7 +103,10 @@ export async function findRunFiles(
     if (error.code !== "ENOENT") unreadable();
     return [];
   });
-  for (const folder of entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)) {
+  // Only the project folders named after the root or a planned path are opened. A longer name starts with one of them and "-".
+  const wanted = new Set([root, ...planned].map(projectFolderName));
+  const named = (folder: string): boolean => [...wanted].some((name) => folder === name || folder.startsWith(`${name}-`));
+  for (const folder of entries.filter((entry) => entry.isDirectory() && named(entry.name)).map((entry) => entry.name)) {
     const names = await listDir(join(projects, folder), unreadable);
     for (const name of (names ?? []).filter((entry) => entry.endsWith(".jsonl"))) {
       const file = join(projects, folder, name);

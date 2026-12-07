@@ -242,6 +242,25 @@ describe("cstack measure", () => {
       expect(code).toBe(0);
     });
 
+    it("never opens a project folder named after another path, even when its session worked in the run", async () => {
+      let other = "";
+      try {
+        const { out, code } = await measureWith((home, repo) => {
+          session(home, "a", repo, inWindow);
+          other = join(home, ".claude", "projects", projectFolderName(resolved(tmp("cstack-elsewhere-"))));
+          mkdirSync(other, { recursive: true });
+          const line = JSON.stringify({ type: "assistant", cwd: repo, timestamp: inWindow[0] });
+          writeFileSync(join(other, "b.jsonl"), `${line}\n`);
+          chmodSync(other, 0o000);
+        });
+        expect(out.stdout).toContain("main sessions: 1\n");
+        expect(out.stdout).toContain("unreadable files: 0\n");
+        expect(code).toBe(0);
+      } finally {
+        if (other) chmodSync(other, 0o755);
+      }
+    });
+
     it("ignores another folder and a sibling whose name starts with the root's name", async () => {
       const { out, code } = await measureWith((home, repo) => {
         session(home, "a", tmp("cstack-other-"), inWindow);
