@@ -489,7 +489,13 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Outcome comment on #173, with the case, the choices and both baseline runs.
+- Body of #137: open question 4 now carries the baseline of the second case, after "Answered by #140 on 2026-12-05.". I read the body before and after the edit, and the line of #146 (ADR-PVL-B) was still there.
+- Comment on #147 about the separate setup of the second case and the main session that runs no command.
+- Comment on #148 about how to run both cases, the same-version rule and what each grader means.
+- `docs/projects/protect-the-verification-loop.md`, US-5 AC1 and open question 4 of section 9: written by unit 4.
+- The READMEs of both cases and `README.md`: written by units 3, 4 and 5.
+- No decision record: none of the epic's records belongs to this ticket.
 
 ## Executor notes
 
