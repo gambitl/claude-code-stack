@@ -542,7 +542,8 @@ I also checked security (the redacting `io` and the hidden home folder cover the
 
 ## Non-blocking questions
 
-<phase plan: the non-blocking questions of the question round that stay open. Phase after-build-questions: the questions raised by the reviews or the briefing that do not stop the pull request. Each one word for word, with who it is for, or "none". They go into the pull request body under "Open questions, not needed for this pull request", after the user has seen them.>
+1. The retrospective runs `cstack audit` before the publish step, so the lines of the check of the old tests never reach a retrospective. Should a follow-up ticket fix that? For: the user.
+2. A snapshot or a fixture that was changed to make a test pass escapes the check, because the test that reads it runs only when its own file changed. Should the check also run the test file that owns a changed `__snapshots__/<name>.snap`, and should ADR-PVL-C name this limit? For: the user.
 
 ## Pull request
 
