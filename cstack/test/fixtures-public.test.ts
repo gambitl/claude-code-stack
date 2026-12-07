@@ -64,6 +64,12 @@ describe("findHomePaths", () => {
     expect(findHomePaths("/Users/<name>/orca and /Users/...")).toEqual([]);
   });
 
+  it("reports a home path written with dashes, as in the name of a project folder", () => {
+    expect(findHomePaths("folder -Users-jane-work-repo")).toEqual(["-Users-jane-work-repo"]);
+    expect(findHomePaths("-home-user-repo")).toEqual([]);
+    expect(findHomePaths("refuse-the-home-folder-path")).toEqual([]);
+  });
+
   it("lets pass the reserved names user, someone and runner", () => {
     expect(findHomePaths("/Users/user/a /home/someone/b /Users/runner/c /home/user/")).toEqual([]);
   });
