@@ -355,7 +355,10 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on ticket #162 (https://github.com/gambitl/claude-code-stack/issues/162), posted on 2026-12-07 with `cstack tracker comment`.
+- Dependent tickets: none, because the ticket feeds no other ticket.
+- Decision record: none, as the plan says. The script's header comment gives the reason for the resolve hook.
+- `CLAUDE.md`: the paragraph about the wording checks, written by unit 6.
 
 ## Executor notes
 
