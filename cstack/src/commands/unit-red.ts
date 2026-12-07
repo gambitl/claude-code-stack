@@ -1,6 +1,9 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Io } from "../io.js";
 import { runTests, testScript, usesReport } from "../test-run.js";
-import { caseName, checkNamedCases, fileSha256, headCommit, headTestFile, prepareUnitTest, printTestOutput, unnamedPassingCases, setupErrorCases } from "../unit-test-command.js";
+import { caseName, checkNamedCases, headCommit, headTestFile, prepareUnitTest, printTestOutput, unnamedPassingCases, setupErrorCases } from "../unit-test-command.js";
 import { isTestFile, readUnitStatus, restartText } from "../unit-files.js";
 import { buildNote, caseProblemText, describeReport, noteFailed, printFallback, saveFailingRun, writeUnitNote } from "../unit-test-runs.js";
 import { failWith } from "./errors.js";
@@ -33,7 +36,8 @@ export async function unitRed(args: string[], io: Io, cwd: string = process.cwd(
     io.stderr(`${prefix}git could not give the commit of HEAD.\n`);
     return 5;
   }
-  const testFileSha256 = fileSha256(root, testFile);
+  const testFileBytes = readFileSync(join(root, testFile));
+  const testFileSha256 = createHash("sha256").update(testFileBytes).digest("hex");
   const run = await runTests(root, testScript(commands, testFile), testFile, timeoutMs, {
     report: usesReport(commands, testFile),
   });
@@ -78,6 +82,7 @@ export async function unitRed(args: string[], io: Io, cwd: string = process.cwd(
       unit.number,
       { time: new Date().toISOString(), startedAt, command: run.script, exitCode: run.exitCode!, commit, testFile, testFileSha256, ...caseRun },
       run.output,
+      testFileBytes,
     );
   } catch (error) {
     return failWith(error, io, prefix);

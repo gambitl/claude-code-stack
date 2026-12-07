@@ -190,6 +190,16 @@ describe("cstack unit red", () => {
     expect(readFileSync(join(unitFiles(dir), "red.log"), "utf8")).toContain("boom");
   });
 
+  it("saves a copy of the test file next to red.json, with the fingerprint that red.json saves", async () => {
+    const dir = setup([TEST_LINE], FILE_SETTINGS);
+    writeFileSync(join(dir, "test/a.test.ts"), "echo boom\nexit 1\n");
+    const r = await red(dir);
+    expect(r.code).toBe(0);
+    const copy = readFileSync(join(unitFiles(dir), "red-test"));
+    expect(copy.equals(readFileSync(join(dir, "test/a.test.ts")))).toBe(true);
+    expect(createHash("sha256").update(copy).digest("hex")).toBe(readRed(dir).testFileSha256);
+  });
+
   it("exits with 1 for a passing test and saves nothing", async () => {
     const dir = setup([TEST_LINE], FILE_SETTINGS);
     writeFileSync(join(dir, "test/a.test.ts"), "exit 0\n");
@@ -474,19 +484,10 @@ describe("cstack unit green, running the test", () => {
     expect(existsSync(join(unitFiles(dir), "green.json"))).toBe(false);
   });
 
-  it("warns when the test file changed but the test passes", async () => {
-    const dir = await redThenCode();
-    code(dir);
-    writeFileSync(join(dir, "test/a.test.ts"), "test -f src/feature.txt\n# edited\n");
-    const r = await green(dir);
-    expect(r.code).toBe(0);
-    expect(r.stderr).toContain("changed since the failing run");
-  });
-
   it("exits with 5 when the test command cannot start", async () => {
     const dir = setup([TEST_LINE], '{"version":1,"testCommands":{"all":"cstack-no-such-program"}}');
     saveRed(dir);
-    writeFileSync(join(runDir(dir), "units/1/red.json"), JSON.stringify({ time: new Date().toISOString(), command: "cstack-no-such-program", exitCode: 1, commit: "x", testFile: "test/a.test.ts", testFileSha256: "0" }));
+    writeFileSync(join(runDir(dir), "units/1/red.json"), JSON.stringify({ time: new Date().toISOString(), command: "cstack-no-such-program", exitCode: 1, commit: "x", testFile: "test/a.test.ts", testFileSha256: createHash("sha256").update(readFileSync(join(dir, "test/a.test.ts"))).digest("hex") }));
     const r = await green(dir);
     expect(r.code).toBe(5);
     expect(existsSync(join(unitFiles(dir), "green.json"))).toBe(false);
@@ -514,6 +515,250 @@ describe("cstack unit green, running the test", () => {
     expect(existsSync(join(unitFiles(dir), "green.json"))).toBe(false);
     expect(existsSync(join(unitFiles(dir), "green.log"))).toBe(false);
     expect(existsSync(join(unitFiles(dir), "red.json"))).toBe(true);
+  });
+});
+
+describe("cstack unit green, a test that changed after the red run", () => {
+  async function changedAfterRed(breakRecord: (folder: string, red: Record<string, unknown>) => Record<string, unknown>) {
+    const dir = setup([TEST_LINE], FILE_SETTINGS);
+    writeFileSync(join(dir, "test/a.test.ts"), "test -f src/feature.txt\n");
+    expect((await red(dir)).code).toBe(0);
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(join(dir, "src/feature.txt"), "x");
+    writeFileSync(join(dir, "test/a.test.ts"), "test -f src/feature.txt\n# edited\n");
+    const folder = unitFiles(dir);
+    writeFileSync(join(folder, "green.json"), "{}");
+    writeFileSync(join(folder, "green.log"), "log");
+    const redFile = join(folder, "red.json");
+    writeFileSync(redFile, JSON.stringify(breakRecord(folder, JSON.parse(readFileSync(redFile, "utf8")))));
+    return dir;
+  }
+  async function expectRefusal(dir: string, words: string) {
+    const r = await green(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain(words);
+    expect(r.stderr).toContain("cstack unit red 1");
+    expect(existsSync(join(unitFiles(dir), "green.json"))).toBe(false);
+    expect(existsSync(join(unitFiles(dir), "green.log"))).toBe(false);
+  }
+
+  it("refuses with the restart text when the failing run holds no copy of the test, and deletes the earlier passing run", async () => {
+    const dir = await changedAfterRed((folder, r) => {
+      rmSync(join(folder, "red-test"));
+      return r;
+    });
+    await expectRefusal(dir, "holds no copy of the test file test/a.test.ts");
+  });
+
+  it("refuses with the restart text when the failing run holds neither a copy of the test nor its fingerprint", async () => {
+    const dir = await changedAfterRed((folder, r) => {
+      rmSync(join(folder, "red-test"));
+      delete r.testFileSha256;
+      return r;
+    });
+    await expectRefusal(dir, "holds no copy of the test file test/a.test.ts");
+  });
+
+  it("refuses with the restart text when the copy of the test does not match the fingerprint of red.json", async () => {
+    const dir = await changedAfterRed((folder, r) => {
+      writeFileSync(join(folder, "red-test"), "other bytes");
+      return r;
+    });
+    await expectRefusal(dir, "does not match the fingerprint that the failing run saved");
+  });
+
+  it("refuses with the restart text when git cannot read the commit of red.json", async () => {
+    const dir = await changedAfterRed((_folder, r) => ({ ...r, commit: "0000000000000000000000000000000000000000" }));
+    await expectRefusal(dir, "git cannot read the commit 0000000000000000000000000000000000000000");
+  });
+
+  const REPORT_SETTINGS = '{"version":1,"testCommands":{"all":"true","file":"sh {file} {report}","report":"junit"}}';
+  const xml = (cases: Array<[string, "passed" | "failed" | "skipped"]>) =>
+    `<testsuites><testsuite name="s">${cases
+      .map(([n, o]) => `<testcase name="${n}">${o === "failed" ? '<failure message="x"/>' : o === "skipped" ? "<skipped/>" : ""}</testcase>`)
+      .join("")}</testsuite></testsuites>\n`;
+  const ORIGINAL = 'if [ -f src/a.ts ]; then cp test/after.xml "$1"; exit 0; fi\ncp test/before.xml "$1"\nexit 1\n';
+  const CLOSING = "Each case that the unit names must fail without the code, as it did in the failing run. Nothing is saved, and any earlier passing run is deleted.\n";
+
+  // Runs a real red step, writes the code, plants an earlier passing run, and writes the changed test.
+  async function repo(changed: string, filesLine?: string, original = ORIGINAL, name = "case one"){
+    const dir = setup([TEST_LINE.replace("a case.", name)], REPORT_SETTINGS, filesLine);
+    writeFileSync(join(dir, "test/before.xml"), xml([[name, "failed"]]));
+    writeFileSync(join(dir, "test/after.xml"), xml([[name, "passed"]]));
+    writeFileSync(join(dir, "test/other.xml"), xml([["another case", "failed"]]));
+    writeFileSync(join(dir, "test/skipped.xml"), xml([[name, "skipped"]]));
+    writeFileSync(join(dir, "test/a.test.ts"), original);
+    expect((await red(dir)).code).toBe(0);
+    await new Promise((r) => setTimeout(r, 20));
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(join(dir, "src/a.ts"), "x");
+    writeFileSync(join(dir, "test/a.test.ts"), changed);
+    writeFileSync(join(unitFiles(dir), "green.json"), "{}");
+    writeFileSync(join(unitFiles(dir), "green.log"), "old");
+    return dir;
+  }
+  const nothingSaved = (dir: string) => {
+    expect(existsSync(join(unitFiles(dir), "green.json"))).toBe(false);
+    expect(existsSync(join(unitFiles(dir), "green.log"))).toBe(false);
+  };
+
+  it("refuses a changed test whose named case passes without the code, saves nothing and deletes the earlier passing run", async () => {
+    const dir = await repo('cp test/after.xml "$1"\nexit 0\n');
+    const r = await green(dir);
+    expect(r.code).toBe(1);
+    expect(r.stdout).toContain(
+      "cstack unit green: The test file test/a.test.ts changed since the failing run of unit 1. cstack now runs the changed test without the code of the unit, and each case that the unit names must fail.\n",
+    );
+    expect(r.stderr).toContain(
+      'cstack unit green: The changed test no longer checks the code. Without the code of unit 1, these cases that unit 1 names do not fail:\n  "case one" passed.\n',
+    );
+    expect(r.stderr).toContain(`${CLOSING}`);
+    nothingSaved(dir);
+    expect(readFileSync(join(dir, "src/a.ts"), "utf8")).toBe("x");
+    expect(existsSync(join(unitFiles(dir), "green-pending"))).toBe(false);
+  });
+
+  it("refuses a named case that did not run without the code, and says that the case was renamed or that the test file cannot load without the code", async () => {
+    const dir = await repo('cp test/other.xml "$1"\nexit 1\n');
+    const r = await green(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain(
+      'cstack unit green: These cases that unit 1 names did not run without the code:\n  "case one"\nEither the changed test renamed them, or the test file cannot load without the code. In the second case, import the code inside each case, as before the failing run.\n',
+    );
+    expect(r.stderr).toContain(CLOSING);
+    nothingSaved(dir);
+    writeFileSync(join(dir, "test/a.test.ts"), 'cp test/skipped.xml "$1"\nexit 1\n');
+    const again = await green(dir);
+    expect(again.code).toBe(1);
+    expect(again.stderr).toContain('did not run without the code:\n  "case one"\n');
+  });
+
+  it("refuses a changed test that passes when no code file of the unit changed since the red run", async () => {
+    const dir = setup([TEST_LINE], FILE_SETTINGS);
+    writeFileSync(join(dir, "test/a.test.ts"), "test -f src/feature.txt\n");
+    expect((await red(dir)).code).toBe(0);
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(join(dir, "src/feature.txt"), "x");
+    writeFileSync(join(dir, "test/a.test.ts"), "test -f src/feature.txt\n# edited\n");
+    writeFileSync(join(unitFiles(dir), "green.json"), "{}");
+    const r = await green(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain("cstack unit green: The changed test no longer checks the code. Without the code of unit 1, the changed test passes.\n");
+    expect(r.stderr).toContain(CLOSING);
+    expect(existsSync(join(unitFiles(dir), "green.json"))).toBe(false);
+  });
+
+  it("stops with exit code 6 when a file is not back after an extra run, keeps the marker and says how to put the files back", async () => {
+    const dir = await repo(
+      `if [ ! -f src/a.ts ]; then echo x >> test/fixture.txt; fi\n${ORIGINAL}`,
+      "`src/a.ts`, `test/a.test.ts`, `test/fixture.txt`",
+    );
+    const r = await green(dir);
+    expect(r.code).toBe(6);
+    const marker = join(unitFiles(dir), "green-pending");
+    expect(existsSync(join(marker, "marker.json"))).toBe(true);
+    expect(r.stderr).toContain("cstack unit green: These files of unit 1 do not match their state before the extra run, after cstack removed its patch:\n  test/fixture.txt\n");
+    expect(r.stderr).toContain(`git apply -R --recount ${marker}/break.patch`);
+    expect(r.stderr).toContain("Nothing is saved, and any earlier passing run is deleted.");
+    nothingSaved(dir);
+  });
+
+  it.skipIf(process.getuid?.() === 0)("refuses with exit code 5 when cstack cannot build the patch of an extra run, and never skips the check", async () => {
+    const dir = await repo('touch test/ran\ncp test/after.xml "$1"\nexit 0\n');
+    chmodSync(join(dir, "src/a.ts"), 0o000);
+    try {
+      const r = await green(dir);
+      expect(r.code).toBe(5);
+      expect(r.stderr).toContain("cstack unit green: cstack cannot build or apply the patch of the extra run: ");
+      expect(r.stderr).toContain("\nNothing was applied. Nothing is saved, and any earlier passing run is deleted.\n");
+      expect(existsSync(join(dir, "test/ran"))).toBe(false);
+      expect(existsSync(join(unitFiles(dir), "green-pending"))).toBe(false);
+      nothingSaved(dir);
+    } finally {
+      chmodSync(join(dir, "src/a.ts"), 0o644);
+    }
+  });
+
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+
+  it("accepts a stricter test after both extra runs, prints no warning and records the change in green.json", async () => {
+    const stricter = 'if [ -f src/a.ts ] && grep -q x src/a.ts; then cp test/after.xml "$1"; exit 0; fi\ncp test/before.xml "$1"\nexit 1\n';
+    const dir = await repo(stricter);
+    const r = await green(dir);
+    expect(r.code).toBe(0);
+    expect(r.stderr).not.toContain("Warning");
+    expect(r.stdout).toContain(
+      "cstack unit green: The changed test fails without the code, as it should. cstack now runs the test of the failing run with the code, and it must pass.\n",
+    );
+    expect(r.stdout).toContain(
+      "cstack unit green: The test of the failing run passes with the code, as it should. cstack now runs the changed test with the code.\n",
+    );
+    const saved = JSON.parse(readFileSync(join(unitFiles(dir), "green.json"), "utf8"));
+    expect(saved.testChange).toEqual({
+      redTestFileSha256: sha(ORIGINAL),
+      greenTestFileSha256: sha(stricter),
+      withoutCode: { exitCode: 1, caseCheck: "cases", cases: [{ name: "case one", outcome: "failed" }] },
+      redTestWithCode: { exitCode: 0, caseCheck: "cases", cases: [{ name: "case one", outcome: "passed" }] },
+    });
+    expect(existsSync(join(unitFiles(dir), "green-pending"))).toBe(false);
+  });
+
+  const prices = (values: string) =>
+    `ok=1\nfor v in ${values}; do grep -qF -- "$v" src/a.ts 2>/dev/null || ok=0; done\nif [ $ok = 1 ]; then cp test/after.xml "$1"; exit 0; fi\ncp test/before.xml "$1"\nexit 1\n`;
+
+  it("refuses the example of the negative price, where the changed test fails without the code and the test of the red run fails with the code", async () => {
+    const dir = await repo(prices("12.50 0.00"), undefined, prices("12.50 0.00 -3.00"), "formats prices");
+    writeFileSync(join(dir, "src/a.ts"), "12.50\n0.00\n");
+    const r = await green(dir);
+    expect(r.code).toBe(1);
+    expect(r.stdout).toContain("The changed test fails without the code, as it should.");
+    expect(r.stdout).not.toContain("The test of the failing run passes with the code");
+    expect(r.stderr).toContain(
+      'cstack unit green: The test seems to have been changed to fit the code. The test of the failing run of unit 1 fails with the code:\n  "formats prices" failed.\n',
+    );
+    expect(r.stderr).toContain("report the unit as stuck");
+    nothingSaved(dir);
+    expect(existsSync(join(unitFiles(dir), "green-pending"))).toBe(false);
+  });
+
+  it("runs the test once when the test file did not change, and three times when it changed", async () => {
+    const script = (extra: string) => `echo run >> runs.log\nif [ -f src/a.ts ]${extra}; then cp test/after.xml "$1"; exit 0; fi\ncp test/before.xml "$1"\nexit 1\n`;
+    const dir = await repo(script(""), undefined, script(""));
+    const log = join(dir, "runs.log");
+    const runs = () => readFileSync(log, "utf8").split("\n").filter((l) => l === "run").length;
+    rmSync(log);
+    expect((await green(dir)).code).toBe(0);
+    expect(runs()).toBe(1);
+    writeFileSync(join(dir, "test/a.test.ts"), script(" && grep -q x src/a.ts"));
+    expect((await green(dir)).code).toBe(0);
+    expect(runs()).toBe(4);
+  });
+
+  it("gives each run only the time that is left of --timeout", async () => {
+    const dir = await repo(`sleep 2\n${ORIGINAL}`);
+    const r = await green(dir, "1", "--plan", "plan.md", "--timeout", "0.06");
+    expect(r.code).toBe(5);
+    expect(r.stderr).toContain("The test did not end within 0.06 minutes, so cstack stopped it.");
+    expect(r.stdout).toContain("changed since the failing run");
+    nothingSaved(dir);
+  }, 30_000);
+
+  it("keeps the mode of an executable test file while it runs the test of the failing run", async () => {
+    const settings = '{"version":1,"testCommands":{"all":"true","file":"./{file} {report}","report":"junit"}}';
+    const dir = setup([TEST_LINE.replace("a case.", "case one")], settings);
+    writeFileSync(join(dir, "test/before.xml"), xml([["case one", "failed"]]));
+    writeFileSync(join(dir, "test/after.xml"), xml([["case one", "passed"]]));
+    const testFile = join(dir, "test/a.test.ts");
+    writeFileSync(testFile, `#!/bin/sh\n${ORIGINAL}`);
+    chmodSync(testFile, 0o755);
+    expect((await red(dir)).code).toBe(0);
+    await new Promise((r) => setTimeout(r, 20));
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(join(dir, "src/a.ts"), "x");
+    writeFileSync(testFile, `#!/bin/sh\nif [ -f src/a.ts ] && grep -q x src/a.ts; then cp test/after.xml "$1"; exit 0; fi\ncp test/before.xml "$1"\nexit 1\n`);
+    const r = await green(dir);
+    expect(r.stdout).toContain("The test of the failing run passes with the code, as it should.");
+    expect(r.code).toBe(0);
   });
 });
 
@@ -616,14 +861,6 @@ describe("cstack unit green, code older than the latest failing run", () => {
     const old = startedAt(dir) - 60_000;
     stamp(join(dir, "test/a.test.ts"), old);
     expect((await green(dir)).code).toBe(0);
-  });
-
-  it("asks for the change of the test file in the report", async () => {
-    const dir = await redThenCode();
-    writeFileSync(join(dir, "test/a.test.ts"), "test -f src/feature.txt\n# edited\n");
-    const r = await green(dir);
-    expect(r.code).toBe(0);
-    expect(r.stderr).toContain("what changed in the test and why");
   });
 });
 

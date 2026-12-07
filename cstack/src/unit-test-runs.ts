@@ -17,6 +17,21 @@ export const FALLBACK_REASONS = {
 
 export type Fallback = keyof typeof FALLBACK_REASONS;
 
+/** The result of one extra run of a changed test. It holds cases only when caseCheck is "cases". */
+export interface ExtraRunRecord {
+  exitCode: number | null;
+  caseCheck: "cases" | "file";
+  cases?: Array<{ name: string; outcome: CaseOutcome }>;
+}
+
+/** What cstack saves with a passing run when the test file changed after the failing run and both extra runs succeeded. */
+export interface TestChange {
+  redTestFileSha256: string;
+  greenTestFileSha256: string;
+  withoutCode: ExtraRunRecord;
+  redTestWithCode: ExtraRunRecord;
+}
+
 /** A saved run of a unit's test, with the hash of the test file at the time of the run. */
 export interface SavedUnitRun extends SavedTestRun {
   testFileSha256: string;
@@ -28,6 +43,8 @@ export interface SavedUnitRun extends SavedTestRun {
   cases?: Array<{ name: string; outcome: CaseOutcome }>;
   /** The SHA-256 of each file of the unit when the test passed. A file that does not exist is null. Older files lack it. */
   unitFiles?: Record<string, string | null>;
+  /** Present only when the test file changed after the failing run and both extra runs succeeded. */
+  testChange?: TestChange;
 }
 
 const isRegularFile = (root: string, file: string) => {
@@ -63,9 +80,10 @@ export function deletePassingRun(runDir: string, unit: number): void {
   rmSync(join(folder, "green.log"), { force: true });
 }
 
-/** Saves a failing run. It deletes the passing run first, and writes red.json last. */
-export function saveFailingRun(runDir: string, unit: number, run: FailingUnitRun, log: string): void {
+/** Saves a failing run. It deletes the passing run first, then writes a copy of the test file (red-test), and writes red.json last. */
+export function saveFailingRun(runDir: string, unit: number, run: FailingUnitRun, log: string, testFileBytes?: Buffer): void {
   deletePassingRun(runDir, unit);
+  if (testFileBytes !== undefined) writeFileAtomic(join(unitFolder(runDir, unit), "red-test"), testFileBytes);
   write(runDir, unit, "red", run, log);
 }
 

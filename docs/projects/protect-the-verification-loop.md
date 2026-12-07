@@ -48,7 +48,7 @@ As the reviewer of a run, I want `cstack unit green` to check a test that the im
 - AC2: `cstack unit red` saves a copy of the test file in the run folder, next to its fingerprint.
 - AC3: When the test file changed, cstack first removes the code of the unit for a moment and runs the changed test. Each case that the unit names must fail. When one of them passes, green refuses, saves nothing, and deletes any earlier passing run. The message says that the changed test no longer checks the code.
 - AC4: Then cstack puts back the test as it was at the red step for a moment, and runs it with the code. It must pass. When it fails, green refuses and saves nothing. The message says that the test seems to have been changed to fit the code. It also says that when the original test was wrong, the implementer reports the unit as stuck, with the reason.
-- AC5: After each extra run, cstack puts every file back and compares the fingerprints. When a file is not back, cstack stops with exit code 5. It leaves the marker of #101 and tells the user how to restore the files.
+- AC5: After each extra run, cstack puts every file back and compares the fingerprints. When a file is not back, cstack stops with exit code 6. It leaves the marker of #101 and tells the user how to restore the files.
 - AC6: When both extra runs succeed, green runs the changed test with the code as usual. It records the change of the test, so that `cstack audit` shows it.
 - AC7: The same ticket deletes today's warning (`cstack/src/commands/unit-green.ts`, lines 153 to 155).
 - AC8: The ticket carries the diagram and the table of scenarios below.
@@ -244,7 +244,7 @@ No design surface. This project changes a command-line tool and the prose of a s
 
 **ADR candidates.** Each one is created by the ticket that implements it.
 
-- ADR-PVL-A explains how `cstack` checks a test that changed after its red step. The options are a frozen test, today's warning, and the two extra runs. Its status is "to create".
+- ADR-PVL-A explains how `cstack` checks a test that changed after its red step. The options are a frozen test, today's warning, and the two extra runs. Its status is "accepted, 2026-12-07", and it is written in `docs/decisions/ADR-PVL-A-how-cstack-checks-a-changed-test.md`, created by #143.
 - ADR-PVL-B explains which guard does what. `cstack` protects the tests, and the hook protects git and the records of a run. It also records the limit of decision 1. Its status is "accepted, 2026-12-07", and it is written in `docs/decisions/ADR-PVL-B-which-guard-does-what.md`.
 - ADR-PVL-C explains which versions of the tests the publish step runs, and why a declaration counts only when it was in the approved plan. Its status is "accepted, 2026-12-07", and it is written in `docs/decisions/ADR-PVL-C-which-old-tests-the-publish-step-runs.md`, created by #144.
 
