@@ -153,6 +153,8 @@ clear
 - In the trial of #144, Orca sent its automatic answer while the coordinator's dialog was still open, four times, and the real answer came later. Source: `docs/retros/2026-12-07-144.md`, line 132: "four times, each time while the coordinator's dialog was still open"
 - In the trial of #147, Orca sent its automatic message at both stops, and the run waited after one escalation. Source: `docs/retros/2026-12-07-147.md`, line 125: "The run sent one escalation each time and waited"
 - In the trial of #144, a message of the coordinator claimed something that the user had not said, and a later message took it back. Source: `docs/retros/2026-12-07-144.md`, line 133: "a later message took it back, because the user had not said it"
+- `cstack publish` refuses to push while a tracked file has uncommitted changes. Source: `cstack/src/commands/publish.ts`, line 103: "These tracked files have uncommitted changes, and they would not leave with the push"
+- The retro phase commits only the retrospective file. Source: `cstack/guides/resolve-issue/retro.md`, line 48: "Commit the file on the current branch with a `docs` commit."
 
 ## Decisions
 
@@ -432,7 +434,43 @@ Independent review: changed nothing. Judgment calls for the pull request body: (
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The branch adds the guide `cstack/guides/resolve-issue/coordinator-questions.md`, which tells an Orca worker to send each stop to the coordinator. The three guides of the stops now point to it. It does what the ticket asked, with the two changes you chose before the plan: `orca orchestration ask` for the questions that can wait, and a small change of `phases-have-guides.test.ts`. The guide tests pass. The two rules that the ticket wants protected each make their test fail when the rule is broken on purpose.
+
+**What you need to do**
+
+- After the merge, release a new version of cstack and install it. Until then, every worker runs 0.4.1, which still tells it to answer in its own chat. So keep the trial section in the briefs until the install.
+- At the same time, update the coordinator's own note that says a worker's questions are answered in the worker's chat and never asked again with the question tool. That note now contradicts the text that the guide sends to the coordinator.
+
+**What to watch**
+
+- An answer to the questions that can wait may reach the worker after the retrospective commit. The guide asks the worker to write it into the plan file, but nothing commits that change. `cstack publish` then refuses, because a tracked file has uncommitted changes. Nothing is pushed and the message is clear, but the worker must commit by hand. The pull request body also still lists that question as open.
+- The worker cannot check that a quote really comes from you. In the first real runs, check that the coordinator asks you every question and never answers one itself. Orca's own guide invites a coordinator to answer when the answer "follows from the task".
+
+**What changed since the plan**
+
+- I added three rules to the new guide after the reviews. The message file is named after the ticket and the stop, so two workers cannot overwrite each other. Approval at the gate also needs your quoted acceptance of each declared change of an existing test. In the question round, the negative criteria and any answer I checked myself become one more numbered question.
+
+#### Details
+
+**Outcome and evidence.** The branch holds nine commits, two of them units, one review fix, and documentation. The three test files that the ticket touches pass: `npx vitest run test/guides/orca-worker.test.ts test/guides/question-tool.test.ts test/guides/phases-have-guides.test.ts` gave 60 passed cases on 2026-12-07. The run folder holds `units/1/break-1.json` and `units/1/break-2.json`, and both record exit code 1 for the cases that prove negative criteria 1 and 2. Scope items 1 to 8 each have their sentence in the new guide, in `plan.md`, `questions.md`, `dependencies.md` or `settled-decisions.md`. The checks of `question-tool.test.ts` did not change, and only its `WHY:` comment did, as the user accepted.
+
+**The earlier questions.** Blocking question 1 was answered by the user with `orca orchestration ask`, and the guide uses it in its last section. Blocking question 2 was answered with the change of the test. `cstack/test/guides/phases-have-guides.test.ts` line 7 holds `OTHER_GUIDES`, and the real-folder case passes it next to the phase names, so the fixture case at line 24 still refuses `deploy.md`. The seven items that the user accepted without discussion are all in the new guide: the fixed English text for the coordinator, the tenth user story of the specification page, the `WHY:` comment, the questions that can wait in the pull request body, the question sent again once when the reply quotes no choice, at most one waiting message for each stop, and no push for a late answer. The question for Orca's maintainers stays open and sits under `## Non-blocking questions`. The negative criteria stayed as written.
+
+**The release and the install.** The branch does not change the version in `cstack/package.json`, as `## Decisions` asks. The new guide reaches a worker only through `cstack guide coordinator-questions` of an installed cstack, and 0.4.1 still prints the old paragraph that sends every answer to the worker's chat. If nobody releases, the workers keep the old rule, and only a brief that carries the trial makes them use the coordinator.
+
+**The coordinator's own note.** The coordinator keeps its own notes outside this repository. One of them says that the user answers a worker's questions in the worker's chat, and that the coordinator never asks them again with the question tool. The fixed text of the new guide asks the opposite. If nobody updates that note, a coordinator may refuse the request of the fixed text, or ask the user to go to the worker's chat.
+
+**A late answer to the questions that can wait.** The phases run in this order: after-build-questions, ready, retro in the main conversation, then publish in a fresh executor (`cstack/src/phases.ts`, lines 137 to 144). The worker sends the questions that can wait in the **done** bullet of `plan.md`, after the ready phase has already drafted `## Pull request`. The retro phase commits only the retrospective (`cstack/guides/resolve-issue/retro.md`, line 48). So an answer that the worker writes into `## Non-blocking questions` after that commit stays uncommitted, and `cstack publish` refuses (`cstack/src/commands/publish.ts`, line 103). The refusal names the plan file, so no data is lost and nothing is pushed. The drafted pull request body is not updated either, so it still lists the answered question as open. An answer that arrives while the publish executor runs reaches the main conversation only after that turn, so it falls under the rule "never causes a push", but writing it into the plan file then leaves the worktree dirty after the push. This is a new question, non-blocking, because this ticket's acceptance criteria hold whatever the answer. It is for the user, as the maintainer of cstack: "When an answer to a question that can wait reaches an Orca worker after the retrospective commit, should the worker commit the plan file with a `docs` commit before `cstack publish` and update the drafted pull request body, or should it leave that answer with the coordinator for a follow-up ticket?" If nobody decides, a worker that meets the refusal will either commit by hand or report a failed publish.
+
+**The limit of the relay.** `cstack/skills/resolve-issue/settled-decisions.md` now names it: the worker cannot check that a quote comes from the user. Orca's orchestration guide, as `orca skills get orchestration` printed it before the plan, tells a coordinator to answer a question itself "when the answer follows from the task or the user's instructions". The fixed text forbids that, and `docs/retros/2026-12-07-144.md` line 133 shows it happened once in the trial. Only real runs will show whether the fixed text is enough.
+
+**What the reviews added.** The review fixed three gaps in commit 948a25a, beyond the exact text that the plan approved. The message file is named after the ticket and the stop, because two workers could otherwise write the same temporary file. Approval at the gate also needs a quoted acceptance of each declared change of an existing test, and a refusal makes the worker change the plan and send the gate again. This matches the trial line of `## Decisions` that asks each declared change as its own question. The question round makes the negative criteria and a tested answer one more numbered question, even when no other decision is left, as this run did with its question 11. The guide writes the options of that question in English ("they are fine", "I want to change them") inside a part that is in the conversation language, so a worker is expected to translate them. That is harmless.
+
+**The judgment calls of the independent review.** The new negative cases fail when a rule sentence disappears, but not when a contradicting sentence is added elsewhere, which the old scan of every sentence caught. `orca orchestration send --help` lists `--subject` as required, and the guide says only "with the values of Orca's preamble". The trial of #147 sent its escalation without trouble (`docs/retros/2026-12-07-147.md`, line 125), so a worker finds the flag from the usage error at worst. The fixed text asks the coordinator to name the ticket, which it can read from the message file name, the plan file path and Orca's own sender of the mail.
+
+**Areas with nothing to report.** I checked data model lock-in, scale with many workers at once, recurring cost, reversibility and security beyond the name of the message file, and found nothing: the change is prose and tests, and a revert undoes it.
 
 ## Non-blocking questions
 
