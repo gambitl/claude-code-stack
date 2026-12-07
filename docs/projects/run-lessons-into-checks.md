@@ -150,6 +150,18 @@ The default `integration` setting is `rebase`. A rebase gives the commits of the
 - AC3: The `update-branch` guide says, in one sentence, to update the hashes after a rebase.
 - AC (negative): a hash of a commit that the rebase replaced is refused. A hash of a commit on the target branch is accepted.
 
+### US-10: an Orca worker sends each stop to the coordinator
+
+As a user who runs several tickets at once, I want an Orca worker to send each stop of its run to the coordinator, so that I answer every ticket in one place, with dialogs.
+
+An Orca worker is a session that Orca runs for one ticket, next to a main session called the coordinator. A stop is a point where the run waits for the user. The trials of #144 and #147 sent six stops through the coordinator, and no answer was lost.
+
+- AC1: The guide `cstack guide coordinator-questions` holds the rules of the relay: the shape of the message, the fixed text for the coordinator, and the rules for the reply.
+- AC2: The guides `questions`, `plan` and `dependencies` send an Orca worker to that guide, and never let it use the question tool itself.
+- AC3: A reply counts as the user's answer only when it quotes the user's choice. At the approval gate, only a quoted option that approves counts as approval.
+- AC4: Orca's automatic message that the coordinator stopped without answering is not the user's answer.
+- AC (negative): a guide that lets any message of the coordinator count as approval makes a guide test fail.
+
 ## 5. Scope
 
 **In scope:**
@@ -163,8 +175,9 @@ The default `integration` setting is `rebase`. A rebase gives the commits of the
 7. A command that saves the report and the test run of the independent reviewer, and a close that requires both (US-7).
 8. A check of the commit subjects of the branch before the push (US-8).
 9. The close of the update-branch phase refuses a commit hash that is gone (US-9).
-10. The removal of the three temporary texts of the digest, each with its ticket (US-5, US-6 and US-7).
-11. The README, `cstack/src/manifest.ts`, the guides and the template say all of this.
+10. The guides send each stop of an Orca worker to the coordinator, and a new guide holds the rules (US-10).
+11. The removal of the three temporary texts of the digest, each with its ticket (US-5, US-6 and US-7).
+12. The README, `cstack/src/manifest.ts`, the guides and the template say all of this.
 
 **Out of scope:**
 
