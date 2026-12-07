@@ -1,46 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { readSteps, stepProblems } from "../src/guide-steps.js";
+import { extractMentions, mentionScanApplies, mentionProblems } from "./helpers/command-mentions.js";
 import { COMMANDS, type CommandEntry, commandWords, EXIT, matchMention, unbuiltRefusal } from "../src/manifest.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
-
-interface Mention {
-  file: string;
-  line: number;
-  text: string;
-}
-
-/** The text after each `cstack <word>` found in inline code and fenced code blocks. */
-export function extractMentions(content: string, file: string): Mention[] {
-  const found: Mention[] = [];
-  let fence: { char: string; length: number } | undefined;
-  const scan = (code: string, line: number) => {
-    for (const m of code.matchAll(/(?<![\w./<>-])cstack (?=[a-z0-9][a-z0-9-]*)/g)) {
-      const rest = code.slice(m.index + m[0].length);
-      const end = rest.search(/[|;&>)]| #/);
-      found.push({ file, line, text: (end === -1 ? rest : rest.slice(0, end)).trim() });
-    }
-  };
-  content.split("\n").forEach((text, index) => {
-    const line = index + 1;
-    const open = /^\s*(`{3,}|~{3,})/.exec(text);
-    if (fence !== undefined) {
-      if (open && open[1][0] === fence.char && open[1].length >= fence.length) fence = undefined;
-      else scan(text, line);
-      return;
-    }
-    if (open) {
-      fence = { char: open[1][0], length: open[1].length };
-      return;
-    }
-    for (const span of text.matchAll(/`([^`]+)`/g)) scan(span[1], line);
-  });
-  return found;
-}
 
 function filesUnder(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -50,14 +17,11 @@ function filesUnder(dir: string): string[] {
 
 /** Every mention under the folders that matches no entry, with its file and line. */
 export function scan(folders: string[], base: string): string[] {
-  const failures: string[] = [];
-  for (const file of folders.flatMap(filesUnder)) {
-    for (const mention of extractMentions(readFileSync(file, "utf8"), relative(base, file))) {
-      const result = matchMention(mention.text);
-      if (!result.ok) failures.push(`${mention.file}:${mention.line}: cstack ${mention.text} (${result.reason})`);
-    }
-  }
-  return failures;
+  return folders.flatMap(filesUnder).flatMap((file) =>
+    mentionProblems(readFileSync(file, "utf8")).map(
+      (problem) => `${relative(base, file)}:${problem.line}: ${problem.message}`,
+    ),
+  );
 }
 
 describe("the mention scan", () => {
@@ -71,6 +35,9 @@ describe("the mention scan", () => {
 
   it("passes on the real skills and guides", () => {
     expect(scan([join(root, "skills"), join(root, "guides")], root)).toEqual([]);
+    const files = [join(root, "skills"), join(root, "guides")].flatMap(filesUnder).map((f) => relative(join(root, ".."), f).split(sep).join("/"));
+    expect(files).toContain("cstack/guides/resolve-issue/update-branch.md");
+    expect(files.every(mentionScanApplies)).toBe(true);
   });
 });
 

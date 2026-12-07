@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { findHomePaths, findPrivateText } from "./helpers/fixtures-public.js";
+import { SAMPLE_NAME_FOLDERS, findHomePaths, findPrivateText } from "./helpers/fixtures-public.js";
 
 // The fake programs and the helper of the end-to-end tests are public text too.
 const repoRoot = join(import.meta.dirname, "..", "..");
@@ -70,7 +70,7 @@ describe("findHomePaths", () => {
 });
 
 describe("every committed plan and retrospective", () => {
-  for (const folder of ["docs/plans", "docs/retros"]) {
+  for (const folder of SAMPLE_NAME_FOLDERS) {
     const dir = join(repoRoot, folder);
     for (const file of existsSync(dir) ? filesUnder(dir) : []) {
       it(`${relative(repoRoot, file)} holds no home folder path`, () => {
