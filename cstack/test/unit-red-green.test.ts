@@ -190,6 +190,16 @@ describe("cstack unit red", () => {
     expect(readFileSync(join(unitFiles(dir), "red.log"), "utf8")).toContain("boom");
   });
 
+  it("saves a copy of the test file next to red.json, with the fingerprint that red.json saves", async () => {
+    const dir = setup([TEST_LINE], FILE_SETTINGS);
+    writeFileSync(join(dir, "test/a.test.ts"), "echo boom\nexit 1\n");
+    const r = await red(dir);
+    expect(r.code).toBe(0);
+    const copy = readFileSync(join(unitFiles(dir), "red-test"));
+    expect(copy.equals(readFileSync(join(dir, "test/a.test.ts")))).toBe(true);
+    expect(createHash("sha256").update(copy).digest("hex")).toBe(readRed(dir).testFileSha256);
+  });
+
   it("exits with 1 for a passing test and saves nothing", async () => {
     const dir = setup([TEST_LINE], FILE_SETTINGS);
     writeFileSync(join(dir, "test/a.test.ts"), "exit 0\n");

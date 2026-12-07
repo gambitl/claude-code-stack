@@ -63,9 +63,10 @@ export function deletePassingRun(runDir: string, unit: number): void {
   rmSync(join(folder, "green.log"), { force: true });
 }
 
-/** Saves a failing run. It deletes the passing run first, and writes red.json last. */
-export function saveFailingRun(runDir: string, unit: number, run: FailingUnitRun, log: string): void {
+/** Saves a failing run. It deletes the passing run first, then writes a copy of the test file (red-test), and writes red.json last. */
+export function saveFailingRun(runDir: string, unit: number, run: FailingUnitRun, log: string, testFileBytes?: Buffer): void {
   deletePassingRun(runDir, unit);
+  if (testFileBytes !== undefined) writeFileAtomic(join(unitFolder(runDir, unit), "red-test"), testFileBytes);
   write(runDir, unit, "red", run, log);
 }
 
