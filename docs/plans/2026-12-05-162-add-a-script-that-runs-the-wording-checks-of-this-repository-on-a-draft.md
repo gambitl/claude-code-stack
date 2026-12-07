@@ -371,7 +371,7 @@ I checked security, data model lock-in, scale, operations and cost, UX edge case
 
 ## Non-blocking questions
 
-none
+- Run from `cstack/` with a place written from the repository root, the wording check script silently finds no check and exits with 0. Do you want a follow-up ticket that makes it exit with 2 when the folder of the place does not exist? For: the user.
 
 ## Pull request
 
