@@ -359,7 +359,9 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes (phase review). The branch changes only prose in three guides and adds one test file, so it changes no symbol. Outside dependents of the guide sentences are `orca-worker.test.ts`, `questions-guards.test.ts`, `plan-guards.test.ts` and `e2e/resolve-issue.test.ts`. The implementers ran all of them, and the full `npm test` and `npm run typecheck` passed after unit 3. The usual companions of these guides, `settled-decisions.md` and `SKILL.md`, stay untouched on purpose, as the plan decided. No `WHY:` or `DECISION:` comment of the changed guides conflicts with the change.
+
+Reviewer findings. Correctness found one real gap, fixed in a `fix(skill)` commit. When no decision is left to ask, but the short version holds a tested answer or the negative criteria are listed, `questions.md` no longer said to wait for the user. It now says to wait in plain chat. The same reviewer raised two low-confidence points, kept as follow-ups: the cross-reference "as at the approval gate" in the needs-decision rule, and whether an item picked through the tool is still written as "accepted by default". Security and conventions found nothing. Simplicity asked to cut the limits paragraph from `dependencies.md` and to merge two sentences in `plan.md`. Both are declined, because the Decisions line on the limits (the user's answer in the question round) puts the same three sentences in all three guides, and the report rule was decided on purpose.
 
 ## Briefing
 
