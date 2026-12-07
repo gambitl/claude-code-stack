@@ -7,14 +7,16 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { run } from "../src/cli.js";
 import type { Io } from "../src/io.js";
+import { projectFolderName } from "../src/measure/sessions.js";
 
 const FIXTURES = new URL("./fixtures/measure/", import.meta.url).pathname;
 const made: string[] = [];
@@ -72,6 +74,15 @@ function commitPlan(repo: string, status: string, date: string): void {
   git(repo, ["commit", "-q", "-m", `status ${status}`], date);
 }
 
+// The path as Claude Code sees it: links resolved, even when the folder is gone.
+function resolved(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return join(resolved(dirname(path)), basename(path));
+  }
+}
+
 function copyScenario(name: string, home: string, repo: string): void {
   const copy = (from: string, to: string) => {
     mkdirSync(to, { recursive: true });
@@ -86,7 +97,18 @@ function copyScenario(name: string, home: string, repo: string): void {
     }
   };
   copy(join(FIXTURES, name), home);
+  // Claude Code names the project folder after the resolved working folder.
+  const projects = join(home, ".claude", "projects");
+  renameSync(join(projects, "-repo"), join(projects, projectFolderName(resolved(repo))));
 }
+
+describe("projectFolderName", () => {
+  it("gives the name that Claude Code gives to the project folder of a path", () => {
+    expect(projectFolderName("/home/user/repo.x_y")).toBe("-home-user-repo-x-y");
+    expect(projectFolderName("/home/user/.config/x")).toBe("-home-user--config-x");
+    expect(projectFolderName(`/home/user/${"a".repeat(240)}`)).toBe(`-home-user-${"a".repeat(189)}`);
+  });
+});
 
 describe("cstack measure", () => {
   it("adds one main session, one helper and one nested helper", async () => {
@@ -156,7 +178,7 @@ describe("cstack measure", () => {
   describe("which sessions belong to the run", () => {
     // Writes one hand-made main session whose lines carry the given folder and times.
     function session(home: string, id: string, cwd: string, times: string[]): void {
-      const dir = join(home, ".claude", "projects", "-some-folder");
+      const dir = join(home, ".claude", "projects", projectFolderName(resolved(cwd)));
       mkdirSync(dir, { recursive: true });
       const lines = times.map((timestamp, i) =>
         JSON.stringify({
@@ -200,7 +222,7 @@ describe("cstack measure", () => {
       try {
         const { out, code } = await measureWith((home, repo) => {
           session(home, "a", repo, inWindow);
-          helpers = join(home, ".claude", "projects", "-some-folder", "a", "subagents");
+          helpers = join(home, ".claude", "projects", projectFolderName(resolved(repo)), "a", "subagents");
           mkdirSync(helpers, { recursive: true });
           chmodSync(helpers, 0o000);
         });
@@ -218,6 +240,25 @@ describe("cstack measure", () => {
       });
       expect(out.stdout).toContain("main sessions: 2\n");
       expect(code).toBe(0);
+    });
+
+    it("never opens a project folder named after another path, even when its session worked in the run", async () => {
+      let other = "";
+      try {
+        const { out, code } = await measureWith((home, repo) => {
+          session(home, "a", repo, inWindow);
+          other = join(home, ".claude", "projects", projectFolderName(resolved(tmp("cstack-elsewhere-"))));
+          mkdirSync(other, { recursive: true });
+          const line = JSON.stringify({ type: "assistant", cwd: repo, timestamp: inWindow[0] });
+          writeFileSync(join(other, "b.jsonl"), `${line}\n`);
+          chmodSync(other, 0o000);
+        });
+        expect(out.stdout).toContain("main sessions: 1\n");
+        expect(out.stdout).toContain("unreadable files: 0\n");
+        expect(code).toBe(0);
+      } finally {
+        if (other) chmodSync(other, 0o755);
+      }
     });
 
     it("ignores another folder and a sibling whose name starts with the root's name", async () => {
@@ -251,7 +292,7 @@ describe("cstack measure", () => {
 
   describe("the moments, the refusals and the usage errors", () => {
     function oneSession(home: string, repo: string, start: string, end: string): void {
-      const dir = join(home, ".claude", "projects", "-some-folder");
+      const dir = join(home, ".claude", "projects", projectFolderName(resolved(repo)));
       mkdirSync(dir, { recursive: true });
       const line = (timestamp: string, id: string) =>
         JSON.stringify({
@@ -528,8 +569,8 @@ describe("cstack measure", () => {
     });
 
     it("counts an unreadable helper, says so in a fixed sentence and leaks no path", async () => {
-      const { home, plan } = setup();
-      const helper = join(home, ".claude/projects/-repo/main1/subagents/agent-p2.jsonl");
+      const { repo, home, plan } = setup();
+      const helper = join(home, ".claude/projects", projectFolderName(resolved(repo)), "main1/subagents/agent-p2.jsonl");
       chmodSync(helper, 0o000);
       try {
         const { out, io } = collect();
@@ -541,6 +582,7 @@ describe("cstack measure", () => {
           expect(text).not.toContain(MARKER);
           expect(text).not.toContain("agent-p2");
           expect(text).not.toContain("-repo");
+          expect(text).not.toContain(projectFolderName(resolved(repo)));
           expect(text).not.toContain(home);
         }
       } finally {

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -12,7 +12,7 @@ import { evaluatePhases, evaluateSteps, formatLine } from "../audit/evaluate.js"
 import { readSteps, type Step } from "../guide-steps.js";
 import type { Io } from "../io.js";
 import { MomentsError, readMoments, worktreeFolders } from "../measure/moments.js";
-import { findRunFiles } from "../measure/sessions.js";
+import { findRunFiles, namesForMessage } from "../measure/sessions.js";
 import { PHASES } from "../phases.js";
 import { warnForMarkers } from "../temporary-patch.js";
 import { isDone } from "../run-progress.js";
@@ -119,7 +119,17 @@ export async function audit(args: string[], io: Io, options: { packageRoot: stri
     folders.listed,
     folders.planned,
   );
-  if (!found.files.some((file) => !file.helper)) return fail(3, "no session file of this run was found.");
+  if (!found.files.some((file) => !file.helper)) {
+    const real = homedir();
+    let resolved = real;
+    try {
+      resolved = realpathSync(real);
+    } catch {
+      // The home folder keeps its written form.
+    }
+    const names = namesForMessage(found.folderNames, [real, resolved]).join(", ");
+    return fail(3, `no session file of this run was found. It looked for these project folders: ${names}.`);
+  }
   const read = await readCalls(found.files);
   const main = mainFiles(read.calls, planArgument);
   const phaseLines = evaluatePhases(state, read.calls);

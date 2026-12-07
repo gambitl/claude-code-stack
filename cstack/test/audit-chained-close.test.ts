@@ -1,9 +1,10 @@
 // WHY: ADR-RQG-C — the executor joins the close of a phase to another command in one shell call, and the audit must still find that close.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Io } from "../src/io.js";
+import { projectFolderName } from "../src/measure/sessions.js";
 import { localTime } from "../src/local-time.js";
 import { PHASES } from "../src/phases.js";
 import { commitPlan, git, makeRepo } from "./helpers/plan-repo.js";
@@ -54,7 +55,7 @@ function setup(calls: { time: string; command: string }[]) {
   mkdirSync(dirname(stateFile), { recursive: true });
   writeFileSync(stateFile, JSON.stringify({ format: "cstack-run/1", writtenBy: version, plan: "docs/plans/audit.md", phases: fullPhases() }));
   const home = tmp("audit-home-");
-  const folder = join(home, ".claude", "projects", "p");
+  const folder = join(home, ".claude", "projects", projectFolderName(realpathSync(repo)));
   mkdirSync(folder, { recursive: true });
   const lines = calls.map((call, i) => ({
     type: "assistant",

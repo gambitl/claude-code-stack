@@ -22,6 +22,13 @@ const addTotals = (target: Totals, source: Totals): void => {
 const empty = (): Totals => ({ input: 0, cacheCreation: 0, cacheRead: 0, output: 0 });
 const MODEL = /^claude-[a-z0-9.-]+$/;
 
+// WHY: Claude Code stores the sessions of a working folder in a project folder under ~/.claude/projects.
+// It names that folder after the path of the working folder: every character other than a letter or a digit becomes "-".
+// For example, `/home/user/repo.x_y` gives `-home-user-repo-x-y`.
+// When the name is longer than 200 characters, Claude Code cuts it and adds "-" and a hash.
+// So the name cut at 200 characters, followed by "-", still finds that folder.
+export const projectFolderName = (path: string): string => path.replace(/[^a-zA-Z0-9]/g, "-").slice(0, 200);
+
 // Resolve a path through symbolic links. When the path is gone, resolve its nearest parent that exists.
 async function resolveLoose(path: string): Promise<string> {
   try {
@@ -63,7 +70,17 @@ async function listDir(path: string, onError: () => void): Promise<string[] | un
   }
 }
 
-export type RunFiles = { files: { path: string; helper: boolean }[]; unreadableFiles: number };
+export type RunFiles = { files: { path: string; helper: boolean }[]; unreadableFiles: number; folderNames: string[] };
+
+// Writes <home> in place of the part of a folder name that comes from a home folder, so that a message shows no user name.
+export function namesForMessage(names: string[], homes: string[]): string[] {
+  const homeNames = homes.map(projectFolderName);
+  const shown = names.map((name) => {
+    const home = homeNames.find((h) => name === h || name.startsWith(`${h}-`));
+    return home === undefined ? name : `<home>${name.slice(home.length)}`;
+  });
+  return [...new Set(shown)];
+}
 
 // Finds the main sessions and the helper transcripts that belong to the run, in the order of the scan.
 export async function findRunFiles(
@@ -74,7 +91,7 @@ export async function findRunFiles(
   listed: string[],
   planned: string[],
 ): Promise<RunFiles> {
-  const found: RunFiles = { files: [], unreadableFiles: 0 };
+  const found: RunFiles = { files: [], unreadableFiles: 0, folderNames: [] };
   const projects = join(home, ".claude", "projects");
   const unreadable = () => {
     found.unreadableFiles++;
@@ -96,7 +113,16 @@ export async function findRunFiles(
     if (error.code !== "ENOENT") unreadable();
     return [];
   });
-  for (const folder of entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)) {
+  // Only the project folders named after the root or a planned path are opened. A longer name starts with one of them and "-".
+  const wanted = new Set<string>();
+  for (const path of [root, ...planned]) {
+    wanted.add(projectFolderName(path));
+    wanted.add(projectFolderName(await resolveLoose(path)));
+  }
+  const wantedNames = [...wanted];
+  found.folderNames = wantedNames;
+  const named = (folder: string): boolean => wantedNames.some((name) => folder === name || folder.startsWith(`${name}-`));
+  for (const folder of entries.filter((entry) => entry.isDirectory() && named(entry.name)).map((entry) => entry.name)) {
     const names = await listDir(join(projects, folder), unreadable);
     for (const name of (names ?? []).filter((entry) => entry.endsWith(".jsonl"))) {
       const file = join(projects, folder, name);
