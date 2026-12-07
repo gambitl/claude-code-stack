@@ -598,6 +598,18 @@ Scope item 4 refuses a named case that the changed test renamed "the same way" a
 
 ## Review log
 
+Impact notes. The branch changes `saveFailingRun` (a new optional `testFileBytes` parameter), `SavedUnitRun` (a new optional `testChange`), and adds the module `cstack/src/changed-test.ts`. Every reader of the unit folder opens a file by its name, so the new files break none of them. `cstack/test/unit-test-runs.test.ts` still calls `saveFailingRun` with four arguments, which is why the parameter is optional. The usual companions of `unit-green.ts`, `unit-test-runs.ts` and `manifest.ts` are `test/unit-red-green.test.ts`, `unit-red.ts` and the README, and the branch changes them. No `WHY:` or `DECISION:` comment conflicts with the change.
+
+Correctness reviewer: one real bug. The two patches of the extra runs read the git diff config of the user, so `diff.noprefix` or `color.ui=always` made every changed test fail with exit 5. Fixed in a separate `fix(cli)` commit by pinning the prefixes and `--no-color`. The unit-red-green tests pass with those two settings forced.
+
+Security reviewer: nothing at or above the reporting bar. Three small points were left: a temporary index may stay behind when cstack is killed during the build of a patch, a mode change of an executable test file is removed again with the patch, and one message may print an empty commit name.
+
+Conventions reviewer: nothing at or above the reporting bar.
+
+Simplicity reviewer: six small cuts of about 25 lines in total, such as hashing the test file once and using early returns in `unit-green.ts`. Declined for now: they are optional, and units 2 to 4 were proven by tests that a refactor would put at risk. They are follow-ups.
+
+Tests: `npm run typecheck` and the full `npm test` pass (122 files, 2303 tests) before the fix. After the fix, `unit-red-green.test.ts` and the type check pass again.
+
 ## Briefing
 
 ## Non-blocking questions
@@ -612,9 +624,14 @@ none
 
 ## Executor notes
 
+- Units 2, 3 and 4 each reported that `cstack unit red` printed a warning about existing cases that already passed before the code. These are old cases, not the new ones.
+- Unit 5 ran `cstack unit red` before it changed its test, and a second red run was refused because the code existed. The saved red run is the first one.
+- The implementer of unit 1 made the new parameter of `saveFailingRun` optional, because `unit-test-runs.test.ts` is outside its Files line.
+
 ## Hand-off log
 
 - 2026-12-07: executor started the build phase. It moved #143 to "in progress" with `cstack tracker move` and kept the branch gambitl/changed-test-after-red.
+- 2026-12-07: executor built units 1 to 8, ran the four reviewers and the full tests, and fixed one correctness finding in a separate commit.
 
 ## History
 
