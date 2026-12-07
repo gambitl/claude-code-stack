@@ -54,6 +54,7 @@ async function main(): Promise<void> {
   const owned = await import(`${helpers}/owned-values.ts`);
   const publicText = await import(`${helpers}/fixtures-public.ts`);
   const orca = await import(`${helpers}/orca-workers.ts`);
+  const mentions = await import(`${helpers}/command-mentions.ts`);
   const checks: Check[] = [
     {
       name: "the values that the settings own",
@@ -69,6 +70,11 @@ async function main(): Promise<void> {
       name: "the names of a sample home folder",
       applies: publicText.sampleNamesApply,
       run: (draftText) => publicText.homePathProblems(draftText),
+    },
+    {
+      name: "the scan of command mentions",
+      applies: mentions.mentionScanApplies,
+      run: (draftText) => mentions.mentionProblems(draftText),
     },
   ];
 

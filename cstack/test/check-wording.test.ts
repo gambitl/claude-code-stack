@@ -80,4 +80,12 @@ describe("the wording check script", () => {
     expect(check(draft, "cstack/guides/resolve-issue/independent-review.md").code).toBe(0);
     expect(check(draft, "docs/plans/2026-01-01-1-example.md").code).toBe(0);
   });
+
+  it("refuses a draft that names an unknown cstack command for a place under cstack/skills/, and names its line", () => {
+    const draft = "Read the plan.\nThen run `cstack frobnicate`.\n";
+    const skill = check(draft, "cstack/skills/resolve-issue/SKILL.md");
+    expect(skill.code).toBe(1);
+    expect(skill.stdout).toContain(":2: cstack frobnicate");
+    expect(check(draft, "docs/plans/2026-01-01-1-example.md").code).toBe(0);
+  });
 });
