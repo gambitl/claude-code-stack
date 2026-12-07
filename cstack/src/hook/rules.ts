@@ -1,6 +1,6 @@
-import { gitPush, gitUnsafe } from "./git-rules.js";
+import { gitPush, gitUnsafe, implementerCommit } from "./git-rules.js";
 import type { Rule } from "./rule.js";
 
 // WHY: the hook stops mistakes, not an agent that hides a command on purpose. The checks of cstack at the commit
 // and at the publish step stay the real safety net. docs/decisions/ADR-PVL-B-which-guard-does-what.md explains this limit.
-export const RULES: readonly Rule[] = [gitUnsafe, gitPush];
+export const RULES: readonly Rule[] = [gitUnsafe, gitPush, implementerCommit];

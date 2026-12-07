@@ -77,3 +77,24 @@ export const gitPush: Rule = {
     };
   },
 };
+
+const COMMIT_DENY =
+  "An implementer of a cstack run never runs `git add` or `git commit` itself, because `cstack unit commit` stages and commits the files of the unit after it checked them. Run `cstack unit commit <n> --plan <plan file>` instead. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.";
+
+/** Refuses `git add` and `git commit` for an implementer, whose commits `cstack unit commit` makes. */
+export const implementerCommit: Rule = {
+  name: "implementer-commit",
+  check(call): RuleResult {
+    const git = gitCommands(call).find((g) => g.subcommand === "add" || g.subcommand === "commit");
+    if (git === undefined) return { decision: "allow" };
+    const allow: Answer = { decision: "allow" };
+    return {
+      byRole: {
+        "main session": allow,
+        executor: allow,
+        "plugin helper": allow,
+        implementer: { decision: "deny", reason: COMMIT_DENY, quote: ["git", ...git.args].join(" ") },
+      },
+    };
+  },
+};

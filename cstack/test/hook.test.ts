@@ -635,7 +635,7 @@ describe("cstack hook pre-tool-use", () => {
       expect((await gitRun("git status", IMPLEMENTER)).answer).toBeUndefined();
       expect((await gitRun("git restore -- a.txt", IMPLEMENTER)).answer).toBeUndefined();
       expect((await gitRun('echo "git stash"', IMPLEMENTER)).answer).toBeUndefined();
-      expect((await gitRun("git commit -m 'git stash'", IMPLEMENTER)).answer).toBeUndefined();
+      expect((await gitRun("git log --grep 'git stash'", IMPLEMENTER)).answer).toBeUndefined();
       denied(await gitRun("git stash", IMPLEMENTER), WHYS.stash);
     });
 
@@ -682,6 +682,38 @@ describe("cstack hook pre-tool-use", () => {
     it("denies a push of a plugin helper and asks for an agent of unknown role in auto mode", async () => {
       denied(await gitRun("git push", { agent_type: "resolve-issue:code-reviewer", agent_id: "a", permission_mode: "auto" }), PUSH_DENY);
       const r = await gitRun("git push", { agent_id: "a", permission_mode: "auto" });
+      expect(r.answer?.permissionDecision).toBe("ask");
+    });
+
+    const COMMIT_DENY =
+      "An implementer of a cstack run never runs `git add` or `git commit` itself, because `cstack unit commit` stages and commits the files of the unit after it checked them. Run `cstack unit commit <n> --plan <plan file>` instead. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.";
+    const ESCALATION = { agent_type: "resolve-issue:implementer-escalation", agent_id: "a", permission_mode: "auto" };
+    const CHAIN = "git add plan.md && git commit -m x && cstack next --done build --plan plan.md";
+
+    it("denies git commit -m x of an implementer with its reason", async () => {
+      denied(await gitRun("git commit -m x", IMPLEMENTER), COMMIT_DENY);
+      expect((await gitRun("git log", IMPLEMENTER)).answer).toBeUndefined();
+    });
+
+    it("denies git add of the escalation implementer inside a chain after cd and env", async () => {
+      denied(await gitRun("cd sub && env A=1 git add file.ts", ESCALATION), COMMIT_DENY);
+      expect((await gitRun("cd sub && git diff", ESCALATION)).answer).toBeUndefined();
+    });
+
+    it("allows the plan commit of the executor joined to cstack next, but denies the same chain from an implementer", async () => {
+      expect((await gitRun(CHAIN, EXECUTOR)).answer).toBeUndefined();
+      denied(await gitRun(CHAIN, IMPLEMENTER), COMMIT_DENY);
+    });
+
+    it("allows git add and git commit of the main session and of the independent reviewer, but denies them from an implementer", async () => {
+      const reviewer = { agent_type: "resolve-issue:pr-reviewer", agent_id: "a", permission_mode: "auto" };
+      expect((await gitRun("git add a.txt && git commit -m x", {})).answer).toBeUndefined();
+      expect((await gitRun("git add a.txt && git commit -m x", reviewer)).answer).toBeUndefined();
+      denied(await gitRun("git add a.txt && git commit -m x", IMPLEMENTER), COMMIT_DENY);
+    });
+
+    it("asks when an agent of unknown role commits in auto mode", async () => {
+      const r = await gitRun("git commit -m x", { agent_id: "a", permission_mode: "auto" });
       expect(r.answer?.permissionDecision).toBe("ask");
     });
 
