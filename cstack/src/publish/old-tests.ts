@@ -11,7 +11,8 @@ import { isTestFile } from "../unit-files.js";
 import { PublishFailure } from "./branch.js";
 import { approvedDeclarations } from "../plan/approved.js";
 import type { PlanRead } from "../plan/read.js";
-import { judgeFailures, pullRequestSection, refusalText, type FileRun } from "./old-test-verdict.js";
+import type { TestCase } from "../junit-report.js";
+import { compareRuns, judgeFailures, pullRequestSection, refusalText, type FileRun } from "./old-test-verdict.js";
 
 /** One test file in the version that an old run puts back. */
 export interface OldTestFile {
@@ -121,6 +122,7 @@ function hideHome(home: string | undefined, text: string): string {
 }
 
 const PREFIX = "cstack publish: ";
+const isFailure = (c: TestCase) => c.outcome === "failed" || c.outcome === "error";
 const stoppedBack = "cstack was stopped, and the test files are back as the branch has them. Nothing was pushed.";
 const notBack = (marker: string, files: string[]) =>
   `These test files do not match the branch after cstack removed the old versions:\n${fileList(files)}Put them back before anything else. Copy them from ${marker}/files, or remove the patch with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository. A listed file that is not in ${marker}/files did not exist before the patch, so delete it. Until then, \`cstack publish\` refuses to run. Nothing was pushed.\n`;
@@ -163,41 +165,47 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     const patch = Buffer.concat(group.map((f) => f.patch));
     const patchFiles = group.filter((f) => f.atHead).map((f) => f.file);
     const watched = group.map((f) => f.file);
-    const result = await runTemporaryPatch({
-      root,
-      runDir: o.runDir,
-      marker,
-      patch,
-      patchFiles,
-      watched,
-      test: { script: testScript(commands, file.file), testFile: file.file, timeoutMs: DEFAULT_TEST_TIMEOUT_MS, report: true },
-      lock: { path: o.lock.path, number: 0, waitMs: o.lock.waitMs },
-      info: { files: patchFiles },
-      io,
-      prefix: PREFIX,
-      words: { stoppedBack, notBack },
-    });
-    if (result.kind === "stopped") return stopHere("another marker stopped the check", result.code, "");
-    if (result.kind === "locked") return stopHere("the commit lock is held", 1, `${PREFIX}${result.message}\n`);
-    if (result.kind === "does not apply") {
-      return stopHere("git cannot put back the old test files", 1, `${PREFIX}git cannot put back the old test files: ${result.says}\nNothing was applied, and nothing was pushed.\n`);
+    // A file with a failing case runs once more, whole, with the same patch, so that an unstable case does not block.
+    const reports: TestCase[][] = [];
+    for (let pass = 0; pass < 2; pass++) {
+      const result = await runTemporaryPatch({
+        root,
+        runDir: o.runDir,
+        marker,
+        patch,
+        patchFiles,
+        watched,
+        test: { script: testScript(commands, file.file), testFile: file.file, timeoutMs: DEFAULT_TEST_TIMEOUT_MS, report: true },
+        lock: { path: o.lock.path, number: 0, waitMs: o.lock.waitMs },
+        info: { files: patchFiles },
+        io,
+        prefix: PREFIX,
+        words: { stoppedBack, notBack },
+      });
+      if (result.kind === "stopped") return stopHere("another marker stopped the check", result.code, "");
+      if (result.kind === "locked") return stopHere("the commit lock is held", 1, `${PREFIX}${result.message}\n`);
+      if (result.kind === "does not apply") {
+        return stopHere("git cannot put back the old test files", 1, `${PREFIX}git cannot put back the old test files: ${result.says}\nNothing was applied, and nothing was pushed.\n`);
+      }
+      if (result.kind === "not back") return stopHere("the test files are not back", 5, "");
+      const run = result.run;
+      const problem = run.timedOut
+        ? `it did not end within ${DEFAULT_TEST_TIMEOUT_MS / 60_000} minutes`
+        : run.exitCode === 126 || run.exitCode === 127
+          ? `the test command could not start (exit code ${run.exitCode})`
+          : run.report !== undefined && "cases" in run.report
+            ? undefined
+            : `it wrote no report that cstack can read: ${run.report === undefined ? "the run gave no report." : run.report.message}`;
+      if (problem !== undefined || run.report === undefined || !("cases" in run.report)) {
+        return stopHere(problem ?? "no report", 5, `${PREFIX}the old version of ${file.file} could not run, because ${problem}. Every file is back. Nothing was pushed.\n`);
+      }
+      reports.push(run.report.cases);
+      if (!reports[0].some(isFailure)) break;
     }
-    if (result.kind === "not back") return stopHere("the test files are not back", 5, "");
-    const run = result.run;
-    const problem = run.timedOut
-      ? `it did not end within ${DEFAULT_TEST_TIMEOUT_MS / 60_000} minutes`
-      : run.exitCode === 126 || run.exitCode === 127
-        ? `the test command could not start (exit code ${run.exitCode})`
-        : run.report !== undefined && "cases" in run.report
-          ? undefined
-          : `it wrote no report that cstack can read: ${run.report === undefined ? "the run gave no report." : run.report.message}`;
-    if (problem !== undefined || run.report === undefined || !("cases" in run.report)) {
-      return stopHere(problem ?? "no report", 5, `${PREFIX}the old version of ${file.file} could not run, because ${problem}. Every file is back. Nothing was pushed.\n`);
-    }
-    const report = run.report;
-    const failed = report.cases.filter((c) => c.outcome === "failed" || c.outcome === "error").map((c) => hideHome(o.home, c.name));
-    record.runs.push({ file: file.file, version: file.version, cases: report.cases.length, rerun: false, failedTwice: failed, unstable: [] });
-    failures.push({ file: file.file, version: file.version, failedTwice: failed, unstable: [] });
+    const { failedTwice, unstable } = compareRuns(reports[0], reports[1] ?? []);
+    const hidden = (names: string[]) => names.map((n) => hideHome(o.home, n));
+    record.runs.push({ file: file.file, version: file.version, cases: reports[0].length, rerun: reports.length > 1, failedTwice: hidden(failedTwice), unstable: hidden(unstable) });
+    failures.push({ file: file.file, version: file.version, failedTwice: hidden(failedTwice), unstable: hidden(unstable) });
   }
   const after = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
   if (after !== head) {

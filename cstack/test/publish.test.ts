@@ -1147,7 +1147,7 @@ describe("cstack publish runs the old tests before the push", () => {
     weaken(env, "bad\n");
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(1);
-    expect(env.runner.log()).toEqual([OLD]);
+    expect(env.runner.log()).toEqual([OLD, OLD]);
     expect(out.stderr).toContain("cstack publish: nothing was pushed, because 1 old test case(s) fail on the new code:");
     expect(out.stderr).toContain(`- \`${OLD}\`: "keeps working", in the version on the target branch. The approved plan does not declare it.`);
     expect(env.pushes()).toEqual([]);
@@ -1172,7 +1172,7 @@ describe("cstack publish runs the old tests before the push", () => {
     const before = readFileSync(join(env.repo, OLD), "utf8");
     const { code } = await run(env, ["--grace", "0"]);
     expect(code).toBe(1);
-    expect(env.runner.log()).toEqual([OLD]);
+    expect(env.runner.log()).toEqual([OLD, OLD]);
     expect(readFileSync(join(env.repo, OLD), "utf8")).toBe(before);
     expect(git(env.repo, "status", "--porcelain", "--untracked-files=no")).toBe("");
     expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(false);
@@ -1204,7 +1204,7 @@ describe("cstack publish runs the old tests before the push", () => {
     change(env, { [UNIT_TEST]: "case guards the value: README.md holds start\n", "src/value.txt": "bad\n" });
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(1);
-    expect(env.runner.log()).toEqual([UNIT_TEST]);
+    expect(env.runner.log()).toEqual([UNIT_TEST, UNIT_TEST]);
     expect(out.stderr).toContain("1 old test case(s) fail on the new code:");
     expect(out.stderr).toMatch(new RegExp(`- \`${UNIT_TEST}\`: "guards the value", in the version of unit 1 \\(commit [0-9a-f]{7}\\)\\. The approved plan does not declare it\\.`));
     expect(env.pushes()).toEqual([]);
@@ -1221,7 +1221,7 @@ describe("cstack publish runs the old tests before the push", () => {
     git(env.repo, "commit", "-m", "chore: delete the test");
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(1);
-    expect(env.runner.log()).toEqual([UNIT_TEST]);
+    expect(env.runner.log()).toEqual([UNIT_TEST, UNIT_TEST]);
     expect(out.stderr).toContain(`- \`${UNIT_TEST}\`: "guards the value", in the version of unit 1`);
     expect(env.pushes()).toEqual([]);
     expect(existsSync(join(env.repo, UNIT_TEST))).toBe(false);
@@ -1313,7 +1313,7 @@ describe("cstack publish runs the old tests before the push", () => {
     weaken(env, "bad\n");
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(0);
-    expect(env.runner.log()).toEqual([OLD]);
+    expect(env.runner.log()).toEqual([OLD, OLD]);
     expect(pushedUnits(env)).toHaveLength(1);
     const body = env.bodies()[0];
     expect(body).toContain("## Old tests run before the push");
@@ -1323,12 +1323,31 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(out.stderr).not.toContain("fail on the new code");
   });
 
+  it("runs a failing file once more, lets a case that fails and then passes through, and lists it as unstable in the body of the new pull request", async () => {
+    const env = makePublishEnv({ onMain: { ...onMain, [OLD]: "case keeps working: src/value.txt holds good\nflaky wobbles\n" } });
+    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    env.scenario(scenario);
+    change(env, { [OLD]: "case keeps working: src/value.txt holds good\nflaky wobbles\nflaky extra\n", "src/other.txt": "x\n" });
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(env.runner.log()).toEqual([OLD, OLD]);
+    expect(pushedUnits(env)).toHaveLength(1);
+    const body = env.bodies()[0];
+    expect(body).toContain("These cases failed once and then passed, so they look unstable:");
+    expect(body).toContain(`- \`${OLD}\`: "wobbles", in the version on the target branch.`);
+    const runs = record(env).oldTests.runs;
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ file: OLD, rerun: true, failedTwice: [], unstable: ["wobbles"] });
+    expect(record(env).oldTests.result).toBe("passed");
+    expect(out.stderr).not.toContain("fail on the new code");
+  });
+
   it("blocks a case that the plan declares only after the approval, and says that this is a blocking question for the user", async () => {
     const env = lateEnv();
     recommit(env, declare);
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(1);
-    expect(env.runner.log()).toEqual([OLD]);
+    expect(env.runner.log()).toEqual([OLD, OLD]);
     expect(out.stderr).toContain(`- \`${OLD}\`: "keeps working", in the version on the target branch. The plan declares it only after its approval, so this is a blocking question for the user.`);
     expect(pushedUnits(env)).toEqual([]);
     expect(record(env).oldTests.result).toBe("blocked");
