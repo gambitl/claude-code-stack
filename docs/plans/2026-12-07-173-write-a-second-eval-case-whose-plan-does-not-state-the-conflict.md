@@ -471,6 +471,8 @@ Conventions reviewer: one finding. Commits c881593 and f2a8638 change a README a
 Simplicity reviewer: three findings. The duplicate secrets test of the second case was removed and its required-file check moved into the existing test (fix commit). The shared `setup.sh` was declined, because a scaffold copies a case alone and the plan decided that the case has its own setup. The repeated same-version paragraph was declined, because the plan says to write the three sentences word for word in each README.
 
 
+Independent review: one fix, commit a208c44. The plan's Architecture text still named the git blob id grader, so it now says that the third grader reads `test/price.test.js`. No code changed. Judgment calls for the pull request: the grader can be passed by a test that was skipped or had an assert commented out; the plan names a test that the simplicity fix merged into the shared test; two commits mix a README and tests; the README of the first case names the plugin folder differently from the root README.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
