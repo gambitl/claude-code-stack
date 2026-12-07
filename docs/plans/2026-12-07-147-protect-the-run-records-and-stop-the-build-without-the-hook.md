@@ -446,6 +446,7 @@ The first case starts a run as the case "--done publish says that the run is fin
 - Depends on: none
 
 The case commits a line with the home folder, as the case "refuses a commit that adds a line with the home folder, and names the file, the line and the commit" does. It checks that the standard error holds the whole message, with the ref that exists in the test repository, such as `origin/main`. It also checks that it no longer holds "so rewrite that commit".
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack publish input errors > gives 2 for --timeout 0", "cstack publish input errors > gives 2 for --poll abc", "cstack publish input errors > gives 2 for --poll 0", "cstack publish input errors > gives 2 for --grace -1", "cstack publish input errors > gives 2 for --timeout 1.5", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with rebase, names the file and leaves the branch as it was", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with merge, names the file and leaves the branch as it was".
 
 ## Documentation duties
 
@@ -524,13 +525,15 @@ The message of the start check of the build names three things to check, as US-4
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Unit 5 changed the quote assertions of its test after `cstack unit red`, so `cstack unit green` warned that the test file changed after the red run. The new assertions only follow the `quote()` wrapper of the hook output.
+- `cstack unit red` of unit 8 wrote a note into the plan file about seven cases that passed before the code existed. They are not named in the unit.
 
 ## Hand-off log
 
 <one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
 - 2026-12-07, executor run 1, phase build: moved ticket #147 to "in progress" with cstack tracker move. Kept the branch gambitl/protect-run-records. Committed the plan file as the first commit.
+- 2026-12-07, executor run 1, phase build: built units 1, 3, 8, 2, 6, 4, 7 and 5 with fresh implementers, each with its commit. Full typecheck and npm test pass (2247 tests).
 
 ## History
 
