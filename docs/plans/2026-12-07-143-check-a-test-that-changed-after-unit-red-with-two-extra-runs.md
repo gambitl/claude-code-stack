@@ -615,6 +615,46 @@ Judgment calls for the pull request body. First, the time left of `--timeout` is
 
 ## Briefing
 
+### What you should know about what was built
+
+The branch does what the ticket asked. `cstack unit red` now keeps a copy of the test, and `cstack unit green` checks a changed test with the two extra runs. It refuses a weakened test, and it records an accepted change in `green.json` and in the audit. The old warning is gone, and ADR-PVL-A is written. I ran the type check and the three test files of the ticket again myself, and the 282 tests pass.
+
+#### What you need to do
+
+**Merge the pull request yourself, then release and install a new version of cstack.** Nothing changes for real runs before that, because this branch does not touch the version, and the installed cstack is 0.4.1. After the upgrade, a unit whose red step ran on 0.4.1 and whose test then changes is refused, and it must start again from `cstack unit red`. You chose this on 2026-12-07, so finish or restart any run in progress before you upgrade.
+
+#### What to watch
+
+- The ticket that adds a command to fix a leftover marker (#176) lists the messages it must change. The new message of green, which also advises `git apply -R`, is not in that list. I recommend a short comment on #176 before the merge, so that it is not missed.
+- A changed test now runs three times inside the same `--timeout`. With `--timeout 9`, a test file that takes more than about three minutes cannot pass green after a change. The epic measures this cost later (its open question 6).
+- Two honest cases can still stop green. With Git LFS or `core.autocrlf`, the patch may not apply, and green refuses with exit code 5. A snapshot test that writes a missing snapshot makes green stop with exit code 6. Neither applies to this repository.
+
+#### What changed since the plan
+
+- The reviews found two real bugs in the patches of the extra runs, and both are fixed with a test: the git diff settings of the user broke the patch, and the second run removed the executable bit of the test file.
+- The time left is measured before green waits for the unit-commit lock, so a run that waited can pass `--timeout` by up to two minutes. The pull request body says so.
+- Six small simplifications from the review are left for later.
+
+#### Details
+
+The build matches the ticket and the answers of the question round. `saveFailingRun` writes `units/<n>/red-test` before `red.json` (`cstack/src/unit-test-runs.ts`, line 86). `changedTestRefusal` refuses a missing copy, a copy whose fingerprint differs, and a commit that git cannot read (`cstack/src/changed-test.ts`, lines 46, 49 and 54). `runWithoutCode` and `runRedTestWithCode` run the two extra runs through `runTemporaryPatch()` with the marker `units/<n>/green-pending` (same file, lines 135 and 136), and `unit-green.ts` saves `testChange` with the passing run (line 194). The warning is deleted, and no other file of the repository uses its words, outside the plans and the retrospectives. I ran `npm run typecheck` and `npx vitest run test/unit-red-green.test.ts test/audit.test.ts test/prompts.test.ts` in `cstack/` on 2026-12-07: the type check passes, and 282 tests pass in the three files. The review log reports the full suite at 2304 tests after the last fix.
+
+The release is the one action that only a person can take, besides the merge. The brief of the run forbids a change of the version in `cstack/package.json`, so the new check reaches real runs only when the maintainer releases a version after 0.4.1 and installs it. The answer to blocking question 2 makes green refuse a changed test when the failing run holds no copy (`cstack/src/changed-test.ts`, line 46). So a unit whose red step ran on 0.4.1 and whose test changes after the upgrade must restart from red. This is the behaviour the user chose, not a defect. The merge itself needs nothing special: `main` merges pull requests with merge commits, as the last merges show (for example ea6ef07). If nobody acts, the branch sits merged but unused, and the eval measure of #148 keeps measuring 0.4.1.
+
+The coupling with #176 is real. Scope item 5 of #176 lists the messages that name `git apply -R`: those of `cstack unit break`, of the refusing commands of #141, and of the check of the old tests from #144. The "not back" words of the extra runs are a fourth place, in `cstack/src/changed-test.ts`, line 151, and the README paragraph of `cstack unit green` repeats the marker `green-pending`. #176 is blocked by #143, so its planner will read this branch, and a search for `git apply -R` would find the message. A comment on #176 still costs nothing and removes the risk. The documentation duties named only #148, so I recommend that the document phase adds this comment on #176, naming `cstack/src/changed-test.ts`, line 151. If nobody does it, #176 may leave green as the only command that advises a step the hook refuses.
+
+The cost of the extra runs follows from blocking question 1. `timeLeftMs` in `cstack/src/commands/unit-green.ts`, line 110, shares one budget across the three runs, and the main run gets at least one millisecond (line 141). The implementer runs green with `--timeout 9` inside a shell call of ten minutes. A slow test file then fails with exit code 5, and the unit ends stuck. Open question 6 of the epic says that the runs after V2 and V3 measure this cost, so no new ticket is needed now.
+
+The two honest stops come from the review log and the moment before the plan. `buildPatch` uses `git update-index --add` on the work tree (`cstack/src/changed-test.ts`, line 71), which applies clean filters and line-ending rules. In a repository with Git LFS or `core.autocrlf`, the patch then may not match the work tree, `git apply` refuses, and green exits with 5 without skipping the check. The snapshot point of the moment before the plan still holds: the extra runs watch every file of the `Files` line (line 142), and a test runner that writes a missing snapshot outside CI mode makes a watched file differ, so green stops with exit code 6. This repository uses neither, so both stay things to watch, not questions.
+
+The changes since the plan are the two fixes of the reviews and the trade-offs that the review log records. Commit 3b8250d pins the prefixes and `--no-color` in the diff of the first patch (line 77). Commit a28a893 copies the mode of the current test file before the diff of the second patch (line 227), with a new case. The time left is computed before `runTemporaryPatch()` waits for the lock, whose wait is up to `DEFAULT_LOCK_WAIT_MS`, two minutes (`cstack/src/commands/unit-commit.ts`, line 25). In a normal run, no other command holds the lock, because the units run one after the other. The simplicity cuts and the leftover temporary index after a hard kill stay follow-ups, as the review log says. The implementer of unit 1 made the new parameter of `saveFailingRun` optional, which keeps `unit-test-runs.test.ts` unchanged.
+
+The earlier questions are all resolved as answered. Blocking question 1, the shared time, is built in `unit-green.ts`, lines 110 and 141. Blocking question 2, the refusal without a copy, is built in `changed-test.ts`, line 46. Blocking question 3 is built in `cstack/skills/resolve-issue/agents/implementer.md`, lines 51 and 52. Blocking questions 4 and 5 needed no code. Blocking question 6, the message of a named case that did not run, is built in `changed-test.ts`, line 204. The five items that the user accepted without discussion are built too: the check of the copy and of the commit, the exit code 5 for a patch that cannot be built, the audit line of the dropped cases, no new prompt line for the two refusals of green, and exit code 6 in acceptance criterion 5 of US-1.
+
+I found no new question after the build.
+
+I checked security, data model lock-in, scale, the user-facing messages, operations and cost, reversibility and hidden coupling, and found nothing beyond the points above.
+
 ## Non-blocking questions
 
 none
@@ -633,6 +673,7 @@ none
 - Epic #137: https://github.com/gambitl/claude-code-stack/issues/137, the ADR-PVL-A line now says "accepted, 2026-12-07" with its path.
 - Ticket comment on #143: https://github.com/gambitl/claude-code-stack/issues/143
 - Comment on #148: https://github.com/gambitl/claude-code-stack/issues/148
+- Comment on #176: https://github.com/gambitl/claude-code-stack/issues/176, about the message of a file that is not back after an extra run.
 
 ## Executor notes
 
