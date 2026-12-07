@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withoutBlock } from "../../src/guide-steps.js";
+import { projectFolderName } from "../../src/measure/sessions.js";
 import { readPlan } from "../../src/plan/read.js";
 import { writeFakePrograms } from "../helpers/publish-env.js";
 
@@ -99,7 +100,7 @@ const quoted = (word: string) => (/^[\w/.=:,@%+-]+$/.test(word) ? word : `'${wor
 /** Writes the calls so far as the session file of a Claude run, in a folder of its own, and returns the home folder that holds it. */
 function writeSession(): string {
   const auditHome = join(temp, "audit-home");
-  const folder = join(auditHome, ".claude", "projects", "e2e-project");
+  const folder = join(auditHome, ".claude", "projects", projectFolderName(realpathSync(project)));
   mkdirSync(folder, { recursive: true });
   const lines = calls.map(({ time, args }, index) =>
     JSON.stringify({
@@ -482,7 +483,7 @@ describe("the resolve-issue skill, end to end", { timeout: 120_000 }, () => {
     const sentences = audited.stderr.split("\n").filter(Boolean);
     expect(sentences).toContain("cstack audit: these phases are not over yet, so their lines are left out: retro, publish.");
     for (const sentence of sentences) expect(sentence.startsWith("cstack audit: ")).toBe(true);
-    const paths = [temp, realpathSync(temp), project, realpathSync(project), join(auditHome, ".claude", "projects", "e2e-project"), auditHome, home];
+    const paths = [temp, realpathSync(temp), project, realpathSync(project), join(auditHome, ".claude", "projects", projectFolderName(realpathSync(project))), auditHome, home];
     for (const path of paths) {
       expect(audited.stdout).not.toContain(path);
       expect(audited.stderr).not.toContain(path);

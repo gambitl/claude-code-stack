@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { run } from "../src/cli.js";
 import type { Io } from "../src/io.js";
+import { projectFolderName } from "../src/measure/sessions.js";
 
 const FIXTURES = new URL("./fixtures/measure/worktrees/", import.meta.url).pathname;
 const PLAN = readFileSync(new URL("./fixtures/plans/full.md", import.meta.url), "utf8");
@@ -62,7 +63,11 @@ function setup(): { repo: string; home: string; plan: string; child: string } {
   git(repo, ["worktree", "add", "-q", "-b", "other", other as string]);
   git(repo, ["worktree", "add", "-q", "-b", "sibling", sibling as string]);
   const home = tmp("cstack-wt-home-");
-  copyWithPaths(FIXTURES, home, { REPO: repo, CHILD: child as string, OTHER: other as string, SIBLING: sibling as string });
+  const paths = { REPO: repo, CHILD: child as string, OTHER: other as string, SIBLING: sibling as string };
+  copyWithPaths(FIXTURES, home, paths);
+  // Claude Code names each project folder after its resolved working folder.
+  const projects = join(home, ".claude/projects");
+  for (const [key, path] of Object.entries(paths)) renameSync(join(projects, `-${key.toLowerCase()}`), join(projects, projectFolderName(realpathSync(path))));
   mkdirSync(join(repo, "docs"), { recursive: true });
   const plan = join(repo, "docs/plan.md");
   writeFileSync(
@@ -115,7 +120,7 @@ describe("cstack measure with child worktrees", () => {
     const { repo, home, plan } = setup();
     const nested = join(repo, "nested-worktree");
     git(repo, ["worktree", "add", "-q", "-b", "nested", nested]);
-    const folder = join(home, ".claude/projects/-nested");
+    const folder = join(home, ".claude/projects", projectFolderName(realpathSync(nested)));
     mkdirSync(folder, { recursive: true });
     const line = (extra: object) => JSON.stringify({ cwd: nested, timestamp: "2026-03-01T10:30:00.000Z", ...extra });
     writeFileSync(

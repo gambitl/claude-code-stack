@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Io } from "../src/io.js";
+import { projectFolderName } from "../src/measure/sessions.js";
 import { localTime } from "../src/local-time.js";
 import { PHASES } from "../src/phases.js";
 import { commitFiles, commitPlan, git, makeRepo } from "./helpers/plan-repo.js";
@@ -167,6 +168,9 @@ function withImplementerTranscripts(calls: Call[], id: (index: number) => string
   };
 }
 
+// The project folder that Claude Code gives to the sessions of the repository.
+const folderOf = (repo: string): string => projectFolderName(realpathSync(repo));
+
 type Setup = { repo: string; home: string; guides: string; plan: string; pkg: string };
 
 // A repository with the plan committed, a run state, a home folder with one session, and guides.
@@ -199,7 +203,7 @@ function setup(options: {
   );
   const home = tmp("audit-home-");
   if (options.session !== false) {
-    const folder = join(home, ".claude", "projects", "p");
+    const folder = join(home, ".claude", "projects", folderOf(repo));
     mkdirSync(folder, { recursive: true });
     const given = options.calls ?? fullCalls();
     let mainCalls = given;
@@ -415,7 +419,7 @@ describe("cstack audit inputs", () => {
 
   it("still prints every line when a session file cannot be read, with a fixed sentence and no path", async () => {
     const s = setup();
-    const folder = join(s.home, ".claude", "projects", "p");
+    const folder = join(s.home, ".claude", "projects", folderOf(s.repo));
     mkdirSync(join(folder, "dir.jsonl"));
     const r = await audit([s.plan, "--home", s.home, "--guides", s.guides], s.pkg);
     expect(r.code).toBe(1);
@@ -806,7 +810,7 @@ describe("cstack audit steps of the main conversation", () => {
   it("prints the sentence about unreadable files before the sentence about the missing close of the ticket phase", async () => {
     const calls = mainCalls().filter((c) => c.command !== "cstack next --done ticket --plan docs/plans/audit.md");
     const s = setup({ calls });
-    mkdirSync(join(s.home, ".claude", "projects", "p", "dir.jsonl"));
+    mkdirSync(join(s.home, ".claude", "projects", folderOf(s.repo), "dir.jsonl"));
     const r = await run(s);
     expect(r.stderr).toBe(
       "cstack audit: some session files could not be read, so some steps may show as skipped.\n" +
@@ -1417,7 +1421,7 @@ describe("cstack audit helper steps", () => {
     const MARK = "SECRET_MARKER_4821";
     const s = setup({ calls: fullCalls().filter((c) => c.launch === undefined) });
     writeGuides(s.guides, Object.fromEntries(Object.entries(GUIDES).map(([name, lines]) => [name, block(lines)])));
-    const file = join(s.home, ".claude", "projects", "p", "s.jsonl");
+    const file = join(s.home, ".claude", "projects", folderOf(s.repo), "s.jsonl");
     const extra = {
       type: "assistant",
       cwd: s.repo,
@@ -1438,7 +1442,7 @@ describe("cstack audit helper steps", () => {
 describe("nothing private leaves the command", () => {
   const MARK = "SECRET_MARKER_4821";
   const withMarker = (s: Setup) => {
-    const file = join(s.home, ".claude", "projects", "p", "s.jsonl");
+    const file = join(s.home, ".claude", "projects", folderOf(s.repo), "s.jsonl");
     const extra = [
       { type: "assistant", cwd: s.repo, timestamp: at(1), message: { content: [{ type: "text", text: `answer ${MARK}` }, { type: "tool_use", id: "m1", name: "Bash", input: { command: `echo ${MARK} && cstack tracker read ${MARK}` } }] } },
       { type: "user", cwd: s.repo, timestamp: at(1), message: { content: [{ type: "tool_result", tool_use_id: "m1", content: MARK }] } },
@@ -1554,7 +1558,7 @@ describe("cstack audit leaves out the phases that are not over", () => {
 
   it("prints the sentence about the phases that are not over before the sentence about unreadable files", async () => {
     const s = setup({ phases: retroRunning() });
-    mkdirSync(join(s.home, ".claude", "projects", "p", "dir.jsonl"));
+    mkdirSync(join(s.home, ".claude", "projects", folderOf(s.repo), "dir.jsonl"));
     const r = await run(s);
     expect(r.stderr).toBe(
       NOT_OVER("retro, publish") + "cstack audit: some session files could not be read, so some steps may show as skipped.\n",
@@ -1648,7 +1652,7 @@ describe("cstack audit, an implementer launch with no transcript", () => {
 
   it("prints the sentence after every other sentence when a launch has no transcript", async () => {
     const s = setup({ implementerTranscripts: false });
-    mkdirSync(join(s.home, ".claude", "projects", "p", "dir.jsonl"));
+    mkdirSync(join(s.home, ".claude", "projects", folderOf(s.repo), "dir.jsonl"));
     const r = await run(s);
     expect(r.stderr).toBe("cstack audit: some session files could not be read, so some steps may show as skipped.\n" + SENTENCE);
     expect(r.stderr.endsWith("\n")).toBe(true);

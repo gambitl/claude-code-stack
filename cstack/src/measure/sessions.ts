@@ -22,6 +22,13 @@ const addTotals = (target: Totals, source: Totals): void => {
 const empty = (): Totals => ({ input: 0, cacheCreation: 0, cacheRead: 0, output: 0 });
 const MODEL = /^claude-[a-z0-9.-]+$/;
 
+// WHY: Claude Code stores the sessions of a working folder in a project folder under ~/.claude/projects.
+// It names that folder after the path of the working folder: every character other than a letter or a digit becomes "-".
+// For example, `/home/user/repo.x_y` gives `-home-user-repo-x-y`.
+// When the name is longer than 200 characters, Claude Code cuts it and adds "-" and a hash.
+// So the name cut at 200 characters, followed by "-", still finds that folder.
+export const projectFolderName = (path: string): string => path.replace(/[^a-zA-Z0-9]/g, "-").slice(0, 200);
+
 // Resolve a path through symbolic links. When the path is gone, resolve its nearest parent that exists.
 async function resolveLoose(path: string): Promise<string> {
   try {
