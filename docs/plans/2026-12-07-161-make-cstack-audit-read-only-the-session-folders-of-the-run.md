@@ -285,7 +285,7 @@ When the audit finds no session, the ticket asks it to name the project folders 
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes. Only `findRunFiles()` and `RunFiles` changed in shape; their two callers are `cstack/src/commands/audit.ts` and `measureSessions()` in `sessions.ts`, and both were checked. `RunFiles` gained `folderNames`, which no other code builds by hand. The tests that build project folders were all moved to folder names from `projectFolderName()`. The usual companions of `sessions.ts` are `moments.ts`, `commands/measure.ts` and `measure.test.ts`, and none needs a change. No `WHY:` or `DECISION:` comment conflicts with the change.
 
 ## Briefing
 
