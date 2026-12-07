@@ -1,6 +1,6 @@
 // WHY: a session that is not an Orca worker asks each decision of the question round with the
-// harness's question tool, while an Orca worker keeps asking in plain chat, because Orca's
-// preamble forbids local question prompts.
+// harness's question tool. An Orca worker sends its questions to the coordinator instead, because
+// Orca's preamble forbids local question prompts, and the coordinator asks the user with its own tool.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 

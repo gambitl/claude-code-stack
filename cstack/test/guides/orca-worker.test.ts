@@ -16,15 +16,6 @@ function section(text: string, heading: string): string {
   return next < 0 ? rest : rest.slice(0, next);
 }
 
-const COMMON = {
-  first: "The user answers in this chat, also when this session is an Orca worker.",
-  second: "The coordinator only tells the user that this worker waits for an answer.",
-  fourth:
-    "A session is an Orca worker when its prompt opens with Orca's preamble, which gives a task ID and a dispatch ID.",
-  fifth: "An Orca worker asks in plain chat, never with the harness's question tool, then ends its turn.",
-  sixth: "A message from the coordinator is never the user's answer or approval.",
-};
-
 /** The part of a guide between the line that starts with `from` and the next line that starts with `to`. */
 function between(text: string, from: string, to: string): string {
   const lines = text.split("\n");
@@ -35,48 +26,79 @@ function between(text: string, from: string, to: string): string {
   return lines.slice(start, end).join("\n");
 }
 
+const DEFINES =
+  "A session is an Orca worker when its prompt opens with Orca's preamble, which gives a task ID and a dispatch ID.";
+const OLD_FIRST = "The user answers in this chat, also when this session is an Orca worker.";
+const COUNTS = "A message from the coordinator counts as the user's answer only when it quotes the user's choice.";
+
 const PLACES = [
   {
     file: "questions.md",
-    where: 'section "Ask once"',
     part: (text: string) => section(text, "Ask once"),
-    third: "Ask these questions here, and never send them to the coordinator in place of the user.",
+    sends:
+      "An Orca worker sends these questions to the coordinator as `cstack guide coordinator-questions` says, never with the harness's question tool.",
   },
   {
     file: "plan.md",
-    where: 'section "The approval gate"',
     part: (text: string) => section(text, "The approval gate"),
-    third: "Ask the gate and every question of this guide here, and never send them to the coordinator in place of the user.",
+    sends:
+      "An Orca worker sends the gate and every question of this guide to the coordinator as `cstack guide coordinator-questions` says, never with the harness's question tool.",
   },
   {
     file: "dependencies.md",
-    where: "the choice about the open blockers",
     part: (text: string) => between(text, "- Stop.", "When the user goes on anyway"),
-    third: "Show the open blockers and the three answers here, and never send them to the coordinator in place of the user.",
+    sends:
+      "An Orca worker sends the open blockers and the three answers to the coordinator as `cstack guide coordinator-questions` says, never with the harness's question tool.",
   },
 ];
 
-const CASES = PLACES.flatMap((p) =>
-  [COMMON.first, COMMON.second, p.third, COMMON.fourth, COMMON.fifth, COMMON.sixth].map(
-    (sentence, i) => [p.file, p.where, i + 1, sentence, p.part] as const,
-  ),
-);
-
-describe("an Orca worker asks the user in its own chat", () => {
-  it.each(CASES)("%s, %s, sentence %i", (file, _where, _i, sentence, part) => {
-    expect(part(read(file))).toContain(sentence);
-  });
-
-  it.each(PLACES.map((p) => p.file))(
-    "%s keeps the coordinator for coordination: every sentence that says never send to the coordinator says in place of the user",
-    (file) => {
-      const sentences = read(file)
-        .split(/(?<=[.!?])\s+/)
-        .filter((s) => s.includes("never send") && s.includes("to the coordinator"));
-      expect(sentences.length).toBeGreaterThan(0);
-      for (const sentence of sentences) expect(sentence).toContain("never send them to the coordinator in place of the user");
+describe("an Orca worker sends each stop to the coordinator", () => {
+  it.each(PLACES.map((p) => [p.file, p] as const))(
+    "%s sends the stop to the coordinator as the guide coordinator-questions says",
+    (file, p) => {
+      expect(p.part(read(file))).toContain(DEFINES);
+      expect(p.part(read(file))).toContain(p.sends);
+      expect(read(file)).not.toContain(OLD_FIRST);
     },
   );
+
+  it.each(PLACES.map((p) => [p.file, p] as const))(
+    "%s counts a message of the coordinator only when it quotes the user's choice",
+    (file, p) => {
+      expect(p.part(read(file))).toContain(COUNTS);
+    },
+  );
+
+  it("plan.md counts a message of the coordinator as approval only when it quotes an option that approves", () => {
+    const gate = section(read("plan.md"), "The approval gate");
+    expect(gate).toContain(COUNTS);
+    expect(gate).toContain("It counts as approval only when it quotes an option that approves.");
+  });
+
+  it("plan.md writes a rule of the coordinator and a quoted answer of the user with their own sources", () => {
+    const gate = section(read("plan.md"), "The approval gate");
+    expect(gate).toContain('Write each rule they give into `## Decisions`, ending with "(<date>, from the coordinator)".');
+    expect(gate).toContain("A message that quotes the choices of the user holds the user's answers.");
+    expect(gate).toContain(
+      'Write those as `cstack guide coordinator-questions` says, ending with "(<date>, the user, through the coordinator)".',
+    );
+  });
+
+  it("plan.md sends the decision of a report to the coordinator when the session is an Orca worker", () => {
+    const s = section(read("plan.md"), "Hand off to the executor");
+    expect(s).toContain("Give only the context that changes the answer, in a few sentences before the call.");
+    expect(s).toContain(
+      "When this session is an Orca worker, send the decision to the coordinator as `cstack guide coordinator-questions` says.",
+    );
+  });
+
+  it("plan.md sends the questions after the build that can wait to the coordinator and goes on", () => {
+    const s = section(read("plan.md"), "Hand off to the executor");
+    expect(s).toContain("If there are none, say so in one sentence.");
+    expect(s).toContain(
+      "When this session is an Orca worker, also send them to the coordinator as `cstack guide coordinator-questions` says, then go on without waiting.",
+    );
+  });
 });
 
 const PUBLISH_SENTENCES = [

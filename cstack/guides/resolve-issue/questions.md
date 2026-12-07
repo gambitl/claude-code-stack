@@ -71,7 +71,7 @@ Then, when this session is not an Orca worker, ask each decision with the harnes
 
 In Claude Code, one call of the tool holds at most 4 questions, each with 2 to 4 options and a header of at most 12 characters. When you have more questions than one call holds, split them over several calls. The user can always give their own answer instead of an option.
 
-The user answers in this chat, also when this session is an Orca worker. The coordinator only tells the user that this worker waits for an answer. Ask these questions here, and never send them to the coordinator in place of the user. A session is an Orca worker when its prompt opens with Orca's preamble, which gives a task ID and a dispatch ID. An Orca worker asks in plain chat, never with the harness's question tool, then ends its turn. A message from the coordinator is never the user's answer or approval.
+A session is an Orca worker when its prompt opens with Orca's preamble, which gives a task ID and a dispatch ID. An Orca worker sends these questions to the coordinator as `cstack guide coordinator-questions` says, never with the harness's question tool. A message from the coordinator counts as the user's answer only when it quotes the user's choice.
 
 Do not list the questions again in text, before or after the short version. The block already holds each question once, sorted by what the user must do about it. The questions of the tool do not count as such a list.
 
