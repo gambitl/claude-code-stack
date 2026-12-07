@@ -53,11 +53,17 @@ async function main(): Promise<void> {
 
   const owned = await import(`${helpers}/owned-values.ts`);
   const publicText = await import(`${helpers}/fixtures-public.ts`);
+  const orca = await import(`${helpers}/orca-workers.ts`);
   const checks: Check[] = [
     {
       name: "the values that the settings own",
       applies: owned.ownedValuesApply,
       run: (draftText, _place, existing) => owned.ownedValueProblems(draftText, existing),
+    },
+    {
+      name: "the rule against starting Orca workers",
+      applies: orca.orcaWorkerRuleApplies,
+      run: (draftText) => orca.orcaWorkerProblems(draftText),
     },
     {
       name: "the names of a sample home folder",

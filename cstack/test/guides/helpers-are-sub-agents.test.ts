@@ -1,13 +1,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { REVIEW_GUIDE_PLACE, orcaWorkerRuleApplies, orcaWorkerSentences as orcaWorkerSentencesOf } from "../helpers/orca-workers.js";
 
 // WHY: inside a ticket, Claude Code starts its helpers as sub-agents. No guide, skill or prompt
 // may send Claude back to the helper commands or to an Orca worker, except for the independent
 // review by another agent than Claude.
 
 const ROOT = join(import.meta.dirname, "..", "..");
-const REVIEW_GUIDE = "guides/resolve-issue/independent-review.md";
+const REVIEW_GUIDE = REVIEW_GUIDE_PLACE.replace(/^cstack\//, "");
 
 function markdownFiles(folder: string): string[] {
   const found: string[] = [];
@@ -36,19 +37,7 @@ function places(text: string): string[] {
 
 /** The sentences of a file that tell Claude to start an Orca worker, each with its line number. */
 function orcaWorkerSentences(file: string): { line: number; sentence: string }[] {
-  const text = read(file);
-  const found: { line: number; sentence: string }[] = [];
-  let offset = 0;
-  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
-    const at = text.indexOf(sentence, offset);
-    offset = at + sentence.length;
-    const startsWorker =
-      /orca workers?/i.test(sentence) && /\b(start|starts|started|starting|launch|launches|launched|launcher)\b/i.test(sentence);
-    if (startsWorker || sentence.includes("worker-start")) {
-      found.push({ line: text.slice(0, at).split("\n").length, sentence });
-    }
-  }
-  return found;
+  return orcaWorkerSentencesOf(read(file));
 }
 
 describe("the guides, the skills and the agent prompts start their helpers as sub-agents", () => {
@@ -60,9 +49,10 @@ describe("the guides, the skills and the agent prompts start their helpers as su
   }
 
   it("never tell Claude to start an Orca worker, except in the independent review guide", () => {
+    expect(files).toContain("guides/resolve-issue/plan.md");
     const found: string[] = [];
     for (const file of files) {
-      if (file === REVIEW_GUIDE) continue;
+      if (!orcaWorkerRuleApplies("cstack/" + file)) continue;
       for (const { line } of orcaWorkerSentences(file)) found.push(`${file}:${line}`);
     }
     expect(found, `a sentence starts an Orca worker in:\n${found.join("\n")}`).toEqual([]);
