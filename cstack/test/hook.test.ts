@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
-import { runFolder, writeCurrentRun } from "../src/run-state.js";
+import { cstackVersion, runFolder, writeCurrentRun } from "../src/run-state.js";
 
 function repository(): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "cstack-hook-")));
@@ -34,6 +34,13 @@ function runRepository(): string {
   const cwd = repository();
   writeCurrentRun(cwd, PLAN);
   mkdirSync(runFolder(cwd, PLAN), { recursive: true });
+  return cwd;
+}
+
+// A folder named hook-log.jsonl lets the trace be written and makes only the log fail.
+function brokenLog(): string {
+  const cwd = runRepository();
+  mkdirSync(join(runFolder(cwd, PLAN), "hook-log.jsonl"));
   return cwd;
 }
 
@@ -416,8 +423,7 @@ describe("cstack hook pre-tool-use", () => {
     });
 
     it("denies the ask of a log that cannot be written for a sub-agent in bypass mode", async () => {
-      const cwd = repository();
-      writeCurrentRun(cwd, PLAN);
+      const cwd = brokenLog();
       const deny = { name: "r1", check: () => ({ decision: "deny", reason: "No." }) };
       const { answer: a } = await modeRun({ ...SUB, permission_mode: "bypassPermissions" }, [deny], cwd);
       expect(a).toEqual(
@@ -512,8 +518,7 @@ describe("cstack hook pre-tool-use", () => {
     });
 
     it("keeps the quoted part in the ask when the log cannot be written", async () => {
-      const cwd = repository();
-      writeCurrentRun(cwd, PLAN);
+      const cwd = brokenLog();
       const { hookPreToolUse } = await load();
       const { out, io } = capture();
       await hookPreToolUse([], io, { cwd, readInput: async () => input(), rules: [rule("r1", QUOTING)] as never });
@@ -526,8 +531,7 @@ describe("cstack hook pre-tool-use", () => {
     });
 
     it("asks and repeats the reason of the rule when the log cannot be written", async () => {
-      const cwd = repository();
-      writeCurrentRun(cwd, PLAN);
+      const cwd = brokenLog();
       const { hookPreToolUse } = await load();
       const { out, io } = capture();
       await hookPreToolUse([], io, {
@@ -541,6 +545,82 @@ describe("cstack hook pre-tool-use", () => {
           'The guard of this cstack run cannot write its log, so it asks you instead. Its rule r1 answered "deny": No.',
         ),
       );
+    });
+  });
+
+  describe("the trace", () => {
+    const SENTENCE = "The guard of this cstack run cannot write its trace in the run folder, so it asks you instead.";
+    const SUB = { agent_type: "resolve-issue:implementer", agent_id: "a" };
+    async function traceRun(cwd: string, rules: unknown[] = [], fields: Record<string, unknown> = {}) {
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      const raw = Buffer.from(JSON.stringify({ tool_name: "Bash", tool_input: { command: "ls" }, ...fields }));
+      await hookPreToolUse([], io, { cwd, readInput: async () => raw, rules: rules as never });
+      return out;
+    }
+    const traceFile = (cwd: string) => join(runFolder(cwd, PLAN), "hook-trace.json");
+
+    it("writes hook-trace.json with the time and the version of cstack at the first call of a run, and keeps it at a later call", async () => {
+      const cwd = runRepository();
+      const first = await traceRun(cwd);
+      expect(first.stdout).toBe("");
+      const text = readFileSync(traceFile(cwd), "utf8");
+      const trace = JSON.parse(text) as Record<string, unknown>;
+      expect(trace.version).toBe(cstackVersion());
+      expect(typeof trace.time).toBe("string");
+      const second = await traceRun(cwd);
+      expect(second.stdout).toBe("");
+      expect(readFileSync(traceFile(cwd), "utf8")).toBe(text);
+    });
+
+    it("writes no trace outside a run, and writes one during a run", async () => {
+      const cwd = repository();
+      const out = await traceRun(cwd);
+      expect(out.stdout).toBe("");
+      expect(existsSync(join(cwd, ".git", "cstack"))).toBe(false);
+      const run = runRepository();
+      await traceRun(run);
+      expect(existsSync(traceFile(run))).toBe(true);
+    });
+
+    it("asks the main session when the trace cannot be written, and repeats the answer of the rule", async () => {
+      const cwd = repository();
+      writeCurrentRun(cwd, PLAN);
+      const out = await traceRun(cwd, [{ name: "r1", check: () => ({ decision: "deny", reason: "No." }) }]);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", `${SENTENCE} Its rule r1 answered "deny": No.`));
+    });
+
+    it("asks the main session when the trace cannot be written, even when every rule allows", async () => {
+      const cwd = repository();
+      writeCurrentRun(cwd, PLAN);
+      const out = await traceRun(cwd);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", SENTENCE));
+    });
+
+    it("denies a sub-agent in bypass mode when the trace cannot be written", async () => {
+      const cwd = repository();
+      writeCurrentRun(cwd, PLAN);
+      const out = await traceRun(cwd, [], { ...SUB, permission_mode: "bypassPermissions" });
+      const prefix =
+        "cstack cannot be sure that the user would see a prompt from this agent in its permission mode, so the guard refuses the call instead of asking. Stop and report this refusal. The guard would have asked: ";
+      expect(JSON.parse(out.stdout)).toEqual(answer("deny", `${prefix}${SENTENCE}`));
+    });
+
+    it("writes the failure of the trace into the log under the rule guard", async (ctx) => {
+      if (process.getuid?.() === 0) return ctx.skip();
+      const cwd = runRepository();
+      const folder = runFolder(cwd, PLAN);
+      writeFileSync(join(folder, "hook-log.jsonl"), "");
+      chmodSync(folder, 0o555);
+      try {
+        const out = await traceRun(cwd);
+        expect(JSON.parse(out.stdout)).toEqual(answer("ask", SENTENCE));
+        const lines = readFileSync(join(folder, "hook-log.jsonl"), "utf8").split("\n").filter(Boolean);
+        expect(lines).toHaveLength(1);
+        expect(JSON.parse(lines[0]!)).toMatchObject({ rule: "guard", decision: "ask", reason: SENTENCE });
+      } finally {
+        chmodSync(folder, 0o755);
+      }
     });
   });
 
