@@ -29,6 +29,8 @@ export interface PhaseContext {
   lastAcceptedDoneReportAt?: string;
   /** Says whether a path exists on the target branch. Git runs only when it is called. */
   fileOnTarget: (path: string) => TargetFile;
+  /** Says whether the hook wrote its trace in the run folder. A context without it counts as a missing trace. */
+  hookTraced?: boolean;
 }
 
 /** A check returns the missing parts. An empty list means it passes. */
@@ -89,6 +91,19 @@ export const buildDone = ({ plan, commits }: Pick<PhaseContext, "plan" | "commit
     .filter((unit) => unit.blocked === undefined && !commits.units[unit.number]?.length)
     .map((unit) => `Unit ${unit.number} has no commit with its trailer and no Blocked line.`);
 
+const buildStart: PhaseCheck = ({ hookTraced }) =>
+  hookTraced === true
+    ? []
+    : [
+        "The hook of the resolve-issue plugin has not run in this run, so nothing guards the build.",
+        "Stop and tell the user. Only the user can turn the hook on, so never write its trace or start it yourself.",
+        "Check four things. First, run cstack skills install, then start a new Claude Code session, because Claude Code reads its hooks when a session starts.",
+        "Second, the managed setting allowManagedHooksOnly blocks the hooks of plugins, unless the managed settings force-enable this plugin, probably under the name resolve-issue@skills-dir.",
+        "Third, the hook needs Claude Code 2.1.295 or later.",
+        "Fourth, disableAllHooks: true in any settings file of Claude Code turns off every hook.",
+        "Then run the same cstack next command again.",
+      ];
+
 const publishStart: PhaseCheck = ({ doneAt, lastAcceptedDoneReportAt }) => {
   if (!doneAt.retro) return ["The retro phase is not done."];
   if (lastAcceptedDoneReportAt && Date.parse(doneAt.retro) <= Date.parse(lastAcceptedDoneReportAt)) {
@@ -114,7 +129,7 @@ export const PHASES: readonly Phase[] = [
   phase("code-map", "3", MAIN, ["dependencies"], { done: filled("Code mapping") }),
   phase("questions", "4", MAIN, ["code-map"], { done: filled("Blocking questions") }),
   phase("plan", "5", MAIN, ["questions"], { start: noOpenQuestion, done: planDone, writes: ["Approved at"] }),
-  phase("build", "6", EXEC, ["plan"], { done: buildDone }),
+  phase("build", "6", EXEC, ["plan"], { start: buildStart, done: buildDone }),
   phase("review", "7", EXEC, ["build"], { done: filled("Review log") }),
   phase("independent-review", "8", EXEC, ["review"], { done: independentReviewLogged }),
   phase("update-branch", "9", EXEC, ["independent-review"]),

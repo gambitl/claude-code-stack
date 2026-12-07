@@ -10,7 +10,8 @@ import { factProblems } from "../plan/approval.js";
 import { locatePlan } from "../plan/locate.js";
 import { readPlan } from "../plan/read.js";
 import { clearCurrentRun, isDone, markDone, markStarted, missingToStart, nextPhase, phaseContext } from "../run-progress.js";
-import { createRun, cstackVersion, readCurrentRun, readState, RunStateError, writeCurrentRun, writeFileAtomic } from "../run-state.js";
+import { createRun, cstackVersion, readCurrentRun, readState, runFolder, RunStateError, writeCurrentRun, writeFileAtomic } from "../run-state.js";
+import { traceExists } from "../hook/trace.js";
 import { readSettings } from "../settings.js";
 import { settingsBlock } from "../settings-block.js";
 import { warnForRun } from "../temporary-patch.js";
@@ -140,12 +141,18 @@ export function next(args: string[], io: Io, options: NextOptions): number {
     const planText = readFileSync(located.path, "utf8");
     const plan = readPlan(planText);
     let state = readState(located.root, located.relative);
+    const ticketWasDone = state !== undefined && isDone(state, "ticket");
     if (values.plan !== undefined) {
       state = createRun(located.root, located.relative, plan);
       writeCurrentRun(located.root, located.relative);
     }
     if (!state) state = createRun(located.root, located.relative, plan);
     warnForRun(io, "cstack next: ", located.root, located.relative);
+    if (ticketWasDone && !traceExists(runFolder(located.root, located.relative))) {
+      io.stderr(
+        "cstack next: the hook of the resolve-issue plugin has not run in this run yet, so the build will not start. Tell the user now, so that they can turn the hook on before the plan is approved.\n",
+      );
+    }
     const context = phaseContext(located.root, located.relative, plan, state);
 
     let notice = "";

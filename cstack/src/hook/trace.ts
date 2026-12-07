@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { localTime } from "../local-time.js";
 import { cstackVersion } from "../run-state.js";
@@ -12,4 +12,9 @@ export function writeHookTrace(folder: string, now: Date): void {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
   }
+}
+
+/** Says whether the hook has written its trace in the run folder. */
+export function traceExists(folder: string): boolean {
+  return existsSync(join(folder, TRACE_FILE));
 }

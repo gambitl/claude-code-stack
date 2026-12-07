@@ -329,6 +329,17 @@ describe("the resolve-issue skill, end to end", { timeout: 120_000 }, () => {
 
     expectGuide(follow(lastGuide, ["next", "--done", "ticket", "--plan", PLAN]), "dependencies");
 
+    // Claude Code runs the hook before a tool call. It is run here directly, because run() would record it as a call of the audit.
+    const hook = spawnSync(process.execPath, [bin, "hook", "pre-tool-use"], {
+      cwd: project,
+      env,
+      input: '{"tool_name":"Bash","tool_input":{"command":"true"}}',
+      encoding: "utf8",
+      timeout: 60_000,
+    });
+    expect(hook.status).toBe(0);
+    expect(hook.stdout).toBe("");
+
     // The phase list is enforced: the briefing cannot start before the document phase is done.
     const early = run(["next", "--phase", "briefing"]);
     expect(early.code).toBe(1);
