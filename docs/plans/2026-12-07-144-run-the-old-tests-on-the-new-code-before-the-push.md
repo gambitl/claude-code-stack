@@ -519,7 +519,7 @@ Independent review: none. The reviewer changed nothing and the tests pass. Judgm
 
 ## Hand-off log
 
-- 2026-12-07: moved #144 to "in progress", committed the plan, built units 1 to 11 with fresh implementers in the order of `cstack unit order`, and committed the red notes in the plan file. Build phase finished, with no escalation.
+- 2026-12-07: moved #144 to "in progress", committed the plan, built units 1 to 11 with fresh implementers in the order of `cstack unit order`, and committed the red notes in the plan file. Build phase finished, with no escalation. Then ran the four reviewers, the independent review, and rebased the branch onto origin/main (39 new commits, no conflict). Typecheck and tests pass after the rebase (122 files, 2257 tests).
 
 ## History
 
