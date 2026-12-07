@@ -348,6 +348,7 @@ Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph o
 - Depends on: none
 
 The case runs a real `cstack unit red` and checks three things: `units/1/red-test` exists, its bytes equal the test file, and their SHA-256 equals `testFileSha256` of `red.json`.
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack unit green, refusals before the test runs > exits with 2 for --timeout 0", "cstack unit green, refusals before the test runs > exits with 2 for --timeout abc", "cstack unit green, refusals before the test runs > exits with 2 for --timeout 1441", "cstack unit green, running the test > deletes the earlier passing run when the test reaches the timeout", "cstack unit green, running the test > deletes the earlier passing run when the test cannot start".
 
 ### Unit 2: Refuse a changed test that cstack cannot check
 - Files: `cstack/src/commands/unit-green.ts`, `cstack/src/changed-test.ts`, `cstack/test/unit-red-green.test.ts`
@@ -371,6 +372,7 @@ git cannot read the commit <commit> that the failing run of unit <n> saved. So c
 Each case runs a real `cstack unit red`, changes the test file, plants a `green.json` and a `green.log`, and then breaks the record that the case names: it deletes `red-test`, it writes a `red.json` without `testFileSha256` and deletes `red-test`, it writes other bytes into `red-test`, or it writes the commit `0000000000000000000000000000000000000000` into `red.json`. Each case checks the exit code 1, the words of its message, the text `cstack unit red 1` of the restart text, and that `green.json` and `green.log` are gone.
 
 This unit changes one existing case on purpose: "cstack unit green, running the test > exits with 5 when the test command cannot start". Its fake `red.json` holds the fingerprint "0", so after this unit green would refuse it for a missing copy before the test command runs. The case writes the real SHA-256 of `test/a.test.ts` into its fake `red.json` instead, so that the test counts as unchanged and the case still checks a command that cannot start. The approval gate asks this change as its own question.
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack unit green, refusals before the test runs > exits with 2 for --timeout 0", "cstack unit green, refusals before the test runs > exits with 2 for --timeout abc", "cstack unit green, refusals before the test runs > exits with 2 for --timeout 1441", "cstack unit green, running the test > deletes the earlier passing run when the test reaches the timeout", "cstack unit green, running the test > deletes the earlier passing run when the test cannot start".
 
 ### Unit 3: Run the changed test without the code of the unit
 - Files: `cstack/src/commands/unit-green.ts`, `cstack/src/changed-test.ts`, `cstack/test/unit-red-green.test.ts`
@@ -441,6 +443,7 @@ The cases follow the shape of "cstack unit green with a per-case report": `src/a
 The cases "exits with 5 at the timeout" and "deletes the earlier passing run when the test %s" of "cstack unit green, running the test" change the test after the red run. They keep passing unchanged, because their extra run times out or cannot start, exits with 5 and says "earlier passing run is deleted".
 
 This unit deletes two existing cases on purpose, because they check the warning that this ticket deletes: "cstack unit green, running the test > warns when the test file changed but the test passes" and "cstack unit green, code older than the latest failing run > asks for the change of the test file in the report". Their code lives in `src/feature.txt`, outside the `Files` line, so the first extra run cannot remove it, and green now refuses their changed test. The case "accepts a stricter test after both extra runs, prints no warning and records the change in green.json" of unit 4 takes their place. The approval gate asks this change as its own question.
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack unit green, refusals before the test runs > exits with 2 for --timeout 0", "cstack unit green, refusals before the test runs > exits with 2 for --timeout abc", "cstack unit green, refusals before the test runs > exits with 2 for --timeout 1441", "cstack unit green, running the test > deletes the earlier passing run when the test reaches the timeout", "cstack unit green, running the test > deletes the earlier passing run when the test cannot start".
 
 ### Unit 4: Run the test of the red run with the code, and record the change
 - Files: `cstack/src/commands/unit-green.ts`, `cstack/src/changed-test.ts`, `cstack/src/unit-test-runs.ts`, `cstack/src/manifest.ts`, `cstack/test/unit-red-green.test.ts`
@@ -481,6 +484,7 @@ The record in `green.json` is written only when both extra runs succeeded. It ha
 ```
 
 The case of the stricter test changes the test so that it passes only when `src/a.ts` also holds a given line, which the code holds. It checks the exit code 0, no "Warning" on standard error, and the four fields of `testChange` with both fingerprints. The case of the negative price names one case, "formats prices". Its test script passes that case only when `src/a.ts` holds each value that the script lists: "12.50", "0.00" and "-3.00" at the red step. The code holds the first two values, and the changed test drops "-3.00". The case checks the exit code 1, the words "seems to have been changed to fit the code" and "report the unit as stuck", and that no `green.json` exists. The counting case gives a test script that appends one line to `runs.log` at the root of the test repository at each run. It runs green once with an unchanged test and counts one line, then makes the test stricter, runs green again and counts four lines.
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack unit green, refusals before the test runs > exits with 2 for --timeout 0", "cstack unit green, refusals before the test runs > exits with 2 for --timeout abc", "cstack unit green, refusals before the test runs > exits with 2 for --timeout 1441", "cstack unit green, running the test > deletes the earlier passing run when the test reaches the timeout", "cstack unit green, running the test > deletes the earlier passing run when the test cannot start".
 
 ### Unit 5: Print the change of a test in cstack audit
 - Files: `cstack/src/audit/changed-test.ts`, `cstack/src/commands/audit.ts`, `cstack/test/audit.test.ts`
@@ -498,6 +502,7 @@ build: unit <n>: the test file changed after the red run, the changed test faile
 build: unit <n>: these cases of the red run are no longer in the changed test: <case>, <case>
 ```
  The lines carry no verdict, so they never change the exit code. The cases write fake `red.json` and `green.json` files, as "cstack audit, the check of the whole test file" does.
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack audit, a test that changed after the red run > prints no line for a unit with no changed test".
 
 ### Unit 6: Name every refusal that a marker causes in the implementer prompt
 - Files: `cstack/skills/resolve-issue/agents/implementer.md`, `cstack/test/prompts.test.ts`
