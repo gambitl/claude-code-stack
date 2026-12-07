@@ -14,10 +14,13 @@ interface Word {
   quoted: boolean;
 }
 
-function toArguments(words: Word[], programs: readonly string[]): string[] | null {
+type Programs = readonly string[] | ((word: string) => boolean);
+
+function toArguments(words: Word[], programs: Programs): string[] | null {
+  const isProgram = typeof programs === "function" ? programs : (word: string) => programs.includes(word);
   let i = 0;
   while (i < words.length && (ASSIGNMENT.test(words[i].text) || SKIPPED_WORDS.has(words[i].text))) i++;
-  if (i >= words.length || !programs.includes(words[i].text) || words[i].quoted) return null;
+  if (i >= words.length || !isProgram(words[i].text) || words[i].quoted) return null;
   const args: string[] = [];
   for (let j = i + 1; j < words.length; j++) {
     const w = words[j];
@@ -34,8 +37,8 @@ export function cstackCommands(command: string): string[][] {
   return commandsOf(command, ["cstack"]);
 }
 
-// The arguments of each simple command whose program is one of the given words.
-export function commandsOf(command: string, programs: readonly string[]): string[][] {
+// The arguments of each simple command whose program is one of the given words, or that the given function accepts.
+export function commandsOf(command: string, programs: Programs): string[][] {
   const result: string[][] = [];
   const heredocs: { word: string; strip: boolean }[] = [];
   let words: Word[] = [];

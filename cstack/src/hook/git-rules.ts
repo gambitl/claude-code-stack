@@ -1,0 +1,55 @@
+import { commandsOf } from "../audit/shell.js";
+import type { Answer, Rule, ToolCall } from "./rule.js";
+
+const OPTIONS_WITH_VALUE = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"]);
+
+export interface GitCommand {
+  subcommand: string;
+  rest: string[];
+  args: string[];
+}
+
+/** The git commands of a Bash call. Any other tool, or a command that is not a string, has none. */
+export function gitCommands(call: ToolCall): GitCommand[] {
+  const command = call.input.command;
+  if (call.tool !== "Bash" || typeof command !== "string") return [];
+  const found: GitCommand[] = [];
+  for (const args of commandsOf(command, (word) => word === "git" || word.endsWith("/git"))) {
+    let i = 0;
+    while (i < args.length && args[i].startsWith("-")) i += OPTIONS_WITH_VALUE.has(args[i]) ? 2 : 1;
+    if (i < args.length) found.push({ subcommand: args[i], rest: args.slice(i + 1), args });
+  }
+  return found;
+}
+
+const WHY = (what: string, because: string, instead: string): string =>
+  `This cstack run refuses \`${what}\`, because ${because} ${instead} If you cannot go on without it, stop and report the refusal, and do not try another form of the command.`;
+
+const STASH = WHY("git stash", "every worktree of the repository shares the stash, so another run could take the changes.", "Keep your changes in the worktree.");
+const AMEND = WHY("git commit --amend", "it rewrites a commit that cstack may already have recorded.", "Make a new commit instead.");
+const CLEAN = WHY("git clean", "it deletes untracked files, such as `node_modules` or the new files of the work.", "Delete each stray file with `rm -- <file>` instead.");
+const RESTORE = WHY("git restore .", "it throws away every change of the worktree, the work of the run included.", "Restore each file with `git restore -- <file>` instead.");
+const RESET = WHY("git reset --hard", "it throws away the uncommitted work and can move the branch away from the commits that cstack recorded.", "Restore each file with `git restore -- <file>` instead.");
+
+function reasonOf({ subcommand, rest }: GitCommand): string | undefined {
+  if (subcommand === "stash") return STASH;
+  if (subcommand === "commit" && rest.includes("--amend")) return AMEND;
+  if (subcommand === "clean") return CLEAN;
+  if (subcommand === "restore" && rest.some((w) => w === "." || w === "./" || w === ":/")) return RESTORE;
+  if (subcommand === "reset" && rest.includes("--hard")) return RESET;
+  return undefined;
+}
+
+/** Refuses, for every agent, the git commands that can lose work or touch what another run holds. */
+export const gitUnsafe: Rule = {
+  name: "git-unsafe",
+  check(call): Answer {
+    for (const git of gitCommands(call)) {
+      const reason = reasonOf(git);
+      if (reason !== undefined) {
+        return { decision: "deny", reason, quote: ["git", ...git.args].join(" ") };
+      }
+    }
+    return { decision: "allow" };
+  },
+};
