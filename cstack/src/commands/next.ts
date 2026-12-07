@@ -189,6 +189,7 @@ export function next(args: string[], io: Io, options: NextOptions): number {
       return 0;
     }
     if (name === undefined) {
+      clearCurrentRun(options.cwd);
       if (after !== undefined) io.stdout("The run is finished. Submit your published report with cstack report submit published --plan <plan file>.\n");
       else io.stdout(`Run: ${located.relative}. The run is finished.\n`);
       return 0;

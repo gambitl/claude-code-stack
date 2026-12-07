@@ -368,6 +368,36 @@ describe("cstack next", () => {
       expect(result.stdout).toBe("The run is finished. Submit your published report with cstack report submit published --plan <plan file>.\n");
     });
 
+    it("--done publish removes the run file of the worktree and keeps the run folder, but a run that stops at the retrospective keeps it", async () => {
+      const dir = makeRepo();
+      commitPlan(dir, readyPlan(), PLAN);
+      startRun(dir, [...FIRST_NINE, "document", "briefing", "after-build-questions", "ready"], "2026-11-19T06:00:00.000Z");
+      markDone(dir, PLAN, "retro", new Date("2026-11-19T07:00:00.000Z"));
+      expect(existsSync(currentRunPath(dir))).toBe(true);
+      const result = await run(dir, "--done", "publish");
+      expect(result.code).toBe(0);
+      expect(existsSync(currentRunPath(dir))).toBe(false);
+      expect(existsSync(join(runFolder(dir, PLAN), "state.json"))).toBe(true);
+      const dir2 = makeRepo();
+      commitPlan(dir2, readyPlan(), PLAN);
+      startRun(dir2, ["ticket", "dependencies", "code-map", "questions", "plan"]);
+      const stopped = await run(dir2, "--done", "retro");
+      expect(stopped.stdout).toContain("The run stopped.");
+      expect(existsSync(currentRunPath(dir2))).toBe(true);
+    });
+
+    it("cstack next without --done removes the run file of a finished run", async () => {
+      const dir = makeRepo();
+      commitPlan(dir, readyPlan(), PLAN);
+      startRun(dir, [...FIRST_NINE, "document", "briefing", "after-build-questions", "ready"], "2026-11-19T06:00:00.000Z");
+      markDone(dir, PLAN, "retro", new Date("2026-11-19T07:00:00.000Z"));
+      markDone(dir, PLAN, "publish", new Date("2026-11-19T07:00:00.000Z"));
+      const result = await run(dir);
+      expect(result.code).toBe(0);
+      expect(result.stdout).toBe("Run: docs/plans/x.md. The run is finished.\n");
+      expect(existsSync(currentRunPath(dir))).toBe(false);
+    });
+
     it("--done retro prints the digest notice with ten retros and none with nine", async () => {
       for (const [count, expected] of [[10, true], [9, false]] as const) {
         const dir = makeRepo();
