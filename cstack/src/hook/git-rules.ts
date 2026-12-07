@@ -7,6 +7,7 @@ export interface GitCommand {
   subcommand: string;
   rest: string[];
   args: string[];
+  text: string;
 }
 
 /** The git commands of a Bash call. Any other tool, or a command that is not a string, has none. */
@@ -17,7 +18,7 @@ export function gitCommands(call: ToolCall): GitCommand[] {
   for (const args of commandsOf(command, (word) => word === "git" || word.endsWith("/git"))) {
     let i = 0;
     while (i < args.length && args[i].startsWith("-")) i += OPTIONS_WITH_VALUE.has(args[i]) ? 2 : 1;
-    if (i < args.length) found.push({ subcommand: args[i], rest: args.slice(i + 1), args });
+    if (i < args.length) found.push({ subcommand: args[i], rest: args.slice(i + 1), args, text: ["git", ...args].join(" ") });
   }
   return found;
 }
@@ -47,7 +48,7 @@ export const gitUnsafe: Rule = {
     for (const git of gitCommands(call)) {
       const reason = reasonOf(git);
       if (reason !== undefined) {
-        return { decision: "deny", reason, quote: ["git", ...git.args].join(" ") };
+        return { decision: "deny", reason, quote: git.text };
       }
     }
     return { decision: "allow" };
@@ -65,7 +66,7 @@ export const gitPush: Rule = {
   check(call): RuleResult {
     const git = gitCommands(call).find((g) => g.subcommand === "push");
     if (git === undefined) return { decision: "allow" };
-    const quote = ["git", ...git.args].join(" ");
+    const quote = git.text;
     const deny: Answer = { decision: "deny", reason: PUSH_DENY, quote };
     return {
       byRole: {
@@ -93,7 +94,7 @@ export const implementerCommit: Rule = {
         "main session": allow,
         executor: allow,
         "plugin helper": allow,
-        implementer: { decision: "deny", reason: COMMIT_DENY, quote: ["git", ...git.args].join(" ") },
+        implementer: { decision: "deny", reason: COMMIT_DENY, quote: git.text },
       },
     };
   },
