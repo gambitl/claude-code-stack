@@ -39,7 +39,8 @@ const WHOLE_TREE = (word: string): boolean => word === "." || word === "./" || w
 function indexOnly(rest: string[]): boolean {
   const end = rest.indexOf("--");
   const options = end < 0 ? rest : rest.slice(0, end);
-  const short = (letter: string): boolean => options.some((w) => /^-[^-]/.test(w) && w.includes(letter));
+  // WHY: in a group of short options, `s` takes the rest of the word as its tree, so `-sSTABLE` holds no `-S`.
+  const short = (letter: string): boolean => options.some((w) => /^-[^-]/.test(w) && w.slice(1).split("s")[0]!.includes(letter));
   return (options.includes("--staged") || short("S")) && !options.some((w) => w.length > 2 && "--worktree".startsWith(w)) && !short("W");
 }
 
