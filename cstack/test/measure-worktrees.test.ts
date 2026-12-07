@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -100,6 +100,18 @@ describe("cstack measure with child worktrees", () => {
     const { home, plan, child } = setup();
     writeFileSync(plan, readFileSync(plan, "utf8").replace(`- Worktree: ${child}\n`, "- Worktree: ~/child\n"));
     vi.stubEnv("HOME", dirname(child));
+    const { out, code } = await measure(plan, home);
+    expect(out.stderr).toBe("");
+    expect(out.stdout).toContain("main sessions: 3\n");
+    expect(out.stdout).toContain("input tokens: 111\n");
+    expect(code).toBe(0);
+  });
+
+  it("finds the session of a child worktree that the plan names through a symbolic link", async () => {
+    const { home, plan, child } = setup();
+    const link = join(tmp("cstack-wt-link-"), "link");
+    symlinkSync(dirname(child), link);
+    writeFileSync(plan, readFileSync(plan, "utf8").replace(`- Worktree: ${child}\n`, `- Worktree: ${join(link, "child")}\n`));
     const { out, code } = await measure(plan, home);
     expect(out.stderr).toBe("");
     expect(out.stdout).toContain("main sessions: 3\n");
