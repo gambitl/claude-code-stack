@@ -195,7 +195,7 @@ Every line number that the ticket quotes still matches `main` at `08c01e2`, afte
 - The script runs exactly four checks: the scan of command mentions, the values that the settings own, the rule against starting Orca workers, and the names of a sample home folder. It does not run the list of names that `helpers-are-sub-agents.test.ts` refuses with `places()`, the check of `findPrivateText()` on the fixtures, `skill-size.test.ts` or `e2e/chain.ts`. (2026-12-05, from open question 3 of the specification)
 - The logic of each check lives in one module under `cstack/test/helpers/`. `fixtures-public.ts` stays where it is and keeps `findHomePaths()` and `findPrivateText()`. Each check takes the draft text and the place, and returns each problem with the line of the draft where it is. (2026-12-05, from the ticket)
 - The script applies each check to the same places as its test. The mention scan applies to every file under `cstack/skills/` and `cstack/guides/`. The settings check applies under `cstack/guides/resolve-issue/` and `cstack/skills/resolve-issue/`, except a path inside the package that holds a `templates` folder or ends with `settled-decisions.md`. The Orca worker rule applies to the `.md` files under `cstack/guides/` and `cstack/skills/`, except `cstack/guides/resolve-issue/independent-review.md`. The rule of sample names applies under `docs/plans/` and `docs/retros/`. Each module holds the rule of its places, and the real-file case of its test chooses its files with that same rule. Units 1, 3, 4 and 5 build one rule each. (2026-12-05, the user's answer to blocking question 1 for the Orca worker rule, assumption not asked for the other places)
-- The place is a path. The script resolves it from the current folder like any other path, then reads it relative to the repository root. The place does not need to exist, because a draft may be for a new file. (2026-12-05, assumption not asked)
+- The place is a path from the repository root. The script resolves it from the current folder like any other path, then reads it relative to the repository root. The place itself does not need to exist, because a draft may be for a new file. When the folder of the place does not exist, the script names the place, says that the place is a path from the repository root, and exits with 2. A bad draft must never pass in silence. (2026-12-07, from the user)
 - The script prints one line on stdout for each problem, in the form `<draft>:<line>: <message>`, where the draft is the path as given and the line is a line of the draft. Problems come in the order of their lines. It then exits with 1. With no problem, it prints `No problem found by: <names>.`, with the names of the checks that ran separated by `, `, and exits with 0. When no check applies to the place, it prints `No wording check applies to <place>.` and exits with 0. A wrong number of arguments prints `Usage: node cstack/scripts/check-wording.ts <draft> <place>` on stderr and exits with 2. A draft that cannot be read, or a place outside the repository, prints its reason and the same usage line on stderr and exits with 2. Unit 1 builds these outputs. (2026-12-05, assumption not asked)
 - The script reads the draft from its first line, as if it starts outside a fenced code block. Unit 5 builds it. (2026-12-05, assumption not asked)
 - Each of the four test files keeps the names of its cases and the strings that its cases expect. Where a test file prints a problem without a line today, as `settings-applied.test.ts` does, its own wrapper keeps that output, and only the logic moves to the module. (2026-12-05, assumption not asked, from the brief of the run)
@@ -371,7 +371,7 @@ I checked security, data model lock-in, scale, operations and cost, UX edge case
 
 ## Non-blocking questions
 
-- Run from `cstack/` with a place written from the repository root, the wording check script silently finds no check and exits with 0. Do you want a follow-up ticket that makes it exit with 2 when the folder of the place does not exist? For: the user.
+- Run from `cstack/` with a place written from the repository root, the wording check script silently finds no check and exits with 0. Do you want a follow-up ticket that makes it exit with 2 when the folder of the place does not exist? For: the user. Answer: on 2026-12-07 the user asked to fix it in this pull request instead of a follow-up ticket, and commit 52facdb makes the script exit with 2.
 
 ## Pull request
 
@@ -396,15 +396,9 @@ The four checks are the scan of `cstack` command mentions, the values that the s
 
 ## Review
 
-The independent reviewer changed nothing and found no bug. It raised three judgment calls: the script exits with 0 when the place is written from the wrong folder, the checks are listed in a slightly different order from the plan, and the Orca rule covers fewer places than the ticket text. The first is a follow-up, the second changes only the order of names in one message, and the third is the decision above. A reviewer also had the script load its modules by file URL, so paths with `#` or `%` work.
+The independent reviewer changed nothing and found no bug. It raised three judgment calls: the script exited with 0 when the place was written from the wrong folder, the checks are listed in a slightly different order from the plan, and the Orca rule covers fewer places than the ticket text. The first one is fixed here. The script now exits with 2 for a place whose folder does not exist, and its message names the place and says that the place is a path from the repository root. The second point changes only the order of names in one message, and the third is the decision above. A reviewer also had the script load its modules by file URL, so paths with `#` or `%` work.
 
 The plan file is `docs/plans/2026-12-05-162-add-a-script-that-runs-the-wording-checks-of-this-repository-on-a-draft.md`. `npm test` and `npm run typecheck` pass in `cstack/`.
-
-## Open questions, not needed for this pull request
-
-This pull request can be merged without an answer.
-
-- Run from `cstack/` with a place written from the repository root, the wording check script silently finds no check and exits with 0. Do you want a follow-up ticket that makes it exit with 2 when the folder of the place does not exist? For: the user.
 
 Fixes #162
 ````
