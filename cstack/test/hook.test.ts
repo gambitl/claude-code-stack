@@ -361,12 +361,12 @@ describe("cstack hook pre-tool-use", () => {
       expect(reasonOf(await roleRun({ agent_type: "resolve-issue:code-reviewer", agent_id: "a" }))).toBe("helper");
     });
     it("asks when agent_type is missing and agent_id is present", async () => {
-      const a = await roleRun({ agent_id: "a" });
+      const a = await roleRun({ agent_id: "a", permission_mode: "auto" });
       expect(a.hookSpecificOutput.permissionDecision).toBe("ask");
       expect(reasonOf(a)).toBe(UNKNOWN);
     });
     it("asks when agent_type is not known", async () => {
-      const a = await roleRun({ agent_type: "Explore", agent_id: "a" });
+      const a = await roleRun({ agent_type: "Explore", agent_id: "a", permission_mode: "auto" });
       expect(a.hookSpecificOutput.permissionDecision).toBe("ask");
       expect(reasonOf(a)).toBe(UNKNOWN);
     });
@@ -374,6 +374,73 @@ describe("cstack hook pre-tool-use", () => {
       const same = { decision: "deny", reason: "same" };
       const agree = { name: "t", check: () => ({ byRole: { "main session": same, executor: same, implementer: same, "plugin helper": same } }) };
       expect(reasonOf(await roleRun({ agent_id: "a" }, [agree]))).toBe("same");
+    });
+  });
+  describe("the permission mode", () => {
+    const PREFIX =
+      "cstack cannot be sure that the user would see a prompt from this agent in its permission mode, so the guard refuses the call instead of asking. Stop and report this refusal. The guard would have asked: ";
+    const asking = (extra: Record<string, unknown> = {}) => ({ name: "r1", check: () => ({ decision: "ask", reason: "Sure?", ...extra }) });
+    async function modeRun(fields: Record<string, unknown>, rules: unknown[] = [asking()], cwd = runRepository()) {
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      const raw = Buffer.from(JSON.stringify({ tool_name: "Bash", tool_input: { command: "ls" }, ...fields }));
+      await hookPreToolUse([], io, { cwd, readInput: async () => raw, rules: rules as never });
+      return { out, answer: JSON.parse(out.stdout) as ReturnType<typeof answer>, cwd };
+    }
+    const SUB = { agent_type: "resolve-issue:implementer", agent_id: "a" };
+
+    it("denies the ask of a sub-agent in bypass mode, with the reason of the ask", async () => {
+      const { answer: a } = await modeRun({ ...SUB, permission_mode: "bypassPermissions" });
+      expect(a).toEqual(answer("deny", `${PREFIX}Sure?`));
+    });
+
+    it("denies the ask of a sub-agent whose input has no permission mode", async () => {
+      const { answer: a } = await modeRun({ ...SUB });
+      expect(a).toEqual(answer("deny", `${PREFIX}Sure?`));
+      const unknown = await modeRun({ agent_id: "a" });
+      expect(unknown.answer.hookSpecificOutput.permissionDecision).toBe("deny");
+    });
+
+    it("keeps the ask of a sub-agent in default, acceptEdits and auto modes", async () => {
+      expect((await modeRun({ ...SUB, permission_mode: "bypassPermissions" })).answer.hookSpecificOutput.permissionDecision).toBe("deny");
+      for (const mode of ["default", "acceptEdits", "auto"]) {
+        const { answer: a } = await modeRun({ ...SUB, permission_mode: mode });
+        expect(a).toEqual(answer("ask", "Sure?"));
+      }
+    });
+
+    it("keeps the ask of the main session in bypass mode", async () => {
+      expect((await modeRun({ ...SUB, permission_mode: "bypassPermissions" })).answer.hookSpecificOutput.permissionDecision).toBe("deny");
+      const { answer: a } = await modeRun({ permission_mode: "bypassPermissions" });
+      expect(a).toEqual(answer("ask", "Sure?"));
+    });
+
+    it("denies the ask of a log that cannot be written for a sub-agent in bypass mode", async () => {
+      const cwd = repository();
+      writeCurrentRun(cwd, PLAN);
+      const deny = { name: "r1", check: () => ({ decision: "deny", reason: "No." }) };
+      const { answer: a } = await modeRun({ ...SUB, permission_mode: "bypassPermissions" }, [deny], cwd);
+      expect(a).toEqual(
+        answer(
+          "deny",
+          `${PREFIX}The guard of this cstack run cannot write its log, so it asks you instead. Its rule r1 answered "deny": No.`,
+        ),
+      );
+    });
+
+    it("writes the deny into the log with the quoted part masked", async () => {
+      const { cwd, answer: a } = await modeRun(
+        { ...SUB, permission_mode: "bypassPermissions" },
+        [asking({ quote: "git -C private-folder stash" })],
+      );
+      expect(a.hookSpecificOutput.permissionDecisionReason).toBe(
+        `${PREFIX}Sure? It matched this part of the command: "git -C private-folder stash".`,
+      );
+      const text = readFileSync(join(runFolder(cwd, PLAN), "hook-log.jsonl"), "utf8");
+      const line = JSON.parse(text.trim()) as Record<string, string>;
+      expect(line.decision).toBe("deny");
+      expect(line.reason).toBe(`${PREFIX}Sure? It matched this part of the command: [masked].`);
+      expect(text).not.toContain("private-folder");
     });
   });
   describe("the log", () => {
