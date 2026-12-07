@@ -3,6 +3,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { PHASES } from "../../src/phases.js";
 
+// These guides belong to no phase. Another guide names them with `cstack guide <name>`.
+const OTHER_GUIDES = ["coordinator-questions"];
+
 const realGuides = fileURLToPath(new URL("../../guides/resolve-issue/", import.meta.url));
 const fixtureGuides = fileURLToPath(new URL("../fixtures/guides/extra-guide/", import.meta.url));
 
@@ -26,6 +29,6 @@ describe("guides and phases", () => {
   });
 
   it("finds no problem in the real phases and guides", () => {
-    expect(guideProblems(PHASES.map((phase) => phase.name), realGuides)).toEqual([]);
+    expect(guideProblems([...PHASES.map((phase) => phase.name), ...OTHER_GUIDES], realGuides)).toEqual([]);
   });
 });
