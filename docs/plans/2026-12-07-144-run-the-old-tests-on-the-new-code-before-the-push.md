@@ -467,7 +467,9 @@ Scope item 1 of #144 runs the version of a test file from the last unit commit t
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+### Impact notes (2026-12-07)
+
+The branch changed `targetRef` (now exported), `PublishRecord` (new optional `oldTests`), the exit-code texts of `publish` in the manifest, `publish.ts`, `audit.ts` and the Existing tests and Settings bullets of `plan.md`. A search of the repository shows these dependents: `cstack/src/publish/record.ts` and `cstack/test/publish-record.test.ts` read `PublishRecord`, `cstack/src/report/reports.ts` reads the record, and `cstack/test/manifest.test.ts` and `manifest-implemented.test.ts` read the manifest. The usual companions of `publish.ts` are `publish.test.ts`, `publish-env.ts`, `forge.ts` and `branch.ts`. The branch changed the first two. `forge.ts` and `branch.ts` need no change, because the check sits between them and writes only the section of the body.
 
 ## Briefing
 
