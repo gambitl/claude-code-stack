@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { readCalls } from "../audit/calls.js";
 import { readConditions } from "../audit/conditions.js";
 import { wholeFileLines } from "../audit/whole-file.js";
+import { changedTestLines } from "../audit/changed-test.js";
 import { oldTestLines } from "../audit/old-tests.js";
 import { hookLogLines } from "../audit/hook-log.js";
 import { mainFiles } from "../audit/main-session.js";
@@ -158,6 +159,7 @@ export async function audit(args: string[], io: Io, options: { packageRoot: stri
   if (!leftOut.includes("build")) {
     const folder = runFolder(moments.root, planArgument);
     for (const text of wholeFileLines(folder, plan.units.map((unit) => unit.number))) io.stdout(`${text}\n`);
+    for (const text of changedTestLines(folder, plan.units.map((unit) => unit.number))) io.stdout(`${text}\n`);
   }
   for (const text of oldTestLines(runFolder(moments.root, planArgument), !leftOut.includes("publish"))) io.stdout(`${text}\n`);
   for (const text of hookLogLines(runFolder(moments.root, planArgument))) io.stdout(`${text}\n`);

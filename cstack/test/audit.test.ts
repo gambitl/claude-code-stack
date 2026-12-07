@@ -1640,6 +1640,44 @@ describe("cstack audit, the check of the whole test file", () => {
   });
 });
 
+describe("cstack audit, a test that changed after the red run", () => {
+  const run = async (s: Setup) => await audit([s.plan, "--home", s.home, "--guides", s.guides], s.pkg);
+  const saved = (s: Setup, unit: number, kind: "red" | "green", extra: Record<string, unknown>): void => {
+    const common = git(s.repo, "rev-parse", "--path-format=absolute", "--git-common-dir");
+    const folder = join(common, "cstack", "runs", "audit", "units", String(unit));
+    mkdirSync(folder, { recursive: true });
+    const record = { time: "t", command: "c", exitCode: 1, commit: "x", testFile: "f", testFileSha256: "h", ...extra };
+    writeFileSync(join(folder, `${kind}.json`), JSON.stringify(record));
+  };
+  const cases = (...names: string[]) => names.map((name) => ({ name, outcome: "failed" }));
+  const change = (withoutCases?: string[]) => ({
+    testChange: {
+      redTestFileSha256: "a",
+      greenTestFileSha256: "b",
+      withoutCode: { exitCode: 1, caseCheck: withoutCases ? "cases" : "file", ...(withoutCases ? { cases: cases(...withoutCases) } : {}) },
+      redTestWithCode: { exitCode: 0, caseCheck: "file" },
+    },
+  });
+  const first = "build: unit 1: the test file changed after the red run, the changed test failed without the code, and the test of the red run passed with the code";
+  const lines = (stdout: string): string[] => stdout.split("\n").filter((l) => l.includes("the test file changed after the red run") || l.includes("no longer in the changed test"));
+
+  it("prints a line for a unit whose green.json records a changed test, and exits with 0", async () => {
+    const s = setup();
+    saved(s, 1, "green", { exitCode: 0, ...change() });
+    const r = await run(s);
+    expect(lines(r.stdout)).toEqual([first]);
+    expect(r.code).toBe(0);
+  });
+
+  it("names the cases of red.json that the changed test no longer has", async () => {
+    const s = setup();
+    saved(s, 1, "red", { caseCheck: "cases", cases: cases("a > one", "a > two", "a > three") });
+    saved(s, 1, "green", { exitCode: 0, ...change(["a > two"]) });
+    const r = await run(s);
+    expect(lines(r.stdout)).toEqual([first, "build: unit 1: these cases of the red run are no longer in the changed test: \"a > one\", \"a > three\""]);
+  });
+});
+
 describe("cstack audit, an implementer launch with no transcript", () => {
   const SENTENCE = "cstack audit: some implementer launches have no sub-agent transcript with a meta file, so the units they built may show as skipped.\n";
   const run = async (s: Setup) => await audit([s.plan, "--home", s.home, "--guides", s.guides], s.pkg);
