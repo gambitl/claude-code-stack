@@ -1,7 +1,15 @@
 import { spawnSync } from "node:child_process";
+import { realpathSync } from "node:fs";
+import type { Io } from "../io.js";
+import type { OldTestsRecord } from "../run-state.js";
+import type { TestCommands } from "../settings.js";
+import { fileList, runTemporaryPatch } from "../temporary-patch.js";
+import { DEFAULT_TEST_TIMEOUT_MS, testScript, usesReport } from "../test-run.js";
+import { join } from "node:path";
 import { listCommitFiles, listUnitCommits, targetRef } from "../plan/commits.js";
 import { isTestFile } from "../unit-files.js";
 import { PublishFailure } from "./branch.js";
+import { refusalText, type BlockingCase } from "./old-test-verdict.js";
 
 /** One test file in the version that an old run puts back. */
 export interface OldTestFile {
@@ -52,7 +60,7 @@ export function listOldTests(root: string, targetBranch: string): OldTests {
   const changed = names(root, ["diff-tree", "-r", "-z", "--name-only", "--no-renames", "--diff-filter=MDT", base, "HEAD"]);
   for (const file of changed.filter((f) => isTestFile(f, "") && has(root, `${base}:${f}`))) {
     const patch = patchOf(root, base, file);
-    if (patch.length > 0) result.target.push({ file, version: "the target branch", from: base, units: [], atHead: atHead(file), patch });
+    if (patch.length > 0) result.target.push({ file, version: "the version on the target branch", from: base, units: [], atHead: atHead(file), patch });
   }
 
   const unitsOf = new Map<string, number[]>();
@@ -70,9 +78,101 @@ export function listOldTests(root: string, targetBranch: string): OldTests {
       const patch = patchOf(root, hash, file);
       if (patch.length === 0) continue;
       const numbers = unitsOf.get(hash)!;
-      const version = `unit${numbers.length > 1 ? "s" : ""} ${numbers.join(" and ")}`;
+      const version = `the version of unit${numbers.length > 1 ? "s" : ""} ${numbers.join(" and ")} (commit ${hash.slice(0, 7)})`;
       result.units.push({ file, version, from: hash, units: numbers, atHead: atHead(file), patch });
     }
   }
   return result;
+}
+
+export interface CheckOldTestsOptions {
+  root: string;
+  /** The run folder, which `runFolder()` gives. */
+  runDir: string;
+  targetBranch: string;
+  commands: TestCommands | undefined;
+  /** Every printed text passes through the redaction of the caller. */
+  io: Io;
+  home: string | undefined;
+  lock: { path: string; waitMs: number };
+  now: () => number;
+}
+
+/** Replaces every form of the home folder in a text with `~`. */
+function hideHome(home: string | undefined, text: string): string {
+  if (home === undefined) return text;
+  const forms = [home.replace(/\/+$/, "")];
+  try {
+    forms.push(realpathSync(home));
+  } catch {
+    // The folder does not exist, so only the given form is used.
+  }
+  let hidden = text;
+  for (const form of [...new Set(forms)].filter((f) => f !== "" && f !== "/").sort((a, b) => b.length - a.length)) {
+    hidden = hidden.split(form).join("~");
+  }
+  return hidden;
+}
+
+const PREFIX = "cstack publish: ";
+const stoppedBack = "cstack was stopped, and the test files are back as the branch has them. Nothing was pushed.";
+const notBack = (marker: string, files: string[]) =>
+  `These test files do not match the branch after cstack removed the old versions:\n${fileList(files)}Put them back before anything else. Copy them from ${marker}/files, or remove the patch with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository. A listed file that is not in ${marker}/files did not exist before the patch, so delete it. Until then, \`cstack publish\` refuses to run. Nothing was pushed.\n`;
+
+/**
+ * Runs the old version of each test file that the branch changed or deleted, on the new code, and judges the result.
+ * WHY: ADR-PVL-C. Only the declarations of the approved plan count, because a declaration that the run wrote
+ * after the approval could hide the very change that the old test exists to catch. A late declaration needs
+ * the answer "Yes" of the user in a blocking question.
+ */
+export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode: number; record: OldTestsRecord }> {
+  const { root, io } = o;
+  const head = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
+  const base = { time: new Date(o.now()).toISOString(), commit: head, declared: [] };
+  const files = listOldTests(root, o.targetBranch).target;
+  if (files.length === 0) {
+    io.stdout(`${PREFIX}no old test changed, so there was nothing to check.\n`);
+    return { exitCode: 0, record: { ...base, result: "nothing to check", runs: [] } };
+  }
+  const commands = o.commands;
+  if (commands === undefined || !usesReport(commands, files[0].file)) {
+    throw new Error("The settings declare no per-case report, so the old tests cannot run.");
+  }
+  const patch = Buffer.concat(files.map((f) => f.patch));
+  const patchFiles = files.filter((f) => f.atHead).map((f) => f.file);
+  const watched = files.map((f) => f.file);
+  const marker = join(o.runDir, "publish-pending");
+  const record: OldTestsRecord = { ...base, result: "passed", runs: [] };
+  const blocking: BlockingCase[] = [];
+  for (const file of files) {
+    const result = await runTemporaryPatch({
+      root,
+      runDir: o.runDir,
+      marker,
+      patch,
+      patchFiles,
+      watched,
+      test: { script: testScript(commands, file.file), testFile: file.file, timeoutMs: DEFAULT_TEST_TIMEOUT_MS, report: true },
+      lock: { path: o.lock.path, number: 0, waitMs: o.lock.waitMs },
+      info: { files: patchFiles },
+      io,
+      prefix: PREFIX,
+      words: { stoppedBack, notBack },
+    });
+    if (result.kind !== "back") throw new Error(`The old version of ${file.file} did not run: ${result.kind}.`);
+    const report = result.run.report;
+    if (report === undefined || !("cases" in report)) {
+      throw new Error(`The old version of ${file.file} wrote no report that cstack can read.`);
+    }
+    const failed = report.cases.filter((c) => c.outcome === "failed" || c.outcome === "error").map((c) => hideHome(o.home, c.name));
+    record.runs.push({ file: file.file, version: file.version, cases: report.cases.length, rerun: false, failedTwice: failed, unstable: [] });
+    for (const name of failed) blocking.push({ file: file.file, case: name, version: file.version, kind: "undeclared" });
+  }
+  if (blocking.length > 0) {
+    record.result = "blocked";
+    io.stderr(refusalText({ blocking, declared: [], unstable: [] }));
+    return { exitCode: 1, record };
+  }
+  io.stdout(`${PREFIX}the old tests ran on ${files.length} file(s), and none of them blocks the push.\n`);
+  return { exitCode: 0, record };
 }
