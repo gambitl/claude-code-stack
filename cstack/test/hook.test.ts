@@ -695,7 +695,7 @@ describe("cstack hook pre-tool-use", () => {
       for (const c of ["git restore --staged .", "git restore -S .", "git restore --staged ./", "git restore --staged :/"]) {
         expect((await gitRun(c, IMPLEMENTER)).answer).toBeUndefined();
       }
-      for (const c of ["git restore --staged --worktree .", "git restore -SW .", "git restore -S -W .", "git restore ."]) {
+      for (const c of ["git restore --staged --worktree .", "git restore -SW .", "git restore -S -W .", "git restore --staged --work .", "git restore ."]) {
         denied(await gitRun(c, IMPLEMENTER), WHYS.restore);
       }
     });

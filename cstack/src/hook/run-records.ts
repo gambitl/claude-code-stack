@@ -49,7 +49,7 @@ function wordAround(text: string, index: number): string {
 
 function checkFile(path: string, run: { cwd: string; gitDir: string; commonDir: string }): Answer {
   const target = realPath(resolve(run.cwd, path));
-  const hit = protectedFolders(run.gitDir, run.commonDir).map(realPath).some((f) => target === f || target.startsWith(f + sep));
+  const hit = protectedFolders(run.gitDir, run.commonDir).some((f) => target === f || target.startsWith(f + sep));
   return hit ? { decision: "deny", reason: WRITE_REASON, quote: path } : { decision: "allow" };
 }
 

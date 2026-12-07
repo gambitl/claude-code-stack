@@ -40,7 +40,7 @@ function indexOnly(rest: string[]): boolean {
   const end = rest.indexOf("--");
   const options = end < 0 ? rest : rest.slice(0, end);
   const short = (letter: string): boolean => options.some((w) => /^-[^-]/.test(w) && w.includes(letter));
-  return (options.includes("--staged") || short("S")) && !options.includes("--worktree") && !short("W");
+  return (options.includes("--staged") || short("S")) && !options.some((w) => w.length > 2 && "--worktree".startsWith(w)) && !short("W");
 }
 
 function reasonOf({ subcommand, rest }: GitCommand): string | undefined {
