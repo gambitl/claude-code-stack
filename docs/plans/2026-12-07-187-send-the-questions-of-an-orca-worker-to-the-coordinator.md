@@ -428,6 +428,8 @@ Fixed: (1) the message file is named after the ticket and the stop, so two worke
 
 Declined, because they go against the user-approved fixed text or sentences of `## Decisions`: the marker before each answer and `--body-file` in the fixed coordinator text (line of the fixed text, 2026-12-07); the cuts of simplicity (the repeated definition and the repeated sentence, pinned by the plan's exact text); a worker with no decision left may still wait in its own chat, as the old line of questions.md allows, which counts as the user's answer by scope item 6. The long sentence about Orca's automatic message is kept as the plan words it.
 
+Independent review: changed nothing. Judgment calls for the pull request body: (1) the negative tests fail only when a rule sentence is removed, not when a contradicting sentence is added elsewhere, which the old scan of every sentence caught; (2) `question-tool.test.ts` passes without a change of its checks, but its `WHY:` comment changed, as the user accepted; (3) the guide tells the worker to send the escalation "with the values of Orca's preamble" and never names `--subject`, which Orca requires, so it depends on the preamble giving it; (4) the fixed text asks the coordinator to name the ticket, but the message names it only through the plan file path; (5) answers to the questions after the build can arrive while the executor runs, and writing them into the plan file then needs care.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
