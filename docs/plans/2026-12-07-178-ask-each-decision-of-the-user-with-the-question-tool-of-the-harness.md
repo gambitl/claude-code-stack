@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/question-tool
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-07T08:26:18+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-07T08:42:17+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -407,7 +407,42 @@ I checked security, data model lock-in, scale, failure modes and rollback, opera
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(skill): ask each decision of a run with the question tool
+
+````markdown
+## What this does
+
+A session of `resolve-issue` that is not an Orca worker now asks each decision through the harness's question tool, one question per decision, with the recommended option first. The user no longer writes each answer by hand. An Orca worker still asks in plain chat, and its six-sentence paragraph stays word for word in all three guides.
+
+## What changed
+
+- `cstack/guides/resolve-issue/questions.md`: the question round still shows the short version as text, then asks each decision and each "I will do this unless you say no" item as its own question.
+- `cstack/guides/resolve-issue/plan.md`: the approval gate asks one question per `- Changes test:` line, then the approval question last. Only the approving option counts, and only when every declared change is accepted. The reports that need a decision are asked the same way.
+- `cstack/guides/resolve-issue/dependencies.md`: the three answers of the blocked-ticket stop are the options of one question.
+- `cstack/test/guides/question-tool.test.ts`: a new test that checks these rules, the limits of the tool in Claude Code, and the negative criterion for Orca workers.
+
+All three guides name the limits of the tool in Claude Code and say to split a round over several calls. When the harness has no question tool, the session asks in plain chat. A dialog that the user closes is never an answer or an approval.
+
+## Decisions
+
+Each item under "I will do this unless you say no" gets its own question, as the user chose in the question round. `settled-decisions.md`, `SKILL.md` and the advisor prompt are unchanged.
+
+## Review
+
+One review finding was fixed: when no decision is left to ask but negative criteria or a tested answer are shown, the guide now says to wait for the user in plain chat. No test checks that one sentence. The independent review changed nothing.
+
+Judgment calls and follow-ups: the guard for Orca workers reads only sentences that contain "question tool". The phrase "as at the approval gate" in the needs-decision rule of the publish report is a little vague. These stay open.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+- For the user: "When you pick the recommended option for an item under "I will do this unless you say no" in the question dialog, should the plan file still write "accepted by default" next to it, or should it write that you accepted it, with the date?"
+
+Plan file: `docs/plans/2026-12-07-178-ask-each-decision-of-the-user-with-the-question-tool-of-the-harness.md`
+
+Fixes #178
+````
 
 ## Documentation
 
@@ -417,11 +452,13 @@ I checked security, data model lock-in, scale, failure modes and rollback, opera
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- `cstack tracker move` and the comments worked. I posted the four comments of the document phase in one shell loop, although the guide asks for one call each, so the audit may count them differently.
+- My first wait monitors matched old `Cstack-Unit` lines in the history and fired too early. I fixed the check to look only at the new commits.
+- The test run printed "Switched to a new branch 'gambitl/units'" from a test that uses its own repository. The branch of this worktree stayed correct.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+2026-12-07: run 1 of the executor. I moved #178 to "in progress" and built the three units. I ran the reviews, fixed one finding, rebased onto origin/main, wrote the documentation and the briefing, and drafted the pull request. I returned a done report.
 
 ## History
 
