@@ -536,12 +536,18 @@ Independent review: two fixes and four judgment calls. Full suite passed again (
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on #147: https://github.com/gambitl/claude-code-stack/issues/147 (what was built, the new field of `cstack plan status --json`, the changes decided in the question round).
+- Comment on #148: https://github.com/gambitl/claude-code-stack/issues/148 (the first eval case reads the passing run through `cstack plan status --json`, and both cases write the trace in their setup).
+- ADR-PVL-B and ADR-PVL-D: dated amendments in `docs/decisions/ADR-PVL-B-which-guard-does-what.md` and `docs/decisions/ADR-PVL-D-the-shape-of-a-hook-rule.md`.
+- README: the hook section of `README.md`.
+- Specification page: US-4 AC2 in `docs/projects/protect-the-verification-loop.md`.
+- The `WHY:` comment of the rule `run-records` names ADR-PVL-B in `cstack/src/hook/run-records.ts`.
 
 ## Executor notes
 
 - Unit 5 changed the quote assertions of its test after `cstack unit red`, so `cstack unit green` warned that the test file changed after the red run. The new assertions only follow the `quote()` wrapper of the hook output.
 - `cstack unit red` of unit 8 wrote a note into the plan file about seven cases that passed before the code existed. They are not named in the unit.
+- The comment on #147 mentions in one sentence that a question about the advice for a leftover marker stays open, although the guide says to leave build questions to the done report.
 
 ## Hand-off log
 
