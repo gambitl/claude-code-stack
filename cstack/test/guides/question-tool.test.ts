@@ -16,6 +16,16 @@ function section(text: string, heading: string): string {
   return next < 0 ? rest : rest.slice(0, next + 3);
 }
 
+/** The part of a guide between the line that starts with `from` and the next line that starts with `to`. */
+function between(text: string, from: string, to: string): string {
+  const lines = text.split("\n");
+  const start = lines.findIndex((l) => l.startsWith(from));
+  expect(start, `no line starts with "${from}"`).toBeGreaterThanOrEqual(0);
+  const end = lines.findIndex((l, i) => i > start && l.startsWith(to));
+  expect(end, `no line after "${from}" starts with "${to}"`).toBeGreaterThan(start);
+  return lines.slice(start, end).join("\n");
+}
+
 const LIMITS = [
   "In Claude Code, one call of the tool holds at most 4 questions, each with 2 to 4 options and a header of at most 12 characters.",
   "When you have more questions than one call holds, split them over several calls.",
@@ -156,5 +166,30 @@ describe("the question tool in plan.md", () => {
 
   it("tells only a session that is not an Orca worker to ask with the question tool", () => {
     expectOnlyOutsideOrcaWorkers(read("plan.md"));
+  });
+});
+
+describe("the question tool in dependencies.md", () => {
+  const stop = () => between(read("dependencies.md"), "- Stop.", "When the user goes on anyway");
+
+  it("asks the choice about the open blockers with the question tool when the session is not an Orca worker", () => {
+    const s = stop();
+    for (const t of [
+      "When this session is not an Orca worker, ask this choice with the harness's question tool, after the text about the blockers.",
+      "Ask it as one question whose options are the three answers, with the answer that you recommend first.",
+    ]) expect(s).toContain(t);
+  });
+
+  it("asks in plain chat when the harness has no question tool", () => {
+    expect(stop()).toContain("When the harness has no question tool, ask in plain chat.");
+  });
+
+  it("names the limits of the tool in Claude Code and splits the questions over several calls", () => {
+    const s = stop();
+    for (const t of LIMITS) expect(s).toContain(t);
+  });
+
+  it("tells only a session that is not an Orca worker to ask with the question tool", () => {
+    expectOnlyOutsideOrcaWorkers(read("dependencies.md"));
   });
 });
