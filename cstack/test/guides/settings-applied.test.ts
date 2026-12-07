@@ -1,27 +1,11 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { ownedValueProblems, ownedValuesApply } from "../helpers/owned-values.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
-
-/** Phrases whose value the settings file owns. */
-const OWNED = [
-  "in English",
-  "Co-Authored-By",
-  "npm test",
-  "npm run test",
-  "yarn test",
-  "pnpm test",
-  "vitest run",
-  "pytest",
-  "go test",
-  "cargo test",
-  "mvn test",
-  "gradle test",
-  "make test",
-];
 
 function filesUnder(dir: string, skip: (path: string) => boolean): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -35,15 +19,8 @@ function filesUnder(dir: string, skip: (path: string) => boolean): string[] {
 export function scan(folders: string[], base: string, skip: (path: string) => boolean = () => false): string[] {
   const failures: string[] = [];
   for (const file of folders.flatMap((f) => filesUnder(f, skip))) {
-    const text = readFileSync(file, "utf8");
-    const lower = text.toLowerCase();
-    const name = relative(base, file);
-    for (const phrase of OWNED) {
-      if (lower.includes(phrase.toLowerCase())) failures.push(`${name}: "${phrase}" belongs to the settings file`);
-    }
-    if (/\brebas\w*/i.test(text) && !/`integration`|\bintegration setting\b/i.test(text)) {
-      failures.push(`${name}: "rebase" without the integration setting`);
-    }
+    const messages = new Set(ownedValueProblems(readFileSync(file, "utf8")).map((p) => p.message));
+    for (const message of messages) failures.push(`${relative(base, file)}: ${message}`);
   }
   return failures;
 }
@@ -59,13 +36,15 @@ describe("settings values stay in the settings file", () => {
   it("finds no owned value in the real skill and guides", () => {
     // Match on the path inside the package, so a parent folder of the checkout never skips everything.
     const skip = (path: string) => {
-      const parts = relative(root, path).split(sep);
-      return parts.includes("templates") || parts.at(-1) === "settled-decisions.md";
+      const fromRepo = ["cstack", ...relative(root, path).split(sep)].join("/");
+      return statSync(path).isFile() && !ownedValuesApply(fromRepo);
     };
     const folders = [
       join(root, "guides", "resolve-issue"),
       join(root, "skills", "resolve-issue"),
     ];
+    const scanned = folders.flatMap((f) => filesUnder(f, skip)).map((f) => relative(root, f).split(sep).join("/"));
+    expect(scanned).toContain("guides/resolve-issue/update-branch.md");
     expect(scan(folders, root, skip)).toEqual([]);
   });
 

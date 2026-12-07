@@ -1,0 +1,74 @@
+/**
+ * Runs the wording checks of this repository on a draft, before the draft becomes a file.
+ *
+ * Command, from the repository root:
+ *   node cstack/scripts/check-wording.ts <draft> <place>
+ *
+ * The draft is a file with the text. The place is the path where the text will live.
+ * The script registers a resolve hook, because the check modules import each other with a
+ * `.js` ending and Node needs the `.ts` file. The script never ships: "files" in package.json
+ * lists only dist, skills and guides.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith(".") && specifier.endsWith(".js") && context.parentURL) {
+      const ts = new URL(specifier.replace(/\.js$/, ".ts"), context.parentURL);
+      if (existsSync(fileURLToPath(ts))) return nextResolve(ts.href, context);
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+const usage = "Usage: node cstack/scripts/check-wording.ts <draft> <place>";
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const helpers = join(repoRoot, "cstack", "test", "helpers");
+
+type Problem = { line: number; message: string };
+type Check = { name: string; applies: (place: string) => boolean; run: (text: string, place: string) => Problem[] };
+
+function fail(reason: string): void {
+  console.error(`${reason}\n${usage}`);
+  process.exitCode = 2;
+}
+
+async function main(): Promise<void> {
+  const [draft, place, ...extra] = process.argv.slice(2);
+  if (draft === undefined || place === undefined || extra.length > 0) return fail("Wrong number of arguments.");
+  let text: string;
+  try {
+    text = readFileSync(draft, "utf8");
+  } catch (error) {
+    return fail(`Cannot read the draft: ${(error as Error).message}`);
+  }
+  const relativePlace = relative(repoRoot, resolve(place)).split(sep).join("/");
+  if (relativePlace.startsWith("..") || relativePlace === "") return fail(`The place ${place} is outside the repository.`);
+
+  const owned = await import(`${helpers}/owned-values.ts`);
+  const checks: Check[] = [
+    {
+      name: "the values that the settings own",
+      applies: owned.ownedValuesApply,
+      run: (draftText) => owned.ownedValueProblems(draftText),
+    },
+  ];
+
+  const ran = checks.filter((check) => check.applies(relativePlace));
+  if (ran.length === 0) {
+    console.log(`No wording check applies to ${place}.`);
+    return;
+  }
+  const problems = ran.flatMap((check) => check.run(text, relativePlace)).sort((a, b) => a.line - b.line);
+  if (problems.length === 0) {
+    console.log(`No problem found by: ${ran.map((check) => check.name).join(", ")}.`);
+    return;
+  }
+  for (const problem of problems) console.log(`${draft}:${problem.line}: ${problem.message}`);
+  process.exitCode = 1;
+}
+
+await main();

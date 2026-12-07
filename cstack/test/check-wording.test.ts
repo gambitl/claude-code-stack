@@ -1,0 +1,52 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+/** Writes the draft in a temporary folder, runs the script on it and returns what it printed. */
+function check(draft: string, place?: string) {
+  const folder = mkdtempSync(join(tmpdir(), "check-wording-"));
+  try {
+    const file = join(folder, "draft.md");
+    writeFileSync(file, draft);
+    const args = place === undefined ? [file] : [file, place];
+    const run = spawnSync(process.execPath, ["cstack/scripts/check-wording.ts", ...args], {
+      cwd: repoRoot,
+      encoding: "utf8",
+    });
+    return { code: run.status, stdout: run.stdout, stderr: run.stderr };
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+describe("the wording check script", () => {
+  it("refuses a draft that names an owned value for a place under cstack/guides/resolve-issue/, and names its line", () => {
+    const run = check("A first line.\nWrite the plan in English.\n", "cstack/guides/resolve-issue/plan.md");
+    expect(run.code).toBe(1);
+    expect(run.stdout).toContain(':2: "in English" belongs to the settings file');
+  });
+
+  it("accepts a clean draft with exit code 0 and names the checks that ran", () => {
+    const run = check("Read the ticket and write the plan.\n", "cstack/guides/resolve-issue/plan.md");
+    expect(run.code).toBe(0);
+    expect(run.stdout).toContain("No problem found by: ");
+    expect(run.stdout).toContain("the values that the settings own");
+  });
+
+  it("says that no check applies to a place outside the checked folders", () => {
+    const run = check("Read the ticket and write the plan.\n", "README.md");
+    expect(run.code).toBe(0);
+    expect(run.stdout.trim()).toBe("No wording check applies to README.md.");
+  });
+
+  it("prints the usage line and exits with 2 when the place is missing", () => {
+    const run = check("Read the ticket.\n");
+    expect(run.code).toBe(2);
+    expect(run.stderr).toContain("Usage: node cstack/scripts/check-wording.ts <draft> <place>");
+  });
+});
