@@ -293,7 +293,31 @@ Independent review: it changed nothing and found no bug. It raised one point tha
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The search for session files now opens only the project folders named after the root of the repository and the paths of the plan. When the audit finds nothing, it names those folders, with `<home>` in place of your home folder. This does what the ticket asked, the negative criterion included. I checked it on this very ticket: the code of the branch opens 1 of the 312 project folders of the machine. It finds the same 2 main sessions and 15 helper transcripts as the installed `cstack` 0.4.1, and the audit takes under one second instead of 16. You have nothing special to do at merge time.
+
+**What to watch**
+
+- If Claude Code changes its naming rule, or uses the other naming of some modes, the audit fails with code 3 and lists the folders it looked for. `cstack measure` only says "no main session of this run was found.", without the names. If you see that sentence on a real ticket, suspect the naming rule first.
+- A session that started outside the worktree and then moved into it is no longer counted. The CTO review of the ticket accepted this, but the loss is silent: `cstack measure` just gives lower totals. On the first tickets after the merge, check that the count of main sessions looks right.
+- If the root of the repository, or a `- Worktree:` path of a plan, is your home folder itself, its name starts every project folder name. The search then opens them all, as it did before. That is no worse than today, so I do not think it needs a ticket.
+
+### Details
+
+I built the code of the branch into a scratch folder with `tsc -p tsconfig.build.json --outDir`, and ran `audit` and `measure` on this plan file, then ran the installed `cstack` 0.4.1 on the same file. The standard output of the two audits is identical. Both measures report 2 main sessions, 15 helper transcripts, no skipped line and no unreadable file. Their token totals differ by less than one percent, because the live session of this ticket grew between the two calls. The new audit took 0.9 seconds and the old one 16.1 seconds. Only 1 of the 312 folders under the projects folder has the wanted name or starts with it followed by `-`. I did not rerun the full test suite: the hand-off log records 2156 passing tests after the rebase. The code is `projectFolderName()` (`cstack/src/measure/sessions.ts` line 30), the set of wanted names (line 117), the filter (line 124), `namesForMessage()` (line 76), and the new sentence of the audit (`cstack/src/commands/audit.ts` line 131). The change only reads files, so a revert of the feature commits rolls it back completely.
+
+The naming rule can fail in two ways: Claude Code changes it, or a session runs in one of the modes where an override names the folder another way. The audit then exits with 3 and names the folders it looked for, as the CTO review block of the ticket wants. `cstack measure` keeps its sentence without the names (`cstack/src/commands/measure.ts` line 82), by the decision "`cstack measure` keeps its sentence", which was an assumption not asked. By default nothing changes, and a maintainer who sees that sentence must think of the naming rule alone. Adding the names to the sentence of the measure would be a small later change. The open question about the override modes is already listed under "Non-blocking questions".
+
+A session that started outside every path of the run and then moved into it is dropped, by point 2 of the CTO review block of the ticket, which is locked. The audit fails loudly only when no main session at all is found. When one of two main sessions is dropped, the measure gives lower totals with no warning. So the first runs after the merge are worth a glance.
+
+A root or planned path equal to the home folder gives a name, such as `-Users-user`, that starts every project folder name of the account. The search then opens every folder, which is the old behaviour. The root is the top folder that git gives (`cstack/src/measure/moments.ts` line 78), so this needs a home folder that is itself a git repository holding the plan. Only older versions of `cstack` wrote `- Worktree:` lines. Both reviews raised it as a follow-up. This new question is non-blocking, for the maintainer of `cstack`: "Should the session search refuse a root or a planned path that is the home folder, so that it never opens every project folder of the account?" I recommend no ticket for now, because the worst case equals the behaviour before this change. The other follow-up of the reviews, that the `chmod 000` test proves less under the root user, does not matter here, because the continuous integration runs on macOS without root (`.github/workflows/ci.yml` line 18).
+
+Both blocking questions of the question round are resolved. Blocking question 1, the naming rule, was answered yes. The code follows it, and the literal pairs of the unit 1 test pin it. Blocking question 2 was answered with `<home>`, computed from `homedir()` and its resolved form, never from `--home`. The guard for dashed home paths in `cstack/test/helpers/fixtures-public.ts` closes the gap that the question round found. The reading of `<home>/.claude/projects` without `CLAUDE_CONFIG_DIR` is unchanged (`cstack/src/measure/sessions.ts` line 95), as the question round expected, and stays a possible later ticket.
+
+The build followed the plan. The only difference is that the resolved forms come from `resolveLoose()` on the root and on each planned path, rather than from the set `plannedPaths`. The result is the same. The specification page has its answer but no link to the pull request yet, because the pull request did not exist before the push. That link can be added in a later documentation commit, or left out, since the ticket links the pull request.
+
+I checked security, data model lock-in, scale, failure and rollback, user-facing edge cases, operations and cost, reversibility, and hidden coupling. Beyond the points above, I found nothing: the retrospective copies the sentences of the audit, and those now hold `<home>` and no user name.
 
 ## Non-blocking questions
 
