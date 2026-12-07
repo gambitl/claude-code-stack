@@ -245,7 +245,7 @@ No design surface. This project changes a command-line tool and the prose of a s
 **ADR candidates.** Each one is created by the ticket that implements it.
 
 - ADR-PVL-A explains how `cstack` checks a test that changed after its red step. The options are a frozen test, today's warning, and the two extra runs. Its status is "to create".
-- ADR-PVL-B explains which guard does what. `cstack` protects the tests, and the hook protects git and the records of a run. It also records the limit of decision 1. Its status is "to create".
+- ADR-PVL-B explains which guard does what. `cstack` protects the tests, and the hook protects git and the records of a run. It also records the limit of decision 1. Its status is "accepted, 2026-12-07", and it is written in `docs/decisions/ADR-PVL-B-which-guard-does-what.md`.
 - ADR-PVL-C explains which versions of the tests the publish step runs, and why a declaration counts only when it was in the approved plan. Its status is "to create".
 
 ## 10. Challenged choices

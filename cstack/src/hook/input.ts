@@ -10,7 +10,7 @@ export class HookInputError extends Error {
 }
 
 /** Reads the hook input that Claude Code sends: the tool name and the tool input. */
-export function readHookInput(raw: Buffer | undefined): { call: ToolCall; role: Role; agent: string } {
+export function readHookInput(raw: Buffer | undefined): { call: ToolCall; role: Role; agent: string; mode: string | undefined } {
   if (raw === undefined || raw.length === 0) throw new HookInputError("It received no input.");
   let value: unknown;
   try {
@@ -18,14 +18,14 @@ export function readHookInput(raw: Buffer | undefined): { call: ToolCall; role: 
   } catch {
     throw new HookInputError("Its input is not valid JSON.");
   }
-  const v = value as { tool_name?: unknown; tool_input?: unknown; agent_type?: unknown; agent_id?: unknown } | null;
+  const v = value as { tool_name?: unknown; tool_input?: unknown; agent_type?: unknown; agent_id?: unknown; permission_mode?: unknown } | null;
   const input = v?.tool_input;
   if (typeof v?.tool_name !== "string" || typeof input !== "object" || input === null || Array.isArray(input)) {
     throw new HookInputError("Its input is not an object with a tool name and a tool input.");
   }
   const agent =
     typeof v.agent_type === "string" ? v.agent_type : v.agent_type === undefined && v.agent_id === undefined ? "main session" : "unknown agent";
-  return { call: { tool: v.tool_name, input: input as Record<string, unknown> }, role: roleOf(v.agent_type, v.agent_id), agent };
+  return { call: { tool: v.tool_name, input: input as Record<string, unknown> }, role: roleOf(v.agent_type, v.agent_id), agent, mode: typeof v.permission_mode === "string" ? v.permission_mode : undefined };
 }
 
 /** The role is "main session" only when the input has neither agent_type nor agent_id. */

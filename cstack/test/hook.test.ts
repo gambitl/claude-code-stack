@@ -221,6 +221,13 @@ describe("cstack hook pre-tool-use", () => {
       expect(JSON.parse(out.stdout)).toEqual(answer("ask", unknownAnswer("no-odd-row")));
     });
 
+    it("asks with the name of the rule when a rule gives a quote that is not a string", async () => {
+      const odd = rule("no-odd-quote", () => ({ decision: "deny", reason: "No.", quote: 5 }));
+      const { code, out } = await attempt(async () => input(), [odd]);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", unknownAnswer("no-odd-quote")));
+    });
+
     it("asks with the name of the rule when a rule denies without a reason", async () => {
       const bare = rule("no-reason", () => ({ decision: "deny" }));
       const { code, out } = await attempt(async () => input(), [bare]);
@@ -354,12 +361,12 @@ describe("cstack hook pre-tool-use", () => {
       expect(reasonOf(await roleRun({ agent_type: "resolve-issue:code-reviewer", agent_id: "a" }))).toBe("helper");
     });
     it("asks when agent_type is missing and agent_id is present", async () => {
-      const a = await roleRun({ agent_id: "a" });
+      const a = await roleRun({ agent_id: "a", permission_mode: "auto" });
       expect(a.hookSpecificOutput.permissionDecision).toBe("ask");
       expect(reasonOf(a)).toBe(UNKNOWN);
     });
     it("asks when agent_type is not known", async () => {
-      const a = await roleRun({ agent_type: "Explore", agent_id: "a" });
+      const a = await roleRun({ agent_type: "Explore", agent_id: "a", permission_mode: "auto" });
       expect(a.hookSpecificOutput.permissionDecision).toBe("ask");
       expect(reasonOf(a)).toBe(UNKNOWN);
     });
@@ -367,6 +374,73 @@ describe("cstack hook pre-tool-use", () => {
       const same = { decision: "deny", reason: "same" };
       const agree = { name: "t", check: () => ({ byRole: { "main session": same, executor: same, implementer: same, "plugin helper": same } }) };
       expect(reasonOf(await roleRun({ agent_id: "a" }, [agree]))).toBe("same");
+    });
+  });
+  describe("the permission mode", () => {
+    const PREFIX =
+      "cstack cannot be sure that the user would see a prompt from this agent in its permission mode, so the guard refuses the call instead of asking. Stop and report this refusal. The guard would have asked: ";
+    const asking = (extra: Record<string, unknown> = {}) => ({ name: "r1", check: () => ({ decision: "ask", reason: "Sure?", ...extra }) });
+    async function modeRun(fields: Record<string, unknown>, rules: unknown[] = [asking()], cwd = runRepository()) {
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      const raw = Buffer.from(JSON.stringify({ tool_name: "Bash", tool_input: { command: "ls" }, ...fields }));
+      await hookPreToolUse([], io, { cwd, readInput: async () => raw, rules: rules as never });
+      return { out, answer: JSON.parse(out.stdout) as ReturnType<typeof answer>, cwd };
+    }
+    const SUB = { agent_type: "resolve-issue:implementer", agent_id: "a" };
+
+    it("denies the ask of a sub-agent in bypass mode, with the reason of the ask", async () => {
+      const { answer: a } = await modeRun({ ...SUB, permission_mode: "bypassPermissions" });
+      expect(a).toEqual(answer("deny", `${PREFIX}Sure?`));
+    });
+
+    it("denies the ask of a sub-agent whose input has no permission mode", async () => {
+      const { answer: a } = await modeRun({ ...SUB });
+      expect(a).toEqual(answer("deny", `${PREFIX}Sure?`));
+      const unknown = await modeRun({ agent_id: "a" });
+      expect(unknown.answer.hookSpecificOutput.permissionDecision).toBe("deny");
+    });
+
+    it("keeps the ask of a sub-agent in default, acceptEdits and auto modes", async () => {
+      expect((await modeRun({ ...SUB, permission_mode: "bypassPermissions" })).answer.hookSpecificOutput.permissionDecision).toBe("deny");
+      for (const mode of ["default", "acceptEdits", "auto"]) {
+        const { answer: a } = await modeRun({ ...SUB, permission_mode: mode });
+        expect(a).toEqual(answer("ask", "Sure?"));
+      }
+    });
+
+    it("keeps the ask of the main session in bypass mode", async () => {
+      expect((await modeRun({ ...SUB, permission_mode: "bypassPermissions" })).answer.hookSpecificOutput.permissionDecision).toBe("deny");
+      const { answer: a } = await modeRun({ permission_mode: "bypassPermissions" });
+      expect(a).toEqual(answer("ask", "Sure?"));
+    });
+
+    it("denies the ask of a log that cannot be written for a sub-agent in bypass mode", async () => {
+      const cwd = repository();
+      writeCurrentRun(cwd, PLAN);
+      const deny = { name: "r1", check: () => ({ decision: "deny", reason: "No." }) };
+      const { answer: a } = await modeRun({ ...SUB, permission_mode: "bypassPermissions" }, [deny], cwd);
+      expect(a).toEqual(
+        answer(
+          "deny",
+          `${PREFIX}The guard of this cstack run cannot write its log, so it asks you instead. Its rule r1 answered "deny": No.`,
+        ),
+      );
+    });
+
+    it("writes the deny into the log with the quoted part masked", async () => {
+      const { cwd, answer: a } = await modeRun(
+        { ...SUB, permission_mode: "bypassPermissions" },
+        [asking({ quote: "git -C private-folder stash" })],
+      );
+      expect(a.hookSpecificOutput.permissionDecisionReason).toBe(
+        `${PREFIX}Sure? It matched this part of the command: "git -C private-folder stash".`,
+      );
+      const text = readFileSync(join(runFolder(cwd, PLAN), "hook-log.jsonl"), "utf8");
+      const line = JSON.parse(text.trim()) as Record<string, string>;
+      expect(line.decision).toBe("deny");
+      expect(line.reason).toBe(`${PREFIX}Sure? It matched this part of the command: [masked].`);
+      expect(text).not.toContain("private-folder");
     });
   });
   describe("the log", () => {
@@ -427,6 +501,30 @@ describe("cstack hook pre-tool-use", () => {
       });
     });
 
+    const QUOTING = { decision: "deny", reason: "No.", quote: "git -C private-folder stash" };
+    const QUOTED = 'It matched this part of the command: "git -C private-folder stash".';
+
+    it("prints the quoted part of a rule and writes [masked] in its place in the log", async () => {
+      const { out, raw, lines } = await logRun([rule("r1", QUOTING)], input());
+      expect(JSON.parse(out.stdout)).toEqual(answer("deny", `No. ${QUOTED}`));
+      expect(lines[0]!.reason).toBe("No. It matched this part of the command: [masked].");
+      expect(raw.join("\n")).not.toContain("private-folder");
+    });
+
+    it("keeps the quoted part in the ask when the log cannot be written", async () => {
+      const cwd = repository();
+      writeCurrentRun(cwd, PLAN);
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      await hookPreToolUse([], io, { cwd, readInput: async () => input(), rules: [rule("r1", QUOTING)] as never });
+      expect(JSON.parse(out.stdout)).toEqual(
+        answer(
+          "ask",
+          `The guard of this cstack run cannot write its log, so it asks you instead. Its rule r1 answered "deny": No. ${QUOTED}`,
+        ),
+      );
+    });
+
     it("asks and repeats the reason of the rule when the log cannot be written", async () => {
       const cwd = repository();
       writeCurrentRun(cwd, PLAN);
@@ -443,6 +541,186 @@ describe("cstack hook pre-tool-use", () => {
           'The guard of this cstack run cannot write its log, so it asks you instead. Its rule r1 answered "deny": No.',
         ),
       );
+    });
+  });
+
+  describe("the git rules", () => {
+    const WHYS = {
+      stash:
+        "This cstack run refuses `git stash`, because every worktree of the repository shares the stash, so another run could take the changes. Keep your changes in the worktree. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.",
+      amend:
+        "This cstack run refuses `git commit --amend`, because it rewrites a commit that cstack may already have recorded. Make a new commit instead. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.",
+      clean:
+        "This cstack run refuses `git clean`, because it deletes untracked files, such as `node_modules` or the new files of the work. Delete each stray file with `rm -- <file>` instead. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.",
+      restore:
+        "This cstack run refuses `git restore .`, because it throws away every change of the worktree, the work of the run included. Restore each file with `git restore -- <file>` instead. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.",
+      reset:
+        "This cstack run refuses `git reset --hard`, because it throws away the uncommitted work and can move the branch away from the commits that cstack recorded. Restore each file with `git restore -- <file>` instead. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.",
+    };
+    const IMPLEMENTER = { agent_type: "resolve-issue:implementer", agent_id: "a", permission_mode: "auto" };
+    async function gitRun(command: string, fields: Record<string, unknown> = {}, tool = "Bash", toolInput: unknown = { command }, cwd = runRepository()) {
+      const { hookPreToolUse } = await load();
+      const { RULES } = await import("../src/hook/rules.js");
+      const { out, io } = capture();
+      const raw = Buffer.from(JSON.stringify({ tool_name: tool, tool_input: toolInput, ...fields }));
+      await hookPreToolUse([], io, { cwd, readInput: async () => raw, rules: RULES });
+      const file = join(runFolder(cwd, PLAN), "hook-log.jsonl");
+      return {
+        out,
+        log: existsSync(file) ? readFileSync(file, "utf8") : "",
+        answer: out.stdout === "" ? undefined : (JSON.parse(out.stdout) as ReturnType<typeof answer>).hookSpecificOutput,
+      };
+    }
+    const denied = (r: { answer?: { permissionDecision: string; permissionDecisionReason: string } }, why: string) => {
+      expect(r.answer?.permissionDecision).toBe("deny");
+      expect(r.answer?.permissionDecisionReason.startsWith(`${why} It matched this part of the command: `)).toBe(true);
+    };
+
+    it("denies git stash of an implementer with its reason", async () => {
+      denied(await gitRun("git stash", IMPLEMENTER), WHYS.stash);
+      denied(await gitRun("git stash pop", IMPLEMENTER), WHYS.stash);
+      expect((await gitRun("git status", IMPLEMENTER)).answer).toBeUndefined();
+    });
+
+    it("denies git commit --amend with its reason", async () => {
+      denied(await gitRun("git commit --amend -m x", IMPLEMENTER), WHYS.amend);
+      expect((await gitRun("git commit -m x", { ...IMPLEMENTER, agent_type: "resolve-issue:executor" })).answer).toBeUndefined();
+    });
+
+    it("denies git clean with its reason", async () => {
+      denied(await gitRun("git clean -fd", IMPLEMENTER), WHYS.clean);
+      denied(await gitRun("git clean", IMPLEMENTER), WHYS.clean);
+      expect((await gitRun("git status", IMPLEMENTER)).answer).toBeUndefined();
+    });
+
+    it("denies git restore . with its reason", async () => {
+      denied(await gitRun("git restore .", IMPLEMENTER), WHYS.restore);
+      denied(await gitRun("git restore --staged ./", IMPLEMENTER), WHYS.restore);
+      denied(await gitRun("git restore :/", IMPLEMENTER), WHYS.restore);
+      expect((await gitRun("git restore -- a.txt", IMPLEMENTER)).answer).toBeUndefined();
+    });
+
+    it("denies git reset --hard with its reason", async () => {
+      denied(await gitRun("git reset --hard HEAD~1", IMPLEMENTER), WHYS.reset);
+      expect((await gitRun("git reset --soft HEAD~1", IMPLEMENTER)).answer).toBeUndefined();
+    });
+
+    it("denies git stash inside cd x && git stash", async () => {
+      denied(await gitRun("cd x && git stash", IMPLEMENTER), WHYS.stash);
+      denied(await gitRun("ls; (git stash)", IMPLEMENTER), WHYS.stash);
+      expect((await gitRun("cd x && ls", IMPLEMENTER)).answer).toBeUndefined();
+    });
+
+    it("denies the unsafe git commands for the main session, the executor, a plugin helper and an unknown agent", async () => {
+      const roles = [
+        {},
+        { agent_type: "resolve-issue:executor", agent_id: "a", permission_mode: "auto" },
+        { agent_type: "resolve-issue:code-reviewer", agent_id: "a", permission_mode: "auto" },
+        { agent_id: "a", permission_mode: "auto" },
+      ];
+      for (const fields of roles) denied(await gitRun("git stash", fields), WHYS.stash);
+      expect((await gitRun("git status", roles[3])).answer).toBeUndefined();
+    });
+
+    it("finds git after env, after git options and through a path that ends with /git", async () => {
+      denied(await gitRun("env GIT_X=1 git stash", IMPLEMENTER), WHYS.stash);
+      denied(await gitRun("git -C sub -c a=b --no-pager stash", IMPLEMENTER), WHYS.stash);
+      denied(await gitRun("/usr/bin/git stash", IMPLEMENTER), WHYS.stash);
+      denied(await gitRun("FOO=1 git --git-dir x --work-tree y reset --hard", IMPLEMENTER), WHYS.reset);
+      expect((await gitRun("/usr/bin/mygit stash", IMPLEMENTER)).answer).toBeUndefined();
+      expect((await gitRun("git -C stash status", IMPLEMENTER)).answer).toBeUndefined();
+    });
+
+    it("allows git status, git restore of one file and a message that names git stash, but denies git stash", async () => {
+      expect((await gitRun("git status", IMPLEMENTER)).answer).toBeUndefined();
+      expect((await gitRun("git restore -- a.txt", IMPLEMENTER)).answer).toBeUndefined();
+      expect((await gitRun('echo "git stash"', IMPLEMENTER)).answer).toBeUndefined();
+      expect((await gitRun("git log --grep 'git stash'", IMPLEMENTER)).answer).toBeUndefined();
+      denied(await gitRun("git stash", IMPLEMENTER), WHYS.stash);
+    });
+
+    it("allows a call of another tool whose input names git stash, but denies the Bash call", async () => {
+      expect((await gitRun("", IMPLEMENTER, "Read", { command: "git stash", file_path: "git stash" })).answer).toBeUndefined();
+      expect((await gitRun("", IMPLEMENTER, "Bash", { command: 5 })).answer).toBeUndefined();
+      denied(await gitRun("git stash", IMPLEMENTER), WHYS.stash);
+    });
+
+    it("quotes the matched git command for the user and masks it in the log", async () => {
+      const r = await gitRun("git -C private-folder stash", IMPLEMENTER);
+      denied(r, WHYS.stash);
+      expect(r.answer?.permissionDecisionReason).toContain("private-folder");
+      expect(r.log).toContain("[masked]");
+      expect(r.log).not.toContain("private-folder");
+    });
+
+    const PUSH_DENY =
+      "Only `cstack publish` pushes during a cstack run, so this run refuses `git push`. The branch is pushed once, when the run reaches its publish phase. If you cannot go on without a push, stop and report the refusal, and do not try another form of the command.";
+    const PUSH_ASK =
+      "The executor of this cstack run wants to run `git push`, but only `cstack publish` pushes during a run. Answer yes only if you asked for this push, for example for a pipeline run, and it goes to the branch of the ticket without force.";
+    const EXECUTOR = { agent_type: "resolve-issue:executor", agent_id: "a", permission_mode: "auto" };
+
+    it("asks the user when the executor pushes in auto mode", async () => {
+      const r = await gitRun("git push origin HEAD", EXECUTOR);
+      expect(r.answer?.permissionDecision).toBe("ask");
+      expect(r.answer?.permissionDecisionReason).toBe(`${PUSH_ASK} It matched this part of the command: \"git push origin HEAD\".`);
+      expect(r.log).toContain("[masked]");
+      expect((await gitRun("git status", EXECUTOR)).answer).toBeUndefined();
+    });
+
+    it("denies a push of an implementer and of the main session", async () => {
+      denied(await gitRun("git push", IMPLEMENTER), PUSH_DENY);
+      denied(await gitRun("git -C sub push --force", {}), PUSH_DENY);
+      expect((await gitRun("git pull", IMPLEMENTER)).answer).toBeUndefined();
+    });
+
+    it("denies a push of the executor in bypass mode", async () => {
+      const r = await gitRun("git push", { ...EXECUTOR, permission_mode: "bypassPermissions" });
+      expect(r.answer?.permissionDecision).toBe("deny");
+      expect(r.answer?.permissionDecisionReason).toContain(PUSH_ASK);
+    });
+
+    it("denies a push of a plugin helper and asks for an agent of unknown role in auto mode", async () => {
+      denied(await gitRun("git push", { agent_type: "resolve-issue:code-reviewer", agent_id: "a", permission_mode: "auto" }), PUSH_DENY);
+      const r = await gitRun("git push", { agent_id: "a", permission_mode: "auto" });
+      expect(r.answer?.permissionDecision).toBe("ask");
+    });
+
+    const COMMIT_DENY =
+      "An implementer of a cstack run never runs `git add` or `git commit` itself, because `cstack unit commit` stages and commits the files of the unit after it checked them. Run `cstack unit commit <n> --plan <plan file>` instead. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.";
+    const ESCALATION = { agent_type: "resolve-issue:implementer-escalation", agent_id: "a", permission_mode: "auto" };
+    const CHAIN = "git add plan.md && git commit -m x && cstack next --done build --plan plan.md";
+
+    it("denies git commit -m x of an implementer with its reason", async () => {
+      denied(await gitRun("git commit -m x", IMPLEMENTER), COMMIT_DENY);
+      expect((await gitRun("git log", IMPLEMENTER)).answer).toBeUndefined();
+    });
+
+    it("denies git add of the escalation implementer inside a chain after cd and env", async () => {
+      denied(await gitRun("cd sub && env A=1 git add file.ts", ESCALATION), COMMIT_DENY);
+      expect((await gitRun("cd sub && git diff", ESCALATION)).answer).toBeUndefined();
+    });
+
+    it("allows the plan commit of the executor joined to cstack next, but denies the same chain from an implementer", async () => {
+      expect((await gitRun(CHAIN, EXECUTOR)).answer).toBeUndefined();
+      denied(await gitRun(CHAIN, IMPLEMENTER), COMMIT_DENY);
+    });
+
+    it("allows git add and git commit of the main session and of the independent reviewer, but denies them from an implementer", async () => {
+      const reviewer = { agent_type: "resolve-issue:pr-reviewer", agent_id: "a", permission_mode: "auto" };
+      expect((await gitRun("git add a.txt && git commit -m x", {})).answer).toBeUndefined();
+      expect((await gitRun("git add a.txt && git commit -m x", reviewer)).answer).toBeUndefined();
+      denied(await gitRun("git add a.txt && git commit -m x", IMPLEMENTER), COMMIT_DENY);
+    });
+
+    it("asks when an agent of unknown role commits in auto mode", async () => {
+      const r = await gitRun("git commit -m x", { agent_id: "a", permission_mode: "auto" });
+      expect(r.answer?.permissionDecision).toBe("ask");
+    });
+
+    it("allows git stash outside a run and denies it during a run", async () => {
+      const outside = await gitRun("git stash", IMPLEMENTER, "Bash", { command: "git stash" }, repository());
+      expect(outside.out).toEqual({ stdout: "", stderr: "" });
+      denied(await gitRun("git stash", IMPLEMENTER), WHYS.stash);
     });
   });
 });

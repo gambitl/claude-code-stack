@@ -46,7 +46,15 @@ Before `cstack` replaces, removes or adopts a folder, it saves the old folder in
 
 The rule only covers `cstack` commands. If no client can reach your tracker, Claude still writes to it with its own connection. The client is `gh` for GitHub, `glab` for GitLab, and Orca for Jira and Linear. The rule does not cover that connection, so Claude may ask you first.
 
-The plugin of `resolve-issue` also ships a hook. A hook is a command that Claude Code runs at a fixed moment. This one runs before each Bash, Edit and Write call. Outside a run of `resolve-issue`, it does nothing. During a run, it asks `cstack hook pre-tool-use` whether the call is allowed. A rule that refuses a call gives a plain "deny" that the agent reads. The list of rules is empty in this version.
+The plugin of `resolve-issue` also ships a hook. A hook is a command that Claude Code runs at a fixed moment. This one runs before each Bash, Edit and Write call. Outside a run of `resolve-issue`, it does nothing. During a run, it asks `cstack hook pre-tool-use` whether the call is allowed. A rule that refuses a call gives a plain "deny" that the agent reads.
+
+During a run, the hook refuses the git commands that a run must never use. For every agent and for the main session, it refuses `git stash`, `git commit --amend`, `git clean`, `git restore .` and `git reset --hard`. Every worktree of a repository shares the stash, so another run could take the changes. The other commands rewrite a commit that `cstack` recorded, or throw away the work of the run. The hook also refuses `git push`, because only `cstack publish` pushes during a run. When the executor pushes, the hook asks you instead. Finally, it refuses `git add` and `git commit` from an implementer, because `cstack unit commit` commits the files of a unit after it checked them.
+
+The hook finds these commands in a chain joined with `&&`, `;` or `|`, and after `cd <folder> &&` or `env`. It stops mistakes, not an agent that hides a command on purpose, for example inside `sh -c`. The decision record `docs/decisions/ADR-PVL-B-which-guard-does-what.md` lists these limits. A refusal may quote the part of the command that it matched. The hook log writes `[masked]` in its place, so `cstack audit` never shows the text of a command.
+
+Claude Code may not show you a prompt that comes from a sub-agent in bypass mode. So when a sub-agent runs in a permission mode other than default, acceptEdits or auto, the hook refuses the call instead of asking you. It does the same when Claude Code does not say which mode the sub-agent runs in.
+
+`cstack publish` never forces a push. After a rebase on a pull request that is already open, run the forced push yourself, from your own terminal.
 
 When the hook itself fails, it asks you instead of letting the call through. This happens, for example, when the hook input is broken or when `cstack` is not on the PATH of Claude Code. Some failures cannot be caught, such as a timeout or a crash of Node. For those, the setting `onFailure: "block"` refuses the call. That setting needs Claude Code 2.1.295 or later.
 
