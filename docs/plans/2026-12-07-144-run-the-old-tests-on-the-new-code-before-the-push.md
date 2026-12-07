@@ -286,6 +286,9 @@ The line numbers of the ticket date from before #141 and #142. The numbers below
 - The listing and the pure judgment have their own fast test files, `cstack/test/old-tests.test.ts` and `cstack/test/old-test-verdict.test.ts`, because each case of `cstack/test/publish.test.ts` builds a git repository and calls fake programs. (2026-12-07, plan)
 - In the messages of the trial, each numbered question starts with its own short paragraph of two to four sentences in French. The paragraph says what the question is about, what is at stake and why the recommended option is recommended, and it explains each technical term the first time. The question comes on its own line after it, and each of its 2 to 4 options says in one or two sentences what happens when the user picks it. (2026-12-07, from the coordinator)
 - ADR-PVL-C also holds the comparison of the two ways to run several test runs while the old versions are in place, and says when the other way becomes the better one: when a run often checks more than about ten old test files, or when a commit during the check becomes a real risk. No separate decision record is written for that choice. (2026-12-07, the user's answer, through the coordinator)
+- The retrospective never shows the lines of the check of the old tests, because it runs `cstack audit` before the publish step. The user wants a follow-up ticket that fixes this. The coordinator creates it after the pull request opens. (2026-12-07, the user's answer to non-blocking question 1, through the coordinator)
+- A snapshot or a fixture that was changed without its test file escapes the check. The user wants a follow-up ticket that runs the test file that owns a changed `__snapshots__/<name>.snap`, and that names this limit in ADR-PVL-C. The coordinator creates it after the pull request opens. (2026-12-07, the user's answer to non-blocking question 2, through the coordinator)
+- The user accepts that six existing cases of `cstack/test/audit.test.ts` ignore the lines that start with `publish: old test`. (2026-12-07, the user's answer to non-blocking question 3, through the coordinator)
 
 ## Architecture
 
@@ -543,8 +546,9 @@ I also checked security (the redacting `io` and the hidden home folder cover the
 ## Non-blocking questions
 
 1. The retrospective runs `cstack audit` before the publish step, so the lines of the check of the old tests never reach a retrospective. Should a follow-up ticket fix that? For: the user.
+   The user answered yes on 2026-12-07: a follow-up ticket will cover it.
 2. A snapshot or a fixture that was changed to make a test pass escapes the check, because the test that reads it runs only when its own file changed. Should the check also run the test file that owns a changed `__snapshots__/<name>.snap`, and should ADR-PVL-C name this limit? For: the user.
-3. Six existing cases of `cstack/test/audit.test.ts` now ignore the lines that start with `publish: old test`. The approved plan expected only one case of `plan-guards.test.ts` to change. Does the user accept this change of existing tests? For: the user.
+   The user answered yes on 2026-12-07: a follow-up ticket will cover it.
 
 ## Pull request
 
@@ -579,6 +583,7 @@ The new code is in `cstack/src/publish/old-tests.ts`, `cstack/src/publish/old-te
 
 - The answer "Yes" is free text, so `cstack` cannot tell who wrote it. ADR-PVL-C names this limit.
 - The installed `cstack` 0.4.1 refuses a `- Changes test:` line, so this branch could not declare its own changed tests. Run on this branch, the check would block seven cases that changed on purpose.
+- Six existing cases of `cstack/test/audit.test.ts` now ignore the new lines of the audit. New cases check those lines. The approved plan expected only one existing case to change, in `plan-guards.test.ts`. The user accepted the six other changes after the build.
 - `publish.md` has no part for exit code 3, and the README does not list a held commit lock among the reasons for exit code 1.
 - A case name with an at sign in the new section can notify a GitHub user. Two cases with the same name in one file can hide a failure as unstable. Both are left as follow-ups.
 - The independent review changed nothing. The plan file is `docs/plans/2026-12-07-144-run-the-old-tests-on-the-new-code-before-the-push.md`.
@@ -588,7 +593,9 @@ The new code is in `cstack/src/publish/old-tests.ts`, `cstack/src/publish/old-te
 This pull request can be merged without their answers.
 
 1. The retrospective runs `cstack audit` before the publish step, so the lines of the check never reach a retrospective. Should a follow-up ticket fix that? For: the user.
+   The user answered yes: a follow-up ticket will cover it.
 2. A snapshot or a fixture that was changed to make a test pass escapes the check, because the test that reads it runs only when its own file changed. Should the check also run the test file that owns a changed `__snapshots__/<name>.snap`, and should ADR-PVL-C name this limit? For: the user.
+   The user answered yes: a follow-up ticket will cover it.
 
 Fixes #144
 ````
