@@ -289,6 +289,8 @@ Impact notes. Only `findRunFiles()` and `RunFiles` changed in shape; their two c
 
 Findings of the four reviewers. Correctness, security and conventions found nothing at high confidence. Simplicity found two small cuts. I applied the first one, which builds the list of wanted folder names once, as a refactor commit. I declined the second one, which drops the guard around the resolved home folder, because the guard keeps the audit from throwing when the home folder is gone. Follow-ups, not fixed here: a planned path that equals the home folder would make the search open every project folder under it, and the test that uses `chmod 000` proves less when it runs as the root user. The full `npm run typecheck` and `npm test` pass (2145 tests).
 
+Independent review: it changed nothing and found no bug. It raised one point that I fixed: my own refactor had given an outer variable the same name as an inner one in `findRunFiles()`, so I renamed the outer one to `wantedNames` in a second refactor commit, and the type check and the three affected test files pass. Judgment calls for the pull request body: a planned path that equals the home folder would make the search open every project folder under it, which should become a ticket; and the test that uses `chmod 000` proves less when it runs as the root user.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
