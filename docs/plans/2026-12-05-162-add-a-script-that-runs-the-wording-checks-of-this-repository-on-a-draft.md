@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/wording-check-script
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-07T06:45:04+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-07T07:04:25+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -377,7 +377,37 @@ I checked security, data model lock-in, scale, operations and cost, UX edge case
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(tests): add a script that runs the wording checks on a draft
+
+````markdown
+## What this adds
+
+Some tests of this repository read the words of every guide, agent prompt and plan, and refuse some sentences. A plan that fixes a sentence word for word could carry one of these sentences until the build. This change adds a script that runs four of these checks on a draft, before the plan is approved.
+
+You run it from the repository root with `node cstack/scripts/check-wording.ts <draft> <place>`. The draft is a file with the text. The place is the path where the text will go, and it decides which checks apply. The script prints each problem with its line and exits with 1 when it finds one. It needs no build, and it never ships.
+
+The four checks are the scan of `cstack` command mentions, the values that the settings own, the rule against starting Orca workers, and the names of a sample home folder. The logic of each check now lives in a module under `cstack/test/helpers/`. The four existing test files call these modules, so the tests and the script share one copy. Their cases keep their names. The paragraph about these tests in `CLAUDE.md` now names the script, in its own commit.
+
+## Decisions worth knowing
+
+- The script sits in `cstack/scripts/`, not under `cstack/test/`, because `cstack unit break` refuses a patch to a file under a test folder. It registers a resolve hook so that Node can load the `.ts` modules that import each other with a `.js` ending.
+- The Orca worker rule applies only to the `.md` files under `cstack/guides/` and `cstack/skills/`, as the test does. The ticket said "any place", but on the committed plans the rule would refuse many sentences that only quote "never start an Orca worker". The user chose this.
+- When a draft says "rebase" without naming the `integration` setting, the script also reads the file that already exists at the place. The draft passes when that file names the setting. The user chose this too.
+
+## Review
+
+The independent reviewer changed nothing and found no bug. It raised three judgment calls: the script exits with 0 when the place is written from the wrong folder, the checks are listed in a slightly different order from the plan, and the Orca rule covers fewer places than the ticket text. The first is a follow-up, the second changes only the order of names in one message, and the third is the decision above. A reviewer also had the script load its modules by file URL, so paths with `#` or `%` work.
+
+The plan file is `docs/plans/2026-12-05-162-add-a-script-that-runs-the-wording-checks-of-this-repository-on-a-draft.md`. `npm test` and `npm run typecheck` pass in `cstack/`.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without an answer.
+
+- Run from `cstack/` with a place written from the repository root, the wording check script silently finds no check and exits with 0. Do you want a follow-up ticket that makes it exit with 2 when the folder of the place does not exist? For: the user.
+
+Fixes #162
+````
 
 ## Documentation
 
@@ -398,6 +428,7 @@ I checked security, data model lock-in, scale, operations and cost, UX edge case
 
 - 2026-12-07, executor run 1: moved ticket #162 to "in progress" with cstack tracker move. Started the build on the branch gambitl/wording-check-script.
 - 2026-12-07, executor run 1, build: built units 1 to 6, each with its commit and trailer. The full npm test and the type check passed after unit 5.
+- 2026-12-07, executor run 1, review to ready: ran the four reviewers and the independent review, documented the ticket, got the briefing, drafted the pull request, and returned a done report.
 
 ## History
 
