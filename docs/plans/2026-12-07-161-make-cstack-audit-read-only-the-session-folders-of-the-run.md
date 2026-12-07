@@ -319,7 +319,7 @@ Independent review: it changed nothing and found no bug. It raised one point tha
 <one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
 - 2026-12-07, executor run 1: moved #161 to "in progress", created the branch gambitl/audit-session-folders, started the build.
-- 2026-12-07, executor run 1, build phase: all six units committed (unit 5 after one rewording of the plan).
+- 2026-12-07, executor run 1, build phase: all six units committed (unit 5 after one rewording of the plan). Rebased onto main without conflicts (20 new commits); typecheck and the full test run pass (2156 tests).
 
 ## History
 
