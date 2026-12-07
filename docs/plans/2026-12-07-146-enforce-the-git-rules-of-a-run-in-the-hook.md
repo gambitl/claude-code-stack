@@ -423,7 +423,14 @@ Independent review: none. The reviewer changed nothing, and the full tests pass.
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Ticket comment on #146, posted with `cstack tracker comment`: https://github.com/gambitl/claude-code-stack/issues/146
+- Comment on #148, the ticket of the `Feeds` footer: https://github.com/gambitl/claude-code-stack/issues/148
+- Comment on #147, which adds rules to the same list: https://github.com/gambitl/claude-code-stack/issues/147
+- ADR-PVL-B, accepted, 2026-12-07: `docs/decisions/ADR-PVL-B-which-guard-does-what.md`
+- ADR-PVL-D, amendment of 2026-12-07: `docs/decisions/ADR-PVL-D-the-shape-of-a-hook-rule.md`
+- Specification page, line of ADR-PVL-B in section 9: `docs/projects/protect-the-verification-loop.md`
+- Epic #137, line of ADR-PVL-B in its block "ADR candidates": https://github.com/gambitl/claude-code-stack/issues/137
+- README and settled decisions: written by units 7 and 6.
 
 ## Executor notes
 
