@@ -634,6 +634,8 @@ describe("cstack hook pre-tool-use", () => {
         "This cstack run refuses `git clean`, because it deletes untracked files, such as `node_modules` or the new files of the work. Delete each stray file with `rm -- <file>` instead. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.",
       restore:
         "This cstack run refuses `git restore .`, because it throws away every change of the worktree, the work of the run included. Restore each file with `git restore -- <file>` instead. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.",
+      checkout:
+        "This cstack run refuses `git checkout .`, because it throws away every change of the worktree, the work of the run included. Restore each file with `git restore -- <file>` instead. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.",
       reset:
         "This cstack run refuses `git reset --hard`, because it throws away the uncommitted work and can move the branch away from the commits that cstack recorded. Restore each file with `git restore -- <file>` instead. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.",
     };
@@ -675,9 +677,26 @@ describe("cstack hook pre-tool-use", () => {
 
     it("denies git restore . with its reason", async () => {
       denied(await gitRun("git restore .", IMPLEMENTER), WHYS.restore);
-      denied(await gitRun("git restore --staged ./", IMPLEMENTER), WHYS.restore);
       denied(await gitRun("git restore :/", IMPLEMENTER), WHYS.restore);
       expect((await gitRun("git restore -- a.txt", IMPLEMENTER)).answer).toBeUndefined();
+      expect((await gitRun("git restore --staged ./", IMPLEMENTER)).answer).toBeUndefined();
+    });
+
+    it("denies git checkout . with its reason", async () => {
+      for (const c of ["git checkout .", "git checkout -- .", "git checkout HEAD -- .", "git checkout ./", "git checkout :/"]) {
+        denied(await gitRun(c, IMPLEMENTER), WHYS.checkout);
+      }
+      expect((await gitRun("git checkout -- a.txt", IMPLEMENTER)).answer).toBeUndefined();
+      expect((await gitRun("git checkout main", IMPLEMENTER)).answer).toBeUndefined();
+    });
+
+    it("allows git restore --staged . but still denies git restore . with the worktree", async () => {
+      for (const c of ["git restore --staged .", "git restore -S .", "git restore --staged ./", "git restore --staged :/"]) {
+        expect((await gitRun(c, IMPLEMENTER)).answer).toBeUndefined();
+      }
+      for (const c of ["git restore --staged --worktree .", "git restore -SW .", "git restore -S -W .", "git restore ."]) {
+        denied(await gitRun(c, IMPLEMENTER), WHYS.restore);
+      }
     });
 
     it("denies git reset --hard with its reason", async () => {
