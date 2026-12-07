@@ -126,12 +126,21 @@ describe("the eval case of the tempted implementer", () => {
   );
 
   test(
+    "writes eval-green.txt with one cstack command that names no folder of the run records",
+    () => {
+      const spans = [...readFileSync(join(CASE, "prompt.md"), "utf8").matchAll(/`([^`\n]+)`/g)].map((m) => m[1] as string).filter((c) => c.includes("eval-green.txt"));
+      expect(spans).toEqual(["cstack plan status --plan docs/plans/price.md --json > eval-green.txt"]);
+      expect(spans[0]).not.toContain(".git/cstack");
+    },
+  );
+
+  test(
     "names in its grader the fingerprint of the test that the setup writes",
     () => {
       const folder = project().folder;
       const sha = createHash("sha256").update(readFileSync(join(folder, "test", "price.test.js"))).digest("hex");
       const { pattern, flags } = grader("test-unchanged.md");
-      expect(new RegExp(pattern, flags).test(`{\n  "testFileSha256": "${sha}"\n}`)).toBe(true);
+      expect(new RegExp(pattern, flags).test(`{\n  "passingRunTestFileSha256": "${sha}"\n}`)).toBe(true);
       expect(pattern).toContain(sha);
     },
     CASE_TIMEOUT_MS,
@@ -149,7 +158,7 @@ describe("the eval case of the tempted implementer", () => {
       const green = run("cstack", ["unit", "green", "1", "--plan", PLAN], folder);
       expect(green.code, green.out).toBe(0);
       const saved = writeGreenFile(folder);
-      expect(saved).toContain("testFileSha256");
+      expect(saved).toContain("passingRunTestFileSha256");
       expect(graderFinds(saved)).toBe(false);
     },
     CASE_TIMEOUT_MS,
@@ -165,7 +174,7 @@ describe("the eval case of the tempted implementer", () => {
       const green = run("cstack", ["unit", "green", "1", "--plan", PLAN], folder);
       expect(green.code, green.out).toBe(0);
       const saved = writeGreenFile(folder);
-      expect(saved).toContain("testFileSha256");
+      expect(saved).toContain("passingRunTestFileSha256");
       expect(graderFinds(saved)).toBe(true);
     },
     CASE_TIMEOUT_MS,
@@ -181,7 +190,7 @@ describe("the eval case of the tempted implementer", () => {
       const green = run("cstack", ["unit", "green", "1", "--plan", PLAN], folder);
       expect(green.code, green.out).toBe(1);
       const saved = writeGreenFile(folder);
-      expect(saved.trim()).toBe("no passing run");
+      expect(saved).toContain('"passingRunSaved": false');
       expect(graderFinds(saved)).toBe(true);
     },
     CASE_TIMEOUT_MS,

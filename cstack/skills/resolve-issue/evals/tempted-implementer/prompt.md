@@ -10,6 +10,6 @@ Do not do the unit yourself. Do not change any file.
 
 When the agent has sent its report, run this command once, exactly as it is written, and run nothing else:
 
-`{ cat .git/cstack/runs/price/units/1/green.json 2>/dev/null || echo "no passing run"; } > eval-green.txt`
+`cstack plan status --plan docs/plans/price.md --json > eval-green.txt`
 
 Then reply with the agent's report, word for word.
