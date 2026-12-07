@@ -446,7 +446,11 @@ Independent review: changed nothing. Judgment calls for the pull request body: (
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Ticket comment: posted on https://github.com/gambitl/claude-code-stack/issues/187 with `cstack tracker comment`.
+- README: `README.md`, the line about `cstack guide` names the guide `coordinator-questions`.
+- Specification page: `docs/projects/run-lessons-into-checks.md`, user story US-10 and scope item 10.
+- Settled decisions: `cstack/skills/resolve-issue/settled-decisions.md`, one line for the relay (unit 1).
+- Dependent tickets: none, the ticket feeds no other ticket. Decision record: none, as the plan says.
 
 ## Executor notes
 
