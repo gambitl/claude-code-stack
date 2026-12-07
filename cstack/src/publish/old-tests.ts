@@ -135,14 +135,24 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     return { exitCode: 0, record: { ...base, result: "nothing to check", runs: [] } };
   }
   const commands = o.commands;
+  const record: OldTestsRecord = { ...base, result: "passed", runs: [] };
+  const stopHere = (reason: string, exitCode: number, text: string) => {
+    io.stderr(text);
+    record.result = "stopped";
+    record.reason = reason;
+    return { exitCode, record };
+  };
   if (commands === undefined || !usesReport(commands, files[0].file)) {
-    throw new Error("The settings declare no per-case report, so the old tests cannot run.");
+    return stopHere(
+      "the settings declare no per-case report",
+      3,
+      `${PREFIX}an old test needs checking, but the settings declare no per-case report, so cstack cannot see which case fails. Add {report} to testCommands.file and "report": "junit" to testCommands in .cstack/settings.json. Nothing was pushed.\n`,
+    );
   }
   const patch = Buffer.concat(files.map((f) => f.patch));
   const patchFiles = files.filter((f) => f.atHead).map((f) => f.file);
   const watched = files.map((f) => f.file);
   const marker = join(o.runDir, "publish-pending");
-  const record: OldTestsRecord = { ...base, result: "passed", runs: [] };
   const blocking: BlockingCase[] = [];
   for (const file of files) {
     const result = await runTemporaryPatch({
@@ -159,14 +169,35 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
       prefix: PREFIX,
       words: { stoppedBack, notBack },
     });
-    if (result.kind !== "back") throw new Error(`The old version of ${file.file} did not run: ${result.kind}.`);
-    const report = result.run.report;
-    if (report === undefined || !("cases" in report)) {
-      throw new Error(`The old version of ${file.file} wrote no report that cstack can read.`);
+    if (result.kind === "stopped") return stopHere("another marker stopped the check", result.code, "");
+    if (result.kind === "locked") return stopHere("the commit lock is held", 1, `${PREFIX}${result.message}\n`);
+    if (result.kind === "does not apply") {
+      return stopHere("git cannot put back the old test files", 1, `${PREFIX}git cannot put back the old test files: ${result.says}\nNothing was applied, and nothing was pushed.\n`);
     }
+    if (result.kind === "not back") return stopHere("the test files are not back", 5, "");
+    const run = result.run;
+    const problem = run.timedOut
+      ? `it did not end within ${DEFAULT_TEST_TIMEOUT_MS / 60_000} minutes`
+      : run.exitCode === 126 || run.exitCode === 127
+        ? `the test command could not start (exit code ${run.exitCode})`
+        : run.report !== undefined && "cases" in run.report
+          ? undefined
+          : `it wrote no report that cstack can read: ${run.report === undefined ? "the run gave no report." : run.report.message}`;
+    if (problem !== undefined || run.report === undefined || !("cases" in run.report)) {
+      return stopHere(problem ?? "no report", 5, `${PREFIX}the old version of ${file.file} could not run, because ${problem}. Every file is back. Nothing was pushed.\n`);
+    }
+    const report = run.report;
     const failed = report.cases.filter((c) => c.outcome === "failed" || c.outcome === "error").map((c) => hideHome(o.home, c.name));
     record.runs.push({ file: file.file, version: file.version, cases: report.cases.length, rerun: false, failedTwice: failed, unstable: [] });
     for (const name of failed) blocking.push({ file: file.file, case: name, version: file.version, kind: "undeclared" });
+  }
+  const after = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
+  if (after !== head) {
+    return stopHere(
+      "HEAD moved",
+      1,
+      `${PREFIX}HEAD moved from ${head.slice(0, 7)} to ${after.slice(0, 7)} while the old tests ran, so the check does not cover the commit to push. Run cstack publish again. Nothing was pushed.\n`,
+    );
   }
   if (blocking.length > 0) {
     record.result = "blocked";

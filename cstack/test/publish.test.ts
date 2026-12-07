@@ -1188,4 +1188,66 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(record(env).oldTests.result).toBe("nothing to check");
     expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toHaveLength(1);
   });
+  const withCommands = (env: PublishEnv, file: string | undefined) => {
+    const testCommands = file === undefined ? { all: "touch all-ran" } : { all: "touch all-ran", file, report: "junit" as const };
+    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands }), ".cstack/settings.json");
+  };
+
+  it("gives 3 when an old test needs checking and the settings declare no per-case report", async () => {
+    const env = envWithRunner();
+    weaken(env, "good\n");
+    withCommands(env, undefined);
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(3);
+    expect(out.stderr).toContain("cstack publish: an old test needs checking, but the settings declare no per-case report, so cstack cannot see which case fails.");
+    expect(out.stderr).toContain("Nothing was pushed.");
+    expect(env.runner.log()).toEqual([]);
+    expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
+    expect(record(env).oldTests.result).toBe("stopped");
+  });
+
+  it("gives 5 when an old test file writes no report, with every file back", async () => {
+    const env = envWithRunner();
+    weaken(env, "good\n");
+    withCommands(env, "true {file} {report}");
+    const before = readFileSync(join(env.repo, OLD), "utf8");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(5);
+    expect(out.stderr).toContain(`cstack publish: the old version of ${OLD} could not run, because it wrote no report that cstack can read:`);
+    expect(out.stderr).toContain("Every file is back. Nothing was pushed.");
+    expect(readFileSync(join(env.repo, OLD), "utf8")).toBe(before);
+    expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(false);
+    expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
+    expect(record(env).oldTests.result).toBe("stopped");
+  });
+
+  it("gives 5 and keeps the marker when a test file is not back after the check, and the next call refuses", async () => {
+    const env = envWithRunner();
+    weaken(env, "good\n");
+    withCommands(env, `echo changed >> "$1" && ${env.runner.commands.file}`);
+    const first = await run(env, ["--grace", "0"]);
+    expect(first.code).toBe(5);
+    expect(first.out.stderr).toContain("These test files do not match the branch after cstack removed the old versions:");
+    expect(first.out.stderr).toContain(OLD);
+    expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(true);
+    expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
+    expect(record(env).oldTests.result).toBe("stopped");
+    const second = await run(env, ["--grace", "0"]);
+    expect(second.code).toBe(1);
+    expect(env.runner.log()).toEqual([OLD]);
+    expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
+  });
+
+  it("gives 1 when HEAD moves while the old tests run", async () => {
+    const env = envWithRunner();
+    weaken(env, "good\n");
+    withCommands(env, `git commit --allow-empty -q -m move && ${env.runner.commands.file}`);
+    const before = git(env.repo, "rev-parse", "HEAD");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain(`cstack publish: HEAD moved from ${before.slice(0, 7)} to `);
+    expect(out.stderr).toContain("while the old tests ran, so the check does not cover the commit to push. Run cstack publish again. Nothing was pushed.");
+    expect(env.runner.log()).toEqual([OLD]);
+    expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
+  });
 });
