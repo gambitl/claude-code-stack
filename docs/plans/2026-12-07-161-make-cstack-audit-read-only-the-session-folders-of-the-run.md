@@ -307,13 +307,15 @@ When the audit finds no session, the ticket asks it to name the project folders 
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Unit 5 got stuck at first: the public-text test of plan files matched dashed home samples in this plan (for example the sample for the new pattern). I reworded those samples in the plan and resumed the implementer, which then committed.
+- `cstack unit red` added a long note to the plan file about passing cases; I left it in.
 
 ## Hand-off log
 
 <one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
 - 2026-12-07, executor run 1: moved #161 to "in progress", created the branch gambitl/audit-session-folders, started the build.
+- 2026-12-07, executor run 1, build phase: all six units committed (unit 5 after one rewording of the plan).
 
 ## History
 
