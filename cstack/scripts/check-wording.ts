@@ -12,7 +12,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -51,10 +51,10 @@ async function main(): Promise<void> {
   const absolutePlace = resolve(place);
   const existing = existsSync(absolutePlace) && statSync(absolutePlace).isFile() ? readFileSync(absolutePlace, "utf8") : undefined;
 
-  const owned = await import(`${helpers}/owned-values.ts`);
-  const publicText = await import(`${helpers}/fixtures-public.ts`);
-  const orca = await import(`${helpers}/orca-workers.ts`);
-  const mentions = await import(`${helpers}/command-mentions.ts`);
+  const owned = await import(pathToFileURL(`${helpers}/owned-values.ts`).href);
+  const publicText = await import(pathToFileURL(`${helpers}/fixtures-public.ts`).href);
+  const orca = await import(pathToFileURL(`${helpers}/orca-workers.ts`).href);
+  const mentions = await import(pathToFileURL(`${helpers}/command-mentions.ts`).href);
   const checks: Check[] = [
     {
       name: "the values that the settings own",
