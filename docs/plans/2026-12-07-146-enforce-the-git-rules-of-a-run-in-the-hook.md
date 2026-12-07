@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/hook-git-rules
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-07T09:34:08+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-07T09:58:59+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -454,7 +454,43 @@ I checked security, data model lock-in, scale, operations and cost, and UX, and 
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): enforce the git rules of a run in the hook
+
+````markdown
+## What this does
+
+During a run, `cstack hook pre-tool-use` now refuses the git commands that a run must never use. The same rules are deleted from the agent prompts.
+
+For every agent and for the main session, the hook refuses `git stash`, `git commit --amend`, `git clean`, `git restore .` and `git reset --hard`. It refuses `git push` for everyone except the executor, and it asks the user when the executor pushes. It refuses `git add` and `git commit` for the two implementer agents. The hook finds these commands in chains joined with `&&`, `;` or `|`, and after `cd <folder> &&`, `env` or `git -C`.
+
+## Key decisions
+
+- A rule may carry a `quote`, the part of the command that it matched. The user sees it in the refusal, and the hook log writes `[masked]` in its place. ADR-PVL-D has a dated amendment.
+- For a call of a sub-agent, an "ask" becomes a "deny" unless the permission mode is `default`, `acceptEdits` or `auto`, because a prompt from a sub-agent may not reach the user in bypass mode.
+- ADR-PVL-B (`docs/decisions/ADR-PVL-B-which-guard-does-what.md`) says that `cstack` guards the tests and the hook guards git. It also lists the limits of the hook: it stops mistakes, not an agent that hides a command on purpose.
+
+## Files touched
+
+The new rules are in `cstack/src/hook/git-rules.ts` and `cstack/src/hook/rules.ts`. The hook command, `rule.ts`, `input.ts` and the shell parser `cstack/src/audit/shell.ts` changed to support the quote and the permission mode. The rules are deleted from `implementer.md`, `executor.md` and `pr-reviewer.md`, and two lines of `settled-decisions.md` are rewritten. `prompts.test.ts` swaps two tests for one that no agent prompt names `git stash`, `--amend` or `git push`. The README, the specification page and the two decision records are updated.
+
+## Review
+
+The full `npm test` and `npm run typecheck` pass. The independent reviewer changed nothing. Its judgment calls: the last `catch` of the hook command still prints a plain "ask" (no error reaches it after the input is read); an implementer can still commit with `git merge` or `git cherry-pick`; and a shortened option such as `git commit --amen` gets through. ADR-PVL-B lists these limits.
+
+Follow-ups left open: the message in `cstack/src/publish/home-folder.ts` says "rewrite that commit", which the hook now refuses for an amend. Three paths of the hook command still print a plain "ask" before the role is known, and #147 touches that command. The release should ship together with #147, which removes the run file at the end of a run.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without these answers.
+
+- Should the hook also refuse `git checkout .` and `git checkout -- .`, which throw away the same changes as `git restore .`? For: the user.
+- When `cstack publish` refuses because a commit holds a path of your home folder, its message says "rewrite that commit", but the hook now refuses `git commit --amend` during a run. Should a follow-up ticket change that message so that it names a way the hook allows, or should the hook allow `git commit --amend` for the main session? For: the user.
+- Should the hook allow `git restore --staged .`, which only unstages files, or keep refusing it with a reason that fits that form? For: the user.
+
+Plan file: `docs/plans/2026-12-07-146-enforce-the-git-rules-of-a-run-in-the-hook.md`
+
+Fixes #146
+````
 
 ## Documentation
 
@@ -469,11 +505,16 @@ I checked security, data model lock-in, scale, operations and cost, and UX, and 
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- The first background wait for unit 1 matched a `Cstack-Unit: 1` trailer of an older commit, because the local `main` was behind; I used the plan commit as the base instead.
+- The Monitor tool had to be loaded with ToolSearch before its first use, and my first call without a description was refused.
+- A foreground `sleep` was blocked by the harness; I waited with Monitor loops instead.
+- `cstack unit red` refused two cases of unit 2 that passed before any code existed; the implementer added a first assertion to each so they failed first.
+- The briefing found that ADR-PVL-B lacked five limits that Decisions promised; I added them in a documentation commit.
 
 ## Hand-off log
 
 - 2026-12-07: The executor moved #146 to "in progress" with `cstack tracker move` and started the build on the branch `gambitl/hook-git-rules`.
+- 2026-12-07: The same executor run built units 1 to 7, ran the four reviews and the independent review, wrote the documentation and the briefing, drafted the pull request, and returned a done report.
 
 ## History
 
