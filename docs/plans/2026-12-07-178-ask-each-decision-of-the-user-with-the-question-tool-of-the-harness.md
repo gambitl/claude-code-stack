@@ -401,7 +401,7 @@ I checked security, data model lock-in, scale, failure modes and rollback, opera
 
 ## Non-blocking questions
 
-none
+- For the user: "When you pick the recommended option for an item under "I will do this unless you say no" in the question dialog, should the plan file still write "accepted by default" next to it, or should it write that you accepted it, with the date?"
 
 ## Pull request
 
