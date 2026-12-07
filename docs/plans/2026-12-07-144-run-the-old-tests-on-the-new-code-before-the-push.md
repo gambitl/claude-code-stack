@@ -481,6 +481,15 @@ Declined or left as follow-ups. A case name with an at sign in the pull request 
 
 Tests: `npm run typecheck` and `npm test` in `cstack/` pass (122 files, 2216 tests).
 
+Independent review: none. The reviewer changed nothing and the tests pass. Judgment calls for the pull request body:
+1. A "Yes" answer of a blocking question lets a late declaration through, but cstack cannot tell whether the user or an agent wrote it. ADR-PVL-C states this limit.
+2. `publish.md` has no part for exit code 3, which `cstack publish` now returns when the settings have no per-case report. Only the plan guide warns about it.
+3. The README lists the reasons for exit code 1, but not a held commit lock or a git failure while the old files are put back.
+4. `cstack audit` now says "publish.json holds no result of the check" for finished runs of older versions.
+5. A case name with an at sign can notify a GitHub user, and two cases with the same name in one file can hide a failure as unstable.
+6. The lock of the check records unit 0, so a refused unit commit says "unit 0".
+7. Run on this branch with the real settings, the check would block 7 cases that changed on purpose (6 in `audit.test.ts`, 1 in `plan-guards.test.ts`). The installed cstack 0.4.1 cannot declare them with a `- Changes test:` line.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
