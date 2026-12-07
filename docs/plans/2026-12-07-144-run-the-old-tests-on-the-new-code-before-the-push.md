@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/old-tests-before-push
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-07T10:25:17+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-07T12:02:23+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -547,9 +547,50 @@ I also checked security (the redacting `io` and the hidden home folder cover the
 
 ## Pull request
 
-<!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
+Title: feat(cli): run the old tests on the new code before cstack publish pushes
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+````markdown
+This pull request makes `cstack publish` run the old version of each changed test before it pushes. It blocks the push when an old test case fails and the approved plan did not declare it.
+
+## What was built
+
+The check runs in two passes, right before the push and after the branch update. The first pass uses the version of each test file from the target branch, for every test file that the branch changed or deleted. The second pass uses the version from the newest unit commit, for a unit test that a later commit changed. A later commit that is only a merge does not count.
+
+Each pass puts all its old versions back with the shared temporary patch of #141, runs one file at a time with the per-file test command, and takes the patch off. A failing file runs once more. A case that fails and then passes is unstable. It does not block, and the pull request body lists it.
+
+A case that fails twice blocks the push with exit code 1, unless the approved plan declares it. A declaration that was added only after the approval does not count by itself. It counts when a blocking question holds the words of the case and its answer starts with "Yes". Without a per-case report in the settings, the check exits with 3. When a test file is not back after the check, `cstack publish` exits with 5 and keeps the marker.
+
+The result goes into `publish.json`, and `cstack audit` prints it as lines without a verdict. A section about declared and unstable cases is added to the body, but only for a pull request that `cstack publish` creates. The plan and publish guides and the README describe the new behaviour.
+
+## Decisions
+
+The decision record is `docs/decisions/ADR-PVL-C-which-old-tests-the-publish-step-runs.md`. It explains the two groups of old tests, why only the approved declarations count, and why the round trip of #141 stays unchanged. The user answered three questions for this ticket: what lets a late declaration through, what happens without a per-case report, and when a unit version runs.
+
+## Files
+
+The new code is in `cstack/src/publish/old-tests.ts`, `cstack/src/publish/old-test-verdict.ts` and `cstack/src/audit/old-tests.ts`. `cstack/src/commands/publish.ts`, `cstack/src/commands/audit.ts`, `cstack/src/run-state.ts`, `cstack/src/manifest.ts` and `cstack/src/plan/commits.ts` change only where they call the check. The guides `plan.md` and `publish.md`, the README and the specification page are updated.
+
+## Tests
+
+`npm run typecheck` and `npm test` pass in `cstack/` (122 files, 2257 tests). Each negative criterion was proven with `cstack unit break`.
+
+## Judgment calls and follow-ups
+
+- The answer "Yes" is free text, so `cstack` cannot tell who wrote it. ADR-PVL-C names this limit.
+- The installed `cstack` 0.4.1 refuses a `- Changes test:` line, so this branch could not declare its own changed tests. Run on this branch, the check would block seven cases that changed on purpose.
+- `publish.md` has no part for exit code 3, and the README does not list a held commit lock among the reasons for exit code 1.
+- A case name with an at sign in the new section can notify a GitHub user. Two cases with the same name in one file can hide a failure as unstable. Both are left as follow-ups.
+- The independent review changed nothing. The plan file is `docs/plans/2026-12-07-144-run-the-old-tests-on-the-new-code-before-the-push.md`.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+1. The retrospective runs `cstack audit` before the publish step, so the lines of the check never reach a retrospective. Should a follow-up ticket fix that? For: the user.
+2. A snapshot or a fixture that was changed to make a test pass escapes the check, because the test that reads it runs only when its own file changed. Should the check also run the test file that owns a changed `__snapshots__/<name>.snap`, and should ADR-PVL-C name this limit? For: the user.
+
+Fixes #144
+````
 
 ## Documentation
 
@@ -567,10 +608,11 @@ I also checked security (the redacting `io` and the hidden home folder cover the
 - Units 3, 4, 6, 7 and 8 reported that `cstack unit green` warned that the test file changed since the red run, and each gave the reason in its report.
 - Unit 6 wrote source code before a failing run was saved, then restored the files and ran red again.
 - Each `cstack unit red` added a note to the plan file, which I committed after each unit.
+- `cstack tracker comment` posted each comment without error.
 
 ## Hand-off log
 
-- 2026-12-07: moved #144 to "in progress", committed the plan, built units 1 to 11 with fresh implementers in the order of `cstack unit order`, and committed the red notes in the plan file. Build phase finished, with no escalation. Then ran the four reviewers, the independent review, and rebased the branch onto origin/main (39 new commits, no conflict). Typecheck and tests pass after the rebase (122 files, 2257 tests).
+- 2026-12-07: moved #144 to "in progress", committed the plan, built units 1 to 11 with fresh implementers in the order of `cstack unit order`, and committed the red notes in the plan file. Build phase finished, with no escalation. Then ran the four reviewers, the independent review, and rebased the branch onto origin/main (39 new commits, no conflict). Typecheck and tests pass after the rebase (122 files, 2257 tests). Then wrote the documentation, the briefing and the pull request draft, and returned a done report.
 
 ## History
 
