@@ -511,6 +511,15 @@ Findings of the four reviewers and what was done.
 - Correctness: the advice of `cstack/src/temporary-patch.ts` for a leftover marker names commands on the run folder that the rule `run-records` now refuses. Not fixed here. It needs a choice between new advice and a new cstack command, and the messages are quoted by many tests. It is kept as a non-blocking question. The hook asks the agent to stop and report, so it fails closed.
 - Conventions: nothing at 80 or more. The lenient reader of `green.json` in `plan-status.ts`, the import of `hook/trace.js` by `run-progress.ts` and the `.git` suffix match (`proj.git/cstack`) are noted and left as they are.
 
+Independent review: two fixes and four judgment calls. Full suite passed again (2247 tests) after its commits.
+- Fix 7516977: `git restore -sSTABLE .` was read as `-S`, so the hook allowed a command that throws away the worktree. `indexOnly()` now reads only the letters before the first `s`. A denied case was added first.
+- Fix 88ba8cd: a test now checks that `cstack audit` still reads the finished run after `current-run` is removed.
+- Judgment call: when the trace cannot be written, a "deny" of a rule becomes an "ask" for the main session. It follows the recorded decision and the log failure.
+- Judgment call: the Bash rule refuses any mention of `.git/cstack`, a `grep` of this repository's source included. It is a recorded decision.
+- Judgment call: the new publish message suggests a rebase onto the target ref. If that ref moved since the branch started, the rebase rewrites commits that were already pushed, and a force push would be needed.
+- Judgment call: the hook matcher covers only `Bash|Edit|Write`, so a `NotebookEdit` into the run folder is not seen.
+- ADR-PVL-B line 53 still says that `git restore --staged .` is refused, so the amendment in the document phase must change it.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
