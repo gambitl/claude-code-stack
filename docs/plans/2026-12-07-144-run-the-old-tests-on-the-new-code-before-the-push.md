@@ -334,6 +334,7 @@ The line numbers of the ticket date from before #141 and #142. The numbers below
 - Refactor: None.
 - Commit message: feat(cli): run the old tests from the target branch before cstack publish pushes
 - Depends on: 1, 2
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack publish input errors > gives 2 for --timeout 0", "cstack publish input errors > gives 2 for --poll abc", "cstack publish input errors > gives 2 for --poll 0", "cstack publish input errors > gives 2 for --grace -1", "cstack publish input errors > gives 2 for --timeout 1.5", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with rebase, names the file and leaves the branch as it was", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with merge, names the file and leaves the branch as it was".
 
 ### Unit 4: Stop the push safely when the check of the old tests cannot run
 - Files: `cstack/src/publish/old-tests.ts`, `cstack/src/manifest.ts`, `cstack/test/publish.test.ts`
