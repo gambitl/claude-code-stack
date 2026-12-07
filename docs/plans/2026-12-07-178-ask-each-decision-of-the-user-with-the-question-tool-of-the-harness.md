@@ -363,6 +363,8 @@ Impact notes (phase review). The branch changes only prose in three guides and a
 
 Reviewer findings. Correctness found one real gap, fixed in a `fix(skill)` commit. When no decision is left to ask, but the short version holds a tested answer or the negative criteria are listed, `questions.md` no longer said to wait for the user. It now says to wait in plain chat. The same reviewer raised two low-confidence points, kept as follow-ups: the cross-reference "as at the approval gate" in the needs-decision rule, and whether an item picked through the tool is still written as "accepted by default". Security and conventions found nothing. Simplicity asked to cut the limits paragraph from `dependencies.md` and to merge two sentences in `plan.md`. Both are declined, because the Decisions line on the limits (the user's answer in the question round) puts the same three sentences in all three guides, and the report rule was decided on purpose.
 
+Independent review: none. The reviewer changed nothing and proved the negative criterion by hand. Judgment calls for the pull request body. First, the wait sentence of the fix commit has no test of its own. Second, the guard of the negative criterion reads only sentences that contain "question tool", as the Decisions line says. Third, the two follow-ups above stay open: the cross-reference "as at the approval gate" in the needs-decision rule, and whether a picked item still gets "accepted by default".
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
