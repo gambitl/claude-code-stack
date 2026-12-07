@@ -49,6 +49,10 @@ async function main(): Promise<void> {
   if (relativePlace.startsWith("..") || relativePlace === "") return fail(`The place ${place} is outside the repository.`);
 
   const absolutePlace = resolve(place);
+  const folder = dirname(absolutePlace);
+  if (!existsSync(folder) || !statSync(folder).isDirectory()) {
+    return fail(`The folder of the place ${place} does not exist. The place is a path from the repository root, so run the script from there.`);
+  }
   const existing = existsSync(absolutePlace) && statSync(absolutePlace).isFile() ? readFileSync(absolutePlace, "utf8") : undefined;
 
   const owned = await import(pathToFileURL(`${helpers}/owned-values.ts`).href);

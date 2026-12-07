@@ -7,15 +7,19 @@ import { describe, expect, it } from "vitest";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-/** Writes the draft in a temporary folder, runs the script on it and returns what it printed. */
-function check(draft: string, place?: string) {
+/**
+ * Writes the draft in a temporary folder, runs the script on it and returns what it printed.
+ * The script runs from the repository root, unless `fromCstack` runs it from `cstack/`.
+ */
+function check(draft: string, place?: string, fromCstack = false) {
   const folder = mkdtempSync(join(tmpdir(), "check-wording-"));
   try {
     const file = join(folder, "draft.md");
     writeFileSync(file, draft);
     const args = place === undefined ? [file] : [file, place];
-    const run = spawnSync(process.execPath, ["cstack/scripts/check-wording.ts", ...args], {
-      cwd: repoRoot,
+    const script = fromCstack ? "scripts/check-wording.ts" : "cstack/scripts/check-wording.ts";
+    const run = spawnSync(process.execPath, [script, ...args], {
+      cwd: fromCstack ? join(repoRoot, "cstack") : repoRoot,
       encoding: "utf8",
     });
     return { code: run.status, stdout: run.stdout, stderr: run.stderr };
@@ -48,6 +52,17 @@ describe("the wording check script", () => {
     const run = check("Read the ticket.\n");
     expect(run.code).toBe(2);
     expect(run.stderr).toContain("Usage: node cstack/scripts/check-wording.ts <draft> <place>");
+  });
+
+  it("exits with 2 and names the place when the folder of the place does not exist, as when it runs from cstack/", () => {
+    const draft = "Write the plan in English.\n";
+    const wrong = check(draft, "cstack/guides/resolve-issue/plan.md", true);
+    expect(wrong.code).toBe(2);
+    expect(wrong.stderr).toContain("The folder of the place cstack/guides/resolve-issue/plan.md does not exist.");
+    expect(wrong.stderr).toContain("The place is a path from the repository root");
+    const right = check(draft, "guides/resolve-issue/plan.md", true);
+    expect(right.code).toBe(1);
+    expect(right.stdout).toContain(':1: "in English" belongs to the settings file');
   });
 
   it("lets a draft that says rebase pass when the existing file at the place names the integration setting", () => {
