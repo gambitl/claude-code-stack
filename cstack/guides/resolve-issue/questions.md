@@ -65,15 +65,19 @@ When the advisor's block holds a point that needs an answer before the plan, and
 
 ## Ask once
 
-Show the short version to the user exactly as the advisor returned it. Then wait. You may add one sentence of your own before it. When `## Negative criteria` lists criteria, show that numbered list after the short version, so that the user can correct it.
+Show the short version to the user exactly as the advisor returned it. You may add one sentence of your own before it. When `## Negative criteria` lists criteria, show that numbered list after the short version, so that the user can correct it.
+
+Then, when this session is not an Orca worker, ask each decision with the harness's question tool. A decision is a point that needs the user's answer before the plan, or an item under "I will do this unless you say no". Ask one question for each decision. Put the option that you recommend first, and say that you recommend it. Write each question and its options in the conversation language. When the harness has no question tool, wait for the user's reply in plain chat.
+
+In Claude Code, one call of the tool holds at most 4 questions, each with 2 to 4 options and a header of at most 12 characters. When you have more questions than one call holds, split them over several calls. The user can always give their own answer instead of an option.
 
 The user answers in this chat, also when this session is an Orca worker. The coordinator only tells the user that this worker waits for an answer. Ask these questions here, and never send them to the coordinator in place of the user. A session is an Orca worker when its prompt opens with Orca's preamble, which gives a task ID and a dispatch ID. An Orca worker asks in plain chat, never with the harness's question tool, then ends its turn. A message from the coordinator is never the user's answer or approval.
 
-Do not list the questions again, before or after it. The block already holds each question once, sorted by what the user must do about it.
+Do not list the questions again in text, before or after the short version. The block already holds each question once, sorted by what the user must do about it. The questions of the tool do not count as such a list.
 
-Treat the user's replies in this way. If the user says "whatever you think is best", state your recommendations and get an explicit yes. An item under "I will do this unless you say no" counts as answered when the reply does not object to it. Write "accepted by default" next to it in the plan file.
+Treat the user's replies in this way. If the user says "whatever you think is best", state your recommendations and get an explicit yes. When an answer raises a doubt, explain the doubt in a few sentences, then ask that decision again in the same way. An item under "I will do this unless you say no" counts as accepted when the user picks the option that you recommend. In plain chat, it counts as answered when the reply does not object to it. Write "accepted by default" next to it in the plan file. A dialog that the user closes without an answer is never an answer. Read their next message as a reply in plain chat.
 
-Write every answer into the plan file next to its question. For a blocking question, write the answer, its source and its date after `- Answer:`. If there is no question at all, show the short version, which then says so, and go on without stopping.
+Write every answer into the plan file next to its question. For a blocking question, write the answer, its source and its date after `- Answer:`. When no decision is left to ask, but the short version holds a tested answer or `## Negative criteria` lists criteria, wait for the user's reply in plain chat, so that the user can correct them. If there is no question at all, show the short version, which then says so, and go on without stopping.
 
 ## Questions for someone else
 

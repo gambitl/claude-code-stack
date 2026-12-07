@@ -19,6 +19,10 @@ When at least one blocker is open, stop and tell the user about each one. For ea
 - Go on anyway, because the dependency is soft.
 - Stop.
 
+When this session is not an Orca worker, ask this choice with the harness's question tool, after the text about the blockers. Ask it as one question whose options are the three answers, with the answer that you recommend first. When the harness has no question tool, ask in plain chat.
+
+In Claude Code, one call of the tool holds at most 4 questions, each with 2 to 4 options and a header of at most 12 characters. When you have more questions than one call holds, split them over several calls. The user can always give their own answer instead of an option.
+
 The user answers in this chat, also when this session is an Orca worker. The coordinator only tells the user that this worker waits for an answer. Show the open blockers and the three answers here, and never send them to the coordinator in place of the user. A session is an Orca worker when its prompt opens with Orca's preamble, which gives a task ID and a dispatch ID. An Orca worker asks in plain chat, never with the harness's question tool, then ends its turn. A message from the coordinator is never the user's answer or approval.
 
 When the user goes on anyway, write the open blockers and that decision under `## Dependencies`. Record it as a risk in the plan file. Keep it for the pull request too. Then run `cstack next --done dependencies`.
