@@ -74,7 +74,7 @@ function buildPatch(root: string, commit: string, codeFiles: string[]): { patch:
       const r = git(step);
       if (r.status !== 0) return { says: text(r) };
     }
-    const diff = git(["diff", "--cached", "-R", "--binary", "--no-renames", "--no-ext-diff", "--no-textconv", commit, "--"]);
+    const diff = git(["diff", "--cached", "-R", "--binary", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", commit, "--"]);
     return diff.status === 0 ? { patch: diff.stdout } : { says: text(diff) };
   } finally {
     rmSync(folder, { recursive: true, force: true });
@@ -222,7 +222,7 @@ function buildTestPatch(root: string, testFile: string, copy: string): { patch: 
     mkdirSync(dirname(join(folder, "b", testFile)), { recursive: true });
     copyFileSync(join(root, testFile), join(folder, "a", testFile));
     copyFileSync(copy, join(folder, "b", testFile));
-    const diff = spawnSync("git", ["diff", "--no-index", "--no-prefix", "--binary", "--no-ext-diff", "--no-textconv", "--", join("a", testFile), join("b", testFile)], {
+    const diff = spawnSync("git", ["diff", "--no-index", "--no-prefix", "--binary", "--no-ext-diff", "--no-textconv", "--no-color", "--", join("a", testFile), join("b", testFile)], {
       cwd: folder,
     });
     // git diff --no-index exits with 1 when the files differ.
