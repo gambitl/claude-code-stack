@@ -337,7 +337,9 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes. `handOffLogged` and `placeholderLines` are new, and only `cstack/src/phases.ts`, `cstack/src/plan/read.ts` and their tests use them. The fixture `ready-for-review.md` feeds `next.test.ts`, `plan/read.test.ts` and `helpers/publish-env.ts`, and the full suite passed after its change (122 files). `cstack/test/audit-conditions.test.ts` casts its plan, so the new field breaks nothing there. The usual companions of `phases.ts` are `phases.test.ts` and `next.test.ts`, and both are in the diff. Step 2 of the ready guide is untouched, so `executor-bookkeeping.test.ts` still quotes it. No `WHY:` or `DECISION:` comment conflicts with the change.
+
+Findings. The correctness, security and conventions reviewers found nothing at confidence 80 or above. The simplicity reviewer suggested merging the placeholder scan in `cstack/src/plan/read.ts` into one `flatMap`, which saves about two lines. Declined: it is a style choice, and the current form mirrors the `contentLines` filter next to it. The correctness reviewer noted, at about 50 percent confidence, that a single-tag line inside a code fence in the "Hand-off log", such as `</div>`, would count as a placeholder. Left as it is, because `contentLines` already treats such lines the same way, and the plan accepts a lone `<details>` line (see Decisions). No fix commits.
 
 ## Briefing
 
