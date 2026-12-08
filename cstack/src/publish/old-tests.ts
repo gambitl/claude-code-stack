@@ -28,6 +28,36 @@ export interface OldTestFile {
   atHead: boolean;
   /** Turns the HEAD version of the file into the old one. */
   patch: Buffer;
+  /** For a snapshot file: the test file that owns it, when HEAD has that test file. */
+  owner?: string;
+}
+
+/** The test file that owns a snapshot file by the naming rule of vitest and Jest, or undefined. */
+export function snapshotOwner(path: string): string | undefined {
+  const m = /^(?:(.*)\/)?__snapshots__\/([^/]+)\.snap$/.exec(path);
+  if (m === null) return undefined;
+  return m[1] === undefined ? m[2] : `${m[1]}/${m[2]}`;
+}
+
+/** One run of the check: a test file, in a version, and whether the test process gets `CI=true`. */
+export interface OldTestRun {
+  file: string;
+  version: string;
+  /** The snapshot file whose change made this test file run. */
+  snapshot?: string;
+  ci: boolean;
+}
+
+/** Turns the entries of one group into its runs: the owner in place of its snapshot, once per group. */
+export function oldTestRuns(group: OldTestFile[]): OldTestRun[] {
+  const own = new Set(group.map((e) => e.file));
+  const owned = new Set(group.map((e) => snapshotOwner(e.file)));
+  const runs: OldTestRun[] = [];
+  for (const e of group) {
+    if (e.owner === undefined) runs.push({ file: e.file, version: e.version, ci: owned.has(e.file) });
+    else if (!own.has(e.owner)) runs.push({ file: e.owner, version: e.version, snapshot: e.file, ci: true });
+  }
+  return runs;
 }
 
 export interface OldTests {
@@ -60,11 +90,15 @@ export function listOldTests(root: string, targetBranch: string): OldTests {
   const base = text(root, ["merge-base", "HEAD", ref]);
   const atHead = (file: string) => has(root, `HEAD:${file}`);
   const result: OldTests = { target: [], units: [] };
+  const ownerOf = (file: string) => {
+    const owner = snapshotOwner(file);
+    return owner !== undefined && isTestFile(owner, "") && atHead(owner) ? { owner } : {};
+  };
 
   const changed = names(root, ["diff-tree", "-r", "-z", "--name-only", "--no-renames", "--diff-filter=MDT", base, "HEAD"]);
   for (const file of changed.filter((f) => isTestFile(f, "") && has(root, `${base}:${f}`))) {
     const patch = patchOf(root, base, file);
-    if (patch.length > 0) result.target.push({ file, version: "the version on the target branch", from: base, units: [], atHead: atHead(file), patch });
+    if (patch.length > 0) result.target.push({ file, version: "the version on the target branch", from: base, units: [], atHead: atHead(file), patch, ...ownerOf(file) });
   }
 
   const unitsOf = new Map<string, number[]>();
@@ -83,7 +117,7 @@ export function listOldTests(root: string, targetBranch: string): OldTests {
       if (patch.length === 0) continue;
       const numbers = unitsOf.get(hash)!;
       const version = `the version of unit${numbers.length > 1 ? "s" : ""} ${numbers.join(" and ")} (commit ${hash.slice(0, 7)})`;
-      result.units.push({ file, version, from: hash, units: numbers, atHead: atHead(file), patch });
+      result.units.push({ file, version, from: hash, units: numbers, atHead: atHead(file), patch, ...ownerOf(file) });
     }
   }
   return result;
