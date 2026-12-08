@@ -249,6 +249,7 @@ Vitest picks its mode from `process.env.UPDATE_SNAPSHOT` first and from `isCI` s
 - Unit 8 changes the existing case "plan guide: the declared changes of existing tests > the Existing tests bullet asks for a Changes test line with the case name of the target branch" of `cstack/test/guides/plan-guards.test.ts` on purpose, as its `- Changes test:` line says. (2026-12-08, the user, through the coordinator)
 - The plan is approved as it is, with its eight units. (2026-12-08, the user, through the coordinator)
 - #185 also adds one sentence to the paragraph of `cstack publish` in `README.md`, and it calls `oldTestLines` from `cstack/src/audit/old-tests.ts` without changing that file. Whichever of the two tickets merges second updates its branch on `main`. (2026-12-08, the coordinator)
+- Ticket #185 is merged into `main` (pull request #194, merge commit 0aed676). In the update-branch phase, bring its changes in, solve any conflict, and run the whole test suite again before the publish. Check that the audit line of a run with a snapshot (unit 6) reads well in the lines that `cstack publish` now prints through `oldTestLines`. (2026-12-08, from the coordinator)
 
 ## Architecture
 
