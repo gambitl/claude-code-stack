@@ -332,6 +332,8 @@ Findings of the four reviewers.
 - Correctness, noted: Claude Code is 2.1.339 in this run and 2.1.337 in both baselines. The passage states the 2.1.339 version.
 - Security and simplicity: no finding. The private-names check and the sample-home-folder test passed.
 
+Independent review: none. The reviewer changed nothing and found no bug, no security problem and no broken convention. Three judgment calls go into the pull request body. First, Claude Code was 2.1.339 in this run and 2.1.337 in both baselines, and the four fixed sentences about other causes do not list that change. Second, the "about 20%" sentence understates the first case, which varies by about 30%, but the user fixed that sentence word for word. Third, the Decisions section still says Claude Code is 2.1.337, which is a recorded decision, so it stays.
+
 ## Briefing
 
 ## Non-blocking questions
