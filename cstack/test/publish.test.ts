@@ -1618,4 +1618,14 @@ describe("cstack publish checks the commit subjects", () => {
     expect(out.stderr).not.toContain("\u001b");
     expect(out.stderr).not.toContain("\u0007");
   });
+
+  it("does not let a commit message fake a record with the old separator bytes", async () => {
+    const env = makePublishEnv();
+    withPattern(env, "^(docs|feat)(\\([a-z]+\\))?: ");
+    env.scenario(created);
+    add(env, "feat(cli): fine\n\nbody\u001e\u001b[31mRED\u001fok");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(out.stderr).not.toContain("RED");
+  });
 });

@@ -1,11 +1,10 @@
+import { randomBytes } from "node:crypto";
 import { PlanFormatError } from "../plan/read.js";
 import { targetRef } from "../plan/commits.js";
-import { plain } from "./home-folder.js";
+import { MAX_BUFFER, plain } from "./home-folder.js";
 import type { ProgramResult } from "./program.js";
 
 type Git = (args: string[], maxBuffer?: number) => ProgramResult;
-
-const MAX_BUFFER = 256 * 1024 * 1024;
 
 /** Gives one reason when some commit of the branch has a subject that does not match the pattern, and no reason otherwise. */
 export function commitSubjectProblems(git: Git, root: string, target: string, pattern: string | undefined): string[] {
@@ -18,18 +17,17 @@ export function commitSubjectProblems(git: Git, root: string, target: string, pa
     if (error instanceof PlanFormatError) return [];
     throw error;
   }
-  const log = git(["log", "--no-merges", "--reverse", "--format=%h%x1f%B%x1e", "--end-of-options", `${base}..HEAD`], MAX_BUFFER);
+  // A random separator cannot occur in a commit message, so a message cannot fake a record.
+  const separator = `cstack-${randomBytes(16).toString("hex")}`;
+  const log = git(["log", "--no-merges", "--reverse", "--no-show-signature", `--format=${separator}%h${separator}%B`, "--end-of-options", `${base}..HEAD`], MAX_BUFFER);
   // The rule about the units runs the same range and reports a failure.
   if (!log.ok) return [];
   const regex = new RegExp(pattern);
   const refused: string[] = [];
-  for (const record of log.stdout.split("\x1e")) {
-    const text = record.replace(/^\n/, "");
-    if (text === "") continue;
-    const split = text.indexOf("\x1f");
-    const short = text.slice(0, split);
-    const subject = text.slice(split + 1).split("\n")[0];
-    if (!regex.test(subject)) refused.push(`${short} "${plain(subject)}"`);
+  const parts = log.stdout.split(separator);
+  for (let i = 1; i + 1 < parts.length; i += 2) {
+    const subject = parts[i + 1].split("\n")[0];
+    if (!regex.test(subject)) refused.push(`${plain(parts[i])} "${plain(subject)}"`);
   }
   if (refused.length === 0) return [];
   return [

@@ -7,7 +7,7 @@ type Git = (args: string[], maxBuffer?: number) => ProgramResult;
 
 const MAX_PLACES = 20;
 const MAX_PATH = 80;
-const MAX_BUFFER = 256 * 1024 * 1024;
+export const MAX_BUFFER = 256 * 1024 * 1024;
 
 /** The home folder as given, and its real path when that is another value. */
 export function homeForms(home: string | undefined): string[] {
