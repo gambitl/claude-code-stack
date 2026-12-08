@@ -288,6 +288,8 @@ Impact notes: the branch changes the guide coordinator-questions.md, the settled
 
 Review findings. Correctness and conventions both found that "right after the heading of the open questions" could put the new heading above the sentence and the questions that stay open. Fixed in a fix commit: the guide now says to add it after the whole section of the open questions, and to remove that whole section when no question stays open. The test changed with it. Security and simplicity found nothing. Follow-up, not fixed: plan.md line 57 and the plan template still say a non-blocking question appears only under the open heading, but settled-decisions.md now carries the exception. Full typecheck and npm test passed (122 files, 2357 tests) before the fix, and the two touched test files passed after it.
 
+Independent review: no change to the branch, and no bug found. Full typecheck and npm test passed. Judgment calls for the pull request body: (1) line 39 of settled-decisions.md still says "only under" the open heading and the next sentence adds the exception, which could read as a contradiction; (2) plan.md line 57 and the plan template still name only the open heading, left for their own tickets; (3) the plan's decision says the answered heading goes "right after the heading of the open questions", while the guide now says "after the whole section of the open questions" to avoid splitting that section.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
