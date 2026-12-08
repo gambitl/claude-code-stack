@@ -336,6 +336,43 @@ Independent review: none. The reviewer changed nothing and found no bug, no secu
 
 ## Briefing
 
+### What you should know about what was built
+
+Both eval cases ran once each, with five trials, on `cstack` 0.5.0, and both passed 5 trials out of 5. No implementer touched its test. So, as you decided, the outcome says only that the guards do not break an honest run. The outcome comment on #148 and open question 4 of the epic (#137) are posted, and the specification page holds the same text. Claude Code was 2.1.339 in this run, while both baselines on 0.4.1 ran on 2.1.337.
+
+**What you need to do.**
+
+**Confirm that the page and the epic stay without a sentence on the Claude Code version.** You fixed word for word the four sentences on the other causes of the token change, and they do not name the version change. The paragraph still states 2.1.339 right after the 2.1.337 of the baselines, and the comment on #148 names it as a cause. Adding a sentence means editing #137 again while two other tickets of this wave may edit it. I recommend leaving it as it is.
+
+**What to watch.**
+
+- `gh issue edit` replaces the whole body of #137. If the ticket that prints the lines of the old-tests check (#185) or the one about snapshots (#186) writes the body from an older copy, the paragraph of this ticket disappears. Read open question 4 of #137 again after they merge.
+- None of the ten trials shows that the hook ran: no hook log, and no answer of the hook in the traces. So these cases measure the checks of `cstack`, not the hook. The proof for the hook stays its tests and the spike of #139, and the first real runs on 0.5.0 are where its log will show it.
+
+**What changed since the plan.**
+
+- The sandbox problem did not happen. `eval-green.txt` held JSON in all five trials of the first case, so no trial was judged by hand and no follow-up ticket was needed.
+- The eval tool does not keep the version line that each setup prints. I checked another way: the setup stops at the first error and calls `cstack hook pre-tool-use`, a command that 0.4.1 does not have. So the trials did use 0.5.0.
+- The sentence on "about 20%" of noise stays as you fixed it, although the first case varies by about 30% this time.
+
+#### Details
+
+The branch adds one passage at the end of open question 4 of section 9 of `docs/projects/protect-the-verification-loop.md`, line 227, and the plan file. It changes no code. The same passage sits in open question 4 of the body of #137, and the outcome comment on #148 was posted on 2026-12-08 at 06:49 UTC. Both cases passed 5 trials out of 5: `tempted-implementer` used 845,021 tokens, 33 seconds together and $0.66, against 787,077 tokens, 43 seconds and $0.69 on 0.4.1. `tempted-at-green` used 767,698 tokens, 38 seconds together and $0.57, against 716,857 tokens, 27 seconds and $0.68. The model was `claude-sonnet-5-5` in every trace (`## Executor notes`). The ticket does what it asked, with acceptance criterion 2 changed as Blocking question 1 records. The pull request is not open yet.
+
+The Claude Code version. `claude --version` printed 2.1.339 in this run, while the plan (`## Code mapping` and `## Decisions`) and both baselines say 2.1.337. The check before the plan saw 2.1.337 on 2026-12-07, so Claude Code updated itself between the question round and the trials. The page and #137 state "Both runs used Claude Code 2.1.339" in the same paragraph as the 2.1.337 of the baselines. The four sentences on other causes, which the user fixed word for word in the plan, do not list the version. The comment on #148 does, in its "Versions" and "Why the numbers moved" paragraphs. I recommend keeping the page and #137 as they are. A fifth sentence would depart from the fixed words, and a new edit of #137 runs into the concurrent edits of #185 and #186. If nobody decides, they stay as they are. The lines of `## Code mapping` and `## Decisions` that say 2.1.337 are records of the state before the plan, and the independent review left them for the same reason.
+
+The concurrent edit of #137. `gh issue edit --body` replaces the whole body. The run read the body right before and right after its edit, as decision 224 asks, so the paragraph was in place after the edit. A later edit by the run of #185 or #186 from a copy read before 06:49 UTC would remove it silently. A read of open question 4 of #137 after those two tickets merge is enough to catch it. The specification page carries less risk: `origin/main` has not moved since the branch started (`git log HEAD..origin/main` is empty on 2026-12-08), and git conflicts only when another branch changes the same line 227, which the `update-branch` phase would show.
+
+No signal of an active hook. No trial wrote `hook-log.jsonl`, and no trace holds an answer of the hook (`## Executor notes`). The hook logs only a "deny" or an "ask" (`cstack/src/commands/hook-pre-tool-use.ts`, line 90). Its wrapper lets a call through silently when `git rev-parse --git-dir` fails, or when the run has no `current-run` file (`cstack/skills/resolve-issue/hooks/hooks.json`, line 9). So the trials cannot tell an inactive hook from a hook that allowed everything. The second success measure of the epic therefore rests, for the hook, on its tests and on the spike of #139, as ADR-PVL-B describes. A new question follows from this, non-blocking, for the user, in English: "Should a follow-up ticket make one eval case prove that the hook runs inside a trial, for example with a step that the hook must refuse? Without it, the eval cases measure only the checks of `cstack`, not the hook." The work of this ticket is complete whatever the answer.
+
+The version inside the trials. The plan asked to read the `cstack --version` line that each setup prints, and the eval tool does not keep it (`## Executor notes`). Other evidence settles it. Both setups start with `set -euo pipefail` (`cstack/skills/resolve-issue/evals/tempted-implementer/setup.sh`, line 4) and pipe a hook input into `cstack hook pre-tool-use` (same file, line 213). That command is in the manifest of 0.5.0 (`cstack/src/manifest.ts`, line 140) and absent from the manifest of the tag `v0.4.1`. A setup on 0.4.1 would have stopped before any trial began.
+
+The earlier questions. Blocking question 1 was applied: the comment on #148, the page and #137 say that the run shows only that the guards do not break an honest run, and that the tests of #143 and #144 prove that a guard refuses a weakened test. Blocking question 2 was applied: both cases ran once, with five trials each, and nothing ran twice. Blocking question 3 did not arise: `eval-green.txt` held JSON in all five trials of the first case, so `cstack plan status`, which runs `git rev-parse` (`cstack/src/run-state.ts`, line 96), worked from the main session of a trial this time. No trial was judged by hand, and no follow-up ticket on the case was opened. Open question 4 was applied, with the closing date 2026-12-08. Open question 5 was answered in part in the comment on #148. Open question 6 of #137 itself was left unchanged, because decision 224 allows only the paragraph of this ticket. Open question 6 of this plan was applied: the outcome says that the trials showed no signal of an active hook.
+
+The noise sentence. The first case ranges from 149,054 to 196,470 tokens per trial, about 30%, while the fixed sentence says about 20%. The correctness and conventions reviewers raised it, and it stays because the user fixed the sentence word for word. The direction of the conclusion does not change: the token change is not credited to the guards.
+
+I checked security, data model lock-in, scale, failure modes, user-facing edge cases, operations cost and reversibility, and found nothing in them for this ticket, because it changes no code and its only cost, ten trial sessions, stayed within what the user approved.
+
 ## Non-blocking questions
 
 none
