@@ -286,6 +286,11 @@ An answer to a question that can wait reaches the worker before it commits the r
 - For: the user, as the maintainer of cstack
 - Answer: Yes. The user accepts that the two cases change. The user picked "Oui, accepter (Recommandé)", which stands for the option "Oui, j'accepte les deux changements (recommandé) : je relance `cstack publish`, qui ouvre la pull request." (2026-12-08, the user, through the coordinator)
 
+### Question 3: The same two changed cases, seen in unit 2
+`cstack publish` also runs the old cases in the version of unit 2 (commit 333c703), because unit 2 touches the same test file. The two cases fail there for the same reason as in question 2: the review fix 16775d7 changed the words of the guide on purpose. The first case is "the guide coordinator-questions > moves an answered question to the heading of the answered questions in the drafted body". It used to check "When that heading is not there yet, add it right after the heading of the open questions." and now checks "When that heading is not there yet, add it after the whole section of the open questions, which ends with its last question." The second case is "the guide coordinator-questions > removes the heading of the open questions and the sentence under it when no question stays open". It used to check "remove that heading and the sentence under it." and now checks "remove that whole section." Unit 2 declares both cases with a `- Changes test:` line. Do you accept that these two cases change? Answer "Yes" to accept.
+- For: the user, as the maintainer of cstack
+- Answer: open
+
 ## Changes to what the ticket fixes
 
 <!-- Phase questions and phase plan fill this section. Write one line for each change to what the ticket fixes, such as a function signature or a message: "- <the change> Blocking question: <n>". The number <n> is the blocking question where the user decided the change. Write the single word "none" when nothing changes. Do not write "none" next to a change. -->
