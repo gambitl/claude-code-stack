@@ -353,6 +353,12 @@ Conventions findings, with my decisions.
 - Follow-up: the glossary of `docs/projects/run-lessons-into-checks.md` (line 284) describes the old open rule. The document phase can fix it.
 - Below the threshold, left as is: the clause `question.answer.trim() === ""` in `approval.ts` is now redundant but harmless. Two new `it` bodies in `phases.test.ts` are indented by six spaces.
 
+Independent review: none. The reviewer changed nothing, and the full suite passed (122 files, 2314 tests). Judgment calls for the pull request body:
+- The date rule changes what counts as open in every check, not only in the questions phase. A run that started earlier with an undated answer is now refused at the start of the ready phase and by `cstack publish`, and `cstack publish` prints no hint about the date.
+- The texts of the old-tests step (`publish.md` line 45, `README.md` line 104, ADR-PVL-C) still say that an answer "Yes" counts, without a date. #185 and #186 own those files in this wave, so a later ticket should fix them.
+- A dated note such as "open, sent to the data team on 2026-12-07." counts as answered. The user decided this on 2026-12-08.
+
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
