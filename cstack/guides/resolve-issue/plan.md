@@ -95,11 +95,11 @@ The report is one of these.
 
 The `retro` guide sends you back here after the `publish` phase. Its final message is its report, as above. The executor ends with one of these reports.
 
-- **published.** Tell the user the pull request link and the result of the checks, in a few sentences. Say plainly if a check is still red or pending, because the pull request is then not ready for review. Mention every extra push and its reason.
+- **published.** Tell the user the pull request link and the result of the checks, in a few sentences. Say plainly if a check is still red or pending, because the pull request is then not ready for review. Mention every extra push and its reason. Show the user the lines about the check of the old tests that the report holds, as they are, in a code block.
 - **needs-decision.** Ask the user the question as at the approval gate. Write the answer into `## Decisions`, and start a fresh executor with the same four inputs.
 - **failed.** Tell the user plainly what it returns, and stop.
 
-When this session is an Orca worker, the run of this skill ends with the **published** report. After you tell the user about it, send `worker_done` once, with the command that Orca's preamble gives. Put the pull request link and the state of its checks in its body. Never send it while the run still goes on, for example at a question or at the approval gate, because it tells the coordinator that the ticket is done. When the run ends in any other way, for example with no pull request or with a failure after the pull request opened, also send `worker_done` once. Use `--outcome failed`, and give the reason in its body, as Orca's preamble asks.
+When this session is an Orca worker, the run of this skill ends with the **published** report. After you tell the user about it, send `worker_done` once, with the command that Orca's preamble gives. Put the pull request link and the state of its checks in its body. Also put in its body the first line about the check of the old tests, which starts with `publish: old tests:`. Never send it while the run still goes on, for example at a question or at the approval gate, because it tells the coordinator that the ticket is done. When the run ends in any other way, for example with no pull request or with a failure after the pull request opened, also send `worker_done` once. Use `--outcome failed`, and give the reason in its body, as Orca's preamble asks.
 
 ## Close the phase
 
