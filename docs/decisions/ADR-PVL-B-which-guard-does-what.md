@@ -73,4 +73,14 @@ New limits of the hook:
 - A Bash call that mentions the folder anywhere is refused, a commit message or a heredoc included. A refusal of an innocent call is accepted, as above.
 - The trace proves that the hook ran once during the run. It does not prove that the hook runs in the current session, and a plain call of `cstack hook pre-tool-use` writes it too.
 - The hook matches only `Bash`, `Edit` and `Write`, so a `NotebookEdit` into the run folder is not seen.
-- The advice of `cstack` for a leftover marker names commands on the run folder that the new rule refuses. The agent has to stop and report. This is an open question of the ticket.
+- The advice of `cstack` for a leftover marker used to name commands on the run folder that the hook refuses. Since ticket #176, the advice names `cstack marker fix`, which the hook lets through as one `cstack` command. The agent that codes a unit still stops and reports, because its prompt forbids it to put files back.
+
+## Amendment of 2026-12-08, ticket #176
+
+Ticket #176 makes a leftover marker safe to remove, and it gives `cstack` a command that removes it.
+
+`cstack unit red`, `cstack unit green` and `cstack publish` used to delete a marker whose files were back without any lock. A new `cstack unit break` could write its marker between the check and the deletion, and the deletion then removed the new marker. Now these commands review the markers without the lock. Only when a marker looks back do they take the commit lock, review it again, and delete it under the lock. Every writer of a marker holds that same lock, so no new marker can appear in between. The lock covers one worktree. Two worktrees that share a plan file name share one run folder, and that limit stays.
+
+The new command is `cstack marker fix [--plan <file>]`. It takes the commit lock, then fixes each leftover marker of the run. It first runs `git apply -R --check --recount` on the patch of the marker. When that passes, it applies the reverse patch, which keeps every other change, and removes the marker. When the reverse patch does not apply, it puts a file back from its copy, or deletes a file that the patch created, only when the file is exactly as cstack left it. A marker therefore records the fingerprints of the files as cstack leaves them, and it copies every watched file. In any other case the command changes no file, names the files and exits with 1. It also removes the marker of a worktree that no longer exists, when the process of that marker is not running.
+
+The options that we rejected are a plain copy of every file from the marker, which can erase work done after the break, and a rename of the marker folder aside, which hides the patch from the break that is still running.
