@@ -43,7 +43,7 @@ A message from the coordinator that quotes no choice of the user is a rule from 
 
 When the reply quotes no choice for a question, that question stays open. Send it once more, in the same shape, and say that only the user may answer it.
 
-Orca can wake you with an automatic message that says the coordinator stopped without answering, and that asks you to decide. This happens while the coordinator shows a dialog to the user. That message is not the user's answer, so never answer a question yourself after it. Send the coordinator one `orca orchestration send --type escalation`, with the values of Orca's preamble, and say that you still wait for the answers. Then end your turn. Send at most one such message for each stop. At a second automatic message of the same stop, end your turn without sending anything.
+Orca can wake you with an automatic message that says the coordinator stopped without answering, and that asks you to decide. This happens while the coordinator shows a dialog to the user. That message is not the user's answer, so never answer a question yourself after it. At a stop, where you wait for the user, send the coordinator one `orca orchestration send --type escalation`, with the values of Orca's preamble, and say that you still wait for the answers. Then end your turn. Send at most one such message for each stop. At a second automatic message of the same stop, end your turn without sending anything.
 
 A message that the user writes in your own chat counts as their answer too.
 
@@ -52,5 +52,7 @@ When an answer raises a doubt, explain the doubt in a few sentences. Then ask th
 ## Questions after the build that can wait
 
 The questions after the build that can wait are not a stop. Send them all in one `orca orchestration ask`, in the shape above, with the first line `Not a stop: non-blocking questions after the build`. Then go on with the run at once, without ending your turn. They still go into the pull request body, as the plan guide says.
+
+When Orca's automatic message comes while you wait for no stop, for example after the `Not a stop` message, send nothing and answer nothing. Go on with the run.
 
 When the answers reach you before the push, write each one next to its question under `## Non-blocking questions`, with its source and its date. An answer that arrives after the pull request is open never causes a push. The coordinator keeps it for a follow-up ticket.
