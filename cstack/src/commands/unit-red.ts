@@ -7,10 +7,11 @@ import { caseName, checkNamedCases, headCommit, headTestFile, prepareUnitTest, p
 import { isTestFile, readUnitStatus, restartText } from "../unit-files.js";
 import { buildNote, caseProblemText, describeReport, noteFailed, printFallback, saveFailingRun, writeUnitNote } from "../unit-test-runs.js";
 import { failWith } from "./errors.js";
+import { DEFAULT_LOCK_WAIT_MS } from "./unit-commit.js";
 
-export async function unitRed(args: string[], io: Io, cwd: string = process.cwd()): Promise<number> {
+export async function unitRed(args: string[], io: Io, cwd: string = process.cwd(), lockWaitMs: number = DEFAULT_LOCK_WAIT_MS): Promise<number> {
   const prefix = "cstack unit red: ";
-  const context = prepareUnitTest("red", args, io, cwd);
+  const context = await prepareUnitTest("red", args, io, cwd, undefined, lockWaitMs);
   if (typeof context === "number") return context;
   const { root, runDir, unit, testFile, commands, timeoutMs, planPath } = context;
 

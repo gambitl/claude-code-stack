@@ -1425,4 +1425,39 @@ describe("cstack unit red and unit green, a marker of the run", () => {
     expect(existsSync(marker)).toBe(true);
     expect(existsSync(join(unitFiles(dir), "red.json"))).toBe(false);
   });
+
+  async function lockedRun(command: "red" | "green") {
+    const dir = setup([TEST_LINE], FILE_SETTINGS);
+    if (command === "green") saveRed(dir);
+    const marker = join(runDir(dir), "units", "1", "break-pending");
+    mkdirSync(marker, { recursive: true });
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(join(dir, "src/a.ts"), "original\n");
+    const fingerprints = { "src/a.ts": createHash("sha256").update("original\n").digest("hex") };
+    writeFileSync(join(marker, "marker.json"), JSON.stringify({ time: new Date().toISOString(), root: dir, fingerprints }));
+    const child = spawn("sleep", ["30"], { stdio: "ignore" });
+    try {
+      const lockFolder = join(dir, ".git", "cstack");
+      mkdirSync(lockFolder, { recursive: true });
+      writeFileSync(join(lockFolder, "unit-commit.lock"), JSON.stringify({ unit: 7, pid: child.pid, time: new Date().toISOString() }));
+      const out = { stdout: "", stderr: "" };
+      const io: Io = { stdout: (t) => (out.stdout += t), stderr: (t) => (out.stderr += t) };
+      const args = ["1", "--plan", "plan.md"];
+      const code = command === "red" ? await unitRed(args, io, dir, 300) : await unitGreen(args, io, dir, 300);
+      return { code, ...out, marker, pid: child.pid };
+    } finally {
+      child.kill();
+    }
+  }
+
+  for (const command of ["red", "green"] as const) {
+    it(`cstack unit ${command} keeps a leftover marker whose files are back and refuses while another process holds the commit lock`, async () => {
+      const r = await lockedRun(command);
+      expect(r.code).toBe(1);
+      expect(r.stderr).toBe(
+        `cstack unit ${command}: Another unit commit holds the lock: unit 7, process ${r.pid}. cstack removes a leftover marker only while it holds this lock, so it removed nothing. Run this command again when that process ends.\n`,
+      );
+      expect(existsSync(r.marker)).toBe(true);
+    });
+  }
 });

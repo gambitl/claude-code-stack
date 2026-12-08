@@ -153,11 +153,15 @@ export async function reviewMarkersTakingLock(
   return { back: [], others: reviewMarkers(root, runDir, false).others, lockMessage: locked.message };
 }
 
-/** Removes the markers whose files are back and refuses, with exit code 1, while another marker is left. */
-export function refuseForMarkers(io: Io, prefix: string, root: string, runDir: string, own?: string): number | undefined {
-  const { back, others } = reviewMarkers(root, runDir, true);
-  for (const marker of back) io.stdout(`${prefix}${marker.text}\n`);
-  for (const marker of others) {
+/** Prints what a review of markers found: a line for each marker removed, a refusal for each other marker. */
+function printReview(
+  io: Io,
+  prefix: string,
+  review: { back: MarkerText[]; others: MarkerText[] },
+  own?: string,
+): void {
+  for (const marker of review.back) io.stdout(`${prefix}${marker.text}\n`);
+  for (const marker of review.others) {
     const closing =
       own === undefined
         ? ` When the files are right, you may delete the folder ${marker.folder} yourself. Then run this command again.`
@@ -166,7 +170,32 @@ export function refuseForMarkers(io: Io, prefix: string, root: string, runDir: s
           : ` When the files are right, you may delete the folder ${marker.folder} yourself. Then run this command again. Nothing was applied.`;
     io.stderr(`${prefix}${marker.text}${closing}\n`);
   }
-  return others.length > 0 ? 1 : undefined;
+}
+
+/** Removes the markers whose files are back and refuses, with exit code 1, while another marker is left. */
+export function refuseForMarkers(io: Io, prefix: string, root: string, runDir: string, own?: string): number | undefined {
+  const review = reviewMarkers(root, runDir, true);
+  printReview(io, prefix, review, own);
+  return review.others.length > 0 ? 1 : undefined;
+}
+
+/** Like refuseForMarkers, but it removes a marker only under the commit lock. It refuses when the lock does not come. */
+export async function refuseForMarkersTakingLock(
+  io: Io,
+  prefix: string,
+  root: string,
+  runDir: string,
+  lock: { path: string; number: number; waitMs: number },
+): Promise<number | undefined> {
+  const review = await reviewMarkersTakingLock(root, runDir, lock);
+  printReview(io, prefix, review);
+  if (review.lockMessage !== undefined) {
+    io.stderr(
+      `${prefix}${review.lockMessage} cstack removes a leftover marker only while it holds this lock, so it removed nothing. Run this command again when that process ends.\n`,
+    );
+    return 1;
+  }
+  return review.others.length > 0 ? 1 : undefined;
 }
 
 /** Warns about each marker that is not back, and never removes a marker. */
