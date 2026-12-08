@@ -299,6 +299,11 @@ Four reviewers (correctness, security, conventions, simplicity) found nothing at
 
 Tests. `npm run typecheck` and the full `npm test` pass in `cstack/` (122 files, 2314 tests).
 
+Independent review: no fixes, the reviewer changed nothing. Judgment calls for the pull request body:
+- An answered question stays under the heading "Open questions, not needed for this pull request" of the drafted body, because the guide says to write the answer under the same question. A follow-up could say to move an answered question out of that heading.
+- The late-answer message uses `--type status`, as the user chose. Orca's guide says that a status may not wake the other side, so the coordinator may see the message later. The message asks for no action, so this does no harm.
+- A run with no branch, where the retrospective stays uncommitted, is not covered by the new rule. The case is rare.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
