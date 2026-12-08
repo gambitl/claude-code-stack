@@ -26,7 +26,7 @@ export function homeForms(home: string | undefined): string[] {
 
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // Control characters could move the cursor or hide text in a terminal.
-const plain = (text: string) => text.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+export const plain = (text: string) => text.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
 
 /** Builds the function that shows the home folder path of a text, or undefined when the text holds none. */
 function matcher(forms: string[]): (text: string) => string | undefined {
