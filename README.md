@@ -139,6 +139,28 @@ For each run, `cstack` replaces `{report}` with a path in a temporary folder of 
 
 The first release that ships this option is 0.4.0. A repository can use it only when every computer that works on it runs 0.4.0 or later. An older `cstack` refuses the key `testCommands.report`, because it does not know that key.
 
+## Check the commit subjects
+
+The subject of a commit is the first line of its message, such as `fix(cli): read the saved break time`. You can ask `cstack publish` to check the subject of every commit of the branch before it pushes. To turn the check on, write a regular expression in the key `commitSubjectPattern` of `.cstack/settings.json`. Without this key, `cstack publish` checks no subject.
+
+`cstack publish` reads the commits that the branch has and the target branch lacks. It skips merge commits. When a subject does not match the pattern, `cstack publish` refuses to push. Its message names each such commit by its short hash and quotes its subject.
+
+A run cannot rewrite a commit, because the hook refuses `git commit --amend`. So the run stops and asks you. You rewrite each subject yourself, in your own terminal. Run `git rebase -i` onto the target branch and mark each refused commit with the word `reword`. Change only the first line of the message. Keep the `Cstack-Unit` line, because `cstack publish` finds the commit of a unit by that line.
+
+`cstack` reads the pattern with no flag, and the check looks for a match anywhere in the subject. So start the pattern with `^` when it describes the start of the subject. `cstack` refuses the settings file when the value is not a valid regular expression.
+
+Here is a pattern that asks for a scope on every type except `docs` and `chore`. The scope must be one of the layer labels `cli`, `skill` and `tests`.
+
+```json
+{
+  "commitSubjectPattern": "^((docs|chore)(\\([a-z-]+\\))?|[a-z]+\\((cli|skill|tests)\\)): \\S"
+}
+```
+
+This pattern accepts `fix(cli): read the saved break time` and `docs: add the plan of #167`. It refuses `fix: read the saved break time`, because that subject has no scope.
+
+An older `cstack` refuses the key `commitSubjectPattern`, because it does not know it. So a repository can use the key only when every computer that works on it runs a `cstack` that knows the key.
+
 ## Measure a run
 
 `cstack measure <plan file>` tells you how many tokens and how much time one run of the `resolve-issue` skill used. A token is the unit in which Claude counts the text it reads and writes. The command reads the session records that Claude Code keeps on your computer, and it prints numbers only.

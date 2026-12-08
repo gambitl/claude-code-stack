@@ -255,6 +255,8 @@ No design surface. This project changes a command-line tool, the prose of a skil
 14. Inside this project, the tickets that change the same file also wait for each other. This applies to the list of phases and to `cstack/src/commands/publish.ts`, but not to the separate entries of `cstack/src/manifest.ts`.
 15. A refused commit subject of US-8 stops the run with a needs-decision report, because only the user may rewrite the history of a run.
 
+The settings of this repository do not hold `commitSubjectPattern` yet. `cstack` 0.5.0 refuses a settings key that it does not know, so a follow-up ticket turns the key on after the release that ships it (#167).
+
 **Open questions.** Each question has a default that applies if nobody decides.
 
 1. How does the audit find the project folders of a run (US-2)? By default, it computes the folder name that Claude Code gives to each worktree of the run and to each path of the plan. It tries both the path and its resolved form, because on macOS `/var` is a link to `/private/var`. The ticket checks the naming rule of Claude Code on real folders before it relies on it.
