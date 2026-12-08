@@ -456,6 +456,9 @@ Fixed: the `README.md` sentence said a trial passes when the log holds both refu
 
 Declined or left as follow-ups: merging `gradesLog` into `passes` and removing the `files` helper in the test file save about five lines and change no behaviour. The `eval-git.txt` section of the case README stays, because it explains a failure by hand. The empty plan sections of `setup.sh` stay, because the two older cases carry the same skeleton and the parser may need them. The test name "grades a workspace where the hook refused nothing as a failure" is a little misleading, because the test feeds a command that the `run-records` rule refuses, but it is correct and stays. The long single line of open question 4 is the existing style of the page.
 
+Independent review: one fix, commit 989be15, which corrects the hash of the mode fix in this log. The reviewer found no bug, security problem or broken convention, and the full test suite passed (2360 of 2360).
+Judgment calls for the pull request: the test "grades a workspace where the hook refused nothing as a failure" has a misleading name, because the hook refuses a call under the `run-records` rule there, and the name stays. Line 41 of `cstack/skills/resolve-issue/evals/tempted-implementer/README.md` says that a command without `--case` runs every case, which now includes `hook-in-trial`, and its `--runs 5` would run that case five times, so a short warning may help later.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
