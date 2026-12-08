@@ -207,6 +207,8 @@ Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph o
 - Test: `cstack/test/guides/orca-worker.test.ts`: the guide coordinator-questions > removes the heading of the open questions and the sentence under it when no question stays open
 - Test: `cstack/test/guides/orca-worker.test.ts`: the guide coordinator-questions > keeps the plan file path and the closing reference at the end of the body
 - Test: `cstack/test/guides/orca-worker.test.ts`: the guide coordinator-questions > names the heading of the open questions by its role and uses the forge's own word in the new heading
+- Changes test: `cstack/test/guides/orca-worker.test.ts`: the guide coordinator-questions > moves an answered question to the heading of the answered questions in the drafted body — the review fix 16775d7 says that the new heading goes after the whole section of the open questions, not right after its heading
+- Changes test: `cstack/test/guides/orca-worker.test.ts`: the guide coordinator-questions > removes the heading of the open questions and the sentence under it when no question stays open — the review fix 16775d7 says that the whole section of the open questions is removed, not only its heading and one sentence
 - Minimum code: in `cstack/guides/resolve-issue/coordinator-questions.md`, section "Questions after the build that can wait", replace the paragraph that starts "When an answer reaches you before you commit the retrospective," with the two paragraphs given below, word for word.
 - Refactor: none
 - Commit message: fix(skill): move an answered question to its own heading in the drafted pull request body
@@ -275,6 +277,11 @@ Write "- Answer: open" until someone answers. Number the questions from 1 with n
 An answer to a question that can wait reaches the worker before it commits the retrospective. The worker moves the question and its answer out of the heading "Open questions, not needed for this pull request" of the drafted pull request body. Where does that question go in the body?
 - For: the user, as the maintainer of cstack
 - Answer: under a second heading, "Answered questions, not needed for this pull request", placed right after the heading of the open questions, or in its place when that heading goes. Line 39 of `settled-decisions.md` names this second heading too. The user picked "Second titre (Recommandé)", which stands for the option "Sous un second titre « Answered questions, not needed for this pull request » (recommandé) : il se place juste après le titre des questions ouvertes, ou à sa place quand ce titre disparaît, et la ligne 39 de `settled-decisions.md` nomme aussi ce titre." (2026-12-08, the user, through the coordinator)
+
+### Question 2: The review fix changes two cases of unit 1
+`cstack publish` found that two cases of unit 1 fail on the final code. The review fix 16775d7 changed the words of the guide on purpose, because the first wording put the new heading inside the section of the open questions. The first case is "the guide coordinator-questions > moves an answered question to the heading of the answered questions in the drafted body". It used to check "When that heading is not there yet, add it right after the heading of the open questions." and now checks "When that heading is not there yet, add it after the whole section of the open questions, which ends with its last question." The second case is "the guide coordinator-questions > removes the heading of the open questions and the sentence under it when no question stays open". It used to check "remove that heading and the sentence under it." and now checks "remove that whole section." Do you accept that these two cases change? Answer "Yes" to accept.
+- For: the user, as the maintainer of cstack
+- Answer: open
 
 ## Changes to what the ticket fixes
 
