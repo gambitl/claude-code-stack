@@ -488,7 +488,7 @@ I checked security, the data model, scale, operations and cost, reversibility an
 
 ## Non-blocking questions
 
-none
+For the user: "Line 41 of `cstack/skills/resolve-issue/evals/tempted-implementer/README.md` says that a command without `--case` runs every case of the folder. That now includes `hook-in-trial`, and the `--runs 5` of that command would likely run it five times, for about $0.50 instead of $0.10. Should a follow-up add one sentence there that says so?"
 
 ## Pull request
 
