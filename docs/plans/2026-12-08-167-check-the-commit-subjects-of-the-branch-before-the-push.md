@@ -400,7 +400,7 @@ The refusal text and the README tell the user to run `git rebase -i <base>`, whe
 - Answer: Yes. The advice starts at the parent of the oldest refused commit, with `--rebase-merges`. The user picked "Oui, partir du parent du plus vieux commit refusé, avec --rebase-merges (Recommandé)". Source: the user, through the coordinator, on 2026-12-08.
 
 ### Question 5: The test case that the new advice changes
-The case `cstack publish checks the commit subjects > gives the whole reason word for word, with the pattern, the base and the advice to keep the Cstack-Unit line` in `cstack/test/publish.test.ts` expects the advice `git rebase -i <base>`. After the answer to question 4, the reason says `git rebase -i --rebase-merges <oldest refused hash>^`, so the old case fails. Is this change of an existing test case on purpose?
+The case `cstack/test/publish.test.ts`: cstack publish checks the commit subjects > gives the whole reason word for word, with the pattern, the base and the advice to keep the Cstack-Unit line expects the advice `git rebase -i <base>`. After the answer to question 4, the reason says `git rebase -i --rebase-merges <oldest refused hash>^`, so the old case fails. Is this change of an existing test case on purpose?
 - For: the user
 - Answer: Yes, this change of the existing test case is on purpose. The user picked "Yes, ce changement est voulu (Recommandé)". Source: the user, through the coordinator, on 2026-12-08.
 
