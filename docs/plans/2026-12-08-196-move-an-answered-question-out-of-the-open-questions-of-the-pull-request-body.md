@@ -347,7 +347,7 @@ When the user answers a question that can wait before the retrospective is commi
 
 ## Decisions and review
 
-The user chose a second heading over moving the answer into the question. A review found that "right after the heading of the open questions" could split the open section from its own questions. The guide now says "after the whole section of the open questions". The plan's decision line keeps the old words.
+The user chose a second heading over two other places: the key decisions of the body, or the plan file alone. A review found that "right after the heading of the open questions" could split the open section from its own questions. The guide now says "after the whole section of the open questions". The plan's decision line keeps the old words.
 
 The full typecheck and test suite pass. The independent review changed nothing. It left three judgment calls. The settled decision still says "only under" the open heading and adds the exception in the next sentence. `plan.md` and the plan template still name only the open heading, and other tickets own them. The decision line and the guide differ in the placement wording, as said above.
 
