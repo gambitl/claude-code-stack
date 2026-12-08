@@ -362,7 +362,31 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): show the result of the check of the old tests in the published report
+
+````markdown
+## What this changes
+
+`cstack publish` now prints the lines about the check of the old tests, with the same words as `cstack audit`. It prints them once, right after it saves the result in `publish.json` and before the push. The retrospective is written before the push, so it could never show this result. The published report of a run now copies the lines instead.
+
+The lines are printed before the push, so exit codes 5, 6 and 7 show them too, not only exit code 0. The user chose this. When the check blocks the push, nothing new is printed.
+
+## Files touched
+
+- `cstack/src/commands/publish.ts`: one new line that reuses `oldTestLines`.
+- `cstack/guides/resolve-issue/publish.md`: step 4 asks the report to copy the lines in a code block.
+- `cstack/guides/resolve-issue/plan.md`: the main conversation shows the lines to the user, and the `worker_done` body gets the first line. The user chose this too.
+- `README.md` and section 9 of `docs/projects/protect-the-verification-loop.md`: one sentence each.
+- Tests in `cstack/test/publish.test.ts`, `cstack/test/guides/publish-guards.test.ts` and `cstack/test/guides/plan-guards.test.ts`.
+
+## Judgment calls from the independent review
+
+The independent review changed nothing. The executor prompt still lists only the link, the checks and the extra pushes, because the plan decided to leave it as it is. Also, `publish.ts` now imports a function from `src/audit/`, which is fine because it is a pure function.
+
+The plan file is `docs/plans/2026-12-07-185-show-the-result-of-the-check-of-the-old-tests-in-the-published-report.md`. Both `npm run typecheck` and `npm test` pass.
+
+Fixes #185
+````
 
 ## Documentation
 
@@ -374,11 +398,11 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+nothing this time
 
 ## Hand-off log
 
-- 2026-12-08: executor run started the build. Moved #185 to "in progress".
+- 2026-12-08: executor run started the build and moved #185 to "in progress". It built units 1 to 4, ran the four reviews and the independent review (no changes), documented the ticket, #167 and #176, and got the briefing. It then drafted the pull request and returned a done report.
 
 ## History
 
