@@ -219,6 +219,19 @@ export const COMMANDS: CommandEntry[] = [
     built: true,
   },
   planCommand({
+    usage: "cstack marker fix",
+    summary: "Put back the files of each leftover marker of the run, then remove the marker.",
+    exitCodes: {
+      0: OK,
+      1: "A marker belongs to another worktree that still exists, its process still runs, a file cannot be put back safely, or another process holds the commit lock. The message names the marker.",
+      2: USAGE,
+      3: INVALID,
+    },
+    file: "marker-fix.ts",
+    ticket: 176,
+    built: true,
+  }),
+  planCommand({
     usage: "cstack publish [--timeout <minutes>] [--poll <seconds>] [--grace <seconds>]",
     summary: "Push once, open the pull request and wait for its checks.",
     flags: ["--timeout", "--poll", "--grace"],

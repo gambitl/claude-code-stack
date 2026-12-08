@@ -6,6 +6,7 @@ import { guide } from "./commands/guide.js";
 import { RULES } from "./hook/rules.js";
 import { hookPreToolUse } from "./commands/hook-pre-tool-use.js";
 import { audit } from "./commands/audit.js";
+import { markerFix } from "./commands/marker-fix.js";
 import { measure } from "./commands/measure.js";
 import { next } from "./commands/next.js";
 import { publish } from "./commands/publish.js";
@@ -60,6 +61,7 @@ export const HANDLERS: Record<string, (args: string[], io: Io) => number | Promi
       "pre-tool-use": (a, i) =>
         hookPreToolUse(a, i, { cwd: process.cwd(), readInput: () => readStdin(process.stdin, Infinity), rules: RULES }),
     }),
+  marker: (args, io) => dispatchSubcommand("marker", args, io, { fix: (a, i) => markerFix(a, i) }),
   measure: (args, io) => measure(args, io),
   audit: (args, io) => audit(args, io, { packageRoot }),
   next: (args, io) => next(args, io, { cwd: process.cwd(), packageRoot }),
