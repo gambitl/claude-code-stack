@@ -390,6 +390,8 @@ none
 
 Impact notes (2026-12-08). The new `env` option of `runTests` is optional, and its other four callers (`changed-test.ts`, `unit-green.ts`, `unit-red.ts`, `publish.ts`) pass none, so they do not change. `OldTestFile`, `judgeFailures` and `oldTestLines` have no caller outside the publish step, the audit and their tests. `old-tests.ts` usually changes with `publish.test.ts`, `publish-env.ts` and `run-state.ts`, and the branch changed all of them. The `WHY: ADR-PVL-C` comments name the ADR, which the document phase updates.
 
+Reviewers (2026-12-08). Correctness: no finding. Security: no finding. Conventions: the ADR-PVL-C text is missing from the branch. This is by plan, because the document phase writes it, so nothing to fix now. Simplicity: five small suggestions about conditional spreads and a counter. Declined, because the explicit forms keep the optional fields absent from `publish.json` and from the spawn options, and the gain is about twelve lines. No follow-up needed.
+
 ## Briefing
 
 ## Non-blocking questions
