@@ -359,7 +359,11 @@ Independent review: none. The reviewer changed nothing and the tests passed. It 
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on ticket #164: https://github.com/gambitl/claude-code-stack/issues/164
+- Comments on the next tickets: #165 (https://github.com/gambitl/claude-code-stack/issues/165), #166 (https://github.com/gambitl/claude-code-stack/issues/166) and #197 (https://github.com/gambitl/claude-code-stack/issues/197).
+- README: `README.md`, paragraph of `cstack next`, one new sentence about `--done ready`.
+- Guide: `cstack/guides/resolve-issue/ready.md`, step 1 of "Close the build", written by unit 3.
+- Decision record and specification page: not needed, as the plan says.
 
 ## Executor notes
 
