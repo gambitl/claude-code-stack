@@ -146,8 +146,11 @@ export async function reviewMarkersTakingLock(
   lock: { path: string; number: number; waitMs: number },
   afterRead?: (folder: string) => void,
 ): Promise<{ back: MarkerText[]; others: MarkerText[]; lockMessage?: string }> {
-  void lock;
-  return reviewMarkers(root, runDir, true, afterRead);
+  const first = reviewMarkers(root, runDir, false, afterRead);
+  if (first.back.length === 0) return first;
+  const locked = await withCommitLock(lock.path, lock.number, lock.waitMs, () => reviewMarkers(root, runDir, true));
+  if (locked.ok) return locked.value;
+  return { back: [], others: reviewMarkers(root, runDir, false).others, lockMessage: locked.message };
 }
 
 /** Removes the markers whose files are back and refuses, with exit code 1, while another marker is left. */

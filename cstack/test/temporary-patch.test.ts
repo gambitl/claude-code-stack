@@ -412,4 +412,44 @@ describe("the removal of the leftover markers", () => {
     ]);
     expect(existsSync(a.folder)).toBe(false);
   });
+  it("keeps the new marker of a break that replaces a leftover marker between the check and the removal", async () => {
+    const { reviewMarkersTakingLock } = await load();
+    const a = setup({});
+    writeFileSync(join(a.folder, "marker.json"), JSON.stringify({ fingerprints: prints(a.root) }));
+    const child = spawn("sleep", ["30"], { stdio: "ignore" });
+    try {
+      let replaced = false;
+      const afterRead = (folder: string) => {
+        if (replaced) return;
+        replaced = true;
+        rmSync(folder, { recursive: true, force: true });
+        mkdirSync(folder, { recursive: true });
+        writeFileSync(join(folder, "marker.json"), JSON.stringify({ pid: child.pid, root: a.root, fingerprints: prints(a.root) }));
+      };
+      const result = await reviewMarkersTakingLock(a.root, a.runDir, { path: join(a.runDir, "lock"), number: 1, waitMs: 0 }, afterRead);
+      const body = JSON.parse(readFileSync(join(a.folder, "marker.json"), "utf8")) as { pid: number };
+      expect(body.pid).toBe(child.pid);
+      expect(result.back).toEqual([]);
+      expect(result.others.map((m) => m.state)).toEqual(["running"]);
+    } finally {
+      child.kill();
+    }
+  });
+
+  it("removes nothing and returns the message of the lock while another process holds the commit lock", async () => {
+    const { reviewMarkersTakingLock } = await load();
+    const a = setup({});
+    writeFileSync(join(a.folder, "marker.json"), JSON.stringify({ fingerprints: prints(a.root) }));
+    const child = spawn("sleep", ["30"], { stdio: "ignore" });
+    try {
+      const path = join(a.runDir, "lock");
+      writeFileSync(path, JSON.stringify({ unit: 7, pid: child.pid, time: new Date().toISOString() }));
+      const result = await reviewMarkersTakingLock(a.root, a.runDir, { path, number: 1, waitMs: 300 });
+      expect(existsSync(a.folder)).toBe(true);
+      expect(result.back).toEqual([]);
+      expect(result.lockMessage).toBe(`Another unit commit holds the lock: unit 7, process ${child.pid}.`);
+    } finally {
+      child.kill();
+    }
+  });
 });
