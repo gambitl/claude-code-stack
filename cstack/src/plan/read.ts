@@ -92,6 +92,8 @@ export interface PlanSection {
   bodyLines: number;
   /** The content lines of the section: no blank line, no comment line and no placeholder line. */
   contentLines: string[];
+  /** The 1-based line numbers of the placeholder lines of the section. A comment line is never one. */
+  placeholderLines: number[];
 }
 
 export interface TestDeclaration {
@@ -842,6 +844,11 @@ export function readPlan(text: string, options: { acceptVersion1?: boolean } = {
       const trimmed = content.trim();
       return trimmed !== "" && !comments.has(heading.line + 1 + offset) && !isPlaceholder(trimmed);
     });
+    const placeholderLines = lines
+      .slice(heading.line, last)
+      .map((content, offset) => ({ trimmed: content.trim(), line: heading.line + 1 + offset }))
+      .filter(({ trimmed, line }) => trimmed !== "" && !comments.has(line) && isPlaceholder(trimmed))
+      .map(({ line }) => line);
     const bodyLines = contentLines.filter((content) => !/^ {0,3}#{1,6}(\s|$)/.test(content)).length;
     sections.push({
       name: heading.text as SectionName,
@@ -850,6 +857,7 @@ export function readPlan(text: string, options: { acceptVersion1?: boolean } = {
       filled: contentLines.length > 0,
       bodyLines,
       contentLines,
+      placeholderLines,
     });
   });
   for (const name of sectionNames) {

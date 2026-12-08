@@ -124,6 +124,21 @@ describe("the sections of version 2 and their content lines", () => {
     const section = readPlan(text).sections.find((candidate) => candidate.name === "Review log");
     expect(section?.contentLines).toEqual(["First line.", "  Indented line."]);
   });
+
+  it("keeps the line numbers of the placeholder lines of each section, never a comment line", () => {
+    const text = fixture("approved").replace(
+      "## Review log\n\n<!-- later -->",
+      "## Review log\n\nFirst line.\n\n<!-- a comment -->\n<a placeholder>\n  <an indented placeholder>  \nLast line.",
+    );
+    const lines = text.split("\n");
+    const numbers = [lines.indexOf("<a placeholder>") + 1, lines.indexOf("  <an indented placeholder>  ") + 1];
+    const sections = readPlan(text).sections;
+    const review = sections.find((candidate) => candidate.name === "Review log");
+    expect(review?.placeholderLines).toEqual(numbers);
+    expect(review?.contentLines).toEqual(["First line.", "Last line."]);
+    const handOff = sections.find((candidate) => candidate.name === "Hand-off log");
+    expect(handOff?.placeholderLines).toEqual([]);
+  });
 });
 
 describe("a valid plan file", () => {
