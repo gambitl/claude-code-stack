@@ -395,7 +395,7 @@ I checked security and authorization, data model lock-in, scale and performance,
 
 ## Non-blocking questions
 
-none
+- For the user: Should a follow-up ticket add the words 'in the form YYYY-MM-DD' to the second line of the refusal of an open blocking question, and to the template comment of `## Blocking questions`? Today only one sentence of the questions guide names that form, and the main conversation does not read it when it writes an answer after the build.
 
 ## Pull request
 
