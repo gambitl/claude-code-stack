@@ -23,6 +23,9 @@ export function oldTestLines(runDir: string, publishOver: boolean): string[] {
   const because = check.result === "stopped" && check.reason ? `, because ${check.reason}` : "";
   return [
     `publish: old tests: ${check.result} on commit ${commit}, ${runs.length} file run(s), ${declared.length} declared case(s), ${unstable} unstable case(s)${because}`,
-    ...runs.map((run) => `publish: old test ${caseName(run.file)} in ${run.version}: ${run.cases} case(s)${run.rerun ? ", run twice" : ""}`),
+    ...runs.map((run) => {
+      const snapshot = typeof run.snapshot === "string" ? ` with its snapshot ${caseName(run.snapshot)}` : "";
+      return `publish: old test ${caseName(run.file)}${snapshot} in ${run.version}: ${run.cases} case(s)${run.rerun ? ", run twice" : ""}`;
+    }),
   ];
 }
