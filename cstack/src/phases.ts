@@ -72,8 +72,20 @@ export const independentReviewLogged: PhaseCheck = ({ plan }) =>
         'Review log has no line that starts with "Independent review:". Add that line to the Review log, followed by the findings of the independent review or by the word none.',
       ];
 
-export const noOpenQuestion: PhaseCheck = ({ plan }) =>
-  plan.blockingQuestions.filter((q) => q.open).map((q) => `Blocking question ${q.number} is still open.`);
+export const allOf =
+  (...checks: PhaseCheck[]): PhaseCheck =>
+  (context) =>
+    checks.flatMap((check) => check(context));
+
+export const noOpenQuestion: PhaseCheck = ({ plan }) => {
+  const lines = plan.blockingQuestions.filter((q) => q.open).map((q) => `Blocking question ${q.number} (${q.title}) is still open.`);
+  if (lines.length > 0) {
+    lines.push(
+      "Only the person on the `- For:` line of a question can answer it. Write that answer after `- Answer:`, with its source and its date.",
+    );
+  }
+  return lines;
+};
 
 const planDone: PhaseCheck = (context) => {
   const { plan } = context;
@@ -127,8 +139,8 @@ export const PHASES: readonly Phase[] = [
   phase("ticket", "0 and 1", MAIN, [], { done: ticketCopied, writes: ["Written by"] }),
   phase("dependencies", "2", MAIN, ["ticket"], { done: filled("Dependencies") }),
   phase("code-map", "3", MAIN, ["dependencies"], { done: filled("Code mapping") }),
-  phase("questions", "4", MAIN, ["code-map"], { done: filled("Blocking questions") }),
-  phase("plan", "5", MAIN, ["questions"], { start: noOpenQuestion, done: planDone, writes: ["Approved at"] }),
+  phase("questions", "4", MAIN, ["code-map"], { done: allOf(filled("Blocking questions"), noOpenQuestion) }),
+  phase("plan", "5", MAIN, ["questions"], { done: planDone, writes: ["Approved at"] }),
   phase("build", "6", EXEC, ["plan"], { start: buildStart, done: buildDone }),
   phase("review", "7", EXEC, ["build"], { done: filled("Review log") }),
   phase("independent-review", "8", EXEC, ["review"], { done: independentReviewLogged }),

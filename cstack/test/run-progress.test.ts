@@ -85,10 +85,10 @@ describe("missingToStart", () => {
       "The phase retro was done before ready. Run cstack next --phase retro to do it again.",
     );
   });
-  it("includes the open blocking question for plan", () => {
+  it("has no start check for plan, even with an open blocking question", () => {
     const open = plan;
-    const missing = missingToStart("plan", state({ questions: T(1) }), { ...context, plan: open });
-    expect(missing).toEqual([expect.stringMatching(/^Blocking question \d+ is still open\.$/)]);
+    expect(missingToStart("plan", state({}), { ...context, plan: open })).toEqual(["The phase questions is not done."]);
+    expect(missingToStart("plan", state({ questions: T(1) }), { ...context, plan: open })).toEqual([]);
   });
 });
 

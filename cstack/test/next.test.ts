@@ -296,15 +296,37 @@ describe("cstack next", () => {
       expect(planText(dir)).toBe(before);
     });
 
-    it("--done questions with an open question says it is done and exits 1 because plan cannot start", async () => {
+    it("--done questions refuses an open question, names it, and closes once the section holds none", async () => {
+      const dir = makeRepo();
+      const open = draft().replace("- Answer: A short name. The maintainer, 2026-11-19.", "- Answer: open");
+      commitPlan(dir, open, PLAN);
+      startRun(dir, ["ticket", "dependencies", "code-map"]);
+      const refused = await run(dir, "--done", "questions");
+      expect(refused.code).toBe(1);
+      expect(refused.stdout).toBe("");
+      expect(refused.stderr).toContain("cstack: the phase questions cannot be closed.");
+      expect(refused.stderr).toContain("Blocking question 2 (Which name) is still open.");
+      expect(refused.stderr).toContain(
+        "Only the person on the `- For:` line of a question can answer it. Write that answer after `- Answer:`, with its source and its date.",
+      );
+      expect(readState(dir, PLAN)?.phases.questions?.doneAt).toBeUndefined();
+      const body = open.slice(open.indexOf("## Blocking questions"), open.indexOf("## Changes to what the ticket fixes"));
+      commitPlan(dir, open.replace(body, "## Blocking questions\n\nnone\n\n"), PLAN);
+      const closed = await run(dir, "--done", "questions");
+      expect(closed.code).toBe(0);
+      expect(readState(dir, PLAN)?.phases.questions?.doneAt).toBeDefined();
+    });
+
+    it("--done plan refuses an open question once, and the plan phase has no start check", async () => {
+      const { PHASES } = await import("../src/phases.js");
+      expect(PHASES.find((p) => p.name === "plan")?.done).toBeDefined();
+      expect(PHASES.find((p) => p.name === "plan")?.start).toBeUndefined();
       const dir = makeRepo();
       commitPlan(dir, draft().replace("- Answer: A short name. The maintainer, 2026-11-19.", "- Answer: open"), PLAN);
-      startRun(dir, ["ticket", "dependencies", "code-map"]);
-      const result = await run(dir, "--done", "questions");
+      startRun(dir, ["ticket", "dependencies", "code-map", "questions"]);
+      const result = await run(dir, "--done", "plan");
       expect(result.code).toBe(1);
-      expect(result.stdout).toBe("questions is done.\n");
-      expect(result.stderr).toContain("Blocking question 2");
-      expect(readState(dir, PLAN)?.phases.questions?.doneAt).toBeDefined();
+      expect(result.stderr.split("Blocking question 2 (Which name) is still open.").length - 1).toBe(1);
     });
 
     it("--done of each executor phase records the close and prints the next guide in the same call", async () => {

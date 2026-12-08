@@ -66,10 +66,9 @@ describe("the phase list", () => {
 describe("the done checks and start conditions", () => {
   it("plan fails while a blocking question is open and passes when answered", () => {
     const text = fixture("approved");
-    expect(phase("plan").start!(context(text))).not.toEqual([]);
+    expect(phase("plan").start).toBeUndefined();
     expect(phase("plan").done!(context(text))).not.toEqual([]);
     expect(phase("plan").done!(context(answered(text)))).toEqual([]);
-    expect(phase("plan").start!(context(answered(text)))).toEqual([]);
   });
 
   describe("the changes to what the ticket fixes", () => {
