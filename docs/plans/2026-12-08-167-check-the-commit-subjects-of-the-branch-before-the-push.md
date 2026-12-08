@@ -391,6 +391,11 @@ The name of a settings key is part of what `cstack` offers to every repository, 
 - For: the user
 - Answer: `commitSubjectPattern`, one single string, read with no flag. The user picked "`commitSubjectPattern`, une seule chaîne, sans option (Recommandé)". Source: the user, through the coordinator, on 2026-12-08.
 
+### Question 4: The advice to reword the refused commits
+The refusal text and the README tell the user to run `git rebase -i <base>`, where the base is the target branch. When the target branch moved after a first push, or when the branch holds a merge commit from the `merge` setting, this rewrites commits that are already pushed. `cstack publish` then refuses to push, because it never forces. Should the advice start at the parent of the oldest refused commit instead, as in `git rebase -i --rebase-merges <oldest refused hash>^`? The words of the advice are fixed in a decision of this plan, so I left them as they are.
+- For: the user
+- Answer: open
+
 ## Changes to what the ticket fixes
 
 <!-- Phase questions and phase plan fill this section. Write one line for each change to what the ticket fixes, such as a function signature or a message: "- <the change> Blocking question: <n>". The number <n> is the blocking question where the user decided the change. Write the single word "none" when nothing changes. Do not write "none" next to a change. -->
@@ -453,7 +458,7 @@ I checked security and authorization, the data model, scale, failure modes and r
 
 ## Non-blocking questions
 
-1. The refusal text and the README tell the user to run `git rebase -i <base>`, where the base is the target branch. When the target branch moved after a first push, this rewrites commits that are already pushed, and `cstack publish` then refuses to push because it never forces. Should the advice start at the parent of the oldest refused commit instead, as in `git rebase -i <oldest refused hash>^ --rebase-merges`? The words of the advice are fixed in a decision, so I left them as they are.
+none
 
 ## Pull request
 
