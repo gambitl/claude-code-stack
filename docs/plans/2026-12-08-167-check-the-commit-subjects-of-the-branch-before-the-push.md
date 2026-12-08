@@ -238,6 +238,7 @@ The case "gives every default for a file with only the version" uses `toEqual`, 
 - Section 9 of `docs/projects/run-lessons-into-checks.md` gets one paragraph right after decision 15. It says, word for word: "The settings of this repository do not hold `commitSubjectPattern` yet. `cstack` 0.5.0 refuses a settings key that it does not know, so a follow-up ticket turns the key on after the release that ships it (#167)." Unit 4 writes it, with no test. (2026-12-08, an assumption not asked)
 - The user approved the plan at the approval gate with the option "J'approuve le plan (Recommandé)". The user accepted each of the three declared changes of existing tests with the option "J'accepte ce changement (Recommandé)": the cases "readSettings results > gives back every value of a full file, marked as from the file" and "the example settings file > is accepted, equals the defaults and holds every key except testCommands and review" of `cstack/test/settings.test.ts`, and the case "cstack next and the settings > prints the run line, then the settings block, then the guide" of `cstack/test/next-settings.test.ts`. (2026-12-08, the user, through the coordinator)
 - #163 (pull request #198) and #186 (pull request #199) are merged into `main`, up to the merge commit 2670d8c. Both changed `cstack/test/publish.test.ts` and `README.md`, which this branch also changes. #163 also changed `cstack/src/phases.ts`, `cstack/test/next.test.ts` and `cstack/test/run-progress.test.ts`, and a blocking question now counts as answered only when its answer holds a date in the form YYYY-MM-DD. #186 changed `cstack/src/publish/old-tests.ts`, `cstack/src/run-state.ts`, `cstack/src/temporary-patch.ts` and `cstack/src/test-run.ts`. When the run reaches the phase that updates the branch on `main`, bring these changes in, keep the blocks of both sides at the end of `cstack/test/publish.test.ts`, solve any other conflict, and run the whole test suite again before `cstack publish`. (2026-12-08, from the coordinator)
+- The case "cstack publish checks the commit subjects > gives the whole reason word for word, with the pattern, the base and the advice to keep the Cstack-Unit line" of `cstack/test/publish.test.ts`, which unit 2 wrote, changes on purpose to expect the advice `git rebase -i --rebase-merges <oldest>^`. The `- Changes test:` line of unit 2 declares it, and the user accepted it with the option "Yes, ce changement est voulu (Recommandé)". (2026-12-08, the user, through the coordinator)
 
 ## Architecture
 
@@ -401,7 +402,7 @@ The refusal text and the README tell the user to run `git rebase -i <base>`, whe
 ### Question 5: The test case that the new advice changes
 The case `cstack publish checks the commit subjects > gives the whole reason word for word, with the pattern, the base and the advice to keep the Cstack-Unit line` in `cstack/test/publish.test.ts` expects the advice `git rebase -i <base>`. After the answer to question 4, the reason says `git rebase -i --rebase-merges <oldest refused hash>^`, so the old case fails. Is this change of an existing test case on purpose?
 - For: the user
-- Answer: open
+- Answer: Yes, this change of the existing test case is on purpose. The user picked "Yes, ce changement est voulu (Recommandé)". Source: the user, through the coordinator, on 2026-12-08.
 
 ## Changes to what the ticket fixes
 
