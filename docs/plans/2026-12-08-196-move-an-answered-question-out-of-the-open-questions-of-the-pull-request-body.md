@@ -306,7 +306,7 @@ Independent review: no change to the branch, and no bug found. Full typecheck an
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+Ticket comment posted on #196 (https://github.com/gambitl/claude-code-stack/issues/196). Specification page `docs/projects/run-lessons-into-checks.md` gets AC6 (#196) under US-10. No dependent tickets and no decision record apply.
 
 ## Executor notes
 
