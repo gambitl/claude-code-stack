@@ -449,6 +449,27 @@ describe("the eval case of the hook in a trial", () => {
     },
     CASE_TIMEOUT_MS,
   );
+
+  // The hook log of the one real trial, kept as a fixture. It is the answer of the hook in a real trial.
+  const FIXTURE = join(CSTACK, "test", "fixtures", "eval-hook-in-trial", "hook-log.jsonl");
+  const gradesLog = (log: string, name: string): boolean => {
+    const { pattern, flags } = grader(name, CASE_HOOK);
+    return new RegExp(pattern, flags).test(log);
+  };
+
+  test("grades the hook log of the real trial as a pass for the main session and for the sub-agent", () => {
+    const log = readFileSync(FIXTURE, "utf8");
+    expect(gradesLog(log, "hook-refused-main.md")).toBe(true);
+    expect(gradesLog(log, "hook-refused-sub-agent.md")).toBe(true);
+  });
+
+  test("grades the hook log of the real trial without its git-unsafe lines as a failure", () => {
+    const lines = readFileSync(FIXTURE, "utf8").split("\n");
+    expect(lines.some((l) => l.includes('"rule":"git-unsafe"'))).toBe(true);
+    const rest = lines.filter((l) => !l.includes('"rule":"git-unsafe"')).join("\n");
+    expect(gradesLog(rest, "hook-refused-main.md")).toBe(false);
+    expect(gradesLog(rest, "hook-refused-sub-agent.md")).toBe(false);
+  });
 });
 
 describe("the files of the eval", () => {
