@@ -515,7 +515,10 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on ticket #176: https://github.com/gambitl/claude-code-stack/issues/176 (posted 2026-12-08).
+- ADR-PVL-B: `docs/decisions/ADR-PVL-B-which-guard-does-what.md`, new amendment of 2026-12-08 and the last limit of the amendment of #147 replaced. The `WHY: ADR-PVL-B` comment is in `cstack/src/commands/marker-fix.ts`.
+- README: `README.md`, unit 14.
+- Dependent tickets: none, because #176 feeds no ticket.
 
 ## Executor notes
 
@@ -523,6 +526,7 @@ none
 - `cstack unit red` and `cstack unit green` only worked with an absolute plan path (unit 1 implementer).
 - Polling for an implementer: foreground `sleep` is blocked, so waits went through Monitor.
 - Unit 9 was relaunched on the user's decision, and went through after `git restore` of the code files. The unit 12 implementer also used `git restore` on `old-tests.ts` to redo its red run after a test change.
+- Unit 14 reported that it did not run the README tests, so I ran them myself afterwards and they passed.
 - A usage limit stopped the unit 14 implementer once. The coordinator relayed the reset, and I resumed the same agent with SendMessage.
 
 ## Hand-off log
