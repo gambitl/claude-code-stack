@@ -284,7 +284,9 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes: the branch changes the guide coordinator-questions.md, the settled-decisions.md line on non-blocking questions, and their cases in orca-worker.test.ts. No code reads the two headings (searched cstack/src). Older plans repeat the open-questions heading as history. ready.md, plan.md and the plan template describe the draft before any answer, so they stay correct.
+
+Review findings. Correctness and conventions both found that "right after the heading of the open questions" could put the new heading above the sentence and the questions that stay open. Fixed in a fix commit: the guide now says to add it after the whole section of the open questions, and to remove that whole section when no question stays open. The test changed with it. Security and simplicity found nothing. Follow-up, not fixed: plan.md line 57 and the plan template still say a non-blocking question appears only under the open heading, but settled-decisions.md now carries the exception. Full typecheck and npm test passed (122 files, 2357 tests) before the fix, and the two touched test files passed after it.
 
 ## Briefing
 
