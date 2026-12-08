@@ -79,6 +79,19 @@ describe("the end of each executor guide points to the close rule", () => {
     );
   });
 
+  it("ready: step 1 names the Hand-off log among the sections that the close needs", () => {
+    const text = guideText("ready");
+    expect(text).toContain(
+      'It needs the "Pull request", "Executor notes" and "Hand-off log" sections filled.',
+    );
+    expect(text).toContain(
+      'It also refuses a placeholder line of the template left in the "Hand-off log".',
+    );
+    expect(text).not.toContain(
+      'It needs the "Pull request" and "Executor notes" sections filled.',
+    );
+  });
+
   it("publish: step 3 joins the close to the submit", () => {
     expect(guideText("publish")).toContain(
       "Run `cstack next --done publish --plan <plan file>` in the same shell call as the submit of step 4, joined before it with `&&`.",
