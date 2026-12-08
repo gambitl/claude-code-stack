@@ -102,12 +102,18 @@ const undoAdvice = (m: string, where: string): string =>
 export type MarkerText = { folder: string; text: string; state: MarkerState["state"] };
 
 /** Gives the texts of the markers of a run. With `remove`, it deletes each marker whose files are back. */
-export function reviewMarkers(root: string, runDir: string, remove: boolean): { back: MarkerText[]; others: MarkerText[] } {
+export function reviewMarkers(
+  root: string,
+  runDir: string,
+  remove: boolean,
+  afterRead?: (folder: string) => void,
+): { back: MarkerText[]; others: MarkerText[] } {
   const back: MarkerText[] = [];
   const others: MarkerText[] = [];
   for (const folder of markersOfRun(runDir)) {
     const w = words(folder);
     const state = markerState(folder, root);
+    afterRead?.(folder);
     const add = (text: string) => others.push({ folder, text, state: state.state });
     if (state.state === "back") {
       back.push({
@@ -131,6 +137,17 @@ export function reviewMarkers(root: string, runDir: string, remove: boolean): { 
     }
   }
   return { back, others };
+}
+
+/** Reviews the markers of a run and removes those whose files are back. A later unit makes it take the lock. */
+export async function reviewMarkersTakingLock(
+  root: string,
+  runDir: string,
+  lock: { path: string; number: number; waitMs: number },
+  afterRead?: (folder: string) => void,
+): Promise<{ back: MarkerText[]; others: MarkerText[]; lockMessage?: string }> {
+  void lock;
+  return reviewMarkers(root, runDir, true, afterRead);
 }
 
 /** Removes the markers whose files are back and refuses, with exit code 1, while another marker is left. */

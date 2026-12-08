@@ -399,3 +399,17 @@ describe("the temporary patch", () => {
     expect(existsSync(join(other, "marker.json"))).toBe(true);
   });
 });
+
+describe("the removal of the leftover markers", () => {
+  it("removes a leftover marker whose files are back when no break runs, and returns its text", async () => {
+    const { reviewMarkersTakingLock } = await load();
+    const a = setup({});
+    writeFileSync(join(a.folder, "marker.json"), JSON.stringify({ fingerprints: prints(a.root) }));
+    const result = await reviewMarkersTakingLock(a.root, a.runDir, { path: join(a.runDir, "lock"), number: 1, waitMs: 0 });
+    expect(result.others).toEqual([]);
+    expect(result.back.map((m) => m.text)).toEqual([
+      "An earlier break of unit 1 did not finish, but the files of the unit match its saved passing run, so cstack removed its marker.",
+    ]);
+    expect(existsSync(a.folder)).toBe(false);
+  });
+});
