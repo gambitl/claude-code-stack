@@ -278,6 +278,8 @@ Note of cstack unit red: these cases are not named in this unit, and they passed
 - Negative criterion 2: cstack next > --done > --done ready refuses a placeholder above a real entry and says to delete it
 - Negative criterion 3: cstack next > --done > --done ready refuses a Hand-off log that holds only the placeholder
 - Changes test: `cstack/test/phases.test.ts`: the done checks and start conditions > ready needs the Pull request and Executor notes sections — The ready phase now also requires the "Hand-off log". The fixture `approved` holds only a comment there, so the check gives three problems instead of two. The case becomes "ready needs the Pull request, Executor notes and Hand-off log sections". It expects three problems on the fixture `approved`, and none on the fixture `ready-for-review`, which now holds a dated entry.
+- Changes test: `cstack/test/next.test.ts`: cstack next > --done > --done ready writes Status and the time and keeps every other byte — The publish check runs the old test file with the old fixture `ready-for-review.md`, whose "Hand-off log" is empty. The ready phase now refuses that log, so the old case cannot close the phase. The case stays the same in the new test file, where the fixture holds a dated entry.
+- Changes test: `cstack/test/next.test.ts`: cstack next > --done > --done ready names retro when retro was done earlier — The reason is the same as for the case above.
 - Minimum code: In `cstack/src/phases.ts`, add and export `handOffLogged: PhaseCheck`, right after `independentReviewLogged`. Put a `// WHY:` comment above it, which says that the runs of #163, #186 and #190 closed the ready phase with an empty "Hand-off log" or with the placeholder of the template left in it (ticket #164). The check finds the section "Hand-off log" of the plan. When the section is not filled, it returns first the message for an empty section, word for word as `## Decisions` gives it. Then it adds one message for each number of the section's `placeholderLines`, in order: `Hand-off log still holds a placeholder at line ${line}. Delete that line, which starts with \`<\`.`. The ready phase gets `done: allOf(filled("Pull request", "Executor notes"), handOffLogged)`, and keeps `start: noOpenQuestion` and its `writes`. In `cstack/test/fixtures/plans/ready-for-review.md`, replace the line `<!-- later -->` of the "Hand-off log" (line 127) with "- 2026-11-18, executor: built the units and drafted the pull request. Returned a done report.". Change no other line of that fixture. In `cstack/test/phases.test.ts`, change the declared case as its `- Changes test:` line says.
 - Refactor: none
 - Commit message: feat(cli): refuse to close the ready phase while the Hand-off log is empty or holds a placeholder
@@ -327,7 +329,11 @@ Note of cstack unit red: these cases are not named in this unit, and they passed
 - Answer: <the answer, its source and its date>
 Write "- Answer: open" until someone answers. Number the questions from 1 with no gap. -->
 
-none
+### Question 1: Two old cases of next.test.ts now fail on purpose
+`cstack publish` ran the old `cstack/test/next.test.ts` from `main` against the new code, and it also put back the old fixture `ready-for-review.md`. That fixture has an empty "Hand-off log", which the ready phase now refuses. So two old cases fail: "cstack next > --done > --done ready writes Status and the time and keeps every other byte" and "cstack next > --done > --done ready names retro when retro was done earlier". The plan expected them to pass. Both cases still pass on the branch, with the new fixture. Do you accept that these two cases change on purpose, so that the publish check counts them as declared? Answer "Yes" to accept.
+- For: the user
+- Answer: open
+
 
 ## Changes to what the ticket fixes
 
