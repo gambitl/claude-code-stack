@@ -544,7 +544,48 @@ I checked security, data model lock-in, scale, failure and rollback, operations 
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): make leftover markers safe to remove and add cstack marker fix
+
+````markdown
+## What this changes
+
+A leftover marker is the folder that `cstack unit break` leaves when it is killed before it puts the test files back. Until now, `cstack unit red`, `cstack unit green` and `cstack publish` deleted a marker whose files were back without any lock. A new break could write its marker between the check and the deletion, and the deletion then removed the new marker.
+
+Now these commands check the marker without the lock first. When it looks back, they take the commit lock, check it again, and delete it only if it is still back. Every writer of a marker holds that same lock, so the race is closed inside one worktree.
+
+This pull request also adds `cstack marker fix [--plan <file>]`. It takes the lock and fixes each leftover marker of the run. It first takes the patch off with `git apply -R`, which keeps every other change. When that fails, it puts a file back from its copy only when the file is exactly as cstack left it. Otherwise it changes no file, names the files and exits with 1. It also removes the marker of a worktree that no longer exists, when its process is not running. To support this, a marker now records the fingerprints of the files as cstack leaves them and copies every watched file.
+
+Every refusal, warning and exit code text about a marker now names `cstack marker fix`. They no longer tell the reader to delete the folder, which the hook refuses anyway. The implementer prompt is unchanged, so the agent that codes a unit still stops and reports.
+
+## Why this way
+
+I rejected a rename of the marker folder aside, because it hides the patch from the break that is still running. I also rejected a plain copy of every file from the marker, because it can erase work done after a killed break. ADR-PVL-B has a new amendment that explains both choices.
+
+## Files
+
+The main changes are in `cstack/src/temporary-patch.ts`, `cstack/src/unit-test-command.ts`, `cstack/src/commands/marker-fix.ts` (new), `cstack/src/commands/publish.ts`, `cstack/src/manifest.ts` and `cstack/src/cli.ts`. The tests, the README and `docs/decisions/ADR-PVL-B-which-guard-does-what.md` follow. The plan is `docs/plans/2026-12-08-176-make-leftover-markers-safe-to-remove-and-give-cstack-a-command-that-removes-them.md`.
+
+## Review
+
+Four reviewers found nothing at high confidence. One cleanup was made: `marker-fix.ts` now reuses two helpers of `temporary-patch.ts`. The independent review fixed one stale comment. The full suite passes with 2378 tests, and the type check is clean.
+
+Judgment calls and follow-ups that I did not do:
+
+- `cstack marker fix` trusts the file keys of `marker.json`. A hand-made marker could reach a path outside the worktree. A path check would be cheap.
+- A marker left behind by `git worktree move` is deleted without putting files back.
+- The refusal "No file was changed" can be false in a case that the reviewers judged unreachable.
+- After a successful `git apply -R`, the command exits with 0 even when other files still differ. It only lists them, as the plan decided.
+- The lock covers one worktree. Two worktrees that share a plan file name still share one run folder.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without these answers.
+
+1. Should the guides tell the agent that runs the ticket to run `cstack marker fix` itself when an implementer reports a leftover marker, or when `cstack publish` exits with 5 because test files are not back, instead of stopping the run for the user? (For: the maintainer)
+2. Should `cstack marker fix` remove the marker of a worktree that no longer exists even when the process id of that marker is alive, since no file of that worktree can still hold the patch? (For: the maintainer)
+
+Fixes #176
+````
 
 ## Documentation
 
