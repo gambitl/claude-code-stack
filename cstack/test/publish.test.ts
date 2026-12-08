@@ -6,7 +6,6 @@ import { readPlan } from "../src/plan/read.js";
 import { runFolder } from "../src/run-state.js";
 import { detectForge } from "../src/publish/forge.js";
 import { publish } from "../src/commands/publish.js";
-import { targetRef } from "../src/plan/commits.js";
 import { PLAN_PATH, makePublishEnv, type Answer, type PublishEnv } from "./helpers/publish-env.js";
 import { collect, commitFiles, commitPlan, git } from "./helpers/plan-repo.js";
 
@@ -1538,11 +1537,21 @@ describe("cstack publish checks the commit subjects", () => {
     const env = makePublishEnv();
     withPattern(env);
     const short = add(env, "wip");
-    const base = targetRef(env.repo, "main");
     const { out } = await run(env, ["--grace", "0"]);
     expect(out.stderr).toContain(
-      `These commits have a subject that does not match the pattern \`${PATTERN}\` of \`commitSubjectPattern\` in \`.cstack/settings.json\`: ${short} "wip". Only the user may rewrite them, because a run cannot use \`git commit --amend\`. In their own terminal, the user runs \`git rebase -i ${base}\`, marks each of these commits \`reword\`, and changes only the first line of its message. The \`Cstack-Unit\` line must stay, because \`cstack publish\` finds the commit of a unit by that line.`,
+      `These commits have a subject that does not match the pattern \`${PATTERN}\` of \`commitSubjectPattern\` in \`.cstack/settings.json\`: ${short} "wip". Only the user may rewrite them, because a run cannot use \`git commit --amend\`. In their own terminal, the user runs \`git rebase -i --rebase-merges ${short}^\`, marks each of these commits \`reword\`, and changes only the first line of its message. The \`Cstack-Unit\` line must stay, because \`cstack publish\` finds the commit of a unit by that line.`,
     );
+  });
+
+  it("starts the advice at the parent of the oldest refused commit, and lists the refused commits from the oldest", async () => {
+    const env = makePublishEnv();
+    withPattern(env);
+    const first = add(env, "wip one");
+    add(env, "feat: fine");
+    const last = add(env, "wip two");
+    const { out } = await run(env, ["--grace", "0"]);
+    expect(out.stderr).toContain(`${first} "wip one", ${last} "wip two"`);
+    expect(out.stderr).toContain(`git rebase -i --rebase-merges ${first}^`);
   });
 
   it("pushes when every subject matches, then refuses a new commit whose subject does not match", async () => {
