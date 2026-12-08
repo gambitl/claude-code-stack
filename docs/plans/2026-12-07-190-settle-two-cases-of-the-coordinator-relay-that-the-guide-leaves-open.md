@@ -320,7 +320,10 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Ticket comment on #190, posted with `cstack tracker comment`: https://github.com/gambitl/claude-code-stack/issues/190
+- Specification page `docs/projects/run-lessons-into-checks.md`: one acceptance line, AC5, under US-10 (commit c060ea4).
+- Dependent tickets: none, because the ticket feeds no other ticket.
+- Decision record: none, as the plan says.
 
 ## Executor notes
 
