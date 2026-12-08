@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/answered-question-move
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-08T09:39:32+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-08T09:57:44+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -331,7 +331,37 @@ I checked security and authorization, data model lock-in, scale and performance,
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: fix(skill): move an answered question out of the open questions of the pull request body
+
+````markdown
+## What this changes
+
+When the user answers a question that can wait before the retrospective is committed, an Orca worker now moves that question and its answer out of the open questions of the drafted pull request body. The question goes under a new heading, "Answered questions, not needed for this pull request". The worker adds that heading after the whole section of the open questions. When no question stays open, the worker removes the open-questions section. The plan file path and the closing reference stay at the end of the body.
+
+## Files touched
+
+- `cstack/guides/resolve-issue/coordinator-questions.md` has the new paragraph.
+- `cstack/skills/resolve-issue/settled-decisions.md` names the new heading in the settled decision on non-blocking questions.
+- `cstack/test/guides/orca-worker.test.ts` has five new cases for the new sentences.
+- `docs/projects/run-lessons-into-checks.md` has a new acceptance line, AC6 under US-10.
+
+## Decisions and review
+
+The user chose a second heading over moving the answer into the question. A review found that "right after the heading of the open questions" could split the open section from its own questions. The guide now says "after the whole section of the open questions". The plan's decision line keeps the old words.
+
+The full typecheck and test suite pass. The independent review changed nothing. It left three judgment calls. The settled decision still says "only under" the open heading and adds the exception in the next sentence. `plan.md` and the plan template still name only the open heading, and other tickets own them. The decision line and the guide differ in the placement wording, as said above.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+- Should a follow-up ticket give a session that is not an Orca worker the same rule for an answer to a question after the build that arrives before the retrospective commit? For: the user, as the maintainer of cstack.
+- When the user answers a question that can wait with a request to change the code, before the retrospective commit, should an Orca worker make the change in this pull request, or keep the answer for a follow-up ticket? For: the user, as the maintainer of cstack.
+
+Plan file: `docs/plans/2026-12-08-196-move-an-answered-question-out-of-the-open-questions-of-the-pull-request-body.md`
+
+Fixes #196
+````
 
 ## Documentation
 
@@ -339,11 +369,11 @@ Ticket comment posted on #196 (https://github.com/gambitl/claude-code-stack/issu
 
 ## Executor notes
 
-The Monitor tool needed its schema loaded first, so my first wait call was refused; I waited with a shell loop on the git log instead.
+The Monitor tool needed its schema loaded first, so my first wait call was refused; I waited with a shell loop on the git log instead. Several long shell loops were moved to the background by the harness, so I waited for the sub-agent reports instead.
 
 ## Hand-off log
 
-2026-12-08: executor run started. Moved #196 to "in progress" with cstack tracker move. Built units 1 and 2 with implementers (commits 0a987e7 and 333c703), both done with red and green runs saved.
+2026-12-08: executor run started. Moved #196 to "in progress" with cstack tracker move. Built units 1 and 2 with implementers (commits 0a987e7 and 333c703), both done with red and green runs saved. Review, independent review, documentation, briefing and the question sort done. Drafted the pull request. Returned a done report.
 
 ## History
 
