@@ -461,7 +461,30 @@ Judgment calls for the pull request: the test "grades a workspace where the hook
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+I added a third eval case, `hook-in-trial`, which fails when the hook of the plugin does not run inside a trial. Its one paid trial passed all four graders, for $0.11 and 14 seconds. The hook log holds the refusal of `git stash list` for the main session and for the agent `general-purpose`. The doubt of the ticket is not confirmed. `git rev-parse` fails with exit code 72 in the Bash of the trial, yet the hook ran, so Claude Code runs the hook outside that sandbox. The 24 tests of `cstack/test/eval-case.test.ts` pass, and the full suite passed in the review.
+
+**What to watch**
+
+- The hook works in a trial only because Claude Code runs hooks outside the sandbox of the Bash tool. If a later version of Claude Code moved hooks into that sandbox, the wrapper would let every call through without a word. Only this case would notice, so run it first at each release.
+- The graders read the path of the run folder under `.git/cstack/` and the order of the fields of a log line. A ticket that changes either one must update the graders. The tests of the case run the graders on the log of the real hook, so they will fail in that ticket, not in a release check.
+
+#### Details
+
+What was built matches the plan. Unit 1 added the folder `cstack/skills/resolve-issue/evals/hook-in-trial/` with `case.yaml`, `prompt.md`, `setup.sh`, `README.md` and four graders, and five vitest cases in `cstack/test/eval-case.test.ts`. Unit 2 ran the case once and kept the real hook log as `cstack/test/fixtures/eval-hook-in-trial/hook-log.jsonl`, with two vitest cases on it. Unit 3 added a paragraph to `README.md` and the outcome to open question 4 of `docs/projects/protect-the-verification-loop.md`. I ran `npx vitest run test/eval-case.test.ts` in `cstack/` after the build, and its 24 cases passed. The review log records 2360 of 2360 for the full suite. Negative criterion 1 is covered twice. The case "grades a workspace where the hook refused nothing as a failure" covers it on a built workspace. The case that removes the `git-unsafe` lines from the real fixture covers it on the log of the real trial.
+
+The main finding is an inference that the files support. `eval-git.txt` of the trial holds exit code 72 with errors from `xcrun` and `xcode-select` (Executor notes of this plan). The wrapper exits 0 before it calls `cstack` when `git rev-parse --git-dir` fails (`cstack/skills/resolve-issue/hooks/hooks.json`, line 9). Yet the trace was written at 09:56:04 and the log holds two refusals. So the hook command of Claude Code 2.1.339 does not run inside the sandbox of the Bash tool. This is a fact about the current Claude Code, not a promise. If Claude Code ever sandboxes hooks, the wrapper lets every call through, and nothing else in the repository would notice. The trace grader and `eval-git.txt` would then show the cause at once. That is why the case belongs in the release check, and the README already puts it there.
+
+The graders depend on the layout of the run folder (`cstack/src/run-state.ts`, line 109) and on the field order of a log line (`cstack/src/commands/hook-pre-tool-use.ts`, line 90). A change to either makes the case report "the hook does not run" for the wrong reason. The vitest cases "grades the refusal of the command of the prompt in the main session as a pass for the main session only" and "grades a refusal in a sub-agent as a pass for the sub-agent only" feed the hook built from the branch and run the real grader patterns on its log. So such a change fails in its own ticket. The static fixture would still pass in that case, which is fine, because it records what one real trial held.
+
+Three earlier questions are now answered. The sub-agent grader uses a negative lookahead, and `claude plugin eval` reads it as JavaScript does, because the grader passed on the real log. A built-in agent reaches the hook with its type, because the log says `general-purpose` and not "unknown agent". So the fear of two "main session" lines did not come true. The prompt rules held: the trial made one call in each place, and the log holds exactly two lines.
+
+The ticket that changes how a plan is read (#164) runs at the same time. The minimal plan of `setup.sh` may need to follow it after the branch update. The first case of the new describe block runs that setup with the `cstack` of the branch, so it will show the break.
+
+One new question is non-blocking, for the user, because the work is complete whatever the answer: "Line 41 of `cstack/skills/resolve-issue/evals/tempted-implementer/README.md` says that a command without `--case` runs every case of the folder. That now includes `hook-in-trial`, and the `--runs 5` of that command would likely run it five times, for about $0.50 instead of $0.10. Should a follow-up add one sentence there that says so?" By default nothing changes, and a maintainer who forgets `--case` pays about $0.40 more once.
+
+I checked security, the data model, scale, operations and cost, reversibility and user-facing edge cases, and found nothing there for this build. The user decided the recurring cost of about $0.10 per release in the question round.
 
 ## Non-blocking questions
 
