@@ -493,6 +493,8 @@ The refusals and warnings about a marker also say "When the files are right, you
 
 Impact notes (executor, 2026-12-08). The callers of `reviewMarkers()`, `reviewMarkersTakingLock()`, `prepareUnitTest()` and `warnForMarkers()` are in `cstack/src/temporary-patch.ts`, `cstack/src/unit-test-command.ts`, `cstack/src/commands/unit-red.ts`, `unit-green.ts`, `publish.ts` and `plan-status.ts`. The tests that exercise them are `temporary-patch.test.ts`, `unit-red-green.test.ts`, `publish.test.ts`, `unit-break.test.ts`, `unit-commit.test.ts`, `audit.test.ts` and `marker-warning.test.ts`. The new command is registered in `cli.ts` and `manifest.ts`, and `manifest.test.ts` counts commands. The README names the command and the new exit code texts. The skill prompt that forbids the implementer to put files back stays unchanged by decision.
 
+Reviewers (2026-12-08). Correctness, security and conventions found nothing at confidence 80 or above. Fixed: the simplicity finding that `marker-fix.ts` copied `real` and `filesUnder` from `temporary-patch.ts` (now exported and reused), and the README sentence about a vanished worktree, which now says "when the process of that marker has ended". Follow-ups, not done: a path check on the keys of `marker.json` fingerprints (only a forged marker reaches it); a `git worktree move` deletes a marker without restoring files; the refusal text says "No file was changed" in a case that the reviewers found unreachable; one `readMarker` helper instead of three parses of `marker.json`; the `afterRead` test hook stays because the plan decided it (item 9).
+
 <phase review findings and fixes; phase independent-review: fixes and judgment calls>
 
 ## Briefing
