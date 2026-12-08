@@ -72,6 +72,22 @@ export const independentReviewLogged: PhaseCheck = ({ plan }) =>
         'Review log has no line that starts with "Independent review:". Add that line to the Review log, followed by the findings of the independent review or by the word none.',
       ];
 
+// WHY: the runs of #163, #186 and #190 closed the ready phase with an empty "Hand-off log" or with the placeholder of the template left in it (ticket #164).
+export const handOffLogged: PhaseCheck = ({ plan }) => {
+  const section = plan.sections.find((s) => s.name === "Hand-off log");
+  const empty = section?.filled
+    ? []
+    : [
+        "Hand-off log is not filled. Under `## Hand-off log`, write a dated entry that says what this executor run did and which report it returns. The section ends at `## History`, so an entry at the end of the file does not count.",
+      ];
+  return [
+    ...empty,
+    ...(section?.placeholderLines ?? []).map(
+      (line) => `Hand-off log still holds a placeholder at line ${line}. Delete that line, which starts with \`<\`.`,
+    ),
+  ];
+};
+
 export const allOf =
   (...checks: PhaseCheck[]): PhaseCheck =>
   (context) =>
@@ -150,7 +166,7 @@ export const PHASES: readonly Phase[] = [
   phase("after-build-questions", "10.2", EXEC, ["briefing"], { done: filled("Non-blocking questions") }),
   phase("ready", "10.4", EXEC, ["after-build-questions"], {
     start: noOpenQuestion,
-    done: filled("Pull request", "Executor notes"),
+    done: allOf(filled("Pull request", "Executor notes"), handOffLogged),
     writes: ["Status: ready for review", "Ready for review at"],
   }),
   phase("retro", "11", MAIN, []),
