@@ -301,4 +301,39 @@ describe("the guide coordinator-questions", () => {
       "Its limit is that the worker cannot check that a quote really comes from the user, because the coordinator is an agent too.",
     );
   });
+
+  it("sends the escalation only at a stop, where it waits for the user", () => {
+    const t = text();
+    expect(t).toContain(
+      "At a stop, where you wait for the user, send the coordinator one `orca orchestration send --type escalation`",
+    );
+    expect(t).not.toContain("Send the coordinator one `orca orchestration send --type escalation`");
+  });
+
+  it("sends nothing after Orca's automatic message while it waits for no stop and goes on", () => {
+    const sec = section(text(), "Questions after the build that can wait");
+    expect(sec).toContain(
+      "When Orca's automatic message comes while you wait for no stop, for example after the `Not a stop` message, send nothing and answer nothing.",
+    );
+    expect(sec).toContain("Go on with the run.");
+  });
+
+  it("records an answer that arrives before the retrospective commit in the plan file and the drafted body and commits it at once", () => {
+    const t = text();
+    expect(t).toContain(
+      "When an answer reaches you before you commit the retrospective, write it next to its question under `## Non-blocking questions`, with its source and its date.",
+    );
+    expect(t).toContain("Write it under the same question in the drafted pull request body too.");
+    expect(t).toContain("Then commit the plan file alone with a `docs` commit, at once.");
+    expect(t).not.toContain("When the answers reach you before the push");
+  });
+
+  it("makes no commit for an answer after the retrospective commit and tells the coordinator that it came too late", () => {
+    const t = text();
+    expect(t).toContain("When an answer reaches you after you commit the retrospective, make no commit for it.");
+    expect(t).toContain("Send the coordinator one `orca orchestration send --type status`, with the values of Orca's preamble.");
+    expect(t).toContain(
+      "Say that the answer came too late for this pull request, and that the coordinator keeps it for a follow-up ticket.",
+    );
+  });
 });

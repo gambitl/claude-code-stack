@@ -160,6 +160,7 @@ An Orca worker is a session that Orca runs for one ticket, next to a main sessio
 - AC2: The guides `questions`, `plan` and `dependencies` send an Orca worker to that guide, and never let it use the question tool itself.
 - AC3: A reply counts as the user's answer only when it quotes the user's choice. At the approval gate, only a quoted option that approves counts as approval.
 - AC4: Orca's automatic message that the coordinator stopped without answering is not the user's answer.
+- AC5 (#190): An answer to a question that can wait, which reaches the worker after the retrospective commit, makes no commit. The worker tells the coordinator that the answer came too late, and the coordinator keeps it for a follow-up ticket. Orca's automatic message outside a stop stops nothing: the worker sends nothing and goes on.
 - AC (negative): a guide that lets any message of the coordinator count as approval makes a guide test fail.
 
 ## 5. Scope
