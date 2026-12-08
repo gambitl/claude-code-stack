@@ -85,7 +85,7 @@ A question for another person or team, blocking or not, reaches a pull request, 
 
 ## No plan while a blocking question is open
 
-cstack refuses the `plan` phase while any answer under `## Blocking questions` is open.
+`cstack next --done questions` refuses to close this phase while any answer under `## Blocking questions` is open. cstack counts an answer as open until it holds a real date in the form YYYY-MM-DD.
 
 When the answer must come from someone else, the user sends the drafted question, or approves sending it through the channel you named. Then the run waits. Write "waiting for answers" in the Status line of the plan file.
 

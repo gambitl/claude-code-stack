@@ -70,6 +70,17 @@ describe("questions guide: ask once", () => {
   });
 });
 
+describe("questions guide: no plan while a blocking question is open", () => {
+  it("says that cstack next --done questions refuses an open answer", () => {
+    const text = section(guide(), "No plan while a blocking question is open");
+    expect(text).toContain(
+      "`cstack next --done questions` refuses to close this phase while any answer under `## Blocking questions` is open.",
+    );
+    expect(text).toContain("cstack counts an answer as open until it holds a real date in the form YYYY-MM-DD.");
+    expect(text).not.toContain("cstack refuses the `plan` phase while any answer");
+  });
+});
+
 describe("questions guide: block of mandatory steps", () => {
   const steps = () => {
     const block = guide().match(/<!-- mandatory steps\n([\s\S]*?)-->/);
