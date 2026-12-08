@@ -375,7 +375,8 @@ I checked security, data model lock-in, scale, failure modes, user-facing edge c
 
 ## Non-blocking questions
 
-none
+- For the user: Should a follow-up ticket make one eval case prove that the hook runs inside a trial, for example with a step that the hook must refuse? Without it, the eval cases measure only the checks of `cstack`, not the hook.
+- For the user: Do you accept that the page and the body of #137 carry no sentence about the change of Claude Code from 2.1.337 to 2.1.339? The four fixed sentences do not name it, and the comment on #148 does.
 
 ## Pull request
 
