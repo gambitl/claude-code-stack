@@ -463,6 +463,8 @@ Fixes #163
 - 2026-12-08, build phase: moved ticket #163 to "in progress" on GitHub. Branch gambitl/questions-close-check kept.
 
 - 2026-12-08, build phase: built units 1, 2 and 3 with fresh implementers (commits b19709d, c502364, abba8ec), each with failing and passing runs saved. Then reviewed, documented and drafted the pull request. Returned a done report.
+- 2026-12-08, after the coordinator's message: rebased the branch onto main, which now holds #194 (#185). No conflict. The new cases of `publish.test.ts` need no change. The full suite passed (122 files, 2322 tests) and the types check.
+
 
 <one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
