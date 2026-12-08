@@ -213,6 +213,7 @@ clear
 - A fifth negative criterion proves the rule of the date on its own: "Negative: a run whose blocking question has an answer without a date, such as `- Answer: Yes, long. The maintainer.`, cannot close the questions phase." The user accepted its words. (2026-12-08, the user, through the coordinator)
 - The limit of `cstack audit`, which can show an early close time after a refused `cstack next --done questions`, stays for a later ticket. (2026-12-08, the user, through the coordinator)
 - The user approved the plan with its three units. The user also accepted each of the ten `- Changes test:` lines of units 1 and 2, one by one, so these ten existing cases change on purpose. (2026-12-08, the user, through the coordinator)
+- Pull request #194 of ticket #185 is merged into `main`, at merge commit 0aed676. It added three cases to `cstack/test/publish.test.ts`, the file where unit 2 gives a date to the answers of one case. It also changed `cstack/src/commands/publish.ts`, `README.md` (the paragraph of `cstack publish`, not the one of `cstack next`) and the guides `plan.md` and `publish.md`. Bring these changes into the branch, and check the new cases of `publish.test.ts` against the rule of the date, because blocking questions whose answers have no date now count as open. Run the whole test suite again after the update. If a new case of #185 must change, do not change it: return a needs-decision report that names the case and the reason. (2026-12-08, from the coordinator)
 
 ## Architecture
 
