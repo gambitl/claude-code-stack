@@ -341,6 +341,8 @@ Impact notes. `handOffLogged` and `placeholderLines` are new, and only `cstack/s
 
 Findings. The correctness, security and conventions reviewers found nothing at confidence 80 or above. The simplicity reviewer suggested merging the placeholder scan in `cstack/src/plan/read.ts` into one `flatMap`, which saves about two lines. Declined: it is a style choice, and the current form mirrors the `contentLines` filter next to it. The correctness reviewer noted, at about 50 percent confidence, that a single-tag line inside a code fence in the "Hand-off log", such as `</div>`, would count as a placeholder. Left as it is, because `contentLines` already treats such lines the same way, and the plan accepts a lone `<details>` line (see Decisions). No fix commits.
 
+Independent review: none. The reviewer changed nothing and the tests passed. It raised two judgment calls for the pull request body. First, the README sentence is not there yet, because the document phase writes it. Second, the check refuses any lone line that starts with `<` and ends with `>`, such as `<details>`, and the plan accepts that.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
