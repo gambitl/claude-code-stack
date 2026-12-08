@@ -45,7 +45,9 @@ export interface PublishEnv {
   runner: { commands: { all: string; file: string; report: "junit" }; log(): string[] };
 }
 
-// The runner reads lines `case <name>: <path> holds <text>` and `flaky <name>` from the test file it gets.
+// The runner reads three kinds of lines from the test file it gets: `case <name>: <path> holds <text>`, `flaky <name>`
+// and `snapshot <name>: <path>`. The last one compares the text of <path> with the line `<name> = <text>` of the snapshot
+// file next to the test file. A missing line is written and passes when `CI` is empty, as vitest does, and fails otherwise.
 const RUNNER = String.raw`const fs = require("node:fs");
 const path = require("node:path");
 const [file, report] = process.argv.slice(2);
@@ -61,6 +63,20 @@ for (const line of fs.readFileSync(file, "utf8").split("\n")) {
     const counter = path.join(__dirname, "flaky-" + Buffer.from(file + m[1]).toString("hex"));
     cases.push([m[1], fs.existsSync(counter)]);
     fs.writeFileSync(counter, "x");
+  } else if ((m = /^snapshot (.+?): (\S+)$/.exec(line))) {
+    const want = fs.readFileSync(m[2], "utf8").replace(/\n$/, "");
+    const snap = path.join(path.dirname(file), "__snapshots__", path.basename(file) + ".snap");
+    let held = "";
+    try { held = fs.readFileSync(snap, "utf8"); } catch {}
+    const prefix = m[1] + " = ";
+    const found = held.split("\n").find((l) => l.startsWith(prefix));
+    if (found !== undefined) cases.push([m[1], found.slice(prefix.length) === want]);
+    else if (process.env.CI) cases.push([m[1], false]);
+    else {
+      fs.mkdirSync(path.dirname(snap), { recursive: true });
+      fs.appendFileSync(snap, prefix + want + "\n");
+      cases.push([m[1], true]);
+    }
   }
 }
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");

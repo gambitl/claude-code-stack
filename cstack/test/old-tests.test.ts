@@ -140,4 +140,101 @@ describe("listOldTests", () => {
     rmSync(dir, { recursive: true });
     rmSync(holder, { recursive: true });
   });
+
+  it("marks a changed snapshot with the test file that owns it, also at the root of the repository", async () => {
+    const { listOldTests } = await load();
+    const { dir } = repoWith({
+      "a.test.ts": "a\n",
+      "__snapshots__/a.test.ts.snap": "s0\n",
+      "test/b.test.ts": "b\n",
+      "test/__snapshots__/b.test.ts.snap": "t0\n",
+      "test/c.test.ts": "c0\n",
+    });
+    commit(dir, { "__snapshots__/a.test.ts.snap": "s1\n", "test/__snapshots__/b.test.ts.snap": "t1\n", "test/c.test.ts": "c1\n" });
+    const found = listOldTests(dir, "main");
+    const by = (f: string) => found.target.find((e) => e.file === f)!;
+    expect(by("__snapshots__/a.test.ts.snap").owner).toBe("a.test.ts");
+    expect(by("test/__snapshots__/b.test.ts.snap")).toMatchObject({ owner: "test/b.test.ts", version: "the version on the target branch", atHead: true });
+    expect(by("test/__snapshots__/b.test.ts.snap").patch.toString()).toContain("t0");
+    expect(by("test/c.test.ts").owner).toBeUndefined();
+    rmSync(dir, { recursive: true });
+  });
+
+  it("leaves the owner out when HEAD lacks the test file or when the file that the snapshot names is not a test file", async () => {
+    const { listOldTests } = await load();
+    const { dir } = repoWith({
+      "test/gone.test.ts": "g\n",
+      "test/__snapshots__/gone.test.ts.snap": "g0\n",
+      "src/util.ts": "u\n",
+      "src/__snapshots__/util.ts.snap": "u0\n",
+      "test/e.test.ts": "e\n",
+      "test/__snapshots__/e.test.ts.snap": "e0\n",
+    });
+    commit(dir, {
+      "test/gone.test.ts": null,
+      "test/__snapshots__/gone.test.ts.snap": "g1\n",
+      "src/__snapshots__/util.ts.snap": "u1\n",
+      "test/__snapshots__/e.test.ts.snap": "e1\n",
+    });
+    const found = listOldTests(dir, "main");
+    const by = (f: string) => found.target.find((e) => e.file === f)!;
+    expect(by("test/__snapshots__/e.test.ts.snap").owner).toBe("test/e.test.ts");
+    expect(by("test/__snapshots__/gone.test.ts.snap").owner).toBeUndefined();
+    expect(by("src/__snapshots__/util.ts.snap").owner).toBeUndefined();
+    rmSync(dir, { recursive: true });
+  });
+
+  it("marks a snapshot of a unit commit with the test file that owns it", async () => {
+    const { listOldTests } = await load();
+    const { dir } = repoWith({ "README.md": "x\n" });
+    commit(dir, { "test/u.test.ts": "u\n", "test/__snapshots__/u.test.ts.snap": "v1\n" }, 1);
+    commit(dir, { "test/__snapshots__/u.test.ts.snap": "v2\n" });
+    const found = listOldTests(dir, "main");
+    const snap = found.units.find((e) => e.file === "test/__snapshots__/u.test.ts.snap")!;
+    expect(snap).toMatchObject({ owner: "test/u.test.ts", units: [1], atHead: true });
+    expect(found.units.find((e) => e.file === "test/u.test.ts")?.owner).toBeUndefined();
+    rmSync(dir, { recursive: true });
+  });
+});
+
+describe("oldTestRuns", () => {
+  const entry = (file: string, owner?: string, version = "the version on the target branch") => ({
+    file,
+    version,
+    from: "abc",
+    units: [],
+    atHead: true,
+    patch: Buffer.alloc(0),
+    ...(owner === undefined ? {} : { owner }),
+  });
+
+  it("runs the owner in place of its snapshot, once when the owner has an entry of its own, and a snapshot without an owner on its own", async () => {
+    const { oldTestRuns } = await load();
+    const runs = oldTestRuns([
+      entry("test/__snapshots__/a.test.ts.snap", "test/a.test.ts"),
+      entry("test/__snapshots__/b.test.ts.snap", "test/b.test.ts"),
+      entry("test/b.test.ts"),
+      entry("test/__snapshots__/x.snap"),
+    ]);
+    expect(runs.map((r) => [r.file, r.snapshot])).toEqual([
+      ["test/a.test.ts", "test/__snapshots__/a.test.ts.snap"],
+      ["test/b.test.ts", undefined],
+      ["test/__snapshots__/x.snap", undefined],
+    ]);
+    expect(runs[0].version).toBe("the version on the target branch");
+  });
+
+  it("sets ci only for a run whose group puts back the old snapshot of the file that runs", async () => {
+    const { oldTestRuns } = await load();
+    const runs = oldTestRuns([
+      entry("test/__snapshots__/a.test.ts.snap", "test/a.test.ts"),
+      entry("test/b.test.ts"),
+      entry("test/__snapshots__/b.test.ts.snap", "test/b.test.ts"),
+      entry("test/gone.test.ts"),
+      entry("test/__snapshots__/gone.test.ts.snap"),
+      entry("test/plain.test.ts"),
+    ]);
+    const ci = Object.fromEntries(runs.map((r) => [r.file, r.ci]));
+    expect(ci).toMatchObject({ "test/a.test.ts": true, "test/b.test.ts": true, "test/gone.test.ts": true, "test/plain.test.ts": false, "test/__snapshots__/gone.test.ts.snap": false });
+  });
 });

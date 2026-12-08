@@ -55,8 +55,8 @@ export interface OldTestsRecord {
   /** Why the check stopped. Only for the result `stopped`. */
   reason?: string;
   /** One entry per old test file that ran. */
-  runs: { file: string; version: string; cases: number; rerun: boolean; failedTwice: string[]; unstable: string[] }[];
-  declared: { file: string; case?: string; version: string; reason: string; question?: number }[];
+  runs: { file: string; version: string; snapshot?: string; cases: number; rerun: boolean; failedTwice: string[]; unstable: string[] }[];
+  declared: { file: string; case?: string; version: string; snapshot?: string; reason: string; question?: number }[];
 }
 
 /** `publish.json`. */

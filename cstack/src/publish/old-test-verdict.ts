@@ -8,6 +8,8 @@ export interface FileRun {
   file: string;
   /** The words that name the version, as `listOldTests()` gives them. */
   version: string;
+  /** The snapshot whose change made this test file run. */
+  snapshot?: string;
   failedTwice: string[];
   unstable: string[];
 }
@@ -18,6 +20,7 @@ export interface BlockingCase {
   file: string;
   case: string;
   version: string;
+  snapshot?: string;
   kind: BlockKind;
 }
 
@@ -26,6 +29,7 @@ export interface DeclaredCase {
   /** Absent when an approved declaration covers the whole file. */
   case?: string;
   version: string;
+  snapshot?: string;
   reason: string;
   /** The number of the blocking question that accepted a late declaration. */
   question?: number;
@@ -35,6 +39,7 @@ export interface UnstableCase {
   file: string;
   case: string;
   version: string;
+  snapshot?: string;
 }
 
 export interface Verdict {
@@ -75,9 +80,10 @@ export function judgeFailures(
   const verdict: Verdict = { blocking: [], declared: [], unstable: [] };
   const current = plan.units.flatMap((u) => u.changesTests ?? []);
   for (const run of runs) {
-    for (const name of run.unstable) verdict.unstable.push({ file: run.file, case: name, version: run.version });
+    const snap = run.snapshot === undefined ? {} : { snapshot: run.snapshot };
+    for (const name of run.unstable) verdict.unstable.push({ file: run.file, case: name, version: run.version, ...snap });
     for (const name of run.failedTwice) {
-      const block = (kind: BlockKind) => verdict.blocking.push({ file: run.file, case: name, version: run.version, kind });
+      const block = (kind: BlockKind) => verdict.blocking.push({ file: run.file, case: name, version: run.version, ...snap, kind });
       if (!approval.approved) {
         block("unapproved");
         continue;
@@ -87,8 +93,8 @@ export function judgeFailures(
       if (onTarget) {
         const seen = verdict.declared.some((d) => d.case === undefined && d.file === run.file && d.version === run.version && d.reason === onTarget.reason);
         if (onTarget.case === undefined) {
-          if (!seen) verdict.declared.push({ file: run.file, version: run.version, reason: onTarget.reason });
-        } else verdict.declared.push({ file: run.file, case: name, version: run.version, reason: onTarget.reason });
+          if (!seen) verdict.declared.push({ file: run.file, version: run.version, ...snap, reason: onTarget.reason });
+        } else verdict.declared.push({ file: run.file, case: name, version: run.version, ...snap, reason: onTarget.reason });
         continue;
       }
       const late = current.find(covers);
@@ -98,7 +104,7 @@ export function judgeFailures(
       }
       const words = caseWords(run.file, name);
       const question = plan.blockingQuestions.find((q) => q.text.includes(words) && YES.test(q.answer));
-      if (question) verdict.declared.push({ file: run.file, case: name, version: run.version, reason: late.reason, question: question.number });
+      if (question) verdict.declared.push({ file: run.file, case: name, version: run.version, ...snap, reason: late.reason, question: question.number });
       else block("late");
     }
   }
@@ -111,10 +117,13 @@ const ENDINGS: Record<BlockKind, string> = {
   unapproved: "No commit of the plan file holds a time in `Approved at`, so no declaration counts.",
 };
 
+/** `in <version>`, or the same with the snapshot that made the test file run. */
+const inVersion = (c: { version: string; snapshot?: string }) => (c.snapshot === undefined ? `in ${c.version}` : `with its snapshot \`${c.snapshot}\` in ${c.version}`);
+
 /** The refusal of `cstack publish` for the blocking cases, one line each, or "" when none blocks. */
 export function refusalText(verdict: Verdict): string {
   if (verdict.blocking.length === 0) return "";
-  const lines = verdict.blocking.map((b) => `- ${caseWords(b.file, b.case)}, in ${b.version}. ${ENDINGS[b.kind]}`);
+  const lines = verdict.blocking.map((b) => `- ${caseWords(b.file, b.case)}, ${inVersion(b)}. ${ENDINGS[b.kind]}`);
   return [
     `cstack publish: nothing was pushed, because ${verdict.blocking.length} old test case(s) fail on the new code:`,
     ...lines,
@@ -134,12 +143,12 @@ export function pullRequestSection(verdict: Verdict): string {
     const lines = verdict.declared.map((d) => {
       const words = d.case === undefined ? `\`${d.file}\`` : caseWords(d.file, d.case);
       const accepted = d.question === undefined ? "" : ` The user accepted it in blocking question ${d.question}.`;
-      return `- ${words}, in ${d.version}: ${d.reason}${accepted}`;
+      return `- ${words}, ${inVersion(d)}: ${d.reason}${accepted}`;
     });
     parts.push(`These cases change on purpose, as the plan declares:\n${lines.join("\n")}`);
   }
   if (verdict.unstable.length > 0) {
-    const lines = verdict.unstable.map((u) => `- ${caseWords(u.file, u.case)}, in ${u.version}.`);
+    const lines = verdict.unstable.map((u) => `- ${caseWords(u.file, u.case)}, ${inVersion(u)}.`);
     parts.push(`These cases failed once and then passed, so they look unstable:\n${lines.join("\n")}`);
   }
   return parts.join("\n\n");

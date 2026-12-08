@@ -1803,6 +1803,26 @@ describe("cstack audit: the check of the old tests", () => {
     expect(r.code).toBe(0);
   });
 
+  it("names the snapshot of a run that a changed snapshot caused", async () => {
+    const s = setup();
+    writeRecord(s, {
+      oldTests: {
+        time: "t",
+        commit: hash,
+        result: "passed",
+        runs: [
+          { file: "test/a.test.ts", version: "the target branch", snapshot: "test/__snapshots__/a.test.ts.snap", cases: 2, rerun: true, failedTwice: [], unstable: [] },
+          { file: "test/b.test.ts", version: "unit 2", cases: 4, rerun: false, failedTwice: [], unstable: [] },
+        ],
+        declared: [],
+      },
+    });
+    expect(oldLines((await run(s)).stdout).slice(1)).toEqual([
+      'publish: old test "test/a.test.ts" with its snapshot "test/__snapshots__/a.test.ts.snap" in the target branch: 2 case(s), run twice',
+      'publish: old test "test/b.test.ts" in unit 2: 4 case(s)',
+    ]);
+  });
+
   it("prints the nothing-to-check line and the stopped reason", async () => {
     const s = setup();
     writeRecord(s, { oldTests: { time: "t", commit: hash, result: "nothing to check", runs: [], declared: [] } });

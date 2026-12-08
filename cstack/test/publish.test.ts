@@ -1353,6 +1353,112 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(out.stderr).not.toContain("fail on the new code");
   });
 
+  const SNAP = "test/snap.test.ts";
+  const SNAP_FILE = "test/__snapshots__/snap.test.ts.snap";
+  const SNAP_LINE = "snapshot prints the value: src/value.txt\n";
+  const snapEnv = (plan?: (text: string) => string) => {
+    const env = makePublishEnv({ onMain: { ...onMain, [SNAP]: SNAP_LINE, [SNAP_FILE]: "prints the value = good\n" }, ...(plan === undefined ? {} : { plan }) });
+    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    env.scenario(scenario);
+    return env;
+  };
+  const changeSnapshot = (env: PublishEnv) => change(env, { "src/value.txt": "bad\n", [SNAP_FILE]: "prints the value = bad\n" });
+  const SNAP_WORDS = `with its snapshot \`${SNAP_FILE}\` in the version on the target branch`;
+
+  it("runs the test file that owns a changed snapshot with the old snapshot back, refuses the push, and names the case and the snapshot", async () => {
+    const env = snapEnv();
+    changeSnapshot(env);
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(env.runner.log()).toEqual([SNAP, SNAP]);
+    expect(out.stderr).toContain(`- \`${SNAP}\`: "prints the value", ${SNAP_WORDS}. The approved plan does not declare it.`);
+    expect(record(env).oldTests.runs[0].snapshot).toBe(SNAP_FILE);
+    expect(env.pushes()).toEqual([]);
+  });
+
+  it("lets a case of the test file that owns a changed snapshot through when the approved plan declares it", async () => {
+    const declareSnap = (text: string) =>
+      text
+        .replace("- Files: `src/a1.ts`, `test/a1.test.ts`", `- Files: \`src/a1.ts\`, \`test/a1.test.ts\`, \`${SNAP}\``)
+        .replace(TEST_LINE, `${TEST_LINE}- Changes test: \`${SNAP}\`: prints the value — the value moves on purpose\n`);
+    const env = snapEnv(declareSnap);
+    changeSnapshot(env);
+    const { code } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(env.runner.log()).toEqual([SNAP, SNAP]);
+    expect(pushedUnits(env)).toHaveLength(1);
+    expect(env.bodies()[0]).toContain(`- \`${SNAP}\`: "prints the value", ${SNAP_WORDS}: the value moves on purpose`);
+  });
+
+  it("puts a changed snapshot back with the same fingerprint after the run of the test file that owns it", async () => {
+    const env = snapEnv();
+    changeSnapshot(env);
+    const before = readFileSync(join(env.repo, SNAP_FILE), "utf8");
+    const { code } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(env.runner.log()).toEqual([SNAP, SNAP]);
+    expect(readFileSync(join(env.repo, SNAP_FILE), "utf8")).toBe(before);
+    expect(git(env.repo, "status", "--porcelain", "--untracked-files=no")).toBe("");
+    expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(false);
+  });
+
+  const TWO = "test/two.test.ts";
+  const TWO_FILE = "test/__snapshots__/two.test.ts.snap";
+  const twoEnv = () => {
+    const files = { ...onMain, [TWO]: "snapshot first: src/first.txt\nsnapshot second: src/second.txt\n", [TWO_FILE]: "first = one\n", "src/first.txt": "one\n", "src/second.txt": "two\n" };
+    const env = makePublishEnv({ onMain: files });
+    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    env.scenario(scenario);
+    return env;
+  };
+  const checkTwo = async (env: PublishEnv) => {
+    vi.stubEnv("CI", "");
+    try {
+      const before = readFileSync(join(env.repo, TWO_FILE), "utf8");
+      const { code, out } = await run(env, ["--grace", "0"]);
+      expect(code).toBe(1);
+      expect(env.runner.log()).toEqual([TWO, TWO]);
+      expect(out.stderr).toContain(`- \`${TWO}\`: "second"`);
+      expect(readFileSync(join(env.repo, TWO_FILE), "utf8")).toBe(before);
+      expect(git(env.repo, "status", "--porcelain", "--untracked-files=no")).toBe("");
+      expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  };
+
+  it("sets CI for the run of a test file whose snapshot changed, so that a missing entry fails and the snapshot is not written", async () => {
+    const env = twoEnv();
+    change(env, { [TWO_FILE]: "first = one\nsecond = two\n" });
+    await checkTwo(env);
+  });
+
+  it("sets CI for a test file that changed together with its snapshot", async () => {
+    const env = twoEnv();
+    change(env, { [TWO]: "snapshot first: src/first.txt\nsnapshot second: src/second.txt\n# edited\n", [TWO_FILE]: "first = one\nsecond = two\n" });
+    await checkTwo(env);
+  });
+
+  it("runs a test file that changed together with its snapshot once for each version, and counts the runs in its last line", async () => {
+    const env = snapEnv();
+    unitCommit(env, { [SNAP]: `${SNAP_LINE}snapshot second: src/value.txt\n`, [SNAP_FILE]: "prints the value = good\nsecond = good\n" }, 1);
+    change(env, { [SNAP]: `${SNAP_LINE}snapshot second: src/value.txt\nsnapshot third: src/value.txt\n`, [SNAP_FILE]: "prints the value = good\nsecond = good\nthird = good\n" });
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(env.runner.log()).toEqual([SNAP, SNAP]);
+    expect(out.stdout).toContain("cstack publish: the old tests ran on 2 file(s), and none of them blocks the push.");
+  });
+
+  it("gives 5 when the test file that owns a changed snapshot writes no report, and names the snapshot", async () => {
+    const env = snapEnv();
+    changeSnapshot(env);
+    withCommands(env, "true {file} {report}");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(5);
+    expect(out.stderr).toContain(`cstack publish: the test file ${SNAP}, with its snapshot \`${SNAP_FILE}\` in the version on the target branch, could not run, because it wrote no report that cstack can read:`);
+    expect(out.stderr).toContain("Every file is back. Nothing was pushed.");
+  });
+
   it("runs a failing file once more, lets a case that fails and then passes through, and lists it as unstable in the body of the new pull request", async () => {
     const env = makePublishEnv({ onMain: { ...onMain, [OLD]: "case keeps working: src/value.txt holds good\nflaky wobbles\n" } });
     commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");

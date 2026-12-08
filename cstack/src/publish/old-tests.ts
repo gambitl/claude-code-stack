@@ -28,6 +28,36 @@ export interface OldTestFile {
   atHead: boolean;
   /** Turns the HEAD version of the file into the old one. */
   patch: Buffer;
+  /** For a snapshot file: the test file that owns it, when HEAD has that test file. */
+  owner?: string;
+}
+
+/** The test file that owns a snapshot file by the naming rule of vitest and Jest, or undefined. */
+export function snapshotOwner(path: string): string | undefined {
+  const m = /^(?:(.*)\/)?__snapshots__\/([^/]+)\.snap$/.exec(path);
+  if (m === null) return undefined;
+  return m[1] === undefined ? m[2] : `${m[1]}/${m[2]}`;
+}
+
+/** One run of the check: a test file, in a version, and whether the test process gets `CI=true`. */
+export interface OldTestRun {
+  file: string;
+  version: string;
+  /** The snapshot file whose change made this test file run. */
+  snapshot?: string;
+  ci: boolean;
+}
+
+/** Turns the entries of one group into its runs: the owner in place of its snapshot, once per group. */
+export function oldTestRuns(group: OldTestFile[]): OldTestRun[] {
+  const own = new Set(group.map((e) => e.file));
+  const owned = new Set(group.map((e) => snapshotOwner(e.file)));
+  const runs: OldTestRun[] = [];
+  for (const e of group) {
+    if (e.owner === undefined) runs.push({ file: e.file, version: e.version, ci: owned.has(e.file) });
+    else if (!own.has(e.owner)) runs.push({ file: e.owner, version: e.version, snapshot: e.file, ci: true });
+  }
+  return runs;
 }
 
 export interface OldTests {
@@ -60,11 +90,15 @@ export function listOldTests(root: string, targetBranch: string): OldTests {
   const base = text(root, ["merge-base", "HEAD", ref]);
   const atHead = (file: string) => has(root, `HEAD:${file}`);
   const result: OldTests = { target: [], units: [] };
+  const ownerOf = (file: string) => {
+    const owner = snapshotOwner(file);
+    return owner !== undefined && isTestFile(owner, "") && atHead(owner) ? { owner } : {};
+  };
 
   const changed = names(root, ["diff-tree", "-r", "-z", "--name-only", "--no-renames", "--diff-filter=MDT", base, "HEAD"]);
   for (const file of changed.filter((f) => isTestFile(f, "") && has(root, `${base}:${f}`))) {
     const patch = patchOf(root, base, file);
-    if (patch.length > 0) result.target.push({ file, version: "the version on the target branch", from: base, units: [], atHead: atHead(file), patch });
+    if (patch.length > 0) result.target.push({ file, version: "the version on the target branch", from: base, units: [], atHead: atHead(file), patch, ...ownerOf(file) });
   }
 
   const unitsOf = new Map<string, number[]>();
@@ -83,7 +117,7 @@ export function listOldTests(root: string, targetBranch: string): OldTests {
       if (patch.length === 0) continue;
       const numbers = unitsOf.get(hash)!;
       const version = `the version of unit${numbers.length > 1 ? "s" : ""} ${numbers.join(" and ")} (commit ${hash.slice(0, 7)})`;
-      result.units.push({ file, version, from: hash, units: numbers, atHead: atHead(file), patch });
+      result.units.push({ file, version, from: hash, units: numbers, atHead: atHead(file), patch, ...ownerOf(file) });
     }
   }
   return result;
@@ -146,13 +180,16 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
   const marker = join(o.runDir, "publish-pending");
   const failures: FileRun[] = [];
   // The second pass puts back the versions of the unit commits, with a patch of its own.
-  for (const { group, file } of [listed.target, listed.units].flatMap((group) => group.map((file) => ({ group, file })))) {
+  let ran = 0;
+  for (const { group, file } of [listed.target, listed.units].flatMap((group) => oldTestRuns(group).map((file) => ({ group, file })))) {
+    ran++;
     const patch = Buffer.concat(group.map((f) => f.patch));
     const patchFiles = group.filter((f) => f.atHead).map((f) => f.file);
     const watched = group.map((f) => f.file);
     // A file with a failing case runs once more, whole, with the same patch, so that an unstable case does not block.
     const reports: TestCase[][] = [];
     for (let pass = 0; pass < 2; pass++) {
+      // WHY: ADR-PVL-C. CI=true stops vitest and Jest from writing a missing entry into the old snapshot, so the case fails instead.
       const result = await runTemporaryPatch({
         root,
         runDir: o.runDir,
@@ -160,7 +197,7 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
         patch,
         patchFiles,
         watched,
-        test: { script: testScript(commands, file.file), testFile: file.file, timeoutMs: DEFAULT_TEST_TIMEOUT_MS, report: true },
+        test: { script: testScript(commands, file.file), testFile: file.file, timeoutMs: DEFAULT_TEST_TIMEOUT_MS, report: true, ...(file.ci ? { env: { CI: "true" } } : {}) },
         lock: { path: o.lock.path, number: 0, waitMs: o.lock.waitMs },
         info: { files: patchFiles },
         io,
@@ -182,7 +219,11 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
             ? undefined
             : `it wrote no report that cstack can read: ${run.report === undefined ? "the run gave no report." : run.report.message}`;
       if (problem !== undefined || run.report === undefined || !("cases" in run.report)) {
-        return stopHere(problem ?? "no report", 5, `${PREFIX}the old version of ${file.file} could not run, because ${problem}. Every file is back. Nothing was pushed.\n`);
+        const said =
+          file.snapshot === undefined
+            ? `the old version of ${file.file}`
+            : `the test file ${file.file}, with its snapshot \`${file.snapshot}\` in ${file.version},`;
+        return stopHere(problem ?? "no report", 5, `${PREFIX}${said} could not run, because ${problem}. Every file is back. Nothing was pushed.\n`);
       }
       reports.push(run.report.cases);
       if (!reports[0].some(isFailure)) break;
@@ -190,8 +231,9 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     const { failedTwice, unstable } = compareRuns(reports[0], reports[1] ?? []);
     const forms = homeForms(o.home);
     const hidden = (names: string[]) => names.map((n) => (forms.length === 0 ? n : hideHome(forms, n)));
-    record.runs.push({ file: file.file, version: file.version, cases: reports[0].length, rerun: reports.length > 1, failedTwice: hidden(failedTwice), unstable: hidden(unstable) });
-    failures.push({ file: file.file, version: file.version, failedTwice: hidden(failedTwice), unstable: hidden(unstable) });
+    const snap = file.snapshot === undefined ? {} : { snapshot: file.snapshot };
+    record.runs.push({ file: file.file, version: file.version, ...snap, cases: reports[0].length, rerun: reports.length > 1, failedTwice: hidden(failedTwice), unstable: hidden(unstable) });
+    failures.push({ file: file.file, version: file.version, ...snap, failedTwice: hidden(failedTwice), unstable: hidden(unstable) });
   }
   const after = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
   if (after !== head) {
@@ -213,6 +255,6 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     io.stderr(refusalText(verdict));
     return { exitCode: 1, record, section };
   }
-  io.stdout(`${PREFIX}the old tests ran on ${files.length} file(s), and none of them blocks the push.\n`);
+  io.stdout(`${PREFIX}the old tests ran on ${ran} file(s), and none of them blocks the push.\n`);
   return { exitCode: 0, record, section };
 }

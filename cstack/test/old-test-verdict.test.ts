@@ -152,3 +152,53 @@ describe("refusalText", () => {
     );
   });
 });
+
+const SNAP = "test/__snapshots__/a.test.ts.snap";
+
+describe("judgeFailures", () => {
+  it("keeps the snapshot of a run on its blocking, declared and unstable cases", async () => {
+    const { judgeFailures } = await load();
+    const withSnap = { ...run("test/a.test.ts", TARGET, ["one"], ["wobbly"]), snapshot: SNAP };
+    const blocked = judgeFailures([withSnap], plan(), { approved: false });
+    expect(blocked.blocking[0]).toMatchObject({ case: "one", snapshot: SNAP });
+    expect(blocked.unstable[0]).toMatchObject({ case: "wobbly", snapshot: SNAP });
+    const declared = judgeFailures([withSnap], plan(), approved([{ unit: 3, file: "test/a.test.ts", case: "one", reason: "on purpose" }]));
+    expect(declared.declared[0]).toMatchObject({ case: "one", snapshot: SNAP });
+    const plain = judgeFailures([run("test/a.test.ts", TARGET, ["one"], ["wobbly"])], plan(), { approved: false });
+    expect("snapshot" in plain.blocking[0]).toBe(false);
+    expect("snapshot" in plain.unstable[0]).toBe(false);
+  });
+});
+
+describe("refusalText", () => {
+  it("names the snapshot of a blocking case that ran because its snapshot changed", async () => {
+    const { refusalText } = await load();
+    const text = refusalText({
+      blocking: [
+        { file: "test/a.test.ts", case: "prints the value", version: TARGET, kind: "undeclared", snapshot: SNAP },
+        { file: "test/b.test.ts", case: "plain", version: TARGET, kind: "undeclared" },
+      ],
+      declared: [],
+      unstable: [],
+    });
+    expect(text).toContain(`- \`test/a.test.ts\`: "prints the value", with its snapshot \`${SNAP}\` in ${TARGET}. The approved plan does not declare it.`);
+    expect(text).toContain(`- \`test/b.test.ts\`: "plain", in ${TARGET}. The approved plan does not declare it.`);
+  });
+});
+
+describe("pullRequestSection", () => {
+  it("names the snapshot of a declared case and of an unstable case that ran because their snapshot changed", async () => {
+    const { pullRequestSection } = await load();
+    const text = pullRequestSection({
+      blocking: [],
+      declared: [
+        { file: "test/a.test.ts", case: "one", version: TARGET, reason: "on purpose", snapshot: SNAP },
+        { file: "test/a.test.ts", version: UNIT, reason: "whole file", snapshot: SNAP },
+      ],
+      unstable: [{ file: "test/a.test.ts", case: "wobbly", version: TARGET, snapshot: SNAP }],
+    });
+    expect(text).toContain(`: "one", with its snapshot \`${SNAP}\` in ${TARGET}: on purpose`);
+    expect(text).toContain(`- \`test/a.test.ts\`, with its snapshot \`${SNAP}\` in ${UNIT}: whole file`);
+    expect(text).toContain(`: "wobbly", with its snapshot \`${SNAP}\` in ${TARGET}.`);
+  });
+});

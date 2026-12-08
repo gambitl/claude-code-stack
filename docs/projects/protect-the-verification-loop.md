@@ -248,7 +248,7 @@ The result of the check of the old tests shows in the published report of a run,
 
 - ADR-PVL-A explains how `cstack` checks a test that changed after its red step. The options are a frozen test, today's warning, and the two extra runs. Its status is "accepted, 2026-12-07", and it is written in `docs/decisions/ADR-PVL-A-how-cstack-checks-a-changed-test.md`, created by #143.
 - ADR-PVL-B explains which guard does what. `cstack` protects the tests, and the hook protects git and the records of a run. It also records the limit of decision 1. Its status is "accepted, 2026-12-07", and it is written in `docs/decisions/ADR-PVL-B-which-guard-does-what.md`.
-- ADR-PVL-C explains which versions of the tests the publish step runs, and why a declaration counts only when it was in the approved plan. Its status is "accepted, 2026-12-07", and it is written in `docs/decisions/ADR-PVL-C-which-old-tests-the-publish-step-runs.md`, created by #144.
+- ADR-PVL-C explains which versions of the tests the publish step runs, and why a declaration counts only when it was in the approved plan. Its status is "accepted, 2026-12-07", and it is written in `docs/decisions/ADR-PVL-C-which-old-tests-the-publish-step-runs.md`, created by #144. #186 added the rule for snapshots: the test file that owns a changed snapshot runs in its place, with `CI=true`.
 
 ## 10. Challenged choices
 

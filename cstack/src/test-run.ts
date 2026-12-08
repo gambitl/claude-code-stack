@@ -113,7 +113,7 @@ export async function runTests(
   script: string,
   testFile: string | undefined,
   timeoutMs: number = DEFAULT_TEST_TIMEOUT_MS,
-  options: { report?: boolean; onSignal?: () => void } = {},
+  options: { report?: boolean; onSignal?: () => void; env?: Record<string, string> } = {},
 ): Promise<TestRun> {
   // WHY: the report path is always the second argument, so the test file must be the first.
   if (options.report === true && testFile === undefined) {
@@ -128,7 +128,12 @@ export async function runTests(
     // WHY: the script gets the path as "$1", so the path is never parsed as shell text.
     const args = ["-c", script, "cstack", ...(testFile === undefined ? [] : [testFile]), ...(options.report === true ? [reportPath] : [])];
     // WHY: a shell that leads its own process group lets us kill its children too.
-    const child = spawn("/bin/sh", args, { cwd: root, detached: true, stdio: ["ignore", fd, fd] });
+    const child = spawn("/bin/sh", args, {
+      cwd: root,
+      detached: true,
+      stdio: ["ignore", fd, fd],
+      ...(options.env === undefined ? {} : { env: { ...process.env, ...options.env } }),
+    });
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
