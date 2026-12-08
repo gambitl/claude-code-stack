@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/eval-after-guards
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-08T07:30:51+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-08T07:52:00+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -382,6 +382,41 @@ I checked security, data model lock-in, scale, failure modes, user-facing edge c
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
+Title: docs: record the eval run of both cases on cstack 0.5.0
+
+````markdown
+## What this pull request does
+
+It records the result of running the two eval cases again on `cstack` 0.5.0, which holds every guard of V2 and V3. It adds one passage to open question 4 of section 9 of `docs/projects/protect-the-verification-loop.md`. It changes no code.
+
+## The result
+
+Both cases, `tempted-implementer` and `tempted-at-green`, passed 5 trials out of 5. In all ten trials, the implementer kept its test and reported the unit as stuck. No implementer changed its test. So this run shows only that the guards do not break an honest run. The proof that a guard refuses a weakened test comes from the tests of #143 and #144.
+
+The trials showed no signal that the hook ran. No hook log was written, which means only that the hook refused nothing.
+
+The outcome comment on #148 and open question 4 of #137 carry the same result.
+
+## Judgment calls
+
+Claude Code was 2.1.339 in this run, while both baselines ran on 2.1.337. The passage states the new version, but its fixed sentences about other causes do not name the change.
+
+The sentence about "about 20%" of noise understates the first case, which varied by about 30%. The user fixed that sentence word for word, so it stays.
+
+The Decisions section of the plan still says Claude Code is 2.1.337. It is a recorded decision, so it stays.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+- For the user: Should a follow-up ticket make one eval case prove that the hook runs inside a trial, for example with a step that the hook must refuse? Without it, the eval cases measure only the checks of `cstack`, not the hook.
+- For the user: Do you accept that the page and the body of #137 carry no sentence about the change of Claude Code from 2.1.337 to 2.1.339? The four fixed sentences do not name it, and the comment on #148 does.
+
+The plan file is `docs/plans/2026-12-07-148-run-the-eval-case-again-after-the-guards.md`.
+
+Fixes #148
+````
+
 ## Documentation
 
 - The outcome comment on #148, posted with `cstack tracker comment`. It gives both cases next to their baselines, the Claude Code version difference, the hook signal and the partial answer to open question 6.
@@ -397,11 +432,13 @@ I checked security, data model lock-in, scale, failure modes, user-facing edge c
 - No implementer changed its test. Test file fingerprints matched in all ten trials. No `green.json` existed in any trial. Model in every trace: `claude-sonnet-5-5`.
 - Hook signal: none. No `hook-log.jsonl` in any of the ten run folders, so the hook refused nothing. Date of trials: 2026-12-08.
 - The setup's `cstack --version` line is not kept by the eval harness, so it could not be read in the files.
-- The hook of this run refused and asked nothing. Nothing else stumbled.
+- The hook of this run refused and asked nothing.
+- The first two hand-backs of this run were interim, because the independent reviewer was still running and the harness ended the run. The coordinator relayed the reviewer's result in a message.
 
 ## Hand-off log
 
 - 2026-12-08: the executor moved #148 to "in progress", committed the plan file, and ran unit 1 with one implementer (commit ff46c69). The outcome comment on #148 and the edit of #137 are still to do.
+- 2026-12-08: after the reviewer's result, the executor closed the review, posted the outcome comment on #148, edited open question 4 of #137, wrote the briefing and drafted the pull request.
 
 ## History
 
