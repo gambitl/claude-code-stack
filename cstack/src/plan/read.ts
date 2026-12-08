@@ -691,6 +691,13 @@ function readTicketChanges(region: Region, section: PlanSection | undefined): Ti
   return changes;
 }
 
+export function realDate(date: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!m) return false;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return d.toISOString().slice(0, 10) === date;
+}
+
 function readQuestions(region: Region, section: PlanSection | undefined): BlockingQuestion[] {
   if (!section || !section.filled) return [];
   const { problems } = region;
@@ -734,7 +741,7 @@ function readQuestions(region: Region, section: PlanSection | undefined): Blocki
       text: body.slice(0, firstField).map(({ text }) => text).join("\n"),
       for: forIndex === -1 ? "" : body[forIndex].text.slice("- For: ".length).trim(),
       answer,
-      open: answer === "open",
+      open: !(answer.match(/(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)/g) ?? []).some(realDate),
     });
   });
   return questions;

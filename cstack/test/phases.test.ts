@@ -17,7 +17,7 @@ function context(text: string, overrides: Partial<PhaseContext> = {}): PhaseCont
   return { plan: readPlan(text), commits: { units: {}, invalid: [] }, doneAt: {}, fileOnTarget: () => ({ ref: "main", state: "exists" }), ...overrides };
 }
 const phase = (name: PhaseName) => PHASES.find((p) => p.name === name)!;
-const answered = (text: string) => text.replace("- Answer: open", "- Answer: Yes. The maintainer.");
+const answered = (text: string) => text.replace("- Answer: open", "- Answer: Yes. The maintainer, 2026-11-19.");
 
 describe("the phase list", () => {
   it("has the fifteen phases in order, with their places and dependencies", () => {
@@ -70,6 +70,30 @@ describe("the done checks and start conditions", () => {
     expect(phase("plan").done!(context(text))).not.toEqual([]);
     expect(phase("plan").done!(context(answered(text)))).toEqual([]);
   });
+
+  const withAnswer = (answer: string) => fixture("approved").replace(/(### Question 2: Which name[\s\S]*?- Answer: )open/, `$1${answer}`);
+  const refusal = "Blocking question 2 (Which name) is still open.";
+  const check = (answer: string) => phase("questions").done!(context(withAnswer(answer))).filter((m) => m.includes("Blocking question 2"));
+
+  it("questions refuses an answer without a real date and names its question", () => {
+      for (const answer of ["open", "open, sent to the data team", "Yes, long. The maintainer.", "", "Yes, long. The maintainer, 2026-02-30."]) {
+        expect(check(answer).join("\n"), answer).toContain(refusal);
+      }
+      expect(check("Yes, long. The maintainer, 2026-11-18.")).toEqual([]);
+    });
+
+  it("questions closes when the answer holds a real date anywhere, and refuses the same answer without it", () => {
+      const dated: Array<[string, string]> = [
+        ["Yes, long. The maintainer, 2026-11-18.", "Yes, long. The maintainer."],
+        ["Yes (decided on 2026-11-18), long.", "Yes (decided), long."],
+        ["Open the file read-only. The user, 2026-12-08.", "Open the file read-only. The user."],
+        ["open, sent to the data team on 2026-12-07.", "open, sent to the data team."],
+      ];
+      for (const [withDate, without] of dated) {
+        expect(check(withDate), withDate).toEqual([]);
+        expect(check(without).join("\n"), without).toContain(refusal);
+      }
+    });
 
   describe("the changes to what the ticket fixes", () => {
     const withChanges = (text: string, lines: string[]) =>

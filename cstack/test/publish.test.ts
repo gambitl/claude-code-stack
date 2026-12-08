@@ -1389,11 +1389,11 @@ describe("cstack publish runs the old tests before the push", () => {
     recommit(env, declare);
     const alone = await run(env, ["--grace", "0"]);
     expect(alone.code).toBe(1);
-    recommit(env, (text) => text.replace("## Blocking questions\n\nnone", ask("No", words)));
+    recommit(env, (text) => text.replace("## Blocking questions\n\nnone", ask("No. The user, 2026-12-08.", words)));
     const no = await run(env, ["--grace", "0"]);
     expect(no.code).toBe(1);
     expect(no.out.stderr).toContain("The plan declares it only after its approval");
-    recommit(env, (text) => text.replace(ask("No", words), ask("Yes, it is on purpose.", words)));
+    recommit(env, (text) => text.replace(ask("No. The user, 2026-12-08.", words), ask("Yes, it is on purpose. The user, 2026-12-08.", words)));
     const yes = await run(env, ["--grace", "0"]);
     expect(yes.code).toBe(0);
     expect(pushedUnits(env)).toHaveLength(1);
