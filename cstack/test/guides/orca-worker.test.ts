@@ -317,4 +317,23 @@ describe("the guide coordinator-questions", () => {
     );
     expect(sec).toContain("Go on with the run.");
   });
+
+  it("records an answer that arrives before the retrospective commit in the plan file and the drafted body and commits it at once", () => {
+    const t = text();
+    expect(t).toContain(
+      "When an answer reaches you before you commit the retrospective, write it next to its question under `## Non-blocking questions`, with its source and its date.",
+    );
+    expect(t).toContain("Write it under the same question in the drafted pull request body too.");
+    expect(t).toContain("Then commit the plan file alone with a `docs` commit, at once.");
+    expect(t).not.toContain("When the answers reach you before the push");
+  });
+
+  it("makes no commit for an answer after the retrospective commit and tells the coordinator that it came too late", () => {
+    const t = text();
+    expect(t).toContain("When an answer reaches you after you commit the retrospective, make no commit for it.");
+    expect(t).toContain("Send the coordinator one `orca orchestration send --type status`, with the values of Orca's preamble.");
+    expect(t).toContain(
+      "Say that the answer came too late for this pull request, and that the coordinator keeps it for a follow-up ticket.",
+    );
+  });
 });

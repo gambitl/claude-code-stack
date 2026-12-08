@@ -55,4 +55,6 @@ The questions after the build that can wait are not a stop. Send them all in one
 
 When Orca's automatic message comes while you wait for no stop, for example after the `Not a stop` message, send nothing and answer nothing. Go on with the run.
 
-When the answers reach you before the push, write each one next to its question under `## Non-blocking questions`, with its source and its date. An answer that arrives after the pull request is open never causes a push. The coordinator keeps it for a follow-up ticket.
+When an answer reaches you before you commit the retrospective, write it next to its question under `## Non-blocking questions`, with its source and its date. Write it under the same question in the drafted pull request body too. Then commit the plan file alone with a `docs` commit, at once. `cstack publish` refuses to push while the plan file has uncommitted changes.
+
+When an answer reaches you after you commit the retrospective, make no commit for it. Send the coordinator one `orca orchestration send --type status`, with the values of Orca's preamble. Say that the answer came too late for this pull request, and that the coordinator keeps it for a follow-up ticket. An answer that arrives after the pull request is open never causes a push.
