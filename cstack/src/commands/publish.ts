@@ -7,6 +7,7 @@ import { listUnitCommits } from "../plan/commits.js";
 import { PlanFormatError, readPlan, type PlanRead } from "../plan/read.js";
 import { buildDone } from "../phases.js";
 import { checkOldTests } from "../publish/old-tests.js";
+import { oldTestLines } from "../audit/old-tests.js";
 import { pushBranch, PublishFailure, remoteBranchHead, updateBranch } from "../publish/branch.js";
 import { waitForChecks, type ChecksOutcome } from "../publish/checks.js";
 import {
@@ -252,6 +253,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         io.stderr(summary(record, madeNow));
         return old.exitCode;
       }
+      for (const line of oldTestLines(folder, true)) checkIo.stdout(`${line}\n`);
       const pushed = pushBranch(plan.header.Branch, options);
       if (pushed !== undefined) {
         record.pushes.push({ commit: pushed, time: new Date(deps.now()).toISOString() });
