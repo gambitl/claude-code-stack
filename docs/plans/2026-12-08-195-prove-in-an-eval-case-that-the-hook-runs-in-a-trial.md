@@ -475,7 +475,12 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Ticket comment on #195 with the outcome: https://github.com/gambitl/claude-code-stack/issues/195
+- Comment on epic #137 with the outcome of the trial: https://github.com/gambitl/claude-code-stack/issues/137
+- README of the new case: `cstack/skills/resolve-issue/evals/hook-in-trial/README.md`
+- README of the repository, section "Check the guards before a release": `README.md`
+- Specification page, end of open question 4 of section 9: `docs/projects/protect-the-verification-loop.md`
+- No dependent ticket (the ticket feeds none) and no decision record, as "Documentation duties" says.
 
 ## Executor notes
 
