@@ -252,6 +252,7 @@ Since 2026-12-08, an Orca worker moves a non-blocking question to a second headi
 The new case goes at the end of the block `describe("the guide coordinator-questions", ...)`, after the cases of unit 1. It reads the file inside the case with the existing `settled()` helper. It finds the line that starts with "- Blocking questions are answered before the plan". It checks that this line still holds the text "A non-blocking question appears in the pull request only under the heading "Open questions, not needed for this pull request"", and that it holds the new sentence word for word.
 
 `node cstack/scripts/check-wording.ts` passed on the sentence, with `cstack/skills/resolve-issue/settled-decisions.md` as the place. No other test reads that line, and the existing case "settled-decisions.md records the relay of the coordinator and its limit" reads another line of the same section.
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "an Orca worker sends each stop to the coordinator > questions.md sends the stop to the coordinator as the guide coordinator-questions says", "an Orca worker sends each stop to the coordinator > plan.md sends the stop to the coordinator as the guide coordinator-questions says", "an Orca worker sends each stop to the coordinator > dependencies.md sends the stop to the coordinator as the guide coordinator-questions says", "an Orca worker sends each stop to the coordinator > questions.md counts a message of the coordinator only when it quotes the user's choice", "an Orca worker sends each stop to the coordinator > plan.md counts a message of the coordinator only when it quotes the user's choice", "an Orca worker sends each stop to the coordinator > dependencies.md counts a message of the coordinator only when it quotes the user's choice", "an Orca worker sends worker_done once its pull request is open > plan.md, report of the publish phase, sentence 1", "an Orca worker sends worker_done once its pull request is open > plan.md, report of the publish phase, sentence 2", "an Orca worker sends worker_done once its pull request is open > plan.md, report of the publish phase, sentence 3", "an Orca worker sends worker_done once its pull request is open > plan.md, report of the publish phase, sentence 4", and 6 more.
 
 ## Documentation duties
 
@@ -305,11 +306,11 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+The Monitor tool needed its schema loaded first, so my first wait call was refused; I waited with a shell loop on the git log instead.
 
 ## Hand-off log
 
-2026-12-08: executor run started. Moved #196 to "in progress" with cstack tracker move.
+2026-12-08: executor run started. Moved #196 to "in progress" with cstack tracker move. Built units 1 and 2 with implementers (commits 0a987e7 and 333c703), both done with red and green runs saved.
 
 ## History
 
