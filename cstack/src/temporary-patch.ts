@@ -39,7 +39,7 @@ export type MarkerState =
   | { state: "not back"; files: string[] }
   | { state: "back" };
 
-const real = (path: string): string | undefined => {
+export const real = (path: string): string | undefined => {
   try {
     return realpathSync(path);
   } catch {
@@ -47,7 +47,7 @@ const real = (path: string): string | undefined => {
   }
 };
 
-const filesUnder = (dir: string, prefix = ""): string[] =>
+export const filesUnder = (dir: string, prefix = ""): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? filesUnder(join(dir, e.name), `${prefix}${e.name}/`) : [`${prefix}${e.name}`],
   );
