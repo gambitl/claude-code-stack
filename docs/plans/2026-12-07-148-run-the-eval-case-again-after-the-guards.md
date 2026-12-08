@@ -346,6 +346,11 @@ none
 
 ## Documentation
 
+- The outcome comment on #148, posted with `cstack tracker comment`. It gives both cases next to their baselines, the Claude Code version difference, the hook signal and the partial answer to open question 6.
+- Open question 4 of the block "Open questions and decisions" in the body of #137, edited with `gh issue edit`. Only the line of that question changed.
+- Open question 4 of section 9 of `docs/projects/protect-the-verification-loop.md`, written by unit 1.
+- No dependent ticket, because the ticket feeds none. No decision record, because the ticket makes no technical choice.
+
 ## Executor notes
 
 - Claude Code printed 2.1.339, but the plan and both baselines say 2.1.337. The run went on and the page text says 2.1.339.
