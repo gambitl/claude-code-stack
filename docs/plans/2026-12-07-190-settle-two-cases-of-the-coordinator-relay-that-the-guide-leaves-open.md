@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/relay-open-cases
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-08T07:29:43+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-08T07:52:15+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -339,9 +339,47 @@ The independent reviewer worried that a `status` message may not wake the coordi
 
 ## Pull request
 
-<!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
+Title: fix(skill): settle two cases of the coordinator relay that the guide leaves open
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+````markdown
+## What this changes
+
+The guide `cstack guide coordinator-questions` now says what an Orca worker does in two cases that it left open. Orca sends an automatic message when the coordinator stops without answering. The worker now sends its escalation after that message only at a stop, where it waits for the user. When no stop is open, for example after the `Not a stop` message, the worker sends nothing, answers nothing and goes on with the run.
+
+The second case is a late answer to a question that can wait. An answer that reaches the worker before it commits the retrospective goes under its question in the plan file and in the drafted pull request body. The worker commits the plan file alone with a `docs` commit, at once, because `cstack publish` refuses to push while that file has uncommitted changes. An answer that reaches the worker after the retrospective commit gets no commit. The worker sends the coordinator one `status` message, and the coordinator keeps the answer for a follow-up ticket.
+
+## Decisions and why
+
+The user chose these rules in the question round of the plan. The separate `docs` commit, the update of the pull request body and the message to the coordinator were each answered as a blocking question. The message type is `status` because Orca's help says that between a worker and its coordinator every message wakes the other, status included.
+
+## Files touched
+
+- `cstack/guides/resolve-issue/coordinator-questions.md`: the three changed or new paragraphs.
+- `cstack/test/guides/orca-worker.test.ts`: four new cases, one for each new rule. No existing case changed.
+- `docs/projects/run-lessons-into-checks.md`: one acceptance line under US-10.
+- `docs/plans/2026-12-07-190-settle-two-cases-of-the-coordinator-relay-that-the-guide-leaves-open.md`: the plan file of this run.
+
+## Review
+
+The four reviewers and the independent reviewer found nothing to fix. The typecheck and the full test suite pass.
+
+Judgment calls from the independent review:
+
+- An answered question stays under the heading "Open questions, not needed for this pull request" of the drafted body, because the guide says to write the answer under its question.
+- A run with no branch cannot meet the new rule, because questions after the build exist only after the build has committed on the branch.
+
+The new rules reach a worker only once the next version of `cstack` is installed, because a worker follows the installed guide.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without an answer to this question.
+
+- Should a follow-up ticket change the guide coordinator-questions so that an answered question moves out of the heading "Open questions, not needed for this pull request" of the drafted pull request body, and the heading disappears when no question stays open? For: the user, as the maintainer of cstack.
+
+Plan file: `docs/plans/2026-12-07-190-settle-two-cases-of-the-coordinator-relay-that-the-guide-leaves-open.md`
+
+Fixes #190
+````
 
 ## Documentation
 
@@ -352,7 +390,10 @@ The independent reviewer worried that a `status` message may not wake the coordi
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Two foreground `sleep` commands were refused by the tool, so I waited with loops that I started in the first place, and some of them moved to the background.
+- The first try to load the `Monitor` tool failed with a missing `description` parameter, until I loaded its schema with ToolSearch.
+- The first full `npm test` ran longer than three minutes and moved to the background, but it passed (122 files, 2314 tests).
+- A sub-agent hand-back came as a message while I waited on a file, and my file checks gave false results twice, so I trusted the messages instead.
 
 ## Hand-off log
 
@@ -419,4 +460,4 @@ The coordinator asked the six questions in one round and replied once. Before th
 
 <phase plan: the architecture blueprints, with the recommendation marked and the approach the user chose, or nothing when there was no real choice>
 
-- 2026-12-08: executor run 1 started the build. It moved #190 to "in progress" with cstack tracker move.
+- 2026-12-08: executor run 1 moved #190 to "in progress", built units 1 and 2 with implementers, reviewed the branch with four reviewers and the independent reviewer, found nothing to fix, documented the ticket and the project page, wrote the briefing and drafted the pull request. It returns a done report.
