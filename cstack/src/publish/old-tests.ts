@@ -180,7 +180,9 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
   const marker = join(o.runDir, "publish-pending");
   const failures: FileRun[] = [];
   // The second pass puts back the versions of the unit commits, with a patch of its own.
-  for (const { group, file } of [listed.target, listed.units].flatMap((group) => group.map((file) => ({ group, file })))) {
+  let ran = 0;
+  for (const { group, file } of [listed.target, listed.units].flatMap((group) => oldTestRuns(group).map((file) => ({ group, file })))) {
+    ran++;
     const patch = Buffer.concat(group.map((f) => f.patch));
     const patchFiles = group.filter((f) => f.atHead).map((f) => f.file);
     const watched = group.map((f) => f.file);
@@ -216,7 +218,11 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
             ? undefined
             : `it wrote no report that cstack can read: ${run.report === undefined ? "the run gave no report." : run.report.message}`;
       if (problem !== undefined || run.report === undefined || !("cases" in run.report)) {
-        return stopHere(problem ?? "no report", 5, `${PREFIX}the old version of ${file.file} could not run, because ${problem}. Every file is back. Nothing was pushed.\n`);
+        const said =
+          file.snapshot === undefined
+            ? `the old version of ${file.file}`
+            : `the test file ${file.file}, with its snapshot \`${file.snapshot}\` in ${file.version},`;
+        return stopHere(problem ?? "no report", 5, `${PREFIX}${said} could not run, because ${problem}. Every file is back. Nothing was pushed.\n`);
       }
       reports.push(run.report.cases);
       if (!reports[0].some(isFailure)) break;
@@ -224,8 +230,9 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     const { failedTwice, unstable } = compareRuns(reports[0], reports[1] ?? []);
     const forms = homeForms(o.home);
     const hidden = (names: string[]) => names.map((n) => (forms.length === 0 ? n : hideHome(forms, n)));
-    record.runs.push({ file: file.file, version: file.version, cases: reports[0].length, rerun: reports.length > 1, failedTwice: hidden(failedTwice), unstable: hidden(unstable) });
-    failures.push({ file: file.file, version: file.version, failedTwice: hidden(failedTwice), unstable: hidden(unstable) });
+    const snap = file.snapshot === undefined ? {} : { snapshot: file.snapshot };
+    record.runs.push({ file: file.file, version: file.version, ...snap, cases: reports[0].length, rerun: reports.length > 1, failedTwice: hidden(failedTwice), unstable: hidden(unstable) });
+    failures.push({ file: file.file, version: file.version, ...snap, failedTwice: hidden(failedTwice), unstable: hidden(unstable) });
   }
   const after = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
   if (after !== head) {
@@ -247,6 +254,6 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     io.stderr(refusalText(verdict));
     return { exitCode: 1, record, section };
   }
-  io.stdout(`${PREFIX}the old tests ran on ${files.length} file(s), and none of them blocks the push.\n`);
+  io.stdout(`${PREFIX}the old tests ran on ${ran} file(s), and none of them blocks the push.\n`);
   return { exitCode: 0, record, section };
 }
