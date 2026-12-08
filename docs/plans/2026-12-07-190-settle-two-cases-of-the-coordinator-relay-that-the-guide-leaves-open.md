@@ -293,7 +293,11 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes. The change touches one guide and its test file. `README.md` line 84 and `cstack/skills/resolve-issue/settled-decisions.md` line 42 name the guide but describe neither case, so they stay as they are. The other tests that read every guide pass. The `retro` guide commits only the retrospective file, which fits the new rule that the plan file gets its own `docs` commit. `cstack/src/commands/publish.ts` line 103 refuses uncommitted tracked files, which matches the new sentence. No `WHY:` or `DECISION:` comment conflicts with the change.
+
+Four reviewers (correctness, security, conventions, simplicity) found nothing at confidence 80 or above. Two low-confidence remarks, not fixed. The phrase "while you wait for no stop" is awkward, but the user approved that exact wording in the plan. The `retro` guide allows an uncommitted retrospective when no branch exists, and the new rule does not cover that rare case.
+
+Tests. `npm run typecheck` and the full `npm test` pass in `cstack/` (122 files, 2314 tests).
 
 ## Briefing
 
