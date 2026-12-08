@@ -397,6 +397,39 @@ Independent review: none. The reviewer changed nothing and made no commit. It ra
 
 ## Briefing
 
+### What you should know about what was built
+
+The check of the old tests now runs the test file that owns a changed snapshot, with the old snapshot back, instead of the snapshot file alone. That run gets `CI=true`, so vitest and Jest cannot write into the old snapshot during the check. It does what the ticket asks. I ran the type check and the whole suite myself on the branch as it is now, after the update on `main` that brought in the ticket that prints the check (#185): 122 files and 2344 tests pass.
+
+**What to watch.**
+
+- The first real ticket, after the next release, that updates a snapshot on purpose. If its plan does not declare the cases of the test file that owns the snapshot, the push is refused and the run asks one late question. The new sentence of the plan guide is there to prevent this, so check that planners follow it.
+- `CI=true` changes more than snapshots. Vitest then refuses a `.only`, and a test that skips a case in CI skips it in the check too. This repository has neither, but another project could see a case fail or vanish only in this check.
+- If the check stops with exit code 5 on a snapshot, look first for the variable `UPDATE_SNAPSHOT` on the machine, then for an obsolete entry in a badly sorted snapshot. These are the two known ways vitest can still write the file.
+
+**What changed since the plan.**
+
+- ADR-PVL-C lists six limits instead of the three of the question round: it also names `UPDATE_SNAPSHOT`, the side effect of `CI=true`, and the obsolete entries, which the plan's documentation duties had already announced.
+- The expected conflict in `README.md` with #185 was solved by keeping both additions to the paragraph of `cstack publish`.
+
+#### Details
+
+What was built matches the plan. `snapshotOwner` and `oldTestRuns` in `cstack/src/publish/old-tests.ts` (lines 36 to 61) turn each group into its runs, and `checkOldTests` loops over these runs (line 184) while it keeps the patch, `patchFiles` and `watched` of the group (lines 186 to 188). The `CI` value reaches only the child process, through the spread at line 200 and the new `env` option of `runTests` (`cstack/src/test-run.ts`, line 135), which copies `process.env` and never writes to it. The snapshot path travels in one optional field to `publish.json`, the verdict, the refusal, the pull request section and the audit line. The acceptance lines of the ticket map to the cases of `cstack/test/old-tests.test.ts` and of the block "cstack publish runs the old tests before the push" in `cstack/test/publish.test.ts` (from line 1368). The negative criterion is proved by the case "runs the test file that owns a changed snapshot with the old snapshot back, refuses the push, and names the case and the snapshot".
+
+Verification. The branch was updated on `main` by a rebase: its merge base is now `d181ef7`, which holds #185 (merge `0aed676`). The independent review had run the suite before that update (2328 tests). The coordinator asked for the whole suite again after the update (`## Decisions`, the line about #185 merged), and the plan file did not record that run. So I ran `npm run typecheck` and `npm test` in `cstack/` on 2026-12-08: the type check passed, and 122 files with 2344 tests passed in 196 seconds. The coordinator also asked to check that the audit line of an owner run reads well in what `cstack publish` now prints. `cstack/src/commands/publish.ts` (line 256) prints `oldTestLines(folder, true)` as they are, so the line is the one that `cstack/test/audit.test.ts` (line 1821) checks: `publish: old test "<test file>" with its snapshot "<snapshot>" in <version words>: <n> case(s)`. No publish test asserts that printed line for an owner run on a passing push. This is not a defect, because the text comes from the same function, but a case in the declared-snapshot test of `publish.test.ts` could check it later.
+
+First point to watch. Undeclared snapshot updates now block. `judgeFailures` (`cstack/src/publish/old-test-verdict.ts`, line 86 and following) lets a failing case of the owner through only with a `- Changes test:` line of the approved plan, and that line needs the owner on the `- Files:` line of the unit (`cstack/src/plan/read.ts`, line 529). The plan guide now says so (`cstack/guides/resolve-issue/plan.md`, line 37). Both the code and the guide ship in the same release, so no run sees one without the other. If a planner misses it, the cost is one late blocking question at the publish step, never a silent pass. Nothing happens by default if nobody watches, except that extra stop.
+
+Second point to watch. Vitest sets `allowOnly` to `!isCI` by default (`cstack/node_modules/vitest/dist/chunks/defaults.B1FCaFfh.js`, line 51), so with `CI=true` a test file that holds `.only` reports its cases as failing instead of running only some of them. In the second group a unit version of a test file could hold a `.only`, and the owner run would then fail. That failure is arguably the safer outcome, because `.only` hides cases, but the message will surprise the user. A test that reads `CI`, for example with `skipIf(process.env.CI)`, skips that case only in the runs with `CI=true`. ADR-PVL-C names the second effect. I found no use of either in `cstack/src` or `cstack/test`. Inline snapshots (`toMatchInlineSnapshot`) live in the test file itself. A run without `CI` of an old test file whose inline snapshot is empty could make vitest write the test file, which is watched, so the round trip would stop with exit code 5 as it does today. This is unlikely, because vitest fills an empty inline snapshot on the first run before any commit, and this ticket does not change it.
+
+Third point to watch. Vitest reads `UPDATE_SNAPSHOT` before `CI` (`cstack/node_modules/vitest/dist/chunks/index.Di8au7q4.js`, lines 9015 and 9019), and the check leaves that variable alone by decision. A snapshot with an obsolete entry that is also out of order is rewritten by vitest in both modes (`## Code mapping`, "What vitest does with a snapshot"). Both cases make the round trip find a changed watched file and stop with exit code 5 and a kept marker. ADR-PVL-C names the first case and the obsolete entries.
+
+The trade-offs taken match the answers of the question round. Blocking question 1 was answered with the middle option, and `oldTestRuns` sets `ci` for every run whose group holds an entry whose `snapshotOwner` is the file of the run. The tests of unit 5 check both the owner run and a test file that changed together with its snapshot. Open questions 2 to 8 of the question round were all built as accepted: the audit line (unit 6), the `README.md` sentences (unit 7, three sentences), `UPDATE_SNAPSHOT` left alone, `CI` passed only to the child, the plan guide sentence (unit 8, two sentences), and the ADR limits. ADR-PVL-C got six consequences, which `## Documentation duties` listed before the build, so the step from three to six is not a new decision. The independent review noted that no test of `cstack/test/temporary-patch.test.ts` checks the new `env` option of `runTemporaryPatch` on its own. The publish tests cover it from start to end, so this stays a possible small follow-up and not a defect.
+
+I found no new question for anyone after the build.
+
+I checked security, data model lock-in, scale, operations and cost, reversibility and UX edge cases, and found nothing there. The new fields of `publish.json` are optional, older records stay readable, the extra runs are at most one per changed snapshot, and the change can be reverted by reverting the branch.
+
 ## Non-blocking questions
 
 ## Pull request
