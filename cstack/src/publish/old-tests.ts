@@ -189,6 +189,7 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     // A file with a failing case runs once more, whole, with the same patch, so that an unstable case does not block.
     const reports: TestCase[][] = [];
     for (let pass = 0; pass < 2; pass++) {
+      // WHY: ADR-PVL-C. CI=true stops vitest and Jest from writing a missing entry into the old snapshot, so the case fails instead.
       const result = await runTemporaryPatch({
         root,
         runDir: o.runDir,
@@ -196,7 +197,7 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
         patch,
         patchFiles,
         watched,
-        test: { script: testScript(commands, file.file), testFile: file.file, timeoutMs: DEFAULT_TEST_TIMEOUT_MS, report: true },
+        test: { script: testScript(commands, file.file), testFile: file.file, timeoutMs: DEFAULT_TEST_TIMEOUT_MS, report: true, ...(file.ci ? { env: { CI: "true" } } : {}) },
         lock: { path: o.lock.path, number: 0, waitMs: o.lock.waitMs },
         info: { files: patchFiles },
         io,

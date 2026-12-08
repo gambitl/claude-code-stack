@@ -1402,6 +1402,43 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(false);
   });
 
+  const TWO = "test/two.test.ts";
+  const TWO_FILE = "test/__snapshots__/two.test.ts.snap";
+  const twoEnv = () => {
+    const files = { ...onMain, [TWO]: "snapshot first: src/first.txt\nsnapshot second: src/second.txt\n", [TWO_FILE]: "first = one\n", "src/first.txt": "one\n", "src/second.txt": "two\n" };
+    const env = makePublishEnv({ onMain: files });
+    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    env.scenario(scenario);
+    return env;
+  };
+  const checkTwo = async (env: PublishEnv) => {
+    vi.stubEnv("CI", "");
+    try {
+      const before = readFileSync(join(env.repo, TWO_FILE), "utf8");
+      const { code, out } = await run(env, ["--grace", "0"]);
+      expect(code).toBe(1);
+      expect(env.runner.log()).toEqual([TWO, TWO]);
+      expect(out.stderr).toContain(`- \`${TWO}\`: "second"`);
+      expect(readFileSync(join(env.repo, TWO_FILE), "utf8")).toBe(before);
+      expect(git(env.repo, "status", "--porcelain", "--untracked-files=no")).toBe("");
+      expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  };
+
+  it("sets CI for the run of a test file whose snapshot changed, so that a missing entry fails and the snapshot is not written", async () => {
+    const env = twoEnv();
+    change(env, { [TWO_FILE]: "first = one\nsecond = two\n" });
+    await checkTwo(env);
+  });
+
+  it("sets CI for a test file that changed together with its snapshot", async () => {
+    const env = twoEnv();
+    change(env, { [TWO]: "snapshot first: src/first.txt\nsnapshot second: src/second.txt\n# edited\n", [TWO_FILE]: "first = one\nsecond = two\n" });
+    await checkTwo(env);
+  });
+
   it("runs a test file that changed together with its snapshot once for each version, and counts the runs in its last line", async () => {
     const env = snapEnv();
     unitCommit(env, { [SNAP]: `${SNAP_LINE}snapshot second: src/value.txt\n`, [SNAP_FILE]: "prints the value = good\nsecond = good\n" }, 1);

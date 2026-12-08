@@ -178,7 +178,7 @@ export interface TemporaryPatchOptions<T> {
   patchFiles: string[];
   /** The files whose fingerprints are taken before the patch and compared after it. */
   watched: string[];
-  test: { script: string; testFile?: string; timeoutMs: number; report: boolean };
+  test: { script: string; testFile?: string; timeoutMs: number; report: boolean; env?: Record<string, string> };
   lock: { path: string; number: number; waitMs: number };
   /** More fields for `marker.json`. */
   info: Record<string, unknown>;
@@ -264,7 +264,7 @@ export async function runTemporaryPatch<T = undefined>(o: TemporaryPatchOptions<
     let removed;
     let run: TestRun;
     try {
-      run = await runTests(root, o.test.script, o.test.testFile, o.test.timeoutMs, { report: o.test.report, onSignal });
+      run = await runTests(root, o.test.script, o.test.testFile, o.test.timeoutMs, { report: o.test.report, onSignal, ...(o.test.env === undefined ? {} : { env: o.test.env }) });
     } finally {
       removed = applyCopy("-R");
     }
