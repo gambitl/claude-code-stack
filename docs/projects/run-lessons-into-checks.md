@@ -48,6 +48,7 @@ Today the close of the questions phase checks only that the "Blocking questions"
 - AC2: A section that holds the single word `none` still closes the phase.
 - AC3: The start check of the plan phase that refuses an open question goes away, because the close of the questions phase and the close of the plan now refuse it.
 - AC (negative): a run whose blocking question says `- Answer: open` cannot close the questions phase.
+- AC4: A blocking question counts as answered only when its answer holds a real date in the form YYYY-MM-DD. The user decided this on 2026-12-08. Every other answer counts as open, and every check of open questions follows this rule.
 
 ### US-2: the audit reads only the session folders of the run
 
@@ -282,7 +283,7 @@ No design surface. This project changes a command-line tool, the prose of a skil
 - **Close of a phase.** The moment when an agent runs `cstack next --done <phase>`. `cstack` runs the done check of the phase first, and it refuses to close the phase when something is missing.
 - **Done check.** The check that `cstack` runs at the close of a phase. It returns the list of what is missing.
 - **Start check.** The check that `cstack` runs before a phase starts.
-- **Blocking question.** A question under `## Blocking questions` of the plan file that needs the user's answer before the plan. Its answer says `open` until the user answers.
+- **Blocking question.** A question under `## Blocking questions` of the plan file that needs the user's answer before the plan. Its answer counts as open until it holds a real date in the form YYYY-MM-DD, and the guides ask for `open` until the user answers.
 - **Placeholder.** A line of the template between `<` and `>` that tells the agent what to write. The agent replaces it.
 - **Hand-off log.** The section of the plan file where the executor writes a dated entry at the end of each of its runs.
 - **Independent reviewer.** The reviewer that reads the finished branch without having seen the run, in the independent-review phase.
