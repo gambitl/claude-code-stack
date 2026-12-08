@@ -309,6 +309,7 @@ Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph o
 - Refactor: None.
 - Commit message: feat(cli): run the test file that owns a changed snapshot in the check of the old tests
 - Depends on: 1, 2
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack publish input errors > gives 2 for --timeout 0", "cstack publish input errors > gives 2 for --poll abc", "cstack publish input errors > gives 2 for --poll 0", "cstack publish input errors > gives 2 for --grace -1", "cstack publish input errors > gives 2 for --timeout 1.5", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with rebase, names the file and leaves the branch as it was", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with merge, names the file and leaves the branch as it was".
 
 ### Unit 4: Let a test run get extra environment variables
 - Files: `cstack/src/test-run.ts`, `cstack/test/test-run.test.ts`
@@ -317,6 +318,7 @@ Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph o
 - Refactor: None.
 - Commit message: feat(cli): let a test run get extra environment variables
 - Depends on: none
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "testScript > replaces {report} with \"$2\" and {file} with \"$1\", and never writes a real path".
 
 ### Unit 5: Set CI=true for a run whose group puts back the old snapshot of its test file
 - Files: `cstack/src/temporary-patch.ts`, `cstack/src/publish/old-tests.ts`, `cstack/test/publish.test.ts`
@@ -326,6 +328,7 @@ Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph o
 - Refactor: None.
 - Commit message: feat(cli): run a test file with CI=true when the check puts back its old snapshot
 - Depends on: 3, 4
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack publish input errors > gives 2 for --timeout 0", "cstack publish input errors > gives 2 for --poll abc", "cstack publish input errors > gives 2 for --poll 0", "cstack publish input errors > gives 2 for --grace -1", "cstack publish input errors > gives 2 for --timeout 1.5", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with rebase, names the file and leaves the branch as it was", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with merge, names the file and leaves the branch as it was".
 
 ### Unit 6: Name the snapshot in the audit line of the old tests
 - Files: `cstack/src/audit/old-tests.ts`, `cstack/test/audit.test.ts`
@@ -351,6 +354,7 @@ Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph o
 - Refactor: None.
 - Commit message: feat(skill): tell the plan to declare the cases of the test file that owns an updated snapshot
 - Depends on: none
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "plan guide: the three guards > Test cases bullet says: Write one `Test` line for each new case of a unit,", "plan guide: the three guards > Test cases bullet says: A case that the plan does not name is not checked ", "plan guide: the three guards > Test cases bullet says: For each negative criterion, add a `- Negative cri", "plan guide: the three guards > Test cases bullet says: That unit also lists, on its `Files` line, the cod", "plan guide: the three guards > Facts bullet says: Every fact about the code or about production that", "plan guide: the three guards > Facts bullet says: Nothing may follow the source.", "plan guide: the three guards > Facts bullet says: A fact that no file shows becomes a blocking quest", "plan guide: the three guards > Facts bullet says: A change to something that the ticket fixes goes u".
 
 ## Documentation duties
 
