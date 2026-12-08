@@ -322,7 +322,37 @@ Review: the correctness, security, conventions and simplicity reviewers found no
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+`cstack publish` now prints the lines of the check of the old tests once, right after the check lets the push go on. It uses the same words as `cstack audit`. So exit codes 0, 5, 6 and 7 all show them, as you chose. The publish guide asks the published report to copy these lines in a code block. The plan guide asks to show them to you, and to put the first line in the `worker_done` body. The build does what the ticket asked, with your two extensions, and the full test suite and the type check pass.
+
+**What you need to do.**
+
+Merge this pull request soon after its checks are green. The tickets #167 and #176 wait for it, because they change the same file, `cstack/src/commands/publish.ts`. I simulated a merge with the branches of #186, #190 and #148 of this wave, and git finds no conflict.
+
+**What to watch.**
+
+This run will not show the lines in its own report. It publishes with the installed `cstack` 0.5.0, which has neither the new print nor the new guides. The first run that shows them is the first one after the next release and its install.
+
+Nothing forces the copy. On the first runs after that release, check that each worker's `worker_done` message holds a line that starts with `publish: old tests:`. If it is often missing, a refusal in `cstack report submit` would be the next step. `cstack audit` after the push still shows the result anyway.
+
+When `cstack publish` runs twice, for example after a red check is fixed, each call prints the lines of its own check. The report should copy the lines of the last call, and the guide does not say it in so many words. I expect the agent to copy the latest output, so I would only watch it.
+
+#### Details
+
+What was built. `cstack/src/commands/publish.ts` imports `oldTestLines` at line 10 and prints each of its lines through `checkIo.stdout` at line 256. That line comes after the early return of a check that blocks or stops, at line 252. It also comes before `pushBranch`. So it never prints for a check that refused the push. It always reads the `publish.json` that line 251 has just written for this call. The lines go through `redact`, like the rest of the output of the check. Three new cases in `cstack/test/publish.test.ts`, from line 1193, cover a passed check with exit 0, the "nothing to check" line with the short commit, and a passed check with exit 7. Exit codes 5 and 6 have no case of their own. That is acceptable, because the one print comes before the code that returns them. Step 4 of "Exit code 0" in `cstack/guides/resolve-issue/publish.md` (line 27) keeps the sentence that `orca-worker.test.ts` checks and adds the two planned sentences. `cstack/guides/resolve-issue/plan.md` adds the planned sentence to the **published** bullet (line 98) and to the `worker_done` paragraph (line 102). `README.md` line 104 and `docs/projects/protect-the-verification-loop.md` line 222 hold the planned documentation sentences. The review log records that the four reviewers found nothing at confidence 80 or above, and that `npm test` (2316 tests) and `npm run typecheck` pass.
+
+The merge. #167 and #176 also change `cstack/src/commands/publish.ts`, and the plan's decisions say they wait for this ticket. The branch already contains `origin/main` (`git merge-base --is-ancestor origin/main HEAD` succeeds). `git merge-tree --write-tree` of this branch against `gambitl/snapshot-owner-test` (#186), `gambitl/relay-open-cases` (#190) and `gambitl/eval-after-guards` (#148) reports a clean merge for each. #186 changes `cstack/guides/resolve-issue/plan.md` and `cstack/test/guides/plan-guards.test.ts` too, but in the "Existing tests" bullet and its test, far from the lines of this ticket. #186 does not change `cstack/src/audit/old-tests.ts`, so `oldTestLines` keeps its signature. If nobody merges soon, #167 and #176 stay blocked; nothing else breaks.
+
+The release gap. The brief says this run uses the installed `cstack` 0.5.0 and the guides that `cstack next` prints from it. Neither holds the new print or the new sentences, so the published report and the `worker_done` body of this very run will not carry the lines. This is expected and is not a failure of the ticket. The first evidence comes from the first run after the release that ships this branch.
+
+The copy is not enforced. `cstack report submit published` (`cstack/src/report/reports.ts`, line 85) checks only `publish.json`, the link and the last push, not the words of the report. This was already discussed before the plan, and I still do not recommend a refusal now: the first success measure (`docs/projects/protect-the-verification-loop.md`, line 29) relies on `cstack audit`, which reads `publish.json` after the push. A refusal becomes worth a ticket only if the retrospectives show reports without the lines.
+
+Several calls of `cstack publish`. Each call runs `checkOldTests` again (`cstack/src/commands/publish.ts`, line 238) and prints the lines of that call. After exit code 6, the publish guide (`publish.md`, "Exit code 6") asks for a fix and a new call, and the report is submitted only after the last call. Step 4 says "the lines that `cstack publish` printed", without saying "of the last call". The risk is low, because the latest output is the one the agent reads last, so I leave it as something to watch, not a question.
+
+Earlier questions. Blocking question 1 (the lines on exit code 7) is resolved as the user chose: one print right after the check, at line 256, with the exit 7 case as proof. Blocking question 2 (the lines in the message to the user) is resolved as the user chose: both sentences of `plan.md`, each with its own case in `cstack/test/guides/plan-guards.test.ts`. Open questions 3 to 8 of the question round were built as answered: the whole line is checked with the short commit, the README and the specification each got their sentence, and the executor prompt did not change. The build followed the plan, and no new question came up after the build.
+
+I checked security, the data model, scale, operations and cost, and reversibility, and found nothing in them for this ticket.
 
 ## Non-blocking questions
 
