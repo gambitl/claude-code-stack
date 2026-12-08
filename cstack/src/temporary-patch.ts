@@ -136,7 +136,10 @@ export function reviewMarkers(
   return { back, others };
 }
 
-/** Reviews the markers of a run and removes those whose files are back. A later unit makes it take the lock. */
+/**
+ * Reviews the markers of a run, and removes those whose files are back only under the commit lock, after a second review.
+ * When the lock does not come, it removes nothing and returns the message of the lock.
+ */
 export async function reviewMarkersTakingLock(
   root: string,
   runDir: string,
