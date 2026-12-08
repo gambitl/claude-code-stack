@@ -335,7 +335,7 @@ The independent reviewer worried that a `status` message may not wake the coordi
 
 ## Non-blocking questions
 
-none
+- Should a follow-up ticket change the guide coordinator-questions so that an answered question moves out of the heading "Open questions, not needed for this pull request" of the drafted pull request body, and the heading disappears when no question stays open? For: the user, as the maintainer of cstack.
 
 ## Pull request
 
