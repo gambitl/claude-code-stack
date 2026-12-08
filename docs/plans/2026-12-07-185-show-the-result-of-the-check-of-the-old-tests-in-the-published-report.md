@@ -336,7 +336,11 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on ticket #185 (https://github.com/gambitl/claude-code-stack/issues/185).
+- Comment on #167 and on #176 about the new print in `cstack/src/commands/publish.ts`.
+- `README.md`, paragraph of `cstack publish`, and section 9 of `docs/projects/protect-the-verification-loop.md`, written by unit 4.
+- Guides `cstack/guides/resolve-issue/publish.md` and `plan.md`, written by units 2 and 3.
+- No decision record, as the plan says.
 
 ## Executor notes
 
