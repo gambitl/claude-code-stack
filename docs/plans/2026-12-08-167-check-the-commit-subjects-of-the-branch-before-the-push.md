@@ -407,8 +407,8 @@ Review findings (2026-12-08), four reviewers.
 - Simplicity: read `%s` instead of `%B`. Declined, because a line of Decisions says to read `%B`, as `%s` joins a first paragraph of two lines.
 - Simplicity and conventions: pass the settings into `brokenRules()` instead of reading them again. Declined, because a line of Decisions keeps the call of `brokenRules()` unchanged while #176 changes the lines next to it.
 - Correctness: the advice `git rebase -i <base>` can rewrite commits that are already pushed when the target branch moved after the first push, and then `cstack publish` cannot push again. Declined here, because the exact words of the advice are fixed in Decisions. Recorded as a non-blocking question. The reviewer suggests `git rebase -i <oldest refused hash>^` with `--rebase-merges`.
+Independent review: no code change and no commit. Three judgment calls for the pull request body. First, the advice `git rebase -i <base>` can rewrite commits that are already pushed when the target branch moved after the first push (see the non-blocking question). Second, `brokenRules()` reads the settings a second time, on purpose, because #176 changes the lines next to its call. Third, once the key is turned on, a `git revert` commit with the subject `Revert "..."` would be refused by the pattern of this repository, and no guide creates one today.
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
 
 ## Briefing
 
