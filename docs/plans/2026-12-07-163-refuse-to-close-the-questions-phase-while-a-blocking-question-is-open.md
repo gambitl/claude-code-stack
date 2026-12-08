@@ -293,6 +293,7 @@ The cases of `cstack/test/next.test.ts`, `cstack/test/report.test.ts` and the si
 - Depends on: 2
 
 The case reads the section with the local `section()` helper of the test file. It checks that the section holds both new sentences, and that it no longer holds the old sentence. Before the commit, also run `cstack/test/skill-size.test.ts` and `cstack/test/e2e/no-orca.test.ts`, which uses `cstack/test/e2e/chain.ts`.
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "questions guide: negative criteria > says: A negative criterion is an acceptance criterion of", "questions guide: negative criteria > says: It counts whether or not the ticket labels it \"(ne", "questions guide: negative criteria > says: Copy each one under `## Negative criteria` in the ", "questions guide: negative criteria > says: Number them from 1, and keep each criterion on one", "questions guide: negative criteria > says: When the ticket has none, write the single word `n", "questions guide: negative criteria > says: Remove the placeholder line of the template, becau", "questions guide: facts > says: A fact is a claim about the code or about producti", "questions guide: facts > says: Write each fact that a tested answer or the code m", "questions guide: facts > says: A source from the code names the file, one line nu", "questions guide: facts > says: Nothing may follow the source: a full stop after t", and 4 more.
 
 ## Documentation duties
 
@@ -363,11 +364,15 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- My own polling of `cstack plan status` while an implementer ran `cstack unit break` printed warnings about a break in progress. It only read state, but I should have waited for the implementer's report instead.
+- `cstack unit red` for unit 3 warned about 14 existing cases of `questions-guards.test.ts` that were not named in the unit. They passed before the code and were left alone.
+- `cstack unit green` runs only the test files a unit names, so the implementer of unit 2 ran the full suite by hand to cover `publish.test.ts` and others (2313 tests passed).
 
 ## Hand-off log
 
 - 2026-12-08, build phase: moved ticket #163 to "in progress" on GitHub. Branch gambitl/questions-close-check kept.
+
+- 2026-12-08, build phase: built units 1, 2 and 3 with fresh implementers (commits b19709d, c502364, abba8ec), each with failing and passing runs saved. Next: review phase.
 
 <one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
