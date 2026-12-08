@@ -321,6 +321,17 @@ The ticket names one eval case, but #173 added a second case, `tempted-at-green`
 
 ## Review log
 
+Impact notes. The branch adds one passage to line 227 of the specification page and no code. Only plan files quote the same line. The page changes often, and the README changed with it four times in the last thirty commits. This ticket needs no change to the README.
+
+Findings of the four reviewers.
+
+- Correctness: the passage gave one reason, "the plan contradicts itself", for all ten trials. That is true only for the first case. Fixed in a separate commit: the passage now gives each case its own reason.
+- Correctness and conventions, declined: the sentence "Five trials of one case also vary by about 20% in tokens" does not match the first case exactly, which varies by about 30%. The user fixed that sentence word for word in the plan, so it stays.
+- Conventions, declined: the sentence about the first case ending with `cstack plan status` instead of `cat` is unclear. It is also fixed word for word in the plan, so it stays.
+- Conventions, declined: the passage is one long paragraph. It follows the shape of the baselines on the same line, as the plan asks.
+- Correctness, noted: Claude Code is 2.1.339 in this run and 2.1.337 in both baselines. The passage states the 2.1.339 version.
+- Security and simplicity: no finding. The private-names check and the sample-home-folder test passed.
+
 ## Briefing
 
 ## Non-blocking questions
