@@ -119,4 +119,64 @@ describe("cstack marker fix", () => {
     expect(existsSync(marker)).toBe(true);
     expect(readFileSync(join(dir, "src/a.ts"), "utf8")).toBe("broken\n");
   });
+
+  /** A marker whose patch does not come off, because the files are not as the patch left them. */
+  function stuckMarker(dir: string, o: { left?: Record<string, string | null>; created?: boolean }): string {
+    const marker = markerFolder(dir);
+    mkdirSync(join(marker, "files/src"), { recursive: true });
+    writeFileSync(join(marker, "files/src/a.ts"), "original\n");
+    writeFileSync(join(dir, "src/a.ts"), "garbage\n");
+    const patch = "diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-original\n+broken\n";
+    writeFileSync(join(marker, "break.patch"), patch);
+    const fingerprints: Record<string, string | null> = { "src/a.ts": sha("original\n") };
+    if (o.created === true) {
+      writeFileSync(join(dir, "src/new.ts"), "made by the patch\n");
+      fingerprints["src/new.ts"] = null;
+    }
+    const body = { time: new Date().toISOString(), pid: process.pid, root: dir, fingerprints, ...(o.left === undefined ? {} : { left: o.left }) };
+    writeFileSync(join(marker, "marker.json"), JSON.stringify(body));
+    return marker;
+  }
+
+  it("puts back the files that cstack left when the patch does not come off, and removes the marker", async () => {
+    const dir = repo();
+    const marker = stuckMarker(dir, { left: { "src/a.ts": sha("garbage\n") } });
+    const r = await fix(dir);
+    expect(r).toEqual({ code: 0, stdout: `${P}cstack put back these files from ${marker} and removed the marker:\n  src/a.ts\n`, stderr: "" });
+    expect(readFileSync(join(dir, "src/a.ts"), "utf8")).toBe("original\n");
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it("deletes a file that the patch created when cstack left it, and removes the marker", async () => {
+    const dir = repo();
+    const marker = stuckMarker(dir, { created: true, left: { "src/a.ts": sha("garbage\n"), "src/new.ts": sha("made by the patch\n") } });
+    const r = await fix(dir);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toBe(`${P}cstack put back these files from ${marker} and removed the marker:\n  src/a.ts\n  src/new.ts\n`);
+    expect(existsSync(join(dir, "src/new.ts"))).toBe(false);
+    expect(readFileSync(join(dir, "src/a.ts"), "utf8")).toBe("original\n");
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  const refusal = (marker: string, files: string[]) =>
+    `${P}cstack cannot put these files back safely from ${marker}, because they changed after cstack left them, or the marker holds no copy of them:\n${files.map((f) => `  ${f}\n`).join("")}No file was changed, and the marker stays. Put these files back as they were before the patch yourself, then run \`cstack marker fix\` again.\n`;
+
+  it("changes no file, keeps the marker and exits with 1 when a file changed after cstack left it", async () => {
+    const dir = repo();
+    const marker = stuckMarker(dir, { created: true, left: { "src/a.ts": sha("older garbage\n"), "src/new.ts": sha("made by the patch\n") } });
+    const r = await fix(dir);
+    expect(r).toEqual({ code: 1, stdout: "", stderr: refusal(marker, ["src/a.ts"]) });
+    expect(readFileSync(join(dir, "src/a.ts"), "utf8")).toBe("garbage\n");
+    expect(existsSync(join(dir, "src/new.ts"))).toBe(true);
+    expect(existsSync(marker)).toBe(true);
+  });
+
+  it("changes no file, keeps the marker and exits with 1 when the marker holds no fingerprints of the files as cstack left them", async () => {
+    const dir = repo();
+    const marker = stuckMarker(dir, {});
+    const r = await fix(dir);
+    expect(r).toEqual({ code: 1, stdout: "", stderr: refusal(marker, ["src/a.ts"]) });
+    expect(readFileSync(join(dir, "src/a.ts"), "utf8")).toBe("garbage\n");
+    expect(existsSync(marker)).toBe(true);
+  });
 });

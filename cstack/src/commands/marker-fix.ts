@@ -1,12 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { withCommitLock } from "../commit-lock.js";
 import type { Io } from "../io.js";
 import { locatePlan } from "../plan/locate.js";
 import { runFolder } from "../run-state.js";
 import { differingFiles, fileList, markerState, markersOfRun } from "../temporary-patch.js";
+import { unitFileHashes } from "../unit-test-runs.js";
 import { failWith } from "./errors.js";
 import { commitLockPath, DEFAULT_LOCK_WAIT_MS } from "./unit-commit.js";
 
@@ -15,15 +16,41 @@ const prefix = "cstack marker fix: ";
 
 const git = (root: string, args: string[]) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
 
-/** The fingerprints that a marker holds, or undefined. */
-function fingerprintsOf(folder: string): Record<string, string | null> | undefined {
+/** The field of marker.json that holds fingerprints, or undefined. */
+function fingerprintsOf(folder: string, field: "fingerprints" | "left"): Record<string, string | null> | undefined {
   try {
     const body: unknown = JSON.parse(readFileSync(join(folder, "marker.json"), "utf8"));
-    const prints = (body as { fingerprints?: unknown } | null)?.fingerprints;
+    const prints = (body as Record<string, unknown> | null)?.[field];
     return prints !== null && typeof prints === "object" ? (prints as Record<string, string | null>) : undefined;
   } catch {
     return undefined;
   }
+}
+
+/** Puts back the files that differ, when each is as cstack left it. Returns the files that cannot be put back. */
+function putBack(io: Io, root: string, folder: string, differing: string[]): string[] {
+  const prints = fingerprintsOf(folder, "fingerprints");
+  const left = fingerprintsOf(folder, "left");
+  const copies = join(folder, "files");
+  const now = unitFileHashes(root, differing);
+  const copyPrints = unitFileHashes(copies, differing);
+  const unsafe = differing.filter((file) => {
+    if (prints === undefined || left === undefined || left[file] !== now[file]) return true;
+    return prints[file] !== null && copyPrints[file] !== prints[file];
+  });
+  if (unsafe.length > 0) return unsafe;
+  for (const file of differing) {
+    if (prints?.[file] === null) rmSync(join(root, file), { force: true });
+    else {
+      mkdirSync(dirname(join(root, file)), { recursive: true });
+      copyFileSync(join(copies, file), join(root, file));
+    }
+  }
+  const watched = Object.keys(prints ?? {});
+  if (differingFiles(root, watched, prints).length > 0) return differingFiles(root, watched, prints);
+  rmSync(folder, { recursive: true, force: true });
+  io.stdout(`${prefix}cstack put back these files from ${folder} and removed the marker:\n${fileList(differing)}`);
+  return [];
 }
 
 /** Handles one marker under the lock. Returns true when it refused the marker. */
@@ -45,10 +72,14 @@ function fixOne(io: Io, root: string, folder: string): boolean {
   const patch = join(folder, "break.patch");
   const flags = ["apply", "-R", "--recount"];
   if (git(root, [...flags, "--check", patch]).status !== 0 || git(root, [...flags, patch]).status !== 0) {
-    io.stderr(`${prefix}The patch of ${folder} does not come off the files with git apply -R. No file was changed, and the marker stays.\n`);
+    const unsafe = putBack(io, root, folder, state.files);
+    if (unsafe.length === 0) return false;
+    io.stderr(
+      `${prefix}cstack cannot put these files back safely from ${folder}, because they changed after cstack left them, or the marker holds no copy of them:\n${fileList(unsafe)}No file was changed, and the marker stays. Put these files back as they were before the patch yourself, then run \`cstack marker fix\` again.\n`,
+    );
     return true;
   }
-  const prints = fingerprintsOf(folder);
+  const prints = fingerprintsOf(folder, "fingerprints");
   const left = prints === undefined ? [] : differingFiles(root, Object.keys(prints), prints);
   rmSync(folder, { recursive: true, force: true });
   let text = `${prefix}cstack took the patch of ${folder} off the files with git apply -R and removed the marker.\n`;
