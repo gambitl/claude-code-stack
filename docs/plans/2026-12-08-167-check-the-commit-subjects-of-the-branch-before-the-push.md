@@ -426,7 +426,12 @@ Independent review: no code change and no commit. Three judgment calls for the p
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on the ticket #167, posted with `cstack tracker comment`: https://github.com/gambitl/claude-code-stack/issues/167
+- Comment on the dependent ticket #168, posted with `cstack tracker comment`: https://github.com/gambitl/claude-code-stack/issues/168
+- README: new section "Check the commit subjects" in `README.md`, by unit 4.
+- Specification page: one paragraph in section 9 of `docs/projects/run-lessons-into-checks.md`, by unit 4.
+- Guide: one sentence in `cstack/guides/resolve-issue/publish.md`, by unit 3.
+- No decision record, as the documentation duties say.
 
 ## Executor notes
 
