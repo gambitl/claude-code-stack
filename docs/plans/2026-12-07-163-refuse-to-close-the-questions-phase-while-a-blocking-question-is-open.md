@@ -342,7 +342,16 @@ With the rule of the date, an answer such as "open, sent to the data team on 202
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes. `noOpenQuestion` has four readers: the questions and plan done checks, the ready start check and `checkExecutor` in `cstack/src/report/reports.ts`. All of them print the new message once. `realDate` moved to `cstack/src/plan/read.ts` and `approval.ts` imports it, with no import loop. The `open` flag is also read by `cstack/src/commands/publish.ts` and by `changeProblems`. The usual companions of `phases.ts` and `read.ts` are their tests, which the branch changed. `cstack/dist` is not tracked.
+
+Reviewers. Correctness, conventions and simplicity ran. The security reviewer did not run, because the plan says the change reads only the plan file and has no security surface. Correctness found nothing at confidence 80 or above, and the full suite passed (122 files). Simplicity found nothing to cut.
+
+Conventions findings, with my decisions.
+- `cstack/skills/resolve-issue/templates/plan.md` line 138 says "The plan phase starts only when every blocking question has an answer." Declined: it stays true, because the plan phase cannot start before the questions phase closes, and the code mapping of this plan says it stays true.
+- `publish.ts` repeats the open-question loop instead of calling `noOpenQuestion`. Declined: #185 and #186 change that file in this wave, and the plan forbids touching it. Follow-up for after they merge.
+- Follow-up: `publish.md` line 45, the README line 104 and ADR-PVL-C say that an answer "Yes" counts, without a date. A bare "Yes" is now refused by `cstack publish` without the hint about the date. A later ticket should add the date to those texts.
+- Follow-up: the glossary of `docs/projects/run-lessons-into-checks.md` (line 284) describes the old open rule. The document phase can fix it.
+- Below the threshold, left as is: the clause `question.answer.trim() === ""` in `approval.ts` is now redundant but harmless. Two new `it` bodies in `phases.test.ts` are indented by six spaces.
 
 ## Briefing
 
