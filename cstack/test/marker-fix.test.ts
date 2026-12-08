@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -178,5 +178,41 @@ describe("cstack marker fix", () => {
     expect(r).toEqual({ code: 1, stdout: "", stderr: refusal(marker, ["src/a.ts"]) });
     expect(readFileSync(join(dir, "src/a.ts"), "utf8")).toBe("garbage\n");
     expect(existsSync(marker)).toBe(true);
+  });
+
+  /** Sets the process id of a marker. */
+  function setPid(marker: string, pid: number, root?: string): void {
+    const file = join(marker, "marker.json");
+    const body = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+    body.pid = pid;
+    if (root !== undefined) body.root = root;
+    writeFileSync(file, JSON.stringify(body));
+  }
+
+  it("fixes a marker of this worktree whose process id now belongs to another program", async () => {
+    const dir = repo();
+    const marker = leaveMarker(dir, { apply: true });
+    const child = spawn("sleep", ["30"], { stdio: "ignore" });
+    try {
+      setPid(marker, child.pid as number);
+      const r = await fix(dir);
+      expect(r).toEqual({ code: 0, stdout: `${P}cstack took the patch of ${marker} off the files with git apply -R and removed the marker.\n`, stderr: "" });
+      expect(readFileSync(join(dir, "src/a.ts"), "utf8")).toBe("original\n");
+      expect(existsSync(marker)).toBe(false);
+    } finally {
+      child.kill();
+    }
+  });
+
+  it("removes the marker of a worktree that no longer exists when its process is not running", async () => {
+    const dir = repo();
+    const marker = leaveMarker(dir, { apply: true });
+    const gone = join(tmpdir(), "cstack-vanished-worktree-xyz");
+    const dead = spawn("true", [], { stdio: "ignore" });
+    await new Promise((resolve) => dead.on("exit", resolve));
+    setPid(marker, dead.pid as number, gone);
+    const r = await fix(dir);
+    expect(r).toEqual({ code: 0, stdout: `${P}The worktree ${gone} of ${marker} no longer exists, so no file can hold its patch, and cstack removed the marker.\n`, stderr: "" });
+    expect(existsSync(marker)).toBe(false);
   });
 });

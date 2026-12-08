@@ -1,12 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { withCommitLock } from "../commit-lock.js";
 import type { Io } from "../io.js";
 import { locatePlan } from "../plan/locate.js";
 import { runFolder } from "../run-state.js";
-import { differingFiles, fileList, markerState, markersOfRun } from "../temporary-patch.js";
+import { differingFiles, fileList, markerState, markersOfRun, type MarkerState } from "../temporary-patch.js";
 import { unitFileHashes } from "../unit-test-runs.js";
 import { failWith } from "./errors.js";
 import { commitLockPath, DEFAULT_LOCK_WAIT_MS } from "./unit-commit.js";
@@ -25,6 +25,42 @@ function fingerprintsOf(folder: string, field: "fingerprints" | "left"): Record<
   } catch {
     return undefined;
   }
+}
+
+const realOrUndefined = (path: string): string | undefined => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return undefined;
+  }
+};
+
+const markerRoot = (folder: string): string | undefined => {
+  try {
+    const root = (JSON.parse(readFileSync(join(folder, "marker.json"), "utf8")) as { root?: unknown } | null)?.root;
+    return typeof root === "string" ? root : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const filesUnder = (dir: string, prefix = ""): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? filesUnder(join(dir, e.name), `${prefix}${e.name}/`) : [`${prefix}${e.name}`]));
+
+/** The files of this worktree that differ from the marker, when the marker is left over whatever its process id says. */
+function ownFiles(root: string, folder: string): string[] {
+  const prints = fingerprintsOf(folder, "fingerprints");
+  if (prints !== undefined) return differingFiles(root, Object.keys(prints), prints);
+  const copies = join(folder, "files");
+  let list: string[] = [];
+  try {
+    list = filesUnder(copies).sort();
+  } catch {
+    return [];
+  }
+  const now = unitFileHashes(root, list);
+  const before = unitFileHashes(copies, list);
+  return list.filter((file) => now[file] !== before[file]);
 }
 
 /** Puts back the files that differ, when each is as cstack left it. Returns the files that cannot be put back. */
@@ -55,7 +91,18 @@ function putBack(io: Io, root: string, folder: string, differing: string[]): str
 
 /** Handles one marker under the lock. Returns true when it refused the marker. */
 function fixOne(io: Io, root: string, folder: string): boolean {
-  const state = markerState(folder, root);
+  let state: MarkerState = markerState(folder, root);
+  // Every round trip of this worktree holds the commit lock while its marker exists, so a marker of this worktree is left over.
+  const owner = markerRoot(folder);
+  if (state.state === "running" && owner !== undefined && realOrUndefined(owner) === realOrUndefined(root)) {
+    const files = ownFiles(root, folder);
+    state = files.length === 0 ? { state: "back" } : { state: "not back", files };
+  }
+  if (state.state === "another worktree" && realOrUndefined(state.root) === undefined) {
+    rmSync(folder, { recursive: true, force: true });
+    io.stdout(`${prefix}The worktree ${state.root} of ${folder} no longer exists, so no file can hold its patch, and cstack removed the marker.\n`);
+    return false;
+  }
   if (state.state === "back") {
     rmSync(folder, { recursive: true, force: true });
     io.stdout(`${prefix}The files of ${folder} were already back, so cstack removed the marker.\n`);
