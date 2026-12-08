@@ -294,6 +294,7 @@ Note of cstack unit red: these cases are not named in this unit, and they passed
 - Test: `cstack/test/publish.test.ts`: cstack publish checks the commit subjects > refuses a fix commit without a scope made after the review, with the pattern of this repository
 - Test: `cstack/test/publish.test.ts`: cstack publish checks the commit subjects > quotes only the first line of a message whose first paragraph has two lines
 - Test: `cstack/test/publish.test.ts`: cstack publish checks the commit subjects > removes control characters from the subject and the pattern in the message
+- Changes test: `cstack/test/publish.test.ts`: cstack publish checks the commit subjects > gives the whole reason word for word, with the pattern, the base and the advice to keep the Cstack-Unit line — The advice now starts at the parent of the oldest refused commit and uses `--rebase-merges`, as the answer to question 4 decided, so the expected text of the reason changes.
 - Negative criterion 2: cstack publish checks the commit subjects > refuses a commit whose subject does not match, names its short hash and its subject, and pushes nothing
 - Negative criterion 3: cstack publish checks the commit subjects > never names a merge commit, but names a commit that the merge brings in
 - Negative criterion 4: cstack publish checks the commit subjects > refuses a fix commit without a scope made after the review, with the pattern of this repository
@@ -396,6 +397,11 @@ The name of a settings key is part of what `cstack` offers to every repository, 
 The refusal text and the README tell the user to run `git rebase -i <base>`, where the base is the target branch. When the target branch moved after a first push, or when the branch holds a merge commit from the `merge` setting, this rewrites commits that are already pushed. `cstack publish` then refuses to push, because it never forces. Should the advice start at the parent of the oldest refused commit instead, as in `git rebase -i --rebase-merges <oldest refused hash>^`? The words of the advice are fixed in a decision of this plan, so I left them as they are.
 - For: the user
 - Answer: Yes. The advice starts at the parent of the oldest refused commit, with `--rebase-merges`. The user picked "Oui, partir du parent du plus vieux commit refusé, avec --rebase-merges (Recommandé)". Source: the user, through the coordinator, on 2026-12-08.
+
+### Question 5: The test case that the new advice changes
+The case `cstack publish checks the commit subjects > gives the whole reason word for word, with the pattern, the base and the advice to keep the Cstack-Unit line` in `cstack/test/publish.test.ts` expects the advice `git rebase -i <base>`. After the answer to question 4, the reason says `git rebase -i --rebase-merges <oldest refused hash>^`, so the old case fails. Is this change of an existing test case on purpose?
+- For: the user
+- Answer: open
 
 ## Changes to what the ticket fixes
 
