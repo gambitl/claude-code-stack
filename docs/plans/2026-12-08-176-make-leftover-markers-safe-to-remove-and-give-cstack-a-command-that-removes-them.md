@@ -501,7 +501,39 @@ Independent review: one fix, commit 7483842: the doc comment of `reviewMarkersTa
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The ticket is done. `cstack unit red`, `cstack unit green` and `cstack publish` now remove a leftover marker only while they hold the commit lock, after they read its state again. The race test now sees the new marker kept. The new command `cstack marker fix` puts the files back, and every message about a marker names it instead of `git apply -R`. I ran the type check and the three test files of the change myself: 66 cases pass, and the branch merges into `main` without a conflict.
+
+**What you need to do.**
+
+- This fix reaches a run only after a new version of cstack is released and installed. This branch keeps the version at 0.5.0, as planned. Until then, a run on 0.5.0 still gives the advice to run `git apply -R`, which the hook refuses. Decide when you release the next version.
+
+**What to watch.**
+
+1. Nobody is told to run `cstack marker fix`. The prompt of the agent that codes a unit still forbids it to put the files back, as you decided, and no guide tells the agent that runs the ticket to do it. So a leftover marker will stop the run and reach you. You then run the command yourself, or tell the agent to.
+2. `cstack marker fix` trusts the file names written in `marker.json`. A marker forged by hand could make it overwrite or delete a file outside the worktree. The hook blocks writes in the run folder, so only a deliberate act gets there. A path check would take a few lines in a later ticket.
+3. `cstack unit red` and `cstack unit green` may now wait up to two minutes for the lock. That happens only when they find a marker whose files are back while another unit commit holds the lock. If you see an unexplained wait, this is the cause.
+
+#### Details
+
+The build matches the plan and the four answers of the question round. On 2026-12-08 I ran `npm run typecheck` and `npx vitest run test/marker-fix.test.ts test/temporary-patch.test.ts test/manifest.test.ts` in `cstack/`, and all 66 cases passed. `origin/main` has no commit that the branch lacks, and `git merge-tree` of the branch and `origin/main` reports no conflict.
+
+Each blocking question of the question round is resolved in the code. Question 1, the removal under the lock, is `reviewMarkersTakingLock()` (`cstack/src/temporary-patch.ts`, line 143). It reviews without the lock first and takes the lock only when a marker is "back". `prepareUnitTest()` calls it through `refuseForMarkersTakingLock()` with the unit number (`cstack/src/unit-test-command.ts`, line 106), and `publish()` calls it with the number 0 (`cstack/src/commands/publish.ts`, line 201). The round trip and `cstack unit commit` keep their review inside their own lock, so no lock is taken twice. Question 2, the name and reach of the new command, is `cstack/src/commands/marker-fix.ts`. Under the lock, a marker of this worktree counts as left over even when its process id is alive (line 86), and the marker of a worktree that no longer exists is removed when its process has ended (line 90). Question 3, how the files go back, is the reverse patch first (lines 108 to 124), then a restore only of files whose current fingerprint equals the field `left` (lines 56 to 79). The round trip now copies every watched file into the marker (`cstack/src/temporary-patch.ts`, line 290) and writes `left` on both of its "not back" paths (lines 309 and 327). Question 4, the words, is done: `undoAdvice()` is gone, and no refusal or warning says to delete the marker folder any more. The accepted non-blocking items 5, 6, 9 and 10 are built as planned. Unit 9 was blocked once by the check of a changed test in `cstack unit green`, and it was rebuilt on the user's decision. That changed how the unit was built, not what it does.
+
+The release is the one action left to a person. The version stays at 0.5.0 (`cstack/package.json`, line 3), because the brief of the run forbids a version change in this branch. A run that uses the installed 0.5.0 still prints the advice to run `git apply -R` or to delete the marker folder, and the hook refuses both. So the problem that decision 14 of the epic describes stays until the next release is installed.
+
+Nobody is told to run the new command. The implementer prompt still says "never put the files back and never delete the marker folder yourself, even when the message says how" (`cstack/skills/resolve-issue/agents/implementer.md`, line 52), which the user chose to keep. The publish guide only asks to name the marker folder and the files in the failed report (`cstack/guides/resolve-issue/publish.md`, line 53). No guide or prompt mentions `cstack marker fix`. So by default, a leftover marker ends in a stuck implementer or a failed report, and the user runs the command. This is safe, only slower. New question, non-blocking, for the maintainer: "Should the guides tell the agent that runs the ticket to run `cstack marker fix` itself when an implementer reports a leftover marker, or when `cstack publish` exits with 5 because test files are not back, instead of stopping the run for the user?"
+
+The path check is already in the review log as a follow-up. `putBack()` builds each path from the keys of `fingerprints` and `left` in `marker.json`, then deletes it (`cstack/src/commands/marker-fix.ts`, line 68) or copies over it (line 71) with no check that it stays inside the worktree. The reverse patch step is not exposed, because `git apply` refuses a path outside the repository by default. Upstream decision 1 says that the hook stops mistakes, not an agent that hides a command on purpose, so this is a hardening and not a blocker.
+
+The wait for the lock is bounded by `DEFAULT_LOCK_WAIT_MS`, which is 120 seconds. `reviewMarkersTakingLock()` takes the lock only when its first review finds a marker whose files are back, so an ordinary `cstack unit red` never waits. When the lock does not come, the command removes nothing and exits with 1, with a line that names the holder.
+
+I found one rare loop that the reviewers did not name. `markerState()` answers "running" before it compares the worktree (`cstack/src/temporary-patch.ts`, line 77, before line 81). `cstack marker fix` lifts "running" only for a marker of this worktree (`cstack/src/commands/marker-fix.ts`, line 86). So when a worktree was removed and the process id of its marker now belongs to another long-running program, the command refuses with "Wait until it ends", while the refusals of the other commands tell the reader to run `cstack marker fix`. A person can end the loop by removing the folder in a terminal. New question, non-blocking, for the maintainer: "Should `cstack marker fix` remove the marker of a worktree that no longer exists even when the process id of that marker is alive, since no file of that worktree can still hold the patch?"
+
+The review log also names the text "No file was changed" in `putBack()`. It can be wrong only when the final check (line 75) fails after files were copied back. Every file in that list was checked against its copy just before, so the reviewers judged that path unreachable, and I agree.
+
+I checked security, data model lock-in, scale, failure and rollback, operations and cost, reversibility and hidden coupling. The marker format only gains the field `left` and more copies, and older markers still work through the reverse patch alone. I found nothing beyond the points above.
 
 ## Non-blocking questions
 
