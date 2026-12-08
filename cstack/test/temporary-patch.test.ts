@@ -370,6 +370,65 @@ describe("the temporary patch", () => {
     expect(readFileSync(join(r.out, "siblings.txt"), "utf8")).toBe("break-pending\n");
   });
 
+  it("copies every watched file into the marker, not only the files of the patch", async () => {
+    const { runTemporaryPatch } = await load();
+    const r = repo();
+    const o = options(r, `cp -R ${join(r.runDir, "units/1/break-pending")} ${r.out}/seen`);
+    await runTemporaryPatch(o.options);
+    expect(readFileSync(join(r.out, "seen/files/src/a.ts"), "utf8")).toBe("original\n");
+    expect(readFileSync(join(r.out, "seen/files/src/b.ts"), "utf8")).toBe("other\n");
+  });
+
+  it("records in marker.json the fingerprints of the watched files as it leaves them when they are not back", async () => {
+    const { runTemporaryPatch } = await load();
+    const r = repo();
+    const o = options(r, "echo tamper >> src/b.ts; echo tamper >> src/a.ts");
+    const result = await runTemporaryPatch(o.options);
+    expect(result).toMatchObject({ kind: "not back" });
+    const body = JSON.parse(readFileSync(join(o.marker, "marker.json"), "utf8"));
+    expect(body.left).toEqual(unitFileHashes(r.root, ["src/a.ts", "src/b.ts"]));
+    expect(body.fingerprints).not.toEqual(body.left);
+  });
+
+  it("records the fingerprints as it leaves them when it is stopped and the files are not back", async () => {
+    const r = repo();
+    const o = options(r, `echo tamper >> src/b.ts; touch ${r.root}/.git/sleeping; sleep 30`);
+    const source = new URL("../src/temporary-patch.ts", import.meta.url).href;
+    const hookPath = join(r.out, "hook.mjs");
+    writeFileSync(hookPath, `
+      import { transformWithOxc } from ${JSON.stringify(import.meta.resolve("vite"))};
+      import { readFileSync } from "node:fs";
+      export async function resolve(s, c, next) {
+        try { return await next(s, c); } catch (e) { if (s.endsWith(".js")) return next(s.slice(0, -3) + ".ts", c); throw e; }
+      }
+      export async function load(url, c, next) {
+        if (!url.endsWith(".ts")) return next(url, c);
+        const out = await transformWithOxc(readFileSync(new URL(url), "utf8"), new URL(url).pathname);
+        return { format: "module", shortCircuit: true, source: out.code };
+      }
+    `);
+    const { io: _io, ...plain } = o.options;
+    const script = `
+      import { register } from "node:module";
+      register(${JSON.stringify(pathToFileURL(hookPath).href)});
+      const { runTemporaryPatch } = await import(${JSON.stringify(source)});
+      const o = JSON.parse(process.argv[1]);
+      o.patch = Buffer.from(o.patch);
+      o.words = { stoppedBack: "stopped, files back.", notBack: (m, f) => "not back " + f.join(",") + "\\n" };
+      o.io = { stdout() {}, stderr: (t) => process.stderr.write(t) };
+      await runTemporaryPatch(o);
+    `;
+    const child = spawn(process.execPath, ["--input-type=module", "-e", script, JSON.stringify(plain)], { stdio: ["ignore", "ignore", "pipe"] });
+    const ended = new Promise<string | null>((resolve) => child.on("exit", (_c, signal) => resolve(signal)));
+    for (let i = 0; i < 400 && !existsSync(join(r.root, ".git/sleeping")); i++) await new Promise((x) => setTimeout(x, 50));
+    child.kill("SIGTERM");
+    expect(await ended).toBe("SIGTERM");
+    expect(readFileSync(join(r.root, "src/a.ts"), "utf8")).toBe("original\n");
+    const body = JSON.parse(readFileSync(join(o.marker, "marker.json"), "utf8"));
+    expect(body.left).toEqual(unitFileHashes(r.root, ["src/a.ts", "src/b.ts"]));
+    expect(body.left["src/b.ts"]).not.toEqual(body.fingerprints["src/b.ts"]);
+  }, 30_000);
+
   it("keeps its marker in the run folder when the caller places it there", async () => {
     const { runTemporaryPatch } = await load();
     const r = repo();

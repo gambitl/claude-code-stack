@@ -269,6 +269,13 @@ function writeMarker(folder: string, root: string, files: string[], fingerprints
   }
 }
 
+// Adds the fingerprints of the watched files as cstack leaves them, so that `cstack marker fix` can tell them from a later change.
+function writeLeft(marker: string, root: string, watched: string[]): void {
+  const file = join(marker, "marker.json");
+  const body: Record<string, unknown> = JSON.parse(readFileSync(file, "utf8"));
+  writeFileAtomic(file, `${JSON.stringify({ ...body, left: unitFileHashes(root, watched) }, null, 2)}\n`);
+}
+
 export const gitText = (result: { stdout: string; stderr: string }): string => `${result.stdout}${result.stderr}`.trim();
 
 /** Applies a patch, runs the tests and takes the patch off again, while it holds the unit-commit lock. */
@@ -285,7 +292,7 @@ export async function runTemporaryPatch<T = undefined>(o: TemporaryPatchOptions<
     if (checked.status !== 0) return { kind: "does not apply", says: gitText(checked) };
     const fingerprints = unitFileHashes(root, o.watched);
     try {
-      writeMarker(marker, root, o.patchFiles, fingerprints, o.info, o.patch);
+      writeMarker(marker, root, [...new Set([...o.patchFiles, ...o.watched.filter((file) => fingerprints[file] !== null)])], fingerprints, o.info, o.patch);
     } catch (error) {
       rmSync(marker, { recursive: true, force: true });
       throw error;
@@ -304,6 +311,7 @@ export async function runTemporaryPatch<T = undefined>(o: TemporaryPatchOptions<
           rmSync(marker, { recursive: true, force: true });
           io.stderr(`${prefix}${o.words.stoppedBack}\n`);
         } else {
+          writeLeft(marker, root, o.watched);
           io.stderr(`${prefix}${o.words.notBack(marker, left)}`);
         }
       } catch {
@@ -321,6 +329,7 @@ export async function runTemporaryPatch<T = undefined>(o: TemporaryPatchOptions<
     const left = differingFiles(root, o.watched, fingerprints);
     if (removed.status !== 0 || left.length > 0) {
       if (removed.status !== 0) io.stderr(`${prefix}git apply -R says: ${gitText(removed)}\n`);
+      writeLeft(marker, root, o.watched);
       io.stderr(`${prefix}${o.words.notBack(marker, left)}`);
       return { kind: "not back", files: left, run };
     }
