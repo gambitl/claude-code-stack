@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { TargetFile } from "./commits.js";
-import type { PlanFact, PlanRead } from "./read.js";
+import { realDate, type PlanFact, type PlanRead } from "./read.js";
 
 /** One message for each change to what the ticket fixes whose blocking question is missing or unanswered. */
 export function changeProblems(plan: PlanRead): string[] {
@@ -43,13 +43,6 @@ export function uncoveredCriteria(plan: PlanRead): string[] {
     .map((_, index) => index + 1)
     .filter((k) => !covered.has(k))
     .map((k) => `Negative criterion ${k} is covered by no unit. Add a \`- Negative criterion ${k}:\` line to the unit whose test proves it.`);
-}
-
-function realDate(date: string): boolean {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  if (!m) return false;
-  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  return d.toISOString().slice(0, 10) === date;
 }
 
 /** One message for each fact whose source is not a real date, or not a real line of a real file inside the repository. */
