@@ -438,6 +438,35 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
+Title: feat(cli): run the test file that owns a changed snapshot in the check of the old tests
+
+````markdown
+## What this does
+
+When a branch changes a snapshot file and not its test file, the check of the old tests now runs the test file that owns the snapshot. It runs that file with the old snapshot back. Before, it ran only the `.snap` file, which holds no test case, so a rewritten snapshot never blocked the push.
+
+A snapshot `<folder>/__snapshots__/<name>.snap` belongs to `<folder>/<name>`. A snapshot at the root of the repository belongs to `<name>`. When the owner is already in the same group, it runs once. A declaration of a case of the owner counts as for any other old test.
+
+## Key decisions
+
+- Every run whose group puts back the old snapshot of its test file gets `CI=true`. Vitest then cannot write a missing entry into the old snapshot. We chose `CI` over `UPDATE_SNAPSHOT=none` because vitest and Jest both read `CI`. The variable reaches only the test process, through a new optional `env` of `runTests`.
+- The refusal, the pull request section, `publish.json` and the audit line name the snapshot with the words "with its snapshot". `publish.json` gets a new optional field `snapshot`, so older records stay readable.
+- ADR-PVL-C has the rule for snapshots and six limits. A fixture that changed without its test file still escapes the check.
+- The plan guide now asks a plan to declare the cases of the test file that owns an updated snapshot. The README paragraph of `cstack publish` describes the check.
+
+## Files touched
+
+The listing and the run loop are in `cstack/src/publish/old-tests.ts`. The messages are in `cstack/src/publish/old-test-verdict.ts`. The audit line is in `cstack/src/audit/old-tests.ts`. `cstack/src/test-run.ts` and `cstack/src/temporary-patch.ts` carry the new `env`. The tests are in `cstack/test/`. The plan is `docs/plans/2026-12-07-186-run-the-test-that-owns-a-changed-snapshot-in-the-check-of-the-old-tests.md`.
+
+## Review
+
+Four reviewers and an independent reviewer found no bug. The independent review changed nothing. It raised two judgment calls. The README conflict with #185 was solved when the branch was updated on `main`. No test checks the new `env` of `runTemporaryPatch` on its own, and the publish tests cover it from start to end.
+
+`npm run typecheck` and the full `npm test` pass: 122 files, 2344 tests.
+
+Fixes #186
+````
+
 ## Documentation
 
 - Comment on the ticket #186, posted on 2026-12-08: https://github.com/gambitl/claude-code-stack/issues/186
@@ -449,7 +478,13 @@ none
 
 ## Executor notes
 
+- A sub-agent report reached me only after my turn ended, three times (units, the independent reviewer and the CTO advisor), and the harness asked for my report each time, so the coordinator relayed their results.
+- A plan edit that searched `## Documentation` also matched `## Documentation duties` and cut part of the file. I restored it from git, and one broken intermediate commit stays in history.
+- My first Hand-off log line went to the end of the file, which is the History part, because `## Hand-off log` is not the last section.
+
 ## Hand-off log
+
+- 2026-12-08, executor: moved the ticket #186 to "in progress", built the eight units, ran the four reviewers and the independent review, rebased on `main` after #185 (one conflict in `README.md`, solved), wrote ADR-PVL-C, the comments on #186 and #185, the briefing and the pull request draft. Full suite: 122 files, 2344 tests pass.
 
 ## History
 
@@ -517,4 +552,3 @@ I checked security, data model lock-in, scale, operations and cost, and found no
 
 ### Architecture options
 
-- 2026-12-08, executor: moved the ticket #186 to "in progress", started the build on branch gambitl/snapshot-owner-test.
