@@ -292,15 +292,17 @@ describe("cstack unit break, results under the patch", () => {
     noResult(dir);
   });
 
-  it("exits with 6 and names the files when a file of the unit does not match the passing run after the patch is removed", async () => {
+  it("names cstack marker fix and the marker folder when the files are not back, and never git apply -R or the files of the marker", async () => {
     const dir = setup();
     const r = await breakRule(dir, writePatch(dir, "tamper", patchOf("rule=on>other=tamper>other=on")));
     const marker = join(dir, ".git/cstack/runs/plan/units/1/break-pending");
     expect(r.code).toBe(6);
     expect(r.stderr).toBe(
       "cstack unit break: These files of unit 1 do not match its saved passing run after cstack removed the patch:\n  src/b.ts\n" +
-        `Put them back before anything else. Copy them from ${marker}/files, or remove the patch with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository. Until then, \`cstack unit commit 1\` and \`cstack unit break 1\` refuse the unit. Nothing is saved.\n`,
+        `Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Until then, \`cstack unit commit 1\` and \`cstack unit break 1\` refuse the unit. Nothing is saved.\n`,
     );
+    expect(r.stderr).not.toContain("git apply -R");
+    expect(r.stderr).not.toContain(`${marker}/files`);
     noResult(dir);
   });
 });
