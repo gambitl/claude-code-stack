@@ -228,6 +228,7 @@ A check that refuses a section that is not filled covers #190 and #186. A check 
 - The simulated run of `cstack/test/e2e/resolve-issue.test.ts` stays unchanged. It already fills the "Hand-off log" with a real line and no placeholder, so it keeps closing the ready phase. The unit tests prove the refusals. (2026-12-08, the user, through the coordinator)
 - Step 1 of the section "Close the build" of `cstack/guides/resolve-issue/ready.md` names the "Hand-off log" among the sections that the close needs, and says that the close refuses a placeholder left there. Steps 2 and 3 stay as they are, because `cstack/test/guides/executor-bookkeeping.test.ts` quotes step 2 word for word. Unit 3 builds it, with the case "the end of each executor guide points to the close rule > ready: step 1 names the Hand-off log among the sections that the close needs". (2026-12-08, from the ticket)
 - The user approved the plan with its three units. The user also accepted the `- Changes test:` line of unit 2, so the case "the done checks and start conditions > ready needs the Pull request and Executor notes sections" of `cstack/test/phases.test.ts` changes on purpose. (2026-12-08, the user, through the coordinator)
+- The two cases "cstack next > --done > --done ready writes Status and the time and keeps every other byte" and "cstack next > --done > --done ready names retro when retro was done earlier" of `cstack/test/next.test.ts` change on purpose. Their text stays the same, but the check of the old tests at publish runs them with the old fixture `ready-for-review.md`, whose empty "Hand-off log" the ready phase now refuses. The answer "Yes" to blocking question 1 makes the check count them as declared. (2026-12-08, the user, through the coordinator)
 
 ## Architecture
 
@@ -332,7 +333,7 @@ Write "- Answer: open" until someone answers. Number the questions from 1 with n
 ### Question 1: Two old cases of next.test.ts now fail on purpose
 `cstack publish` ran the old `cstack/test/next.test.ts` from `main` against the new code, and it also put back the old fixture `ready-for-review.md`. That fixture has an empty "Hand-off log", which the ready phase now refuses. So two old cases fail: "cstack next > --done > --done ready writes Status and the time and keeps every other byte" and "cstack next > --done > --done ready names retro when retro was done earlier". The plan expected them to pass. Both cases still pass on the branch, with the new fixture. Do you accept that these two cases change on purpose, so that the publish check counts them as declared? Answer "Yes" to accept.
 - For: the user
-- Answer: open
+- Answer: Yes. The user accepted that both cases change on purpose, through the coordinator, 2026-12-08.
 
 
 ## Changes to what the ticket fixes
