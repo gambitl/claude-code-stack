@@ -42,4 +42,16 @@ describe("publish guide: the old tests", () => {
     const part = section(guide(), "Exit codes 4 and 5");
     expect(part).toContain("When the reason says that test files are not back, name the marker folder and those files in the failed report.");
   });
+
+  it("step 4 of Exit code 0 asks to copy the lines of the check into the published report", () => {
+    const step = section(guide(), "Exit code 0")
+      .split("\n")
+      .find((line) => line.startsWith("4. Submit the report"));
+    expect(step, "no step 4 in Exit code 0").toBeDefined();
+    expect(step).toContain("The report gives the pull request link and the state of the checks, because the main conversation passes them on.");
+    expect(step).toContain(
+      "It also gives the lines that `cstack publish` printed about the check of the old tests, as they are, in a code block that opens with three backticks and the word `text`.",
+    );
+    expect(step).toContain("These lines start with `publish: old test`.");
+  });
 });

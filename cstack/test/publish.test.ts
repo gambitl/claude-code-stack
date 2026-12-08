@@ -1188,6 +1188,36 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(record(env).oldTests.result).toBe("nothing to check");
     expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toHaveLength(1);
   });
+  const shortHead = (env: PublishEnv) => git(env.repo, "rev-parse", "HEAD").slice(0, 7);
+
+  it("prints the lines of the check once, with the words of cstack audit, when one old test file runs and passes", async () => {
+    const env = envWithRunner();
+    weaken(env, "good\n");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    const commit = shortHead(env);
+    expect(out.stdout).toContain(`publish: old tests: passed on commit ${commit}, 1 file run(s), 0 declared case(s), 0 unstable case(s)`);
+    expect(out.stdout).toContain(`publish: old test "${OLD}" in the version on the target branch: 1 case(s)`);
+    expect(out.stdout.split("publish: old tests: ")).toHaveLength(2);
+  });
+
+  it("prints the line nothing to check on commit with the short commit when no old test changed", async () => {
+    const env = envWithRunner();
+    change(env, { "test/new.test.ts": "case new one: README.md holds start\n" });
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(out.stdout).toContain(`publish: old tests: nothing to check on commit ${shortHead(env)}`);
+  });
+
+  it("prints the lines of the check when the checks still run at the timeout and it exits with 7", async () => {
+    const env = envWithRunner();
+    weaken(env, "good\n");
+    const pending = [{ name: "slow", state: "PENDING", bucket: "pending", link: "https://ci.example/slow" }];
+    env.scenario({ ...scenario, "gh pr checks": { stdout: JSON.stringify(pending), code: 8 } });
+    const { code, out } = await run(env, ["--grace", "0", "--timeout", "1", "--poll", "20"]);
+    expect(code).toBe(7);
+    expect(out.stdout).toContain(`publish: old tests: passed on commit ${shortHead(env)}, 1 file run(s), 0 declared case(s), 0 unstable case(s)`);
+  });
   const UNIT_TEST = "test/unit.test.ts";
   const unitCommit = (env: PublishEnv, files: Record<string, string>, unit: number) => {
     for (const [file, text] of Object.entries(files)) {

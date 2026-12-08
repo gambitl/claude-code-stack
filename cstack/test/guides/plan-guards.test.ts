@@ -125,3 +125,21 @@ describe("plan guide: the declared changes of existing tests", () => {
     expect(gate).toContain("Before you show the gate, run");
   });
 });
+
+describe("plan guide: the lines of the check of the old tests", () => {
+  it("the published bullet asks to show the user the lines of the check of the old tests", () => {
+    const published = bullet(guide(), "published");
+    expect(published).toContain(
+      "Mention every extra push and its reason. Show the user the lines about the check of the old tests that the report holds, as they are, in a code block.",
+    );
+  });
+  it("the paragraph about worker_done asks for the first line of the check of the old tests in its body", () => {
+    const part = section(guide(), "The report of the publish phase");
+    const start = part.indexOf("When this session is an Orca worker, the run of this skill ends with the **published** report.");
+    expect(start).toBeGreaterThanOrEqual(0);
+    const paragraph = part.slice(start).split("\n\n")[0];
+    expect(paragraph).toContain(
+      "Put the pull request link and the state of its checks in its body. Also put in its body the first line about the check of the old tests, which starts with `publish: old tests:`.",
+    );
+  });
+});
