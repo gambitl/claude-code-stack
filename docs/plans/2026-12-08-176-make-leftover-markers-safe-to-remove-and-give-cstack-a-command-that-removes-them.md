@@ -491,6 +491,8 @@ The refusals and warnings about a marker also say "When the files are right, you
 
 ## Review log
 
+Impact notes (executor, 2026-12-08). The callers of `reviewMarkers()`, `reviewMarkersTakingLock()`, `prepareUnitTest()` and `warnForMarkers()` are in `cstack/src/temporary-patch.ts`, `cstack/src/unit-test-command.ts`, `cstack/src/commands/unit-red.ts`, `unit-green.ts`, `publish.ts` and `plan-status.ts`. The tests that exercise them are `temporary-patch.test.ts`, `unit-red-green.test.ts`, `publish.test.ts`, `unit-break.test.ts`, `unit-commit.test.ts`, `audit.test.ts` and `marker-warning.test.ts`. The new command is registered in `cli.ts` and `manifest.ts`, and `manifest.test.ts` counts commands. The README names the command and the new exit code texts. The skill prompt that forbids the implementer to put files back stays unchanged by decision.
+
 <phase review findings and fixes; phase independent-review: fixes and judgment calls>
 
 ## Briefing
