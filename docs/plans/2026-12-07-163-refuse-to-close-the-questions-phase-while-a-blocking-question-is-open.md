@@ -361,7 +361,37 @@ Independent review: none. The reviewer changed nothing, and the full suite passe
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The branch does what the ticket asked. `cstack next --done questions` now refuses to close while a blocking question is open, names each question with its title, and still closes on `none`. The plan phase has no start check any more, and the close of the plan prints the refusal once. Every check now counts an answer as open until it holds a real date in the form YYYY-MM-DD. The full suite passed, with 2314 tests on the last run.
+
+**What you need to do**
+
+- Review the pull request and merge it yourself once its checks are green. Nothing else waits on you.
+
+**What to watch**
+
+- The refusal message asks for "its source and its date", but it never names the form YYYY-MM-DD. Only one sentence of the questions guide gives that form. An agent that writes "8 December 2026" gets the same refusal again, with no hint about what is wrong.
+- A run started with cstack 0.5.0 that holds an answer without a date is refused after the upgrade, at the start of the ready phase and by `cstack publish`. The refusal of `cstack publish` says nothing about the date. The publish guide and the README still say that an answer "Yes" is enough.
+- The two tickets that change `cstack publish` (#185, #186) also change `publish.test.ts`. I checked their branches today, and none of them adds an answer without a date. If one adds such an answer before it merges, its test fails once both branches are in `main`. So run the full suite after each branch update.
+
+#### Details
+
+What was built. Unit 1 (commit b19709d) added `allOf()` (`cstack/src/phases.ts`, line 75) and the shared message of `noOpenQuestion` (`cstack/src/phases.ts`, lines 80 to 88). The questions phase closes on `allOf(filled("Blocking questions"), noOpenQuestion)` (line 142), and the plan phase lost its start check. Unit 2 (commit c502364) moved `realDate()` to `cstack/src/plan/read.ts` (line 694) and set `open` from the dates of the answer (line 744). Unit 3 (commit abba8ec) rewrote the sentence of the questions guide (`cstack/guides/resolve-issue/questions.md`, line 88). The document phase added the README sentence, AC4 of US-1 and the new glossary entry of the specification. The review log reports the full suite green twice, with 122 files and 2314 tests on the last run. Every acceptance criterion and the five negative criteria map to a named case of units 1 and 2.
+
+The merge. The run never merges, so the user merges the pull request once continuous integration is green. No other decision is pending.
+
+The date form is missing from the message (non-blocking). The second line of the refusal says "with its source and its date" (`cstack/src/phases.ts`, line 84). The template comment says "<the answer, its source and its date>" (`cstack/skills/resolve-issue/templates/plan.md`, line 87). The questions guide asks for "its source and its date" at lines 47 and 80. The coordinator guide asks for the answer "with the date" (`cstack/guides/resolve-issue/coordinator-questions.md`, line 40). Only `questions.md` line 88 names the form YYYY-MM-DD, and the main conversation does not read that guide when it writes the answer to a question found after the build. The risk is small, because agents write dates in that form by habit, as every line of `## Decisions` in this plan does. But an answer with a date in another form is refused with a message that does not say why. I did not change the message in this branch, because the user approved its words (Blocking question 1) before the date rule existed. If nobody decides, the gap stays until someone meets it. The question, for the user: "Should a follow-up ticket add the words 'in the form YYYY-MM-DD' to the second line of the refusal of an open blocking question, and to the template comment of `## Blocking questions`? Today only one sentence of the questions guide names that form, and the main conversation does not read it when it writes an answer after the build."
+
+Runs in progress at the upgrade (non-blocking). The refusal of `cstack publish` names the question but has no hint about the date (`cstack/src/commands/publish.ts`, line 76). The publish guide tells the agent to offer "Yes" as the first answer, "because the case counts only when the answer starts with that word" (`cstack/guides/resolve-issue/publish.md`, line 45). Under the date rule, an answer "Yes" without a date is still open, so `cstack publish` refuses it. `README.md` line 104 and ADR-PVL-C carry the same idea. #185 and #186 own those files in this wave, so the review log already records this as a follow-up for a later ticket. A run that started under 0.5.0 with undated answers is refused at the start of the ready phase and by `cstack publish` once the new version is installed. The agent can fix it by adding a date to the answer, so nothing breaks for good.
+
+The coupling with the publish tickets (checked). On 2026-12-08, I ran `git diff main...<branch> -- cstack` on the local branches `gambitl/old-tests-in-report`, `gambitl/relay-open-cases`, `gambitl/snapshot-owner-test`, `gambitl/audit-session-folders` and `gambitl/eval-after-guards`. None of them adds a `- Answer:` line or an `ask("` call in a test. So no test of those branches answers without a date today. Unit 2 changed one case of `cstack/test/publish.test.ts` to give its answers a date, so the update-branch phase may have to merge that case by hand.
+
+The earlier questions and how they were resolved. The shared message for the four readers was built as the user decided, and `cstack/src/report/reports.ts` line 77 still uses it for a `done` report. The section `none` still closes the phase, which the first case of unit 1 proves. `allOf()` was added and `planDone` stayed as it was. The README sentence was written. The simulated run of `cstack/test/e2e/resolve-issue.test.ts` was not changed and passes. The exact word `open` was replaced by the date rule, which the user chose. The limit of `cstack audit` with a refused close stays for a later ticket, as the user decided. The gap of the after-build-questions phase, which closes on `filled("Non-blocking questions")` alone, is still covered by the start check of the ready phase, which the ticket kept.
+
+What changed since the plan. The build followed the approved plan. The document phase also rewrote the glossary entry "Blocking question" of `docs/projects/run-lessons-into-checks.md`, which the conventions reviewer raised as a follow-up. It changes no decision.
+
+I checked security and authorization, data model lock-in, scale and performance, operations and cost, and reversibility, and found nothing that this ticket touches.
 
 ## Non-blocking questions
 
