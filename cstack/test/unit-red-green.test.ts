@@ -648,7 +648,7 @@ describe("cstack unit green, a test that changed after the red run", () => {
     expect(existsSync(join(unitFiles(dir), "green.json"))).toBe(false);
   });
 
-  it("stops with exit code 6 when a file is not back after an extra run, keeps the marker and says how to put the files back", async () => {
+  it("names cstack marker fix and the marker folder when a file is not back after an extra run, and never git apply -R or the files of the marker", async () => {
     const dir = await repo(
       `if [ ! -f src/a.ts ]; then echo x >> test/fixture.txt; fi\n${ORIGINAL}`,
       "`src/a.ts`, `test/a.test.ts`, `test/fixture.txt`",
@@ -658,8 +658,11 @@ describe("cstack unit green, a test that changed after the red run", () => {
     const marker = join(unitFiles(dir), "green-pending");
     expect(existsSync(join(marker, "marker.json"))).toBe(true);
     expect(r.stderr).toContain("cstack unit green: These files of unit 1 do not match their state before the extra run, after cstack removed its patch:\n  test/fixture.txt\n");
-    expect(r.stderr).toContain(`git apply -R --recount ${marker}/break.patch`);
-    expect(r.stderr).toContain("Nothing is saved, and any earlier passing run is deleted.");
+    expect(r.stderr).toContain(
+      `Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Until then, \`cstack unit red 1\`, \`cstack unit green 1\`, \`cstack unit break 1\` and \`cstack unit commit 1\` refuse. Nothing is saved, and any earlier passing run is deleted.\n`,
+    );
+    expect(r.stderr).not.toContain("git apply -R");
+    expect(r.stderr).not.toContain(`${marker}/files`);
     nothingSaved(dir);
   });
 
