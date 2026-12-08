@@ -314,7 +314,9 @@ Options: (a) Yes, in the message to the user, and also the first line of the che
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes: oldTestLines has two callers, cstack audit and cstack publish (line 256). The print sits after the early return of a blocked check and before the push. The e2e test uses toContain only. The sentence checked by orca-worker.test.ts is unchanged. ADR-PVL-C and the WHY comment of oldTestLines are respected.
+
+Review: the correctness, security, conventions and simplicity reviewers found nothing at confidence 80 or above, so no fix was needed. The conventions reviewer noted that publish.ts now imports from src/audit/, which is fine for a pure function. Full npm run typecheck and npm test pass (2316 tests).
 
 ## Briefing
 
