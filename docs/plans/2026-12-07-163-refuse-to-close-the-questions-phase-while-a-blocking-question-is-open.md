@@ -401,7 +401,46 @@ I checked security and authorization, data model lock-in, scale and performance,
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): refuse to close the questions phase while a blocking question is open
+
+````markdown
+## What this does
+
+`cstack next --done questions` now refuses to close the questions phase while a blocking question is still open. A section that holds only `none` still closes the phase. This stops a run from going on to its plan with a question nobody has answered.
+
+The plan phase had a start check that refused an open question one step too late. It is removed. The close of the plan still refuses an open question, and it now prints the message once instead of twice. The ready phase keeps its start check.
+
+## Decisions the user took
+
+- Every reader gets the same refusal message. It names each open question with its number and title. It adds one line, once, that says only the person on the `- For:` line can answer it. The message never tells the agent to go and ask someone.
+- A blocking question counts as answered only when its answer holds a real date in the form YYYY-MM-DD. Every other answer is open, including `open, sent to the data team`. This rule lives in the plan reader, so every check of open questions follows it.
+- A new function `allOf(...checks)` in `cstack/src/phases.ts` joins several done checks. The tickets #164, #165 and #166 can add their checks to the same list.
+
+## Files touched
+
+- Code: `cstack/src/phases.ts`, `cstack/src/plan/read.ts` (`realDate` moved here), `cstack/src/plan/approval.ts`.
+- Guide: one sentence of `cstack/guides/resolve-issue/questions.md`.
+- Tests: `next.test.ts`, `phases.test.ts`, `run-progress.test.ts`, `publish.test.ts` and `questions-guards.test.ts`. Ten existing cases changed on purpose, as the approved plan lists.
+- Documentation: one sentence in `README.md`, and the specification page of the epic.
+
+The plan is `docs/plans/2026-12-07-163-refuse-to-close-the-questions-phase-while-a-blocking-question-is-open.md`.
+
+## Review
+
+The independent review changed nothing. Its judgment calls and the follow-ups are these.
+
+- A dated note such as "open, sent to the data team on 2026-12-07." counts as answered. The user decided this.
+- A bare answer "Yes" is now refused by `cstack publish` without a hint about the date. The texts of the old-tests step (`publish.md`, `README.md`, ADR-PVL-C) still say that "Yes" counts. #185 and #186 change `publish.ts` and its guide in the same wave, so this pull request leaves them alone. A later ticket should fix them.
+- A run that started earlier with an undated answer is now refused at the start of the ready phase and by `cstack publish`.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without an answer to this question.
+
+- For the user: Should a follow-up ticket add the words 'in the form YYYY-MM-DD' to the second line of the refusal of an open blocking question, and to the template comment of `## Blocking questions`? Today only one sentence of the questions guide names that form, and the main conversation does not read it when it writes an answer after the build.
+
+Fixes #163
+````
 
 ## Documentation
 
@@ -422,7 +461,7 @@ I checked security and authorization, data model lock-in, scale and performance,
 
 - 2026-12-08, build phase: moved ticket #163 to "in progress" on GitHub. Branch gambitl/questions-close-check kept.
 
-- 2026-12-08, build phase: built units 1, 2 and 3 with fresh implementers (commits b19709d, c502364, abba8ec), each with failing and passing runs saved. Next: review phase.
+- 2026-12-08, build phase: built units 1, 2 and 3 with fresh implementers (commits b19709d, c502364, abba8ec), each with failing and passing runs saved. Then reviewed, documented and drafted the pull request. Returned a done report.
 
 <one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
