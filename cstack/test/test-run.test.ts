@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -100,6 +100,21 @@ describe("runTests", () => {
     expect(run.timedOut).toBe(false);
     expect(run.script).toBe(script);
     expect(run.output).toBe("one\ntwo\nthree\na b;$x.ts\n");
+  });
+
+  it("gives the script the variables of the env option on top of the environment of cstack, and leaves process.env unchanged", async () => {
+    vi.stubEnv("CI", "");
+    vi.stubEnv("CSTACK_KNOWN", "known");
+    try {
+      const script = `printf '[%s][%s]\\n' "$CI" "$CSTACK_KNOWN"`;
+      const withOption = await runTests(dir(), script, undefined, undefined, { env: { CI: "true" } });
+      expect(withOption.output).toBe("[true][known]\n");
+      const without = await runTests(dir(), script, undefined);
+      expect(without.output).toBe("[][known]\n");
+      expect(process.env.CI).toBe("");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("runs from the given folder", async () => {
