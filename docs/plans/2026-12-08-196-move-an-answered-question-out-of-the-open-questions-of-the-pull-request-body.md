@@ -325,6 +325,7 @@ I checked security and authorization, data model lock-in, scale and performance,
 ## Non-blocking questions
 
 - Should a follow-up ticket give a session that is not an Orca worker the same rule for an answer to a question after the build that arrives before the retrospective commit? For: the user, as the maintainer of cstack.
+- When the user answers a question that can wait with a request to change the code, before the retrospective commit, should an Orca worker make the change in this pull request, or keep the answer for a follow-up ticket? For: the user, as the maintainer of cstack.
 
 ## Pull request
 
