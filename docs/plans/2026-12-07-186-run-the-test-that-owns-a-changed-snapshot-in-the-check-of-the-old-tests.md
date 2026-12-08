@@ -393,6 +393,8 @@ Impact notes (2026-12-08). The new `env` option of `runTests` is optional, and i
 
 Reviewers (2026-12-08). Correctness: no finding. Security: no finding. Conventions: the ADR-PVL-C text is missing from the branch. This is by plan, because the document phase writes it, so nothing to fix now. Simplicity: five small suggestions about conditional spreads and a counter. Declined, because the explicit forms keep the optional fields absent from `publish.json` and from the spawn options, and the gain is about twelve lines. No follow-up needed.
 
+Independent review: none. The reviewer changed nothing and made no commit. It ran the type check and the full test suite (122 files, 2328 tests), and both passed. Judgment calls for the pull request body: (1) A trial merge with the new `main` shows one conflict, in `README.md`, where #185 and this ticket both add to the paragraph of `cstack publish`. The update-branch phase solves it and runs the full suite again. (2) No test of `temporary-patch.test.ts` checks the new `env` option of `runTemporaryPatch` on its own. The publish tests cover it from start to end. A small direct test could be added later, and this is not a defect. The text of ADR-PVL-C is still to be written in the document phase.
+
 ## Briefing
 
 ## Non-blocking questions
