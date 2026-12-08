@@ -452,7 +452,7 @@ Impact notes: the branch adds a new eval case folder, a describe block in `cstac
 
 Review, four reviewers: correctness, security and conventions found nothing at confidence 80 or above. Simplicity found four small cuts.
 
-Fixed: the `README.md` sentence said a trial passes when the log holds both refusals. It now says that all four graders must pass (commit 5f11c75). `setup.sh` of the new case had mode 100644 while the two older cases have 100755, so it is now executable (commit bb8d2e6).
+Fixed: the `README.md` sentence said a trial passes when the log holds both refusals. It now says that all four graders must pass (commit 5f11c75). `setup.sh` of the new case had mode 100644 while the two older cases have 100755, so it is now executable (commit bb8b2e6).
 
 Declined or left as follow-ups: merging `gradesLog` into `passes` and removing the `files` helper in the test file save about five lines and change no behaviour. The `eval-git.txt` section of the case README stays, because it explains a failure by hand. The empty plan sections of `setup.sh` stay, because the two older cases carry the same skeleton and the parser may need them. The test name "grades a workspace where the hook refused nothing as a failure" is a little misleading, because the test feeds a command that the `run-records` rule refuses, but it is correct and stays. The long single line of open question 4 is the existing style of the page.
 
