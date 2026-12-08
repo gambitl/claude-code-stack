@@ -144,7 +144,7 @@ const PREFIX = "cstack publish: ";
 const isFailure = (c: TestCase) => c.outcome === "failed" || c.outcome === "error";
 const stoppedBack = "cstack was stopped, and the test files are back as the branch has them. Nothing was pushed.";
 const notBack = (marker: string, files: string[]) =>
-  `These test files do not match the branch after cstack removed the old versions:\n${fileList(files)}Put them back before anything else. Copy them from ${marker}/files, or remove the patch with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository. A listed file that is not in ${marker}/files did not exist before the patch, so delete it. Until then, \`cstack publish\` refuses to run. Nothing was pushed.\n`;
+  `These test files do not match the branch after cstack removed the old versions:\n${fileList(files)}Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Until then, \`cstack publish\` refuses to run. Nothing was pushed.\n`;
 
 /**
  * Runs the old version of each test file that the branch changed or deleted, on the new code, and judges the result.

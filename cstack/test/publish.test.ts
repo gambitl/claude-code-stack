@@ -1335,6 +1335,21 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
   });
 
+  it("names cstack marker fix and the marker folder when a test file is not back after the check, and never git apply -R or the files of the marker", async () => {
+    const env = envWithRunner();
+    weaken(env, "good\n");
+    withCommands(env, `echo changed >> "$1" && ${env.runner.commands.file}`);
+    const first = await run(env, ["--grace", "0"]);
+    expect(first.code).toBe(5);
+    const marker = join(runFolder(env.repo, PLAN_PATH), "publish-pending");
+    expect(first.out.stderr).toContain(OLD);
+    expect(first.out.stderr).toContain(
+      `Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Until then, \`cstack publish\` refuses to run. Nothing was pushed.\n`,
+    );
+    expect(first.out.stderr).not.toContain("git apply -R --recount");
+    expect(first.out.stderr).not.toContain(`${marker}/files`);
+  });
+
   it("gives 1 when HEAD moves while the old tests run", async () => {
     const env = envWithRunner();
     weaken(env, "good\n");
