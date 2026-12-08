@@ -145,7 +145,7 @@ The subject of a commit is the first line of its message, such as `fix(cli): rea
 
 `cstack publish` reads the commits that the branch has and the target branch lacks. It skips merge commits. When a subject does not match the pattern, `cstack publish` refuses to push. Its message names each such commit by its short hash and quotes its subject.
 
-A run cannot rewrite a commit, because the hook refuses `git commit --amend`. So the run stops and asks you. You rewrite each subject yourself, in your own terminal. Run `git rebase -i` onto the target branch and mark each refused commit with the word `reword`. Change only the first line of the message. Keep the `Cstack-Unit` line, because `cstack publish` finds the commit of a unit by that line.
+A run cannot rewrite a commit, because the hook refuses `git commit --amend`. So the run stops and asks you. You rewrite each subject yourself, in your own terminal. The message names the refused commits from the oldest to the newest. Run `git rebase -i --rebase-merges <commit>^`, where `<commit>` is the first commit that the message names, and mark each refused commit with the word `reword`. This rewrites only the refused commits and the commits that follow them, and `--rebase-merges` keeps the merge commits. Change only the first line of the message. Keep the `Cstack-Unit` line, because `cstack publish` finds the commit of a unit by that line.
 
 `cstack` reads the pattern with no flag, and the check looks for a match anywhere in the subject. So start the pattern with `^` when it describes the start of the subject. `cstack` refuses the settings file when the value is not a valid regular expression.
 
