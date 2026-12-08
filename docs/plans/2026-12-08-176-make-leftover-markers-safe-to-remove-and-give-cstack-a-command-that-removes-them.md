@@ -537,7 +537,8 @@ I checked security, data model lock-in, scale, failure and rollback, operations 
 
 ## Non-blocking questions
 
-none
+1. Should the guides tell the agent that runs the ticket to run `cstack marker fix` itself when an implementer reports a leftover marker, or when `cstack publish` exits with 5 because test files are not back, instead of stopping the run for the user? (For: the maintainer)
+2. Should `cstack marker fix` remove the marker of a worktree that no longer exists even when the process id of that marker is alive, since no file of that worktree can still hold the patch? (For: the maintainer)
 
 ## Pull request
 
