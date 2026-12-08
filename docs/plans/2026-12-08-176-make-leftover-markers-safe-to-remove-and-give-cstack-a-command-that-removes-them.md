@@ -307,6 +307,7 @@ Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph o
 - Refactor: none.
 - Commit message: feat(cli): make cstack unit red and unit green remove a leftover marker only under the commit lock
 - Depends on: 2
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack unit green, refusals before the test runs > exits with 2 for --timeout 0", "cstack unit green, refusals before the test runs > exits with 2 for --timeout abc", "cstack unit green, refusals before the test runs > exits with 2 for --timeout 1441", "cstack unit green, running the test > deletes the earlier passing run when the test reaches the timeout", "cstack unit green, running the test > deletes the earlier passing run when the test cannot start".
 
 ### Unit 4: cstack publish removes a leftover marker under the lock
 - Files: `cstack/src/commands/publish.ts`, `cstack/test/publish.test.ts`
@@ -315,6 +316,7 @@ Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph o
 - Refactor: none.
 - Commit message: feat(cli): make cstack publish remove a leftover marker only under the commit lock
 - Depends on: 2
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack publish input errors > gives 2 for --timeout 0", "cstack publish input errors > gives 2 for --poll abc", "cstack publish input errors > gives 2 for --poll 0", "cstack publish input errors > gives 2 for --grace -1", "cstack publish input errors > gives 2 for --timeout 1.5", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with rebase, names the file and leaves the branch as it was", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with merge, names the file and leaves the branch as it was".
 
 ### Unit 5: A marker keeps every watched file and the fingerprints as cstack leaves them
 - Files: `cstack/src/temporary-patch.ts`, `cstack/test/temporary-patch.test.ts`
@@ -391,6 +393,8 @@ Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph o
 - Refactor: none.
 - Commit message: feat(cli): name cstack marker fix in the refusals and warnings about a leftover marker
 - Depends on: 3, 4, 8
+- Blocked: `cstack unit green 9` refuses the passing run. The saved failing run holds a copy of `cstack/test/temporary-patch.test.ts` whose case "the check of the markers > warns about a marker whose files differ, goes on, and removes no marker" still expects the old advice words, so that copy fails with the new code. A fresh `cstack unit red 9` would need the new code set aside, which the implementer rule forbids, and cstack has no command that discards a saved failing run.
+Escalated: the second implementer found the same cause and changed no file. The code of the unit matches its Minimum code word for word, and `temporary-patch.test.ts` passes 32 of 32 cases. The code and the seven test files of the unit are uncommitted in the workspace.
 
 ### Unit 10: The text of exit code 6 of cstack unit break names cstack marker fix
 - Files: `cstack/src/unit-break.ts`, `cstack/test/unit-break.test.ts`
@@ -507,11 +511,13 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Unit 9: the first implementer fixed one stale expectation in its test after `cstack unit red`, and `cstack unit green 9` then refused twice ("The test seems to have been changed to fit the code"). The escalated implementer confirmed the cause and could not fix it without setting the code aside.
+- `cstack unit red` and `cstack unit green` only worked with an absolute plan path (unit 1 implementer).
+- Polling for an implementer: foreground `sleep` is blocked, so waits went through Monitor.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+2026-12-08, executor run 1: moved #176 to in progress, committed the plan, built units 1 to 8 and 13. Unit 9 is blocked (see its Blocked line), so units 10, 11, 12 and 14 did not start. Returned a needs-decision report.
 
 ## History
 
