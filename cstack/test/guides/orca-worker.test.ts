@@ -363,4 +363,17 @@ describe("the guide coordinator-questions", () => {
     expect(t).toContain("Use the forge's own word in it, as the heading of the open questions does.");
     expect(t).not.toContain("Open questions, not needed for this pull request");
   });
+
+  it("settled-decisions.md names the heading of the answered questions next to the heading of the open questions", () => {
+    const line = settled()
+      .split("\n")
+      .find((l) => l.startsWith("- Blocking questions are answered before the plan"));
+    expect(line).toBeDefined();
+    expect(line).toContain(
+      'A non-blocking question appears in the pull request only under the heading "Open questions, not needed for this pull request"',
+    );
+    expect(line).toContain(
+      'Since 2026-12-08, an Orca worker moves a non-blocking question to a second heading, "Answered questions, not needed for this pull request", when the user answers it before the retrospective commit.',
+    );
+  });
 });
