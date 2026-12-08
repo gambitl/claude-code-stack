@@ -99,7 +99,8 @@ describe("cstack publish refusals before any push", () => {
     expect(code).toBe(1);
     expect(out.stderr).toContain("2 rule(s) are broken");
     expect(out.stderr).toContain("- An earlier temporary patch did not finish, and these files differ from their state before the patch:\n  README.md\n");
-    expect(out.stderr).toContain(`you may delete the folder ${marker} yourself. Then run this command again.\n`);
+    expect(out.stderr).toContain(`Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Then run this command again.\n`);
+    expect(out.stderr).not.toContain("delete the folder");
     expect(out.stderr.indexOf("temporary patch")).toBeLessThan(out.stderr.indexOf("Status is"));
     expect(existsSync(marker)).toBe(true);
     refused(env);

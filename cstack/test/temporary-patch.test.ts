@@ -123,7 +123,7 @@ describe("the check of the markers", () => {
   };
   const withPrints = (a: { root: string; folder: string }, extra: Record<string, unknown> = {}) =>
     writeFileSync(join(a.folder, "marker.json"), JSON.stringify({ fingerprints: prints(a.root), ...extra }));
-  const advice = (m: string) => `\`git apply -R --recount ${m}/break.patch\` from the root of the repository, or copy the files back from ${m}/files.`;
+  const advice = (m: string) => `Run \`cstack marker fix\`, which puts the files back and removes the marker ${m}.`;
 
   it("removes a marker whose files are back, says so on standard output, and goes on", async () => {
     const { refuseForMarkers } = await load();
@@ -147,7 +147,7 @@ describe("the check of the markers", () => {
     expect(refuseForMarkers(io, "cstack unit red: ", a.root, a.runDir)).toBe(1);
     expect(out.stdout).toBe("");
     expect(out.stderr).toContain(
-      `cstack unit red: An earlier break of unit 1 did not finish, and these files of the unit differ from its saved passing run:\n  src/a.ts\nIts patch may still be on disk. Remove it with ${advice(a.folder)}`,
+      `cstack unit red: An earlier break of unit 1 did not finish, and these files of the unit differ from its saved passing run:\n  src/a.ts\nIts patch may still be on disk. ${advice(a.folder)} Then run this command again.\n`,
     );
     expect(existsSync(a.folder)).toBe(true);
   });
@@ -161,7 +161,7 @@ describe("the check of the markers", () => {
       const { out, io } = capture();
       expect(refuseForMarkers(io, "cstack unit green: ", a.root, a.runDir)).toBe(1);
       expect(out.stderr).toBe(
-        `cstack unit green: Process ${child.pid} is running a break of unit 1 right now, so its patch may be on the files. Wait until it ends. To see whether it still runs, use \`ps -p ${child.pid}\`. If that process is not cstack, put the files back: remove the patch with ${advice(a.folder)} When the files are right, you may delete the folder ${a.folder} yourself. Then run this command again.\n`,
+        `cstack unit green: Process ${child.pid} is running a break of unit 1 right now, so its patch may be on the files. Wait until it ends. To see whether it still runs, use \`ps -p ${child.pid}\`. If that process is not cstack, run \`cstack marker fix\`, which puts the files back and removes the marker ${a.folder}. Then run this command again.\n`,
       );
       expect(existsSync(a.folder)).toBe(true);
     } finally {
@@ -177,7 +177,7 @@ describe("the check of the markers", () => {
     const { out, io } = capture();
     expect(refuseForMarkers(io, "cstack publish: ", a.root, a.runDir)).toBe(1);
     expect(out.stderr).toBe(
-      `cstack publish: An earlier break of unit 1 did not finish in another worktree, ${other}, so its patch may still be on the files there. Run this command in that worktree, or put the files back there: remove the patch with \`git apply -R --recount ${a.folder}/break.patch\` from the root of that worktree, or copy the files back from ${a.folder}/files. When the files are right, you may delete the folder ${a.folder} yourself. Then run this command again.\n`,
+      `cstack publish: An earlier break of unit 1 did not finish in another worktree, ${other}, so its patch may still be on the files there. Run \`cstack marker fix\` in that worktree, which puts the files back and removes the marker ${a.folder}. If that worktree no longer exists, run \`cstack marker fix\` here. Then run this command again.\n`,
     );
     expect(existsSync(a.folder)).toBe(true);
   });
@@ -193,7 +193,7 @@ describe("the check of the markers", () => {
     expect(warnForMarkers(io, "cstack plan status: ", a.root, a.runDir)).toBeUndefined();
     expect(out.stdout).toBe("");
     expect(out.stderr).toBe(
-      `cstack plan status: Warning: An earlier break of unit 1 did not finish, and these files of the unit differ from its saved passing run:\n  src/a.ts\nIts patch may still be on disk. Remove it with ${advice(a.folder)} When the files are right, you may delete the folder ${a.folder} yourself.\n`,
+      `cstack plan status: Warning: An earlier break of unit 1 did not finish, and these files of the unit differ from its saved passing run:\n  src/a.ts\nIts patch may still be on disk. ${advice(a.folder)}\n`,
     );
     expect(existsSync(back)).toBe(true);
     expect(existsSync(a.folder)).toBe(true);
@@ -209,7 +209,7 @@ describe("the check of the markers", () => {
     rmSync(a.folder, { recursive: true });
     const review = reviewMarkers(a.root, a.runDir, false);
     expect(review.others.map((o) => o.text)).toEqual([
-      `An earlier temporary patch did not finish, and these files differ from their state before the patch:\n  src/a.ts\nIts patch may still be on disk. Remove it with ${advice(folder)}`,
+      `An earlier temporary patch did not finish, and these files differ from their state before the patch:\n  src/a.ts\nIts patch may still be on disk. ${advice(folder)}`,
     ]);
     expect(review.others[0]?.folder).toBe(folder);
     rmSync(join(folder, "marker.json"));
@@ -231,11 +231,11 @@ describe("the check of the markers", () => {
     const { out, io } = capture();
     expect(refuseForMarkers(io, "cstack unit break: ", a.root, a.runDir, a.folder)).toBe(1);
     expect(out.stderr).toContain(`${advice(a.folder)} Then run this command again. Nothing was applied.\n`);
-    expect(out.stderr).toContain(`you may delete the folder ${other} yourself. Then run this command again. Nothing was applied.\n`);
-    expect(out.stderr).not.toContain(`delete the folder ${a.folder}`);
+    expect(out.stderr).toContain(`removes the marker ${other}. If that worktree no longer exists, run \`cstack marker fix\` here. Then run this command again. Nothing was applied.\n`);
+    expect(out.stderr).not.toContain("delete the folder");
   });
 
-  it("tells how to delete the folder of its own marker whose process still runs", async () => {
+  it("names cstack marker fix, and not the deletion of the folder, for its own marker whose process still runs", async () => {
     const { refuseForMarkers } = await load();
     const child = spawn("sleep", ["30"], { stdio: "ignore" });
     try {
@@ -243,7 +243,8 @@ describe("the check of the markers", () => {
       withPrints(a, { pid: child.pid });
       const { out, io } = capture();
       expect(refuseForMarkers(io, "cstack unit break: ", a.root, a.runDir, a.folder)).toBe(1);
-      expect(out.stderr).toContain(`you may delete the folder ${a.folder} yourself. Then run this command again. Nothing was applied.\n`);
+      expect(out.stderr).toContain(`removes the marker ${a.folder}. Then run this command again. Nothing was applied.\n`);
+      expect(out.stderr).not.toContain("delete the folder");
     } finally {
       child.kill();
     }
@@ -510,5 +511,75 @@ describe("the removal of the leftover markers", () => {
     } finally {
       child.kill();
     }
+  });
+});
+
+describe("the words of a leftover marker", () => {
+  const capture = () => {
+    const out = { stdout: "", stderr: "" };
+    return { out, io: { stdout: (t: string) => (out.stdout += t), stderr: (t: string) => (out.stderr += t) } };
+  };
+  const withPrints = (a: { root: string; folder: string }, extra: Record<string, unknown> = {}) =>
+    writeFileSync(join(a.folder, "marker.json"), JSON.stringify({ fingerprints: prints(a.root), ...extra }));
+  const fix = "`cstack marker fix`";
+  const noOldAdvice = (text: string) => {
+    expect(text).not.toContain("git apply -R");
+    expect(text).not.toContain("copy the files back");
+    expect(text).not.toContain("delete the folder");
+  };
+
+  it("names cstack marker fix and the marker folder for a marker whose files differ, and never git apply -R or the files of the marker", async () => {
+    const { refuseForMarkers } = await load();
+    const a = setup({});
+    withPrints(a);
+    put(join(a.root, "src/a.ts"), "patched\n");
+    const { out, io } = capture();
+    expect(refuseForMarkers(io, "cstack unit red: ", a.root, a.runDir)).toBe(1);
+    expect(out.stderr).toContain(`Run ${fix}, which puts the files back and removes the marker ${a.folder}.`);
+    noOldAdvice(out.stderr);
+    expect(out.stderr).not.toContain(`${a.folder}/files`);
+  });
+
+  it("names cstack marker fix for a marker whose process runs, and never git apply -R or the files of the marker", async () => {
+    const { refuseForMarkers } = await load();
+    const child = spawn("sleep", ["30"], { stdio: "ignore" });
+    try {
+      const a = setup({});
+      withPrints(a, { pid: child.pid, root: a.root });
+      const { out, io } = capture();
+      expect(refuseForMarkers(io, "cstack unit green: ", a.root, a.runDir)).toBe(1);
+      expect(out.stderr).toContain(`run ${fix}, which puts the files back and removes the marker ${a.folder}.`);
+      noOldAdvice(out.stderr);
+      expect(out.stderr).not.toContain(`${a.folder}/files`);
+    } finally {
+      child.kill();
+    }
+  });
+
+  it("names cstack marker fix in that worktree for a marker of another worktree, and never git apply -R or the files of the marker", async () => {
+    const { refuseForMarkers } = await load();
+    const a = setup({});
+    const other = temp();
+    withPrints(a, { root: other });
+    const { out, io } = capture();
+    expect(refuseForMarkers(io, "cstack publish: ", a.root, a.runDir)).toBe(1);
+    expect(out.stderr).toContain(`Run ${fix} in that worktree, which puts the files back and removes the marker ${a.folder}.`);
+    noOldAdvice(out.stderr);
+    expect(out.stderr).not.toContain(`${a.folder}/files`);
+  });
+
+  it("ends a refusal and a warning without the advice to delete the marker folder", async () => {
+    const { refuseForMarkers, warnForMarkers } = await load();
+    const a = setup({});
+    withPrints(a);
+    put(join(a.root, "src/a.ts"), "patched\n");
+    const refusal = capture();
+    expect(refuseForMarkers(refusal.io, "x: ", a.root, a.runDir)).toBe(1);
+    expect(refusal.out.stderr.endsWith(" Then run this command again.\n")).toBe(true);
+    const warning = capture();
+    warnForMarkers(warning.io, "x: ", a.root, a.runDir);
+    expect(warning.out.stderr).toContain(`Run ${fix}`);
+    expect(warning.out.stderr.endsWith(`removes the marker ${a.folder}.\n`)).toBe(true);
+    noOldAdvice(refusal.out.stderr + warning.out.stderr);
   });
 });

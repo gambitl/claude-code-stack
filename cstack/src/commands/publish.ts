@@ -204,7 +204,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       waitMs: deps.lockWaitMs ?? DEFAULT_LOCK_WAIT_MS,
     });
     for (const marker of markers.back) io.stdout(`cstack publish: ${marker.text}\n`);
-    const left = markers.others.map((m) => `${m.text} When the files are right, you may delete the folder ${m.folder} yourself. Then run this command again.`);
+    const left = markers.others.map((m) => `${m.text} Then run this command again.`);
     const lockLine =
       markers.lockMessage === undefined
         ? []

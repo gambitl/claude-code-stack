@@ -96,9 +96,6 @@ function words(folder: string): { what: string; files: string; reference: string
     : { what: "temporary patch", files: "files", reference: "their state before the patch" };
 }
 
-const undoAdvice = (m: string, where: string): string =>
-  `\`git apply -R --recount ${m}/break.patch\` from the root of ${where}, or copy the files back from ${m}/files.`;
-
 export type MarkerText = { folder: string; text: string; state: MarkerState["state"] };
 
 /** Gives the texts of the markers of a run. With `remove`, it deletes each marker whose files are back. */
@@ -124,15 +121,15 @@ export function reviewMarkers(
       if (remove) rmSync(folder, { recursive: true, force: true });
     } else if (state.state === "running") {
       add(
-        `Process ${state.pid} is running a ${w.what} right now, so its patch may be on the files. Wait until it ends. To see whether it still runs, use \`ps -p ${state.pid}\`. If that process is not cstack, put the files back: remove the patch with ${undoAdvice(folder, "the repository")}`,
+        `Process ${state.pid} is running a ${w.what} right now, so its patch may be on the files. Wait until it ends. To see whether it still runs, use \`ps -p ${state.pid}\`. If that process is not cstack, run \`cstack marker fix\`, which puts the files back and removes the marker ${folder}.`,
       );
     } else if (state.state === "another worktree") {
       add(
-        `An earlier ${w.what} did not finish in another worktree, ${state.root}, so its patch may still be on the files there. Run this command in that worktree, or put the files back there: remove the patch with ${undoAdvice(folder, "that worktree")}`,
+        `An earlier ${w.what} did not finish in another worktree, ${state.root}, so its patch may still be on the files there. Run \`cstack marker fix\` in that worktree, which puts the files back and removes the marker ${folder}. If that worktree no longer exists, run \`cstack marker fix\` here.`,
       );
     } else {
       add(
-        `An earlier ${w.what} did not finish, and these ${w.files} differ from ${w.reference}:\n${fileList(state.files)}Its patch may still be on disk. Remove it with ${undoAdvice(folder, "the repository")}`,
+        `An earlier ${w.what} did not finish, and these ${w.files} differ from ${w.reference}:\n${fileList(state.files)}Its patch may still be on disk. Run \`cstack marker fix\`, which puts the files back and removes the marker ${folder}.`,
       );
     }
   }
@@ -162,12 +159,7 @@ function printReview(
 ): void {
   for (const marker of review.back) io.stdout(`${prefix}${marker.text}\n`);
   for (const marker of review.others) {
-    const closing =
-      own === undefined
-        ? ` When the files are right, you may delete the folder ${marker.folder} yourself. Then run this command again.`
-        : marker.folder === own && marker.state === "not back"
-          ? " Then run this command again. Nothing was applied."
-          : ` When the files are right, you may delete the folder ${marker.folder} yourself. Then run this command again. Nothing was applied.`;
+    const closing = own === undefined ? " Then run this command again." : " Then run this command again. Nothing was applied.";
     io.stderr(`${prefix}${marker.text}${closing}\n`);
   }
 }
@@ -201,7 +193,7 @@ export async function refuseForMarkersTakingLock(
 /** Warns about each marker that is not back, and never removes a marker. */
 export function warnForMarkers(io: Io, prefix: string, root: string, runDir: string): void {
   for (const marker of reviewMarkers(root, runDir, false).others) {
-    io.stderr(`${prefix}Warning: ${marker.text} When the files are right, you may delete the folder ${marker.folder} yourself.\n`);
+    io.stderr(`${prefix}Warning: ${marker.text}\n`);
   }
 }
 

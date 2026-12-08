@@ -1401,8 +1401,8 @@ describe("cstack unit red and unit green, a marker of the run", () => {
   }
   const refusal = (command: string, marker: string) =>
     `cstack unit ${command}: An earlier break of unit 1 did not finish, and these files of the unit differ from its saved passing run:\n  src/a.ts\n` +
-    `Its patch may still be on disk. Remove it with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository, or copy the files back from ${marker}/files.` +
-    ` When the files are right, you may delete the folder ${marker} yourself. Then run this command again.\n`;
+    `Its patch may still be on disk. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}.` +
+    ` Then run this command again.\n`;
 
   it("cstack unit green refuses while a marker of the run differs, and gives the advice", async () => {
     const dir = setup([TEST_LINE], FILE_SETTINGS);

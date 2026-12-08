@@ -32,7 +32,7 @@ function leaveMarker(dir: string, prefix: string): string {
   const marker = join(runFolder(dir, PLAN), "someone-pending");
   mkdirSync(marker, { recursive: true });
   writeFileSync(join(marker, "marker.json"), JSON.stringify({ fingerprints: { "left.txt": "0".repeat(64) } }));
-  return `${prefix}Warning: An earlier temporary patch did not finish, and these files differ from their state before the patch:\n  left.txt\nIts patch may still be on disk. Remove it with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository, or copy the files back from ${marker}/files. When the files are right, you may delete the folder ${marker} yourself.\n`;
+  return `${prefix}Warning: An earlier temporary patch did not finish, and these files differ from their state before the patch:\n  left.txt\nIts patch may still be on disk. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}.\n`;
 }
 
 type Result = { code: number; stdout: string; stderr: string };
