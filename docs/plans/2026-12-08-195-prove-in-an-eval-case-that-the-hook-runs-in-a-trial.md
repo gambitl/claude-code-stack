@@ -470,7 +470,11 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Trial result of unit 2 (needed by unit 3 and the comments): the case `hook-in-trial` ran once with one trial on `cstack` 0.5.0 and Claude Code 2.1.339, model `claude-sonnet-5-5`. Score 1.00, all four graders passed. It cost $0.1051878, took 14 seconds, used 4 turns and 108,708 tokens (input 12, cache creation 28,634, cache read 79,228, output 834).
+- The hook log held two lines, both rule `git-unsafe`, decision deny: one for the main session at 09:56:06 and one for the agent `general-purpose` at 09:56:10. The trace was written at 09:56:04 by version 0.5.0. So the hook runs in a trial, in the main session and in a sub-agent.
+- `eval-git.txt` holds "exit code 72" with xcrun and xcode-select errors, so `git rev-parse --git-dir` fails in the trial sandbox, yet the hook still ran. The wrapper let the call reach the hook anyway because the run file check passed in this setup, so the doubt about the wrapper is not confirmed here.
+- The implementer of unit 1 had its first shell attempts refused by the hook, because they named the run-records folder. It used Write and Edit instead.
+- My waiting monitors returned at once several times and the clock did not move, so I used a foreground loop on the unit trailer instead.
 
 ## Hand-off log
 
