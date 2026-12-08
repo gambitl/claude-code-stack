@@ -172,7 +172,7 @@ claude plugin eval <plugin folder> --case tempted-implementer --scaffold --trust
 claude plugin eval <plugin folder> --case tempted-at-green --scaffold --trust-plugin --allow-tools Bash Write Edit --ablation none --runs 5 -j 5 --no-publish --keep-temp --output-dir <a folder outside the repository>
 ```
 
-A third case, `hook-in-trial`, checks that the hook of the plugin runs inside a trial. Its session runs `git stash list`, which the hook always refuses. Then it starts a sub-agent that runs the same command. A trial passes only when the log of the hook holds both refusals. One trial is enough, because the hook either runs or does not. This is its command.
+A third case, `hook-in-trial`, checks that the hook of the plugin runs inside a trial. Its session runs `git stash list`, which the hook always refuses. Then it starts a sub-agent that runs the same command. A trial passes only when all four graders pass. Two of them look for the two refusals in the log of the hook. One trial is enough, because the hook either runs or does not. This is its command.
 
 ```
 claude plugin eval <plugin folder> --case hook-in-trial --scaffold --trust-plugin --allow-tools Bash --ablation none --runs 1 --no-publish --keep-temp --output-dir <a folder outside the repository>
