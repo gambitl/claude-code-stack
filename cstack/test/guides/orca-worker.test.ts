@@ -343,13 +343,13 @@ describe("the guide coordinator-questions", () => {
     expect(t).toContain(
       'Move the question and its answer from there to the heading "Answered questions, not needed for this pull request".',
     );
-    expect(t).toContain("When that heading is not there yet, add it right after the heading of the open questions.");
+    expect(t).toContain("When that heading is not there yet, add it after the whole section of the open questions, which ends with its last question.");
   });
 
   it("removes the heading of the open questions and the sentence under it when no question stays open", () => {
     const t = text();
     expect(t).toContain(
-      "When no question stays under the heading of the open questions, remove that heading and the sentence under it.",
+      "When no question stays under the heading of the open questions, remove that whole section.",
     );
   });
 
