@@ -357,6 +357,52 @@ Note of cstack unit red: these cases are not named in this unit, and they passed
 - Depends on: none
 Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "plan guide: the three guards > Test cases bullet says: Write one `Test` line for each new case of a unit,", "plan guide: the three guards > Test cases bullet says: A case that the plan does not name is not checked ", "plan guide: the three guards > Test cases bullet says: For each negative criterion, add a `- Negative cri", "plan guide: the three guards > Test cases bullet says: That unit also lists, on its `Files` line, the cod", "plan guide: the three guards > Facts bullet says: Every fact about the code or about production that", "plan guide: the three guards > Facts bullet says: Nothing may follow the source.", "plan guide: the three guards > Facts bullet says: A fact that no file shows becomes a blocking quest", "plan guide: the three guards > Facts bullet says: A change to something that the ticket fixes goes u".
 
+## Documentation duties
+
+- README: applies, written to `README.md` by unit 7. It covers the paragraph of `cstack publish`.
+- The guides: applies, written to `cstack/guides/resolve-issue/plan.md` by unit 8.
+- ADR-PVL-C: applies, written to `docs/decisions/ADR-PVL-C-which-old-tests-the-publish-step-runs.md` and committed in the document phase. The part "Decision for the versions" gets the rule for snapshots: the test file that owns a changed snapshot runs in its place, once per group, and every run whose group puts back the old snapshot of its test file gets `CI=true`. It says why `CI=true` was chosen over `UPDATE_SNAPSHOT=none`: vitest and Jest both read `CI`, while only vitest reads `UPDATE_SNAPSHOT`. The part "Consequences" gets these limits: a fixture that changed without its test file still escapes the check, a snapshot that a project keeps at a path of its own choice has no owner and runs on its own, a test file and its snapshot can come from two different unit commits in the second group, a machine that sets `UPDATE_SNAPSHOT` can still make vitest write and the push then stops with exit code 5, `CI=true` also changes a test that skips a case in CI, and an obsolete entry of the old snapshot fails as a case named after the test file. The `WHY: ADR-PVL-C` comments of `checkOldTests` and of unit 5 name it.
+- Specification page: applies, written to `docs/projects/protect-the-verification-loop.md` in the document phase. The line about ADR-PVL-C in section 9 says that #186 added the rule for snapshots.
+- Manifest of the commands: does not apply, because no exit code and no usage line change.
+- Comment on the ticket #186: applies, written in the document phase. It says what was built, the answers of the user, and what is left.
+- Comment on the ticket #185: applies, written in the document phase. It says that `oldTestLines` now names the snapshot of a run that a changed snapshot caused, and that `publish.json` holds a new optional field `snapshot` on its runs and declared cases.
+
+## Blocking questions
+
+<!-- Write the single word "none" when the run has no blocking question. Otherwise write every blocking question of the run, from the question round and from after the build, each with this shape:
+### Question <n>: <a few words>
+<the question, word for word>
+- For: <who can answer it>
+- Answer: <the answer, its source and its date>
+Write "- Answer: open" until someone answers. Number the questions from 1 with no gap. -->
+
+### Question 1: which runs of the check set CI=true
+Vitest writes into a snapshot file during a run when the variable `CI` is empty: a missing entry, a missing file, or the same entries in its own order. With `CI=true` it never writes these, but an obsolete entry, which no case uses, then becomes a failing case named after the test file. Which runs of the check of the old tests should set `CI=true`: only the run of a test file that a changed snapshot caused, every run whose group puts back the snapshot of the file that runs, or every run of the check?
+- For: the user
+- Answer: every run whose group puts back the old snapshot of the file that runs gets `CI=true`. This covers the test file that runs because its snapshot changed, and also a test file that changed together with its snapshot. Runs whose group puts back no snapshot of the file that runs keep the environment of today. The user picked the recommended option in French, through the coordinator, on 2026-12-08.
+
+## Changes to what the ticket fixes
+
+<!-- Phase questions and phase plan fill this section. Write one line for each change to what the ticket fixes, such as a function signature or a message: "- <the change> Blocking question: <n>". The number <n> is the blocking question where the user decided the change. Write the single word "none" when nothing changes. Do not write "none" next to a change. -->
+
+none
+
+## Review log
+
+Impact notes (2026-12-08). The new `env` option of `runTests` is optional, and its other four callers (`changed-test.ts`, `unit-green.ts`, `unit-red.ts`, `publish.ts`) pass none, so they do not change. `OldTestFile`, `judgeFailures` and `oldTestLines` have no caller outside the publish step, the audit and their tests. `old-tests.ts` usually changes with `publish.test.ts`, `publish-env.ts` and `run-state.ts`, and the branch changed all of them. The `WHY: ADR-PVL-C` comments name the ADR, which the document phase updates.
+
+Reviewers (2026-12-08). Correctness: no finding. Security: no finding. Conventions: the ADR-PVL-C text is missing from the branch. This is by plan, because the document phase writes it, so nothing to fix now. Simplicity: five small suggestions about conditional spreads and a counter. Declined, because the explicit forms keep the optional fields absent from `publish.json` and from the spawn options, and the gain is about twelve lines. No follow-up needed.
+
+Independent review: none. The reviewer changed nothing and made no commit. It ran the type check and the full test suite (122 files, 2328 tests), and both passed. Judgment calls for the pull request body: (1) A trial merge with the new `main` shows one conflict, in `README.md`, where #185 and this ticket both add to the paragraph of `cstack publish`. The update-branch phase solves it and runs the full suite again. (2) No test of `temporary-patch.test.ts` checks the new `env` option of `runTemporaryPatch` on its own. The publish tests cover it from start to end. A small direct test could be added later, and this is not a defect. The text of ADR-PVL-C is still to be written in the document phase.
+
+## Briefing
+
+## Non-blocking questions
+
+## Pull request
+
+<!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
+
 ## Documentation
 
 - Comment on the ticket #186, posted on 2026-12-08: https://github.com/gambitl/claude-code-stack/issues/186
