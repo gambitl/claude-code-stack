@@ -306,7 +306,32 @@ Independent review: no fixes, the reviewer changed nothing. Judgment calls for t
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The guide of the coordinator relay now settles the two cases that the ticket named, and it does what the ticket asked. The escalation after Orca's automatic message now goes out only at a stop, where the worker waits for the user. Outside a stop, the worker sends nothing and goes on. An answer that can wait enters the branch only before the retrospective commit, in its own `docs` commit. After that commit, the worker makes no commit and tells the coordinator with one `status` message. Four new test cases check these sentences, and the full test suite and the type check pass.
+
+The independent reviewer worried that a `status` message may not wake the coordinator. I read the help of `orca orchestration send`. Between a worker and its coordinator, every message wakes the other, status included. So that remark does not belong in the pull request description.
+
+**What to watch**
+
+- An answered question stays under the heading "Open questions, not needed for this pull request" of the description, because the guide says to write the answer under its question. A reader may think that it is still open. A small follow-up could move answered questions out of that heading.
+- The new rules reach a worker only once the next version of cstack is installed. On the first Orca worker after that, check two things. An early answer gives a separate `docs` commit of the plan file, and a late answer gives one message and no commit.
+
+#### Details
+
+**What was built and whether it matches the ticket.** Two commits change the guide and its tests: e2e2228 (unit 1) and a0ea54f (unit 2). In `cstack/guides/resolve-issue/coordinator-questions.md`, line 46 now starts its escalation sentence with "At a stop, where you wait for the user,". Line 56 adds the rule for Orca's automatic message outside a stop. Lines 58 and 60 replace the old paragraph about answers before the push. Scope items 1, 2 and 3 of the ticket are covered. Negative criterion 1 is proved by the case at `cstack/test/guides/orca-worker.test.ts` line 305. That case checks the whole phrase "At a stop, where you wait for the user," and checks that the old sentence with a capital S is gone, so "Not a stop" cannot satisfy it. The review log records that `npm run typecheck` and the full `npm test` pass (122 files, 2314 tests). The specification page got AC5 under US-10 (commit c060ea4). Nothing that the ticket fixes changed, and the build followed the plan.
+
+**The independent reviewer's doubt about `status`.** The review log repeats a judgment call that a `status` message may not wake the coordinator. The help of `orca orchestration send` has two rules in its notes. The general rule says "Status never wakes". The next sentence says "Between a worker and its coordinator, every send wakes the other, status included." The second rule is the one that applies here, and it matches the reason recorded in `## Decisions` for the choice of `status`. So the drafted pull request description should not list this as a risk. If it does anyway, the description says something wrong but harmless, because the message asks for no action.
+
+**An answered question under a heading that says "open".** Line 58 of the guide tells the worker to write an early answer under its question in the drafted body. `cstack/guides/resolve-issue/ready.md` line 19 puts every open question under "Open questions, not needed for this pull request". So an answered question stays under a heading that calls it open. Before the plan, I suggested moving it out of that list. The user chose "under its question" (blocking question 2), and the plan kept that choice, so I do not reopen it. If nobody acts, a reviewer of a future pull request may read an answered question as open, but the answer sits right under it. This gives one new question, non-blocking, for the user: "Should a follow-up ticket change the guide coordinator-questions so that an answered question moves out of the heading 'Open questions, not needed for this pull request' of the drafted pull request body, and the heading disappears when no question stays open?"
+
+**When the new rules reach a worker.** A worker follows the guide that the installed cstack prints, not the guide on `main` (`## Decisions`, the first entry). This branch does not change the version in `cstack/package.json`. So the rules apply only after the next release is installed, and the workers of the current wave still follow the old text. On the first real use, check that an answer before the retrospective commit gives a `docs` commit of the plan file alone, and that an answer after it gives one `status` message and no commit. If a worker forgets the commit, `cstack publish` refuses to push and names the plan file (`cstack/src/commands/publish.ts`, line 103). Nothing is lost, but the run stops on a failed publish.
+
+**The case with no branch.** The code reviewers noted that `cstack/guides/resolve-issue/retro.md` line 48 leaves the retrospective uncommitted when the run stopped before a branch existed. That case cannot meet the new rule. Questions after the build exist only after the build phase, and the build commits on the branch (`cstack/src/phases.ts`, lines 132 to 145). So no change is needed, and it should not appear as an open risk in the description.
+
+**The earlier questions.** Blocking question 1 is resolved by line 58: the worker commits the plan file alone with a `docs` commit, at once. Blocking question 2 is resolved by the same line: the answer also goes under its question in the drafted body. Blocking question 3 is resolved by line 60: the worker sends one `status` message when an answer comes too late. The wording that depends on whether the worker waits at a stop is at line 56. The sentence "An answer that arrives after the pull request is open never causes a push." stays at line 60, so no existing test changed and the plan has no `- Changes test:` line. All of them were built as the user answered.
+
+**Areas with nothing to report.** I checked security, the data model, scale, failure and rollback, edge cases, recurring cost, reversibility and hidden coupling, and found nothing more. The change is prose and tests, and a revert undoes it. The tests that read every guide pass. `README.md` and `settled-decisions.md` describe neither case, so they stay as they are.
 
 ## Non-blocking questions
 
