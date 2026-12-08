@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/commit-subjects
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-08T08:46:39+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-08T09:40:07+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -467,7 +467,34 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): refuse to publish a commit whose subject does not match commitSubjectPattern
+
+````markdown
+`cstack publish` now refuses to push when a commit of the branch has a subject that does not match a new optional setting, `commitSubjectPattern`. Without the setting nothing changes. Merge commits are skipped.
+
+## What was built
+
+- `cstack/src/settings.ts` reads `commitSubjectPattern` from `.cstack/settings.json`. It is one string that `new RegExp()` reads with no flag. A value that is not a string, or a string that is not a valid expression, is refused with the path of the key.
+- `cstack/src/publish/commit-subjects.ts` lists the commits of the range from the target branch to `HEAD` and adds one reason to the list of `cstack publish` when some subjects do not match. The reason names each refused commit by its short hash and subject, oldest first, and quotes the pattern.
+- The advice in the reason starts at the parent of the oldest refused commit: `git rebase -i --rebase-merges <oldest>^`. This only rewrites commits that were never pushed, because the check refuses before any push. Only the user may rewrite them, so the publish guide sends this reason to a needs-decision report.
+- The log is read with a random separator, and the short hash is cleaned of control characters, so a commit message cannot fake a record and hide a bad subject.
+- `README.md` and the specification page describe the key and the check.
+
+## Decisions
+
+- This branch does not turn the key on in `.cstack/settings.json`. The installed `cstack` 0.5.0 refuses a key that it does not know, so it would stop every run of this repository. A follow-up ticket turns the key on after the release that ships it.
+- The pattern for this repository, used in the README and in the tests, is `^((docs|chore)(\([a-z-]+\))?|[a-z]+\((cli|skill|tests)\)): \S`.
+
+## Things to know
+
+- The pattern of this repository would refuse `Revert "..."` and `fixup! ...` subjects. No guide writes them today. The follow-up ticket should decide about them.
+- `brokenRules()` reads the settings a second time on purpose, because #176 changes the lines next to its call.
+- This branch and #163 both add a block at the end of `cstack/test/publish.test.ts`. Keep both blocks when you merge the second one.
+
+The plan file is `docs/plans/2026-12-08-167-check-the-commit-subjects-of-the-branch-before-the-push.md`.
+
+Fixes #167
+````
 
 ## Documentation
 
