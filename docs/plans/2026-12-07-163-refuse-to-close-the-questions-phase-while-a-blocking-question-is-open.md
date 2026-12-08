@@ -397,6 +397,7 @@ I checked security and authorization, data model lock-in, scale and performance,
 ## Non-blocking questions
 
 - For the user: Should a follow-up ticket add the words 'in the form YYYY-MM-DD' to the second line of the refusal of an open blocking question, and to the template comment of `## Blocking questions`? Today only one sentence of the questions guide names that form, and the main conversation does not read it when it writes an answer after the build.
+  Answer: yes, a follow-up ticket. The user picked "Oui, ticket de suivi (Recommandé)", and the coordinator creates that ticket. (2026-12-08, the user, through the coordinator)
 
 ## Pull request
 
@@ -436,9 +437,10 @@ The independent review changed nothing. Its judgment calls and the follow-ups ar
 
 ## Open questions, not needed for this pull request
 
-This pull request can be merged without an answer to this question.
+This question does not block this pull request, and the user has answered it.
 
 - For the user: Should a follow-up ticket add the words 'in the form YYYY-MM-DD' to the second line of the refusal of an open blocking question, and to the template comment of `## Blocking questions`? Today only one sentence of the questions guide names that form, and the main conversation does not read it when it writes an answer after the build.
+  Answer: yes. A follow-up ticket will add the words "in the form YYYY-MM-DD" to the refusal and to the template comment. (The user, 2026-12-08.)
 
 Fixes #163
 ````
