@@ -375,7 +375,12 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on the ticket: https://github.com/gambitl/claude-code-stack/issues/163 (what was built, the two user decisions, what was left out).
+- Comments on the next tickets of the chain: https://github.com/gambitl/claude-code-stack/issues/164, https://github.com/gambitl/claude-code-stack/issues/165 and https://github.com/gambitl/claude-code-stack/issues/166 (the function `allOf` and the date rule).
+- README: `README.md`, paragraph of `cstack next`, one sentence about `--done questions` and the date rule.
+- Specification page: `docs/projects/run-lessons-into-checks.md`, new line AC4 of US-1, and the glossary entry of "Blocking question".
+- Guide of the skill: `cstack/guides/resolve-issue/questions.md`, written by unit 3.
+- Decision record and release notes: not written, as the plan says.
 
 ## Executor notes
 
