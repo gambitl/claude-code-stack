@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/hand-off-log-check
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-08T09:40:25+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-08T10:04:56+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -381,9 +381,41 @@ I also checked security, the data model, scale, failure and rollback, operations
 
 ## Pull request
 
-<!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
+Title: feat(cli): refuse to close the ready phase while the Hand-off log is empty or holds a placeholder
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+````markdown
+## What this changes
+
+`cstack next --done ready` now also checks the "Hand-off log" of the plan. It refuses the close when the section is empty, and when it still holds a placeholder line of the plan template. Each refusal says what to write to fix it.
+
+The empty section gets a message that asks for a dated entry about this executor run. It adds that an entry at the end of the file does not count, because the section ends at `## History`. Each placeholder line gets its own message, with the line number and the order to delete that line.
+
+Three earlier runs showed the hole. One left the placeholder below the real entries. One left only the placeholder. One wrote its only entry under `## History`. Each case now has a test.
+
+## How it works
+
+- `cstack/src/plan/read.ts`: each plan section has a new list, `placeholderLines`. It reuses `isPlaceholder()` and the comment lines that the reader already finds, so a line inside an HTML comment is never a placeholder.
+- `cstack/src/phases.ts`: the new check `handOffLogged` joins the done check of the ready phase through `allOf`. The other checks stay as they were.
+- `cstack/guides/resolve-issue/ready.md`: step 1 names the "Hand-off log" among the sections that the close needs.
+- `README.md`: one sentence about `--done ready`.
+- Tests: the new cases are in `cstack/test/next.test.ts`, `cstack/test/plan/read.test.ts` and `cstack/test/guides/executor-bookkeeping.test.ts`. The fixture `ready-for-review.md` now holds a dated entry. One case of `cstack/test/phases.test.ts` changes on purpose, because the ready phase now gives three problems on the fixture `approved` instead of two.
+
+## Judgment calls and risks
+
+- A lone line that starts with `<` and ends with `>`, such as `<details>`, counts as a placeholder. The plan reader already treats such a line that way, and the plan accepts it.
+- The check does not ask for a date in an entry. It also does not look at the log again after the ready phase is closed.
+- The independent review changed nothing. The review log in the plan file holds all findings.
+
+Plan file: `docs/plans/2026-12-08-164-refuse-to-close-the-ready-phase-while-the-hand-off-log-is-empty.md`
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without an answer to the question below.
+
+- Should a later ticket also check the "Hand-off log" in the done report of the executor? Today a ready phase that is already done is never checked again, so an executor run after the close, such as an update of the branch, can still leave its entry at the end of the file. For the maintainer.
+
+Fixes #164
+````
 
 ## Documentation
 
@@ -395,11 +427,14 @@ I also checked security, the data model, scale, failure and rollback, operations
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- `cstack tracker move` and `cstack tracker comment` refused to run with a `--plan` flag or from the scratchpad folder: "Unknown option '--plan'" and "cannot find the origin remote". I ran them again without the flag and from the repository.
+- My first edit of the Hand-off log failed, because the placeholder text also appears in the History part, so the plan file was committed without an entry. I wrote the entries later with a section-bound edit.
+- `cstack unit red` printed warnings about passing existing cases of `executor-bookkeeping.test.ts` before any code. The implementer judged it noise.
+- The installed ready guide still says the close needs only two sections, because 0.5.0 does not have this check yet.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-08, executor run 1: moved ticket #164 to "in progress" and built the three units with implementers (units 1, 2 and 3, all with failing and passing runs saved). Ran the four reviews and the independent review, which found nothing to fix. The branch was already up to date with main. Documented the ticket, the three next tickets and the README, wrote the briefing, and drafted the pull request. Returns a done report.
 
 ## History
 
