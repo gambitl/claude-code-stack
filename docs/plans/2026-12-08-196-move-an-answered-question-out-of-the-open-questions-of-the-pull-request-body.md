@@ -292,7 +292,35 @@ Independent review: no change to the branch, and no bug found. Full typecheck an
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+The branch does what the ticket asked, and the full test suite passed. When the user answers a question that can wait before the retrospective commit, the worker now moves that question out of the open questions of the drafted pull request body. It goes under a new heading, "Answered questions, not needed for this pull request". When no open question is left, the whole open section goes, and the plan file line and `Fixes #<n>` stay at the end. The settled decision on questions names the new heading, and five new test cases check the new sentences. Beyond your usual review and merge, you have nothing to do.
+
+**What to watch**
+
+- The new rule applies only after the next release of cstack, because this run followed the guide of 0.5.0. The first worker that gets an early answer is the real test. Check in its pull request that `Fixes #<n>` is still the last line, because nothing in cstack checks that the closing reference survives.
+- The guide says nothing about an answer that asks for a change to the code. The worker would file it under "not needed for this pull request" and publish without the change. This gap exists since the ticket that writes a late answer into the body (#190).
+- The settled decision now says that a question appears "only under" the open heading, and the next sentence adds the exception. I would leave it like that, as the amendment on the line just above it does.
+
+**What changed since the plan**
+
+- You chose to put the new heading "right after the heading of the open questions". The review showed that this would put it between the open heading and its own questions. The guide now says "after the whole section of the open questions", which is what you meant. The decision line in the plan file still has the old words.
+
+### Details
+
+The build matches the plan. Unit 1 (commit 0a987e7) replaced the paragraph on an early answer in `cstack/guides/resolve-issue/coordinator-questions.md` with two paragraphs, now lines 58 and 60. Unit 2 (commit 333c703) added one sentence at the end of line 39 of `cstack/skills/resolve-issue/settled-decisions.md`. The fix commit 16775d7 changed the placement sentence after the review. Five new cases sit at the end of the block "the guide coordinator-questions" in `cstack/test/guides/orca-worker.test.ts`, lines 340 to 378. The existing case on an early answer still finds its three sentences, so it did not change. The review log records a full `npm test` and typecheck before the fix, and the independent review ran them again on the final branch.
+
+Blocking question 1, where an answered question goes, is resolved: the second heading, as the user chose. Points 2, 5 and 6 of the question round are built and tested. The sentence under the open heading now goes with the whole section, and the case "removes the heading of the open questions and the sentence under it when no question stays open" checks the sentence "When no question stays under the heading of the open questions, remove that whole section.". Its title still speaks of the sentence, which is harmless. Point 3 held: `ready.md`, `plan.md` and the plan template did not change. Point 7, the follow-up for a session that is not an Orca worker, stays open under `## Non-blocking questions`.
+
+The placement changed after the review, and the user should know it. The decision of the plan says that the answered heading goes "right after the heading of the open questions". Read literally, that puts it above the sentence of `ready.md` line 19 and above the questions that stay open, which splits the open section. The correctness and conventions reviewers both found this. The guide now says, at line 60: "When that heading is not there yet, add it after the whole section of the open questions, which ends with its last question.". This keeps the intent of the user's answer, which was to keep the two groups side by side. The decision line under `## Decisions` was not rewritten, so a later reader may see a gap between the decision and the guide. If nobody objects, the guide text stands.
+
+The end of the body is protected only by prose. `cstack/guides/resolve-issue/ready.md` line 17 puts the closing reference at the end of the body, and a search of `cstack/src` finds no check that it is still there when `cstack publish` pushes. The new sentence "Keep the plan file path and the closing reference at the end of the body." is the only guard. The rule ships only with the next release, because this run followed the guide that cstack 0.5.0 installed. So the first real use comes later, and its pull request is worth a look.
+
+An answer that asks for a change is not covered. The section "Questions after the build that can wait" of `coordinator-questions.md` assumes that every answer leaves the work as it is. If the user answers such a question with a request to change the code, the worker still files it under the heading of the answered questions, which says "not needed for this pull request", and publishes. This gap comes from #190 and this ticket does not widen it, so it is non-blocking. The question, word for word: "When the user answers a question that can wait with a request to change the code, before the retrospective commit, should an Orca worker make the change in this pull request, or keep the answer for a follow-up ticket? For: the user, as the maintainer of cstack." By default, the worker records the answer and makes no change.
+
+The wording of the settled decision is a judgment call that the independent review raised. Line 39 of `settled-decisions.md` keeps "A non-blocking question appears in the pull request only under the heading" and adds the exception in a new sentence that starts "Since 2026-12-08". Line 38 of the same file amends a settled decision the same way, with "Amendment:". Rewriting the old sentence would hide when the rule changed, so I recommend keeping it. `plan.md` line 57 and the plan template line 108 still name only the open heading. They describe the body before any answer, so they stay true, and changing them would collide with the tickets that change the template.
+
+No other branch of the wave changes `coordinator-questions.md`, `settled-decisions.md` or `orca-worker.test.ts`. The branch of the commit subjects adds two lines to `docs/projects/run-lessons-into-checks.md`, in section 9, far from the line AC6 that this branch adds under US-10, so the update of the branch should merge them without a conflict. The branch contains the current `main`.
+
+I checked security and authorization, data model lock-in, scale and performance, operations and cost, and reversibility, and found nothing there: the change is prose and its tests, and a revert undoes it.
 
 ## Non-blocking questions
 
