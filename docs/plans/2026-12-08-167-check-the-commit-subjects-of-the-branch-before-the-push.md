@@ -412,7 +412,44 @@ Independent review: no code change and no commit. Three judgment calls for the p
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+`cstack publish` now refuses to push when a commit of the branch has a subject that does not match the new optional setting `commitSubjectPattern`. Merge commits are skipped, and without the setting nothing changes. The build does what the ticket asked, apart from the settings of this repository, which you moved to a follow-up ticket. I ran the new test cases and the type check again, and they pass.
+
+**What you need to do.**
+
+- Answer the question about the rebase advice that comes right after this. I recommend "yes", and I would change the advice in this branch before the pull request opens. Today the message says to run `git rebase -i` onto the target branch. That is fine on the first push, but `cstack publish` runs again after each fix for a red CI check. Then this advice rewrites commits that are already pushed, when the target branch moved or when the branch holds a merge commit (the `merge` setting). `cstack publish` never forces a push, so the user gets stuck. Starting the rebase at the parent of the oldest refused commit only touches commits that were never pushed. Other repositories get these words with the next release, and the follow-up ticket only comes after that release. So now is the cheap moment.
+- Approve the follow-up ticket that turns the key on in this repository after the release. It should also decide about `Revert "..."` subjects, because this repository's pattern refuses them.
+- Merge the pull request yourself, once the checks are green.
+
+**What to watch.**
+
+- This branch and the ticket that changes `cstack next` (#163) both add a block at the end of `cstack/test/publish.test.ts`. Whichever merges second gets a conflict there. Keep both blocks.
+- Once the follow-up ticket turns the key on here, every computer that still runs `cstack` 0.5.0 stops at every `cstack` command with exit code 3. Update `cstack` on every machine before that merge.
+
+**What changed since the plan.**
+
+- The security review hardened how the subjects are read. A commit message could fake a log record and hide a bad subject, so the separator is now random. The short hash is cleaned of control characters too, and signature lines are turned off.
+
+#### Details
+
+**What was built and how I checked it.** Unit 1 adds `commitSubjectPattern` to `SettingValues` and `DEFAULTS` with the value `undefined` (`cstack/src/settings.ts`, lines 45 and 66), and reads it at lines 323 to 335: a non-string and a string that `new RegExp()` refuses are both refused with the path of the key. Unit 2 adds `cstack/src/publish/commit-subjects.ts` and one line in `brokenRules()` (`cstack/src/commands/publish.ts`, line 95), which reads the settings itself as the Decisions ask. Unit 3 adds the sentence of the publish guide (`cstack/guides/resolve-issue/publish.md`, line 43). Unit 4 adds the README section and the paragraph of the specification page. On 2026-12-08 I ran `npx vitest run` on `settings.test.ts`, `next-settings.test.ts`, `guides/publish-guards.test.ts` and `publish.test.ts`, filtered to the cases about settings and commit subjects: 28 cases passed. `npm run typecheck` passed. The commits of this branch (`feat(cli)`, `feat(skill)`, `fix(cli)` and `docs:`) all match the pattern of this repository, so the branch would pass its own check once the key is on.
+
+**The rebase advice (the existing non-blocking question 1).** I agree with the correctness reviewer, and I would answer "yes". The advice comes from `cstack/src/publish/commit-subjects.ts`, line 34, where `<base>` is what `targetRef()` returns, the upstream of the target branch. The publish guide sends a red check to a fix commit and a new call of `cstack publish` (`cstack/guides/resolve-issue/publish.md`, line 31). That fix commit is written by hand, which is exactly the kind of commit that lost its scope in earlier runs. On that second call the branch is already pushed, and `cstack publish` updates the branch only when the remote branch does not exist yet (`cstack/src/commands/publish.ts`, line 220). So `git rebase -i <base>` then rewrites pushed commits in two cases. The first case is a target branch that moved and was fetched since the first push. The second case is any branch that holds a merge commit, because `git rebase -i` without `--rebase-merges` drops merges and replays the commits onto the target, which always happens with the `merge` value of `integration`. After either case, `pushBranch` cannot fast-forward, and `cstack publish` never forces. I tried to show this in a scratch repository, but the guard of this run refused `git reset --hard` and then `git push`, even in a folder outside the worktree, so the evidence is the reasoning above and the review finding. The fix is `git rebase -i --rebase-merges <oldest refused hash>^`: every commit before the oldest refused one keeps its hash, and the refused commits were never pushed, because the check refuses before any push. I rejected `--keep-base`, because it still drops merge commits without `--rebase-merges`. The change touches the reason text in `commit-subjects.ts`, its word-for-word case in `cstack/test/publish.test.ts`, and the third paragraph of the README section. The words are a decision of the user, so only the user can change them. If nobody decides, the words ship as they are with the next release, and a repository on the `merge` setting gets advice that strands its branch on the second call of `cstack publish`. The follow-up ticket only turns the key on after the release, so it is too late a place for this fix if other repositories adopt the key.
+
+**The follow-up ticket.** It turns the key on in `.cstack/settings.json` and changes the case "the settings file of this repository > holds only version and testCommands and is read without an error" of `cstack/test/settings.test.ts`, as the documentation duties say. The independent review noted that the pattern of this repository refuses `Revert "..."` subjects, and the question round found it refuses `fixup! ...` subjects too. No guide writes them today, so this is a choice for the follow-up ticket, not a question for this one. If nobody decides, a manual `git revert` during a run would stop `cstack publish` with a refusal that only the user can fix.
+
+**The merge with the ticket that changes `cstack next` (#163).** The plan put the new cases in a new `describe` block at the end of `cstack/test/publish.test.ts` to make the merge simple. The Decisions say #163 also changes that file. When two branches both append at the end of a file, git reports a conflict on the same spot, so the second merge needs a manual resolution that keeps both blocks. The one-line change in `brokenRules()` sits away from the call of `reviewMarkers()` that #176 changes, so I expect no conflict there.
+
+**The installed version.** The settings reader refuses an unknown key (`cstack/src/settings.ts`, line 107), and `README.md`, line 33, says an older `cstack` does the same. The new README section repeats it. So the follow-up ticket must wait until every machine that works on this repository runs the release that ships the key, or every `cstack` command there exits with 3.
+
+**What changed since the plan.** The plan read the log with `%h%x1f%B%x1e`. The security reviewer found that a commit message could hold those bytes and fake a record, which put raw control characters in the short hash and could hide a bad subject. The fix commit `8a076c2` uses a random separator from `randomBytes(16)` (`cstack/src/publish/commit-subjects.ts`, line 21), passes the short hash through `plain()`, adds `--no-show-signature`, and reuses the exported `MAX_BUFFER` of `cstack/src/publish/home-folder.ts`. The case "does not let a commit message fake a record with the old separator bytes" covers it. The reviewers' proposals to read `%s` and to pass the settings into `brokenRules()` were declined, because lines of Decisions fix both.
+
+**The earlier questions.** Blocking question 1 was resolved by leaving `.cstack/settings.json` unchanged, and negative criterion 4 is tested in a test repository with the same pattern. Blocking question 2 was resolved with the layer labels `cli`, `skill` and `tests`, and the README example and the test use that exact pattern. Blocking question 3 was resolved with `commitSubjectPattern`, one string, no flag. The first line of `%B` is read instead of `%s`, as the user chose, and the case with a two-line first paragraph pins it. The message explains the reword and the `Cstack-Unit` line, as the user accepted.
+
+**Smaller observations.** `brokenRules()` reads the settings a second time, after `publish()` already read them at line 200, so a broken settings file still stops `cstack publish` with exit code 3 before the new check runs. A pattern with catastrophic backtracking could slow `cstack publish`, but it comes from the repository's own settings and subjects are short. `cstack next` prints the pattern with `JSON.stringify` (`cstack/src/settings-block.ts`, line 10), so control characters in it are escaped there too.
+
+I checked security and authorization, the data model, scale, failure modes and rollback, user-facing edge cases, operations and cost, reversibility and hidden coupling, and found nothing else in them.
 
 ## Non-blocking questions
 
@@ -435,7 +472,11 @@ Independent review: no code change and no commit. Three judgment calls for the p
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Unit 1 and unit 4 implementers each reported that `cstack` modified the plan file before they started, so it showed as modified in `git status` until I committed it.
+- `cstack unit red` warned about old cases that passed before the code, for units 1 and 2. They were unchanged cases, so I left them.
+- The implementer of unit 2 cut the output of its break run with `tail`, so it could not read one accept line. `cstack unit commit` accepted all three breaks anyway.
+- A background wait in my own shell was moved to the background after 180 seconds three times, so I waited for the commit with an `until` loop instead.
+- The advisor's scratch repository outside the worktree met the guard on `git reset --hard` and `git push`. It did not work around either.
 
 ## Hand-off log
 
@@ -505,3 +546,4 @@ The user answered blocking questions 1 and 2 with the recommended options, throu
 No real choice remained after the question round, so no architect ran.
 
 - 2026-12-08, executor run 1: moved #167 to "in progress" with cstack tracker move, and committed the plan file.
+- 2026-12-08, executor run 1: built units 1 to 4, reviewed with four reviewers and the independent reviewer, rebased onto main (66 new commits, no conflict, 2366 tests pass), documented the ticket and #168, and wrote the briefing.
