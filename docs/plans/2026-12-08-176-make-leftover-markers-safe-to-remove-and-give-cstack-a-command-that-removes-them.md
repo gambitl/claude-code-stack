@@ -254,6 +254,7 @@ There are four callers that remove. Two of them already hold the commit lock whe
 - The three negative criteria stay as the plan copied them from the ticket. (2026-12-08, the user, through the coordinator)
 - #163 (pull request #198) and #186 (pull request #199) are merged on `main`. Before the plan was finished, this branch, which had no commit yet, moved forward to `main` at commit 2670d8c, so the line numbers and the names of the test cases of this plan come from that commit. When the `update-branch` phase brings later changes of `main` into this branch, it runs the whole test suite again before the push. (2026-12-08, from the coordinator)
 - The user accepted each of the 23 declared changes of existing tests, in units 6, 9, 10 and 11, and approved the plan with the option "J'approuve le plan (Recommandé) : la construction démarre." (2026-12-08, the user, through the coordinator)
+- Unit 9 starts again from its failing run. A new implementer discards the uncommitted changes of `cstack/src/temporary-patch.ts` and `cstack/src/commands/publish.ts` with `git restore -- <file>`. It keeps the changed test files of unit 9 as they are. It runs `cstack unit red 9` again, and that run must fail. Only then does it write the code of unit 9 again, from the plan. After that, it runs `cstack unit green 9`, the break of negative criterion 2 and `cstack unit commit 9`. It never moves code aside to get a failure. (2026-12-08, the user, through the coordinator)
 
 ## Architecture
 
@@ -393,7 +394,6 @@ Note of cstack unit red: these cases are not named in this unit, and they passed
 - Refactor: none.
 - Commit message: feat(cli): name cstack marker fix in the refusals and warnings about a leftover marker
 - Depends on: 3, 4, 8
-- Blocked: `cstack unit green 9` refuses the passing run. The saved failing run holds a copy of `cstack/test/temporary-patch.test.ts` whose case "the check of the markers > warns about a marker whose files differ, goes on, and removes no marker" still expects the old advice words, so that copy fails with the new code. A fresh `cstack unit red 9` would need the new code set aside, which the implementer rule forbids, and cstack has no command that discards a saved failing run.
 Escalated: the second implementer found the same cause and changed no file. The code of the unit matches its Minimum code word for word, and `temporary-patch.test.ts` passes 32 of 32 cases. The code and the seven test files of the unit are uncommitted in the workspace.
 
 ### Unit 10: The text of exit code 6 of cstack unit break names cstack marker fix
@@ -415,6 +415,7 @@ Escalated: the second implementer found the same cause and changed no file. The 
 - Refactor: none.
 - Commit message: feat(cli): name cstack marker fix in the text of exit code 6 of cstack unit green
 - Depends on: 9
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack unit green, refusals before the test runs > exits with 2 for --timeout 0", "cstack unit green, refusals before the test runs > exits with 2 for --timeout abc", "cstack unit green, refusals before the test runs > exits with 2 for --timeout 1441", "cstack unit green, running the test > deletes the earlier passing run when the test reaches the timeout", "cstack unit green, running the test > deletes the earlier passing run when the test cannot start", "cstack unit red and unit green, a marker of the run > cstack unit red keeps a leftover marker whose files are back and refuses while another process holds the commit lock", "cstack unit red and unit green, a marker of the run > cstack unit green keeps a leftover marker whose files are back and refuses while another process holds the commit lock".
 
 ### Unit 12: The text of exit code 5 of cstack publish names cstack marker fix
 - Files: `cstack/src/publish/old-tests.ts`, `cstack/test/publish.test.ts`
@@ -424,6 +425,7 @@ Escalated: the second implementer found the same cause and changed no file. The 
 - Refactor: none.
 - Commit message: feat(cli): name cstack marker fix in the text of exit code 5 of cstack publish
 - Depends on: 9
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack publish input errors > gives 2 for --timeout 0", "cstack publish input errors > gives 2 for --poll abc", "cstack publish input errors > gives 2 for --poll 0", "cstack publish input errors > gives 2 for --grace -1", "cstack publish input errors > gives 2 for --timeout 1.5", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with rebase, names the file and leaves the branch as it was", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with merge, names the file and leaves the branch as it was".
 
 ### Unit 13: The exit codes in the command list name cstack marker fix
 - Files: `cstack/src/manifest.ts`
@@ -514,10 +516,14 @@ none
 - Unit 9: the first implementer fixed one stale expectation in its test after `cstack unit red`, and `cstack unit green 9` then refused twice ("The test seems to have been changed to fit the code"). The escalated implementer confirmed the cause and could not fix it without setting the code aside.
 - `cstack unit red` and `cstack unit green` only worked with an absolute plan path (unit 1 implementer).
 - Polling for an implementer: foreground `sleep` is blocked, so waits went through Monitor.
+- Unit 9 was relaunched on the user's decision, and went through after `git restore` of the code files. The unit 12 implementer also used `git restore` on `old-tests.ts` to redo its red run after a test change.
+- A usage limit stopped the unit 14 implementer once. The coordinator relayed the reset, and I resumed the same agent with SendMessage.
 
 ## Hand-off log
 
 2026-12-08, executor run 1: moved #176 to in progress, committed the plan, built units 1 to 8 and 13. Unit 9 is blocked (see its Blocked line), so units 10, 11, 12 and 14 did not start. Returned a needs-decision report.
+
+2026-12-08, executor run 2: removed the Blocked line of unit 9 on the user's decision, rebuilt unit 9 and built units 10, 11, 12 and 14. All 14 units are committed.
 
 ## History
 
