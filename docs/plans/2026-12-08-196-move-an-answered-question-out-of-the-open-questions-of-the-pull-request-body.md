@@ -241,6 +241,8 @@ Note of cstack unit red: these cases are not named in this unit, and they passed
 ### Unit 2: name the heading of the answered questions in the settled decision
 - Files: `cstack/skills/resolve-issue/settled-decisions.md`, `cstack/test/guides/orca-worker.test.ts`
 - Test: `cstack/test/guides/orca-worker.test.ts`: the guide coordinator-questions > settled-decisions.md names the heading of the answered questions next to the heading of the open questions
+- Changes test: `cstack/test/guides/orca-worker.test.ts`: the guide coordinator-questions > moves an answered question to the heading of the answered questions in the drafted body — the review fix 16775d7 says that the new heading goes after the whole section of the open questions, not right after its heading
+- Changes test: `cstack/test/guides/orca-worker.test.ts`: the guide coordinator-questions > removes the heading of the open questions and the sentence under it when no question stays open — the review fix 16775d7 says that the whole section of the open questions is removed, not only its heading and one sentence
 - Minimum code: in `cstack/skills/resolve-issue/settled-decisions.md`, section "Settled decisions", add one sentence at the end of the line that starts "- Blocking questions are answered before the plan", line 39 on `main`. The sentence is given below, word for word. The rest of that line does not change.
 - Refactor: none
 - Commit message: fix(skill): name the heading of the answered questions in the settled decision on questions
