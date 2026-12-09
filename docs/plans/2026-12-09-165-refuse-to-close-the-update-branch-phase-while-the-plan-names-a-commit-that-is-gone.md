@@ -372,7 +372,9 @@ Item 2 of the CTO review block of the ticket says that the repository root reach
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes. The new field `commitOnBranch` of `PhaseContext` is built in three places in `cstack/src`, which are `phaseContext()`, `checkExecutor()` and the call in `cstack publish`, and in three test helpers. Typecheck shows no other builder. The usual companions of `cstack/src/phases.ts` are its tests, `run-progress.ts` and `reports.ts`, and all of them changed. The `WHY:` comments of the changed files do not conflict with the plan.
+
+Findings of the four reviewers. Correctness found nothing at confidence 80 or above, and its full `npm test` passed with 2418 tests. Security found nothing, because words reach git only as hexadecimal text after `--end-of-options`. Conventions found nothing. Simplicity found nothing to cut. Two style notes were declined: `allOf(noGoneCommit)` wraps one check on purpose, so that #166 can add its own (plan decision), and the guide sentence stays word for word as the user approved it. No fix commit was needed.
 
 ## Briefing
 
