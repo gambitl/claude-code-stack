@@ -1908,3 +1908,36 @@ describe("namesForMessage", () => {
     ).toEqual(["<home>-work-repo", "<home>", other, "-private-var-x"]);
   });
 });
+
+describe("cstack audit, the waiting comments", () => {
+  const run = async (s: Setup) => await audit([s.plan, "--home", s.home, "--guides", s.guides], s.pkg);
+  const folderOf = (s: Setup): string => join(git(s.repo, "rev-parse", "--path-format=absolute", "--git-common-dir"), "cstack", "runs", "audit");
+  const keep = (s: Setup, key: string): void => {
+    mkdirSync(join(folderOf(s), "comments"), { recursive: true });
+    writeFileSync(join(folderOf(s), "comments", `${key.replace(/^#/, "")}.json`), JSON.stringify({ key, tracker: "github", text: "hello", time: "2026-12-05T10:00:00.000Z" }));
+  };
+  const lines = (stdout: string): string[] => stdout.split("\n").filter((l) => l.startsWith("publish: waiting comment"));
+
+  it("shows a waiting comment as a done step of the publish phase when publish.json records its post", async () => {
+    const s = setup();
+    keep(s, "#12");
+    const at = "2026-12-05T11:00:00.000Z";
+    writeFileSync(join(folderOf(s), "publish.json"), JSON.stringify({ pullRequest: "https://example.test/pr/1", pushes: [], comments: [{ key: "#12", time: at }] }));
+    const r = await run(s);
+    expect(lines(r.stdout)).toEqual([`publish: waiting comment #12 posted: done ${localTime(new Date(at))} run state`]);
+    expect(r.code).toBe(0);
+  });
+
+  it("shows a waiting comment that publish.json does not record as skipped, and exits with 1", async () => {
+    const s = setup();
+    keep(s, "#12");
+    keep(s, "#13");
+    writeFileSync(join(folderOf(s), "publish.json"), JSON.stringify({ pullRequest: "https://example.test/pr/1", pushes: [], comments: [{ key: "#12", time: "2026-12-05T11:00:00.000Z" }] }));
+    const r = await run(s);
+    expect(lines(r.stdout)).toEqual([
+      `publish: waiting comment #12 posted: done ${localTime(new Date("2026-12-05T11:00:00.000Z"))} run state`,
+      "publish: waiting comment #13 posted: skipped",
+    ]);
+    expect(r.code).toBe(1);
+  });
+});
