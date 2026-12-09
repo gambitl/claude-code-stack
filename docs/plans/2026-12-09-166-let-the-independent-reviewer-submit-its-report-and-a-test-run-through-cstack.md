@@ -479,11 +479,12 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- A foreground `sleep` was refused by the harness while I waited for the first implementer, so I waited with a Monitor and the sub-agent messages instead.
+- Unit 6 went beyond the plan text on one point: the refusal messages name the real plan path, through a new optional `planFile` field of `PhaseContext`, because the saved red test expected it.
 
 ## Hand-off log
 
-2026-12-09: executor run started; moved #166 to "in progress" through cstack tracker move.
+2026-12-09: executor run started; moved #166 to "in progress" through cstack tracker move. Built units 1 to 6 with fresh implementers, none stuck. Full typecheck and npm test pass (2479 tests).
 
 ## History
 
