@@ -285,11 +285,12 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- `cstack/node_modules` was missing in the new worktree, so I ran `npm ci` in `cstack/` before the first unit.
+- The implementer of unit 1 edited `cstack/src/phases.ts` before `cstack unit red`. It restored the file with `git restore`, and the red run was taken without the source change.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-09: The executor moved #197 to "in progress", committed the plan file and built units 1 and 2 with fresh implementers. Both units are committed with their failing and passing runs saved.
 
 ## History
 
