@@ -393,7 +393,10 @@ Scope item 4 says that a comment that was posted is never posted twice. GitHub o
 - Answer: Yes. The user accepts the rare duplicate, with no read of the comments of a ticket. The user, through the coordinator, on 2026-12-09.
 
 ### Question 4: A changed line of cstack audit
-The review fix 63f915f changed the line that `cstack audit` prints for a waiting comment. It was `publish: waiting comment #12 posted: done ...` and is now `publish: waiting comment on '#12': done ...`, which is the wording of the plan. Two test cases of unit 3 in `cstack/test/audit.test.ts` still expect the old line, so the check of the old tests refuses the push: "cstack audit, the waiting comments > shows a waiting comment as a done step of the publish phase when publish.json records its post" and "cstack audit, the waiting comments > shows a waiting comment that publish.json does not record as skipped, and exits with 1". Do you accept that these two cases change with the new wording? The recommended answer is yes.
+The review fix 63f915f changed the line that `cstack audit` prints for a waiting comment. It was `publish: waiting comment #12 posted: done ...` and is now `publish: waiting comment on '#12': done ...`, which is the wording of the plan. The version of unit 3 (commit dbf1a3c) of two test cases still expects the old line, so the check of the old tests refuses the push. These are the two cases, as the refusal prints them:
+`cstack/test/audit.test.ts`: "cstack audit, the waiting comments > shows a waiting comment as a done step of the publish phase when publish.json records its post"
+`cstack/test/audit.test.ts`: "cstack audit, the waiting comments > shows a waiting comment that publish.json does not record as skipped, and exits with 1"
+Do you accept that these two cases change with the new wording? The recommended answer is yes.
 - For: the user
 - Answer: open
 
