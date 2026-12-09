@@ -32,7 +32,7 @@ A check failed. Fix it test-first, in a new commit. In the same commit, add one 
 
 ## Exit code 7
 
-The checks still run. Submit the `published` report as above, and say that the checks still run.
+The checks still run. Submit the `published` report as above, and say that the checks still run. Copy into it the line where `cstack publish` names the comments that still wait.
 
 ## Exit code 8
 
