@@ -7,6 +7,7 @@ import {
   type Phase,
   type PhaseContext,
   type PhaseName,
+  noGoneCommit,
 } from "../src/phases.js";
 import { readPlan } from "../src/plan/read.js";
 
@@ -278,6 +279,68 @@ describe("the done checks and start conditions", () => {
         "## Executor notes\n\nIndependent review: none",
       );
       expect(phase("independent-review").done?.(context(text)) ?? []).toEqual([MESSAGE]);
+    });
+  });
+
+  describe("the commits that the logs name", () => {
+    const withLogs = (review: string[], handOff: string[], briefing: string[] = []) =>
+      fixture("approved")
+        .replace("## Review log\n\n<!-- later -->", "## Review log\n\n" + review.join("\n"))
+        .replace("## Briefing\n\n<!-- later -->", "## Briefing\n\n" + briefing.join("\n"))
+        .replace("## Hand-off log\n\n<!-- later -->", "## Hand-off log\n\n" + handOff.join("\n"));
+    const ask = (text: string, answers: Record<string, "kept" | "gone" | "not-a-commit" | "unreadable"> = {}) => {
+      const asked: string[] = [];
+      const problems = noGoneCommit(
+        context(text, {
+          commitOnBranch: (word) => {
+            asked.push(word);
+            return { ref: "origin/main", state: answers[word] ?? "kept" };
+          },
+        }),
+      );
+      return { asked, problems };
+    };
+
+    it("refuses a gone commit of the Review log with the words that say how to fix it", () => {
+      const { problems } = ask(withLogs(["Fixed in abc1234."], []), { abc1234: "gone" });
+      expect(problems).toEqual([
+        "Review log names the commit `abc1234`, which is on neither the branch nor `origin/main`. Under `## Review log`, replace `abc1234` with the hash that the same commit has after the rebase, or delete it when the rebase dropped that commit. `git log --oneline origin/main..HEAD` lists the commits of the branch.",
+      ]);
+    });
+
+    it("says when it cannot read the target branch", () => {
+      const { problems } = ask(withLogs([], ["Done in abc1234."]), { abc1234: "unreadable" });
+      expect(problems).toEqual([
+        "Hand-off log names the commit `abc1234`, which is not on the branch, and cstack cannot read the target branch `origin/main` to check it. Check the `Target branch` line of the plan, fetch the branch, and run the same command again.",
+      ]);
+    });
+
+    it("names each gone word once per section, the Review log first, in the order of first appearance", () => {
+      const text = withLogs(["bbbbbbb then aaaaaaa then bbbbbbb"], ["aaaaaaa and ccccccc and aaaaaaa"]);
+      const { asked, problems } = ask(text, { aaaaaaa: "gone", bbbbbbb: "gone", ccccccc: "gone" });
+      expect(asked).toEqual(["bbbbbbb", "aaaaaaa", "aaaaaaa", "ccccccc"]);
+      expect(problems.map((line) => line.split("`")[1] + "@" + line.split(" ")[0])).toEqual([
+        "bbbbbbb@Review",
+        "aaaaaaa@Review",
+        "aaaaaaa@Hand-off",
+        "ccccccc@Hand-off",
+      ]);
+    });
+
+    it("asks only about the words of 7 to 40 hexadecimal characters of the two logs, outside comments", () => {
+      const seven = "1234567";
+      const forty = "a".repeat(40);
+      const text = withLogs(
+        [`${seven} ${forty}`, "```", "fedcba9 in a fence", "```", "abcdef 6chars", "b".repeat(41), "abc1234x glued", "<!-- 9999999 -->"],
+        ["ABCDEF1 upper"],
+        ["8888888 in the briefing"],
+      );
+      expect(ask(text).asked).toEqual([seven, forty, "fedcba9", "ABCDEF1"]);
+    });
+
+    it("passes kept commits and words that are not commits", () => {
+      const text = withLogs(["abc1234 and deadbee"], ["cafe123"]);
+      expect(ask(text, { abc1234: "kept", deadbee: "not-a-commit", cafe123: "kept" }).problems).toEqual([]);
     });
   });
 

@@ -90,6 +90,27 @@ export const handOffLogged: PhaseCheck = ({ plan }) => {
   ];
 };
 
+// WHY: after the rebase of the update-branch phase, the logs of the runs of #65, #66, #141, #163 and #173 named commits that were no longer on the branch (ticket #165).
+export const noGoneCommit = ({ plan, commitOnBranch }: Pick<PhaseContext, "plan" | "commitOnBranch">): string[] =>
+  (["Review log", "Hand-off log"] as const).flatMap((name) => {
+    const lines = plan.sections.find((s) => s.name === name)?.contentLines ?? [];
+    const words = [...new Set(lines.join("\n").match(/(?<![0-9A-Za-z_])[0-9A-Fa-f]{7,40}(?![0-9A-Za-z_])/g) ?? [])];
+    return words.flatMap((word) => {
+      const { ref, state } = commitOnBranch(word);
+      if (state === "gone") {
+        return [
+          `${name} names the commit \`${word}\`, which is on neither the branch nor \`${ref}\`. Under \`## ${name}\`, replace \`${word}\` with the hash that the same commit has after the rebase, or delete it when the rebase dropped that commit. \`git log --oneline ${ref}..HEAD\` lists the commits of the branch.`,
+        ];
+      }
+      if (state === "unreadable") {
+        return [
+          `${name} names the commit \`${word}\`, which is not on the branch, and cstack cannot read the target branch \`${ref}\` to check it. Check the \`Target branch\` line of the plan, fetch the branch, and run the same command again.`,
+        ];
+      }
+      return [];
+    });
+  });
+
 export const allOf =
   (...checks: PhaseCheck[]): PhaseCheck =>
   (context) =>
