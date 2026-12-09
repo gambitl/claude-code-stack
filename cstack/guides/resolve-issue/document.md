@@ -11,7 +11,7 @@ command: cstack next --done document --plan <plan file>
 
 In this phase you write down what happened, in the ticket, in the dependent tickets and in the documentation tool. An undocumented ticket is not done. The settings that `cstack next` printed above this guide apply. They win over any default here. Write every text as the writing guide asks, in the `recordsLanguage` setting.
 
-You write in the tracker with `cstack tracker comment`, and in the documentation tool with your own connection. These writes are not commits, so they start no checks.
+You write in the tracker with `cstack tracker comment`, and in the documentation tool with your own connection. These writes are not commits, so they start no checks. When a comment needs the link of the pull request, write `{pull-request}` where the link goes and add `--after-publish` to its call, so that `cstack publish` posts it once the checks are green.
 
 Never quote in a comment a question that the build or the reviews raised, because the user sees it first in your done report.
 

@@ -23,6 +23,7 @@ import {
   readGitlabChecks,
 } from "../publish/forge.js";
 import { readPublishRecord, readTestMarker, removeTestMarker, writePublishRecord, writeTestMarker } from "../publish/record.js";
+import { postWaitingComments, waitingLine } from "../publish/comments.js";
 import { commitSubjectProblems } from "../publish/commit-subjects.js";
 import { homeFolderProblems } from "../publish/home-folder.js";
 import { runProgram } from "../publish/program.js";
@@ -312,8 +313,17 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       record.checks = verdict.record;
       writePublishRecord(folder, record);
       if (verdict.exitCode !== 0) {
-        io.stderr(`cstack publish: ${verdict.message}\n${summary(record, madeNow)}`);
+        io.stderr(`cstack publish: ${verdict.message}\n${summary(record, madeNow)}${waitingLine(folder, record)}`);
         return verdict.exitCode;
+      }
+      const comments = await postWaitingComments({ root: located.root, folder, record, env: deps.env, now: deps.now });
+      for (const key of comments.posted) io.stdout(`Posted the waiting comment on '${key}'.\n`);
+      if (comments.failed.length > 0) {
+        const lines = comments.failed.map((f) => `- '${f.key}': ${f.reason}\n`).join("");
+        io.stderr(
+          `cstack publish: ${verdict.message} The pull request is open, but ${comments.failed.length} waiting comment(s) could not be posted. The next cstack publish posts them.\n${lines}${summary(record, madeNow)}`,
+        );
+        return 5;
       }
       io.stdout(`${record.pullRequest}\n${verdict.message}\n${pushesLine(record, madeNow)}`);
       return 0;

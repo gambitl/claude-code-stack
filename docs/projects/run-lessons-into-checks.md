@@ -273,7 +273,7 @@ The settings of this repository do not hold `commitSubjectPattern` yet. `cstack`
 
 - ADR-RLC-A records version 3 of the plan format, and how a behaviour rule names its unit and its case. The options are a fixed ending of the line in `## Decisions`, a new line of the unit, or a new section. Its status is "to create", and #169 creates it.
 - ADR-RLC-B records how the independent reviewer hands its result to the run. The options are today's message only, a saved report, or a saved report with a test run that `cstack` makes. Its status is "to create", and #166 creates it.
-- ADR-RLC-C records where a comment that needs the pull request link waits, and who posts it. The options are a line of the "Documentation" section, a file that a `cstack` command keeps in the run folder, or the notes of the executor. Decision 12 chose the file in the run folder. Its status is "to create", and #168 creates it.
+- ADR-RLC-C records where a comment that needs the pull request link waits, and who posts it. The options are a line of the "Documentation" section, a file that a `cstack` command keeps in the run folder, or the notes of the executor. Decision 12 chose the file in the run folder. Its status is "created", in [ADR-RLC-C](../decisions/ADR-RLC-C-where-a-comment-waits-for-the-pull-request.md), by #168.
 
 ## 10. Challenged choices
 

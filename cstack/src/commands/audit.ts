@@ -8,6 +8,7 @@ import { wholeFileLines } from "../audit/whole-file.js";
 import { changedTestLines } from "../audit/changed-test.js";
 import { oldTestLines } from "../audit/old-tests.js";
 import { hookLogLines } from "../audit/hook-log.js";
+import { waitingCommentLines } from "../audit/waiting-comments.js";
 import { mainFiles } from "../audit/main-session.js";
 import { IMPLEMENTER_TYPES } from "../agent-types.js";
 import { evaluatePhases, evaluateSteps, formatLine } from "../audit/evaluate.js";
@@ -154,7 +155,7 @@ export async function audit(args: string[], io: Io, options: { packageRoot: stri
   // WHY: ADR-RQG-C, section "How the audit treats the phases that are not over". The filter runs after the evaluation, so the time windows stay as they are.
   const belongsTo = (text: string, name: string): boolean =>
     text === `phase ${name}` || text === `phase ${name} started` || text.startsWith(`${name}: `);
-  const lines = [...phaseLines, ...stepLines].filter((line) => !leftOut.some((name) => belongsTo(line.text, name)));
+  const lines = [...phaseLines, ...stepLines, ...waitingCommentLines(runFolder(moments.root, planArgument))].filter((line) => !leftOut.some((name) => belongsTo(line.text, name)));
   for (const line of lines) io.stdout(`${formatLine(line)}\n`);
   if (!leftOut.includes("build")) {
     const folder = runFolder(moments.root, planArgument);
