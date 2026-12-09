@@ -8,17 +8,18 @@ import { caseName, checkNamedCases, fileSha256, headCommit, prepareUnitTest, pri
 import { isTestFile, readUnitStatus, restartText } from "../unit-files.js";
 import { deletePassingRun, unitFileHashes, buildNote, caseProblemText, describeReport, noteFailed, printFallback, writeUnitNote, savePassingRun, type FailingUnitRun, type TestChange } from "../unit-test-runs.js";
 import { failWith } from "./errors.js";
+import { DEFAULT_LOCK_WAIT_MS } from "./unit-commit.js";
 
-export async function unitGreen(args: string[], io: Io, cwd: string = process.cwd()): Promise<number> {
+export async function unitGreen(args: string[], io: Io, cwd: string = process.cwd(), lockWaitMs: number = DEFAULT_LOCK_WAIT_MS): Promise<number> {
   const prefix = "cstack unit green: ";
   const startedMs = Date.now();
-  const context = prepareUnitTest("green", args, io, cwd, ({ runDir, unit }) => {
+  const context = await prepareUnitTest("green", args, io, cwd, ({ runDir, unit }) => {
     if (readSavedRun(runDir, unit.number, "red")) return undefined;
     io.stderr(
       `${prefix}Unit ${unit.number} has no saved failing run. Write the test, run \`cstack unit red ${unit.number}\`, and only then write the code.\n`,
     );
     return 1;
-  });
+  }, lockWaitMs);
   if (typeof context === "number") return context;
   const { root, runDir, unit, testFile, commands, timeoutMs, planPath } = context;
 

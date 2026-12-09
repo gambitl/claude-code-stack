@@ -148,7 +148,7 @@ async function extraRun(i: WithoutCodeInput, built: { patch: Buffer } | { says: 
       words: {
         stoppedBack: `cstack was stopped, and the files of unit ${n} are back as they were before the extra run. Nothing is saved.`,
         notBack: (folder, files) =>
-          `These files of unit ${n} do not match their state before the extra run, after cstack removed its patch:\n${fileList(files)}Put them back before anything else. Copy them from ${folder}/files, or remove the patch with \`git apply -R --recount ${folder}/break.patch\` from the root of the repository. A listed file that is not in ${folder}/files did not exist before the patch, so delete it. Until then, \`cstack unit red ${n}\`, \`cstack unit green ${n}\`, \`cstack unit break ${n}\` and \`cstack unit commit ${n}\` refuse. Nothing is saved, and any earlier passing run is deleted.\n`,
+          `These files of unit ${n} do not match their state before the extra run, after cstack removed its patch:\n${fileList(files)}Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${folder}. Until then, \`cstack unit red ${n}\`, \`cstack unit green ${n}\`, \`cstack unit break ${n}\` and \`cstack unit commit ${n}\` refuse. Nothing is saved, and any earlier passing run is deleted.\n`,
       },
     });
     // The round trip already printed the text of "not back" and of "stopped".

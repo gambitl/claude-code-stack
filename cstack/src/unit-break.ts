@@ -54,6 +54,6 @@ export function notBackText(n: number, marker: string, differ: string[]): string
   return (
     `These files of unit ${n} do not match its saved passing run after cstack removed the patch:\n` +
     fileList(differ) +
-    `Put them back before anything else. Copy them from ${marker}/files, or remove the patch with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository. Until then, \`cstack unit commit ${n}\` and \`cstack unit break ${n}\` refuse the unit. Nothing is saved.\n`
+    `Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Until then, \`cstack unit commit ${n}\` and \`cstack unit break ${n}\` refuse the unit. Nothing is saved.\n`
   );
 }

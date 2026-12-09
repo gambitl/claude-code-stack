@@ -39,7 +39,7 @@ export type MarkerState =
   | { state: "not back"; files: string[] }
   | { state: "back" };
 
-const real = (path: string): string | undefined => {
+export const real = (path: string): string | undefined => {
   try {
     return realpathSync(path);
   } catch {
@@ -47,7 +47,7 @@ const real = (path: string): string | undefined => {
   }
 };
 
-const filesUnder = (dir: string, prefix = ""): string[] =>
+export const filesUnder = (dir: string, prefix = ""): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? filesUnder(join(dir, e.name), `${prefix}${e.name}/`) : [`${prefix}${e.name}`],
   );
@@ -96,18 +96,21 @@ function words(folder: string): { what: string; files: string; reference: string
     : { what: "temporary patch", files: "files", reference: "their state before the patch" };
 }
 
-const undoAdvice = (m: string, where: string): string =>
-  `\`git apply -R --recount ${m}/break.patch\` from the root of ${where}, or copy the files back from ${m}/files.`;
-
 export type MarkerText = { folder: string; text: string; state: MarkerState["state"] };
 
 /** Gives the texts of the markers of a run. With `remove`, it deletes each marker whose files are back. */
-export function reviewMarkers(root: string, runDir: string, remove: boolean): { back: MarkerText[]; others: MarkerText[] } {
+export function reviewMarkers(
+  root: string,
+  runDir: string,
+  remove: boolean,
+  afterRead?: (folder: string) => void,
+): { back: MarkerText[]; others: MarkerText[] } {
   const back: MarkerText[] = [];
   const others: MarkerText[] = [];
   for (const folder of markersOfRun(runDir)) {
     const w = words(folder);
     const state = markerState(folder, root);
+    afterRead?.(folder);
     const add = (text: string) => others.push({ folder, text, state: state.state });
     if (state.state === "back") {
       back.push({
@@ -118,41 +121,82 @@ export function reviewMarkers(root: string, runDir: string, remove: boolean): { 
       if (remove) rmSync(folder, { recursive: true, force: true });
     } else if (state.state === "running") {
       add(
-        `Process ${state.pid} is running a ${w.what} right now, so its patch may be on the files. Wait until it ends. To see whether it still runs, use \`ps -p ${state.pid}\`. If that process is not cstack, put the files back: remove the patch with ${undoAdvice(folder, "the repository")}`,
+        `Process ${state.pid} is running a ${w.what} right now, so its patch may be on the files. Wait until it ends. To see whether it still runs, use \`ps -p ${state.pid}\`. If that process is not cstack, run \`cstack marker fix\`, which puts the files back and removes the marker ${folder}.`,
       );
     } else if (state.state === "another worktree") {
       add(
-        `An earlier ${w.what} did not finish in another worktree, ${state.root}, so its patch may still be on the files there. Run this command in that worktree, or put the files back there: remove the patch with ${undoAdvice(folder, "that worktree")}`,
+        `An earlier ${w.what} did not finish in another worktree, ${state.root}, so its patch may still be on the files there. Run \`cstack marker fix\` in that worktree, which puts the files back and removes the marker ${folder}. If that worktree no longer exists, run \`cstack marker fix\` here.`,
       );
     } else {
       add(
-        `An earlier ${w.what} did not finish, and these ${w.files} differ from ${w.reference}:\n${fileList(state.files)}Its patch may still be on disk. Remove it with ${undoAdvice(folder, "the repository")}`,
+        `An earlier ${w.what} did not finish, and these ${w.files} differ from ${w.reference}:\n${fileList(state.files)}Its patch may still be on disk. Run \`cstack marker fix\`, which puts the files back and removes the marker ${folder}.`,
       );
     }
   }
   return { back, others };
 }
 
-/** Removes the markers whose files are back and refuses, with exit code 1, while another marker is left. */
-export function refuseForMarkers(io: Io, prefix: string, root: string, runDir: string, own?: string): number | undefined {
-  const { back, others } = reviewMarkers(root, runDir, true);
-  for (const marker of back) io.stdout(`${prefix}${marker.text}\n`);
-  for (const marker of others) {
-    const closing =
-      own === undefined
-        ? ` When the files are right, you may delete the folder ${marker.folder} yourself. Then run this command again.`
-        : marker.folder === own && marker.state === "not back"
-          ? " Then run this command again. Nothing was applied."
-          : ` When the files are right, you may delete the folder ${marker.folder} yourself. Then run this command again. Nothing was applied.`;
+/**
+ * Reviews the markers of a run, and removes those whose files are back only under the commit lock, after a second review.
+ * When the lock does not come, it removes nothing and returns the message of the lock.
+ */
+export async function reviewMarkersTakingLock(
+  root: string,
+  runDir: string,
+  lock: { path: string; number: number; waitMs: number },
+  afterRead?: (folder: string) => void,
+): Promise<{ back: MarkerText[]; others: MarkerText[]; lockMessage?: string }> {
+  const first = reviewMarkers(root, runDir, false, afterRead);
+  if (first.back.length === 0) return first;
+  const locked = await withCommitLock(lock.path, lock.number, lock.waitMs, () => reviewMarkers(root, runDir, true));
+  if (locked.ok) return locked.value;
+  return { back: [], others: reviewMarkers(root, runDir, false).others, lockMessage: locked.message };
+}
+
+/** Prints what a review of markers found: a line for each marker removed, a refusal for each other marker. */
+function printReview(
+  io: Io,
+  prefix: string,
+  review: { back: MarkerText[]; others: MarkerText[] },
+  own?: string,
+): void {
+  for (const marker of review.back) io.stdout(`${prefix}${marker.text}\n`);
+  for (const marker of review.others) {
+    const closing = own === undefined ? " Then run this command again." : " Then run this command again. Nothing was applied.";
     io.stderr(`${prefix}${marker.text}${closing}\n`);
   }
-  return others.length > 0 ? 1 : undefined;
+}
+
+/** Removes the markers whose files are back and refuses, with exit code 1, while another marker is left. */
+export function refuseForMarkers(io: Io, prefix: string, root: string, runDir: string, own?: string): number | undefined {
+  const review = reviewMarkers(root, runDir, true);
+  printReview(io, prefix, review, own);
+  return review.others.length > 0 ? 1 : undefined;
+}
+
+/** Like refuseForMarkers, but it removes a marker only under the commit lock. It refuses when the lock does not come. */
+export async function refuseForMarkersTakingLock(
+  io: Io,
+  prefix: string,
+  root: string,
+  runDir: string,
+  lock: { path: string; number: number; waitMs: number },
+): Promise<number | undefined> {
+  const review = await reviewMarkersTakingLock(root, runDir, lock);
+  printReview(io, prefix, review);
+  if (review.lockMessage !== undefined) {
+    io.stderr(
+      `${prefix}${review.lockMessage} cstack removes a leftover marker only while it holds this lock, so it removed nothing. Run this command again when that process ends.\n`,
+    );
+    return 1;
+  }
+  return review.others.length > 0 ? 1 : undefined;
 }
 
 /** Warns about each marker that is not back, and never removes a marker. */
 export function warnForMarkers(io: Io, prefix: string, root: string, runDir: string): void {
   for (const marker of reviewMarkers(root, runDir, false).others) {
-    io.stderr(`${prefix}Warning: ${marker.text} When the files are right, you may delete the folder ${marker.folder} yourself.\n`);
+    io.stderr(`${prefix}Warning: ${marker.text}\n`);
   }
 }
 
@@ -220,6 +264,13 @@ function writeMarker(folder: string, root: string, files: string[], fingerprints
   }
 }
 
+// Adds the fingerprints of the watched files as cstack leaves them, so that `cstack marker fix` can tell them from a later change.
+function writeLeft(marker: string, root: string, watched: string[]): void {
+  const file = join(marker, "marker.json");
+  const body: Record<string, unknown> = JSON.parse(readFileSync(file, "utf8"));
+  writeFileAtomic(file, `${JSON.stringify({ ...body, left: unitFileHashes(root, watched) }, null, 2)}\n`);
+}
+
 export const gitText = (result: { stdout: string; stderr: string }): string => `${result.stdout}${result.stderr}`.trim();
 
 /** Applies a patch, runs the tests and takes the patch off again, while it holds the unit-commit lock. */
@@ -236,7 +287,7 @@ export async function runTemporaryPatch<T = undefined>(o: TemporaryPatchOptions<
     if (checked.status !== 0) return { kind: "does not apply", says: gitText(checked) };
     const fingerprints = unitFileHashes(root, o.watched);
     try {
-      writeMarker(marker, root, o.patchFiles, fingerprints, o.info, o.patch);
+      writeMarker(marker, root, [...new Set([...o.patchFiles, ...o.watched.filter((file) => fingerprints[file] !== null)])], fingerprints, o.info, o.patch);
     } catch (error) {
       rmSync(marker, { recursive: true, force: true });
       throw error;
@@ -255,6 +306,7 @@ export async function runTemporaryPatch<T = undefined>(o: TemporaryPatchOptions<
           rmSync(marker, { recursive: true, force: true });
           io.stderr(`${prefix}${o.words.stoppedBack}\n`);
         } else {
+          writeLeft(marker, root, o.watched);
           io.stderr(`${prefix}${o.words.notBack(marker, left)}`);
         }
       } catch {
@@ -272,6 +324,7 @@ export async function runTemporaryPatch<T = undefined>(o: TemporaryPatchOptions<
     const left = differingFiles(root, o.watched, fingerprints);
     if (removed.status !== 0 || left.length > 0) {
       if (removed.status !== 0) io.stderr(`${prefix}git apply -R says: ${gitText(removed)}\n`);
+      writeLeft(marker, root, o.watched);
       io.stderr(`${prefix}${o.words.notBack(marker, left)}`);
       return { kind: "not back", files: left, run };
     }

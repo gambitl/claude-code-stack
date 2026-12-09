@@ -4,12 +4,13 @@ import { readFileSync, realpathSync, statSync } from "node:fs";
 import { join, relative, isAbsolute, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { failWith } from "./commands/errors.js";
+import { commitLockPath, DEFAULT_LOCK_WAIT_MS } from "./commands/unit-commit.js";
 import type { Io } from "./io.js";
 import type { TestCase } from "./junit-report.js";
 import { locatePlan } from "./plan/locate.js";
 import { readPlan, type PlanUnit } from "./plan/read.js";
 import { runFolder } from "./run-state.js";
-import { refuseForMarkers } from "./temporary-patch.js";
+import { refuseForMarkersTakingLock } from "./temporary-patch.js";
 import { readSettings, SettingsError, type TestCommands } from "./settings.js";
 import { DEFAULT_TEST_TIMEOUT_MS, lastLines } from "./test-run.js";
 
@@ -44,13 +45,14 @@ export function readTimeout(raw: string | undefined): { ms: number } | { problem
  * only one command has, such as the saved failing run of `cstack unit green`.
  * It returns the context, or the exit code after it printed the reason on standard error.
  */
-export function prepareUnitTest(
+export async function prepareUnitTest(
   name: "red" | "green",
   args: string[],
   io: Io,
   cwd: string,
   beforeSettings?: (context: Pick<UnitTestContext, "root" | "runDir" | "unit" | "planPath">) => number | undefined,
-): UnitTestContext | number {
+  lockWaitMs: number = DEFAULT_LOCK_WAIT_MS,
+): Promise<UnitTestContext | number> {
   const prefix = `cstack unit ${name}: `;
   const usage = `Usage: cstack unit ${name} <n> [--timeout <minutes>] [--plan <file>]`;
   const usageError = (message: string) => {
@@ -101,7 +103,11 @@ export function prepareUnitTest(
 
     const base = { root: located.root, runDir: runFolder(located.root, located.relative), unit, planPath: located.path };
     // A marker of the run may mean that a patch is still on the files, so no test runs before it is dealt with.
-    const marked = refuseForMarkers(io, prefix, base.root, base.runDir);
+    const marked = await refuseForMarkersTakingLock(io, prefix, base.root, base.runDir, {
+      path: commitLockPath(base.root),
+      number: unit.number,
+      waitMs: lockWaitMs,
+    });
     if (marked !== undefined) return marked;
     const early = beforeSettings?.(base);
     if (early !== undefined) return early;

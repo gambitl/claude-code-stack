@@ -648,7 +648,7 @@ describe("cstack unit green, a test that changed after the red run", () => {
     expect(existsSync(join(unitFiles(dir), "green.json"))).toBe(false);
   });
 
-  it("stops with exit code 6 when a file is not back after an extra run, keeps the marker and says how to put the files back", async () => {
+  it("names cstack marker fix and the marker folder when a file is not back after an extra run, and never git apply -R or the files of the marker", async () => {
     const dir = await repo(
       `if [ ! -f src/a.ts ]; then echo x >> test/fixture.txt; fi\n${ORIGINAL}`,
       "`src/a.ts`, `test/a.test.ts`, `test/fixture.txt`",
@@ -658,8 +658,11 @@ describe("cstack unit green, a test that changed after the red run", () => {
     const marker = join(unitFiles(dir), "green-pending");
     expect(existsSync(join(marker, "marker.json"))).toBe(true);
     expect(r.stderr).toContain("cstack unit green: These files of unit 1 do not match their state before the extra run, after cstack removed its patch:\n  test/fixture.txt\n");
-    expect(r.stderr).toContain(`git apply -R --recount ${marker}/break.patch`);
-    expect(r.stderr).toContain("Nothing is saved, and any earlier passing run is deleted.");
+    expect(r.stderr).toContain(
+      `Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Until then, \`cstack unit red 1\`, \`cstack unit green 1\`, \`cstack unit break 1\` and \`cstack unit commit 1\` refuse. Nothing is saved, and any earlier passing run is deleted.\n`,
+    );
+    expect(r.stderr).not.toContain("git apply -R");
+    expect(r.stderr).not.toContain(`${marker}/files`);
     nothingSaved(dir);
   });
 
@@ -1401,8 +1404,8 @@ describe("cstack unit red and unit green, a marker of the run", () => {
   }
   const refusal = (command: string, marker: string) =>
     `cstack unit ${command}: An earlier break of unit 1 did not finish, and these files of the unit differ from its saved passing run:\n  src/a.ts\n` +
-    `Its patch may still be on disk. Remove it with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository, or copy the files back from ${marker}/files.` +
-    ` When the files are right, you may delete the folder ${marker} yourself. Then run this command again.\n`;
+    `Its patch may still be on disk. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}.` +
+    ` Then run this command again.\n`;
 
   it("cstack unit green refuses while a marker of the run differs, and gives the advice", async () => {
     const dir = setup([TEST_LINE], FILE_SETTINGS);
@@ -1425,4 +1428,39 @@ describe("cstack unit red and unit green, a marker of the run", () => {
     expect(existsSync(marker)).toBe(true);
     expect(existsSync(join(unitFiles(dir), "red.json"))).toBe(false);
   });
+
+  async function lockedRun(command: "red" | "green") {
+    const dir = setup([TEST_LINE], FILE_SETTINGS);
+    if (command === "green") saveRed(dir);
+    const marker = join(runDir(dir), "units", "1", "break-pending");
+    mkdirSync(marker, { recursive: true });
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(join(dir, "src/a.ts"), "original\n");
+    const fingerprints = { "src/a.ts": createHash("sha256").update("original\n").digest("hex") };
+    writeFileSync(join(marker, "marker.json"), JSON.stringify({ time: new Date().toISOString(), root: dir, fingerprints }));
+    const child = spawn("sleep", ["30"], { stdio: "ignore" });
+    try {
+      const lockFolder = join(dir, ".git", "cstack");
+      mkdirSync(lockFolder, { recursive: true });
+      writeFileSync(join(lockFolder, "unit-commit.lock"), JSON.stringify({ unit: 7, pid: child.pid, time: new Date().toISOString() }));
+      const out = { stdout: "", stderr: "" };
+      const io: Io = { stdout: (t) => (out.stdout += t), stderr: (t) => (out.stderr += t) };
+      const args = ["1", "--plan", "plan.md"];
+      const code = command === "red" ? await unitRed(args, io, dir, 300) : await unitGreen(args, io, dir, 300);
+      return { code, ...out, marker, pid: child.pid };
+    } finally {
+      child.kill();
+    }
+  }
+
+  for (const command of ["red", "green"] as const) {
+    it(`cstack unit ${command} keeps a leftover marker whose files are back and refuses while another process holds the commit lock`, async () => {
+      const r = await lockedRun(command);
+      expect(r.code).toBe(1);
+      expect(r.stderr).toBe(
+        `cstack unit ${command}: Another unit commit holds the lock: unit 7, process ${r.pid}. cstack removes a leftover marker only while it holds this lock, so it removed nothing. Run this command again when that process ends.\n`,
+      );
+      expect(existsSync(r.marker)).toBe(true);
+    });
+  }
 });

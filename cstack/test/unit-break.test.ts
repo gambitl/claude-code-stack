@@ -292,15 +292,17 @@ describe("cstack unit break, results under the patch", () => {
     noResult(dir);
   });
 
-  it("exits with 6 and names the files when a file of the unit does not match the passing run after the patch is removed", async () => {
+  it("names cstack marker fix and the marker folder when the files are not back, and never git apply -R or the files of the marker", async () => {
     const dir = setup();
     const r = await breakRule(dir, writePatch(dir, "tamper", patchOf("rule=on>other=tamper>other=on")));
     const marker = join(dir, ".git/cstack/runs/plan/units/1/break-pending");
     expect(r.code).toBe(6);
     expect(r.stderr).toBe(
       "cstack unit break: These files of unit 1 do not match its saved passing run after cstack removed the patch:\n  src/b.ts\n" +
-        `Put them back before anything else. Copy them from ${marker}/files, or remove the patch with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository. Until then, \`cstack unit commit 1\` and \`cstack unit break 1\` refuse the unit. Nothing is saved.\n`,
+        `Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Until then, \`cstack unit commit 1\` and \`cstack unit break 1\` refuse the unit. Nothing is saved.\n`,
     );
+    expect(r.stderr).not.toContain("git apply -R");
+    expect(r.stderr).not.toContain(`${marker}/files`);
     noResult(dir);
   });
 });
@@ -598,7 +600,7 @@ describe("cstack unit break, a break that does not finish", () => {
     expect(r.code).toBe(1);
     expect(r.stderr).toBe(
       "cstack unit break: An earlier break of unit 1 did not finish, and these files of the unit differ from its saved passing run:\n  src/a.ts\n" +
-        `Its patch may still be on disk. Remove it with \`git apply -R --recount ${markerOf(dir)}/break.patch\` from the root of the repository, or copy the files back from ${markerOf(dir)}/files. Then run this command again. Nothing was applied.\n`,
+        `Its patch may still be on disk. Run \`cstack marker fix\`, which puts the files back and removes the marker ${markerOf(dir)}. Then run this command again. Nothing was applied.\n`,
     );
     expect(existsSync(markerOf(dir))).toBe(true);
     expect(existsSync(saved(dir, "break-1.json"))).toBe(false);
@@ -688,7 +690,8 @@ describe("cstack unit break, a break that does not finish", () => {
     const r = await breakRule(dir, writePatch(dir, "rule", patchOf(BREAK_RULE)));
     expect(r.code).toBe(1);
     expect(r.stderr).toContain("cstack unit break: An earlier break of unit 2 did not finish, and these files of the unit differ from its saved passing run:\n  src/b.ts\n");
-    expect(r.stderr).toContain(`you may delete the folder ${other} yourself. Then run this command again. Nothing was applied.\n`);
+    expect(r.stderr).toContain(`Run \`cstack marker fix\`, which puts the files back and removes the marker ${other}. Then run this command again. Nothing was applied.\n`);
+    expect(r.stderr).not.toContain("delete the folder");
     expect(readFileSync(join(dir, "src/a.ts"), "utf8")).toBe(ORIGINAL);
     expect(existsSync(other)).toBe(true);
     expect(existsSync(markerOf(dir))).toBe(false);

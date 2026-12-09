@@ -1,11 +1,14 @@
+import { createHash } from "node:crypto";
+import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { readPlan } from "../src/plan/read.js";
 import { runFolder } from "../src/run-state.js";
 import { detectForge } from "../src/publish/forge.js";
 import { publish } from "../src/commands/publish.js";
+import { commitLockPath } from "../src/commands/unit-commit.js";
 import { PLAN_PATH, makePublishEnv, type Answer, type PublishEnv } from "./helpers/publish-env.js";
 import { collect, commitFiles, commitPlan, git } from "./helpers/plan-repo.js";
 
@@ -96,10 +99,34 @@ describe("cstack publish refusals before any push", () => {
     expect(code).toBe(1);
     expect(out.stderr).toContain("2 rule(s) are broken");
     expect(out.stderr).toContain("- An earlier temporary patch did not finish, and these files differ from their state before the patch:\n  README.md\n");
-    expect(out.stderr).toContain(`you may delete the folder ${marker} yourself. Then run this command again.\n`);
+    expect(out.stderr).toContain(`Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Then run this command again.\n`);
+    expect(out.stderr).not.toContain("delete the folder");
     expect(out.stderr.indexOf("temporary patch")).toBeLessThan(out.stderr.indexOf("Status is"));
     expect(existsSync(marker)).toBe(true);
     refused(env);
+  });
+
+  it("keeps a leftover marker whose files are back and pushes nothing while another process holds the commit lock", async () => {
+    const env = makePublishEnv();
+    const marker = join(runFolder(env.repo, PLAN_PATH), "patch-pending");
+    mkdirSync(marker, { recursive: true });
+    const fingerprint = createHash("sha256").update(readFileSync(join(env.repo, "README.md"))).digest("hex");
+    writeFileSync(join(marker, "marker.json"), JSON.stringify({ time: new Date().toISOString(), root: env.repo, fingerprints: { "README.md": fingerprint } }));
+    const child = spawn("sleep", ["30"], { stdio: "ignore" });
+    try {
+      mkdirSync(dirname(commitLockPath(env.repo)), { recursive: true });
+      writeFileSync(commitLockPath(env.repo), JSON.stringify({ unit: 7, pid: child.pid, time: new Date().toISOString() }));
+      const { out, io } = collect();
+      const code = await publish(["--plan", PLAN_PATH], io, { ...env.deps, lockWaitMs: 300 });
+      expect(code).toBe(1);
+      expect(out.stderr).toContain(
+        `- Another unit commit holds the lock: unit 7, process ${child.pid}. cstack removes a leftover marker only while it holds this lock, so it removed nothing. Run this command again when that process ends.\n`,
+      );
+      expect(existsSync(marker)).toBe(true);
+      refused(env);
+    } finally {
+      child.kill();
+    }
   });
 
   it("does not touch a forge client before the rules pass", async () => {
@@ -1306,6 +1333,21 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(second.code).toBe(1);
     expect(env.runner.log()).toEqual([OLD]);
     expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
+  });
+
+  it("names cstack marker fix and the marker folder when a test file is not back after the check, and never git apply -R or the files of the marker", async () => {
+    const env = envWithRunner();
+    weaken(env, "good\n");
+    withCommands(env, `echo changed >> "$1" && ${env.runner.commands.file}`);
+    const first = await run(env, ["--grace", "0"]);
+    expect(first.code).toBe(5);
+    const marker = join(runFolder(env.repo, PLAN_PATH), "publish-pending");
+    expect(first.out.stderr).toContain(OLD);
+    expect(first.out.stderr).toContain(
+      `Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Until then, \`cstack publish\` refuses to run. Nothing was pushed.\n`,
+    );
+    expect(first.out.stderr).not.toContain("git apply -R --recount");
+    expect(first.out.stderr).not.toContain(`${marker}/files`);
   });
 
   it("gives 1 when HEAD moves while the old tests run", async () => {

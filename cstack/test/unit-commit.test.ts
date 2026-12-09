@@ -154,7 +154,7 @@ describe("cstack unit commit", () => {
     const r = await commit(dir);
     expect(r.code).toBe(1);
     expect(r.stderr).toContain(
-      `cstack unit commit: An earlier break of unit 1 did not finish, and these files of the unit differ from its saved passing run:\n  src/a.ts\nIts patch may still be on disk. Remove it with \`git apply -R --recount ${marker}/break.patch\` from the root of the repository, or copy the files back from ${marker}/files. When the files are right, you may delete the folder ${marker} yourself. Then run this command again.\n`,
+      `cstack unit commit: An earlier break of unit 1 did not finish, and these files of the unit differ from its saved passing run:\n  src/a.ts\nIts patch may still be on disk. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Then run this command again.\n`,
     );
     expect(r.stderr).not.toContain("names negative criterion");
   });
