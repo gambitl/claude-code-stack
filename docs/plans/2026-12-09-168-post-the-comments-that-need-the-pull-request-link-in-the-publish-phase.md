@@ -430,7 +430,12 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Ticket comment on #168, posted with `cstack tracker comment`: https://github.com/gambitl/claude-code-stack/issues/168
+- Dependent ticket comments: none, because the ticket feeds no other ticket.
+- Decision record: `docs/decisions/ADR-RLC-C-where-a-comment-waits-for-the-pull-request.md`, with the `WHY: ADR-RLC-C` comment in `cstack/src/publish/comments.ts`.
+- Specification page: section 9 of `docs/projects/run-lessons-into-checks.md` now links ADR-RLC-C and says "created".
+- Epic #160: its list of ADR candidates now says that ADR-RLC-C is created: https://github.com/gambitl/claude-code-stack/issues/160
+- README: `README.md`, written by unit 5.
 
 ## Executor notes
 
