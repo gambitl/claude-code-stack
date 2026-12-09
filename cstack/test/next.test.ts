@@ -6,6 +6,7 @@ import { next } from "../src/commands/next.js";
 import type { PhaseName } from "../src/phases.js";
 import { markDone } from "../src/run-progress.js";
 import { readState, runFolder, currentRunPath } from "../src/run-state.js";
+import { saveReport } from "../src/report/reports.js";
 import { TRACE_FILE } from "../src/hook/trace.js";
 import { collect, commitFiles, commitPlan, git, makeRepo } from "./helpers/plan-repo.js";
 
@@ -418,6 +419,7 @@ describe("cstack next", () => {
       const dir = makeRepo();
       commitPlan(dir, readyPlan(), PLAN);
       startRun(dir, ["ticket", "dependencies", "code-map", "questions", "plan", "build"]);
+      saveReport({ root: dir, planFile: PLAN }, { kind: "independent-review", text: "Nothing to change.", commit: git(dir, "rev-parse", "HEAD"), tests: "no test commands" }, new Date("2026-11-19T08:00:00.000Z"));
       const order: PhaseName[] = ["review", "independent-review", "update-branch", "document", "briefing", "after-build-questions", "ready"];
       for (let i = 0; i < order.length - 1; i++) {
         const result = await run(dir, "--done", order[i]!, "--plan", PLAN);
@@ -426,6 +428,100 @@ describe("cstack next", () => {
         expect(markers(result.stdout)).toEqual([`marker-${order[i + 1]}`]);
       }
     });
+
+    {
+      const PASSED = { command: "true", exitCode: 0, timedOut: false, changed: [] as string[], output: "" };
+      const SUBMIT = `cstack report submit independent-review --plan ${PLAN}`;
+      const BEFORE = ["ticket", "dependencies", "code-map", "questions", "plan", "build", "review"];
+      const TITLE = "cstack: the phase independent-review cannot be closed.";
+      function setup(text = readyPlan()) {
+        const dir = makeRepo();
+        commitPlan(dir, text, PLAN);
+        startRun(dir, BEFORE);
+        return dir;
+      }
+      const save = (dir: string, tests: unknown, time: string, commit = git(dir, "rev-parse", "HEAD")) =>
+        saveReport({ root: dir, planFile: PLAN }, { kind: "independent-review", text: "The reviewer changed nothing.", commit, tests: tests as never }, new Date(time));
+      const closed = (dir: string) => readState(dir, PLAN)?.phases["independent-review"]?.doneAt;
+
+      it("--done independent-review refuses without a saved report of the reviewer, and names the command that saves one", async () => {
+        const dir = setup();
+        const result = await run(dir, "--done", "independent-review", "--plan", PLAN);
+        expect(result.code).toBe(1);
+        expect(result.stderr).toContain(TITLE);
+        expect(result.stderr).toContain(`No report of the independent reviewer is saved. Pipe the text of its report into \`${SUBMIT}\`, which saves it and runs the whole test suite.`);
+        expect(closed(dir)).toBeUndefined();
+      });
+
+      it("--done independent-review refuses a failing run of the reviewer, and prints the path of its newest saved report", async () => {
+        const dir = setup();
+        const path = save(dir, { ...PASSED, exitCode: 1 }, "2026-11-19T08:00:00.000Z");
+        const result = await run(dir, "--done", "independent-review", "--plan", PLAN);
+        expect(result.code).toBe(1);
+        expect(result.stderr).toContain(`The test run of the newest report of the independent reviewer failed. Fix the cause, commit the fix, and submit the report again with \`${SUBMIT}\`.`);
+        expect(result.stderr).toContain(`The newest report of the independent reviewer is saved in ${path}. Read it with the Read tool.`);
+        expect(closed(dir)).toBeUndefined();
+      });
+
+      it("--done independent-review refuses a report of the reviewer whose tests never finished", async () => {
+        const dir = setup();
+        save(dir, undefined, "2026-11-19T08:00:00.000Z");
+        const result = await run(dir, "--done", "independent-review", "--plan", PLAN);
+        expect(result.code).toBe(1);
+        expect(result.stderr).toContain(`The tests of the newest report of the independent reviewer never finished. Submit the report again with \`${SUBMIT}\`.`);
+        expect(closed(dir)).toBeUndefined();
+      });
+
+      it("--done independent-review accepts a passing run of the reviewer followed by a commit of the plan file alone", async () => {
+        const dir = setup();
+        expect((await run(dir, "--done", "independent-review", "--plan", PLAN)).code).toBe(1);
+        save(dir, PASSED, "2026-11-19T08:00:00.000Z");
+        commitPlan(dir, readyPlan() + "\nA later note.\n", PLAN);
+        const result = await run(dir, "--done", "independent-review", "--plan", PLAN);
+        expect(result.code, result.stderr).toBe(0);
+        expect(closed(dir)).toBeDefined();
+      });
+
+      it("--done independent-review refuses a passing run of the reviewer followed by a commit of code", async () => {
+        const dir = setup();
+        save(dir, PASSED, "2026-11-19T08:00:00.000Z");
+        commitFiles(dir, ["src/x.ts"]);
+        const result = await run(dir, "--done", "independent-review", "--plan", PLAN);
+        expect(result.code).toBe(1);
+        expect(result.stderr).toContain(`Files other than the plan file changed after the test run of the newest report of the independent reviewer: src/x.ts. Submit the report again with \`${SUBMIT}\`, so that the tests run on the current commit.`);
+        expect(closed(dir)).toBeUndefined();
+      });
+
+      it("--done independent-review refuses a report of the reviewer whose commit git cannot read", async () => {
+        const dir = setup();
+        const commit = "0000000000000000000000000000000000000000";
+        save(dir, PASSED, "2026-11-19T08:00:00.000Z", commit);
+        const result = await run(dir, "--done", "independent-review", "--plan", PLAN);
+        expect(result.code).toBe(1);
+        expect(result.stderr).toContain(`cstack cannot read the commit \`${commit}\` of the newest report of the independent reviewer. Submit the report again with \`${SUBMIT}\`, so that the tests run on the current commit.`);
+        expect(closed(dir)).toBeUndefined();
+      });
+
+      it("--done independent-review accepts a report saved without tests when the settings have no testCommands", async () => {
+        const dir = setup();
+        expect((await run(dir, "--done", "independent-review", "--plan", PLAN)).code).toBe(1);
+        save(dir, "no test commands", "2026-11-19T08:00:00.000Z");
+        commitPlan(dir, readyPlan() + "\nA later note.\n", PLAN);
+        const result = await run(dir, "--done", "independent-review", "--plan", PLAN);
+        expect(result.code, result.stderr).toBe(0);
+        expect(closed(dir)).toBeDefined();
+      });
+
+      it("--done independent-review prints the path of the newest saved report when it refuses for the Review log alone", async () => {
+        const dir = setup(readyPlan().replace("Independent review: none", ""));
+        const path = save(dir, PASSED, "2026-11-19T08:00:00.000Z");
+        const result = await run(dir, "--done", "independent-review", "--plan", PLAN);
+        expect(result.code).toBe(1);
+        expect(result.stderr).toContain("Review log has no line");
+        expect(result.stderr).toContain(`The newest report of the independent reviewer is saved in ${path}. Read it with the Read tool.`);
+        expect(closed(dir)).toBeUndefined();
+      });
+    }
 
     it("--done ready writes Status and the time and keeps every other byte", async () => {
       const dir = makeRepo();

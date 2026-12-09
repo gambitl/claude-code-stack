@@ -60,6 +60,7 @@ describe("the plan template", () => {
       doneAt: {},
       fileOnTarget: () => ({ ref: "main", state: "exists" }),
       commitOnBranch: () => ({ ref: "main", state: "kept" }),
+      reviewerReport: () => undefined,
     };
     expect(ticket.done!(context)).toEqual(["Ticket is not filled."]);
   });

@@ -82,6 +82,8 @@ function checkExecutor(report: Report, where: Where, plan: PlanRead): string[] {
       doneAt: {},
       fileOnTarget: (path) => fileOnTarget(where.root, plan.header["Target branch"], path),
       commitOnBranch: (word) => commitOnBranch(where.root, plan.header["Target branch"], word),
+      planFile: where.planFile,
+      reviewerReport: () => newestReviewerReport(where),
     };
     for (const name of DONE_REPORT_SECTIONS) {
       if (name === "Ticket") reasons.push(...ticketCopied(context));

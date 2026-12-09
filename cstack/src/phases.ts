@@ -1,6 +1,7 @@
 import type { CommitOnBranch, TargetFile, UnitCommits } from "./plan/commits.js";
 import { changeProblems, declarationProblems, uncoveredCriteria } from "./plan/approval.js";
 import type { PlanRead, SectionName } from "./plan/read.js";
+import type { ReviewerReport } from "./report/reports.js";
 
 export type PhaseName =
   | "ticket"
@@ -31,6 +32,10 @@ export interface PhaseContext {
   fileOnTarget: (path: string) => TargetFile;
   /** Says whether a word of the plan names a commit that HEAD or the target branch holds. Git runs only when it is called. */
   commitOnBranch: (word: string) => CommitOnBranch;
+  /** The path of the plan file from the repository root. A context without it names `<plan file>` in messages. */
+  planFile?: string;
+  /** The newest saved report of the independent reviewer. The run folder and git are read only when it is called. */
+  reviewerReport: () => ReviewerReport | undefined;
   /** Says whether the hook wrote its trace in the run folder. A context without it counts as a missing trace. */
   hookTraced?: boolean;
 }
@@ -88,6 +93,31 @@ export const handOffLogged: PhaseCheck = ({ plan }) => {
       (line) => `Hand-off log still holds a placeholder at line ${line}. Delete that line, which starts with \`<\`.`,
     ),
   ];
+};
+
+// WHY: in the runs of #104 and #134 the independent reviewer ended its turn while its tests still ran, and its report reached the main conversation instead of the executor. The close now needs a report that cstack saved and a run of the whole suite that passed on the final code (ticket #166, ADR-RLC-B).
+export const reviewerRunPassed = ({ reviewerReport, planFile }: Pick<PhaseContext, "reviewerReport" | "planFile">): string[] => {
+  const submit = `cstack report submit independent-review --plan ${planFile ?? "<plan file>"}`;
+  const record = reviewerReport();
+  if (!record) {
+    return [`No report of the independent reviewer is saved. Pipe the text of its report into \`${submit}\`, which saves it and runs the whole test suite.`];
+  }
+  const { tests, commit } = record.report;
+  if (tests === undefined) {
+    return [`The tests of the newest report of the independent reviewer never finished. Submit the report again with \`${submit}\`.`];
+  }
+  if (tests !== "no test commands" && !(tests.exitCode === 0 && !tests.timedOut && tests.changed.length === 0)) {
+    return [`The test run of the newest report of the independent reviewer failed. Fix the cause, commit the fix, and submit the report again with \`${submit}\`.`];
+  }
+  if (record.changedSince === undefined) {
+    return [`cstack cannot read the commit \`${commit}\` of the newest report of the independent reviewer. Submit the report again with \`${submit}\`, so that the tests run on the current commit.`];
+  }
+  if (record.changedSince.length > 0) {
+    const shown = record.changedSince.slice(0, 10).join(", ");
+    const more = record.changedSince.length > 10 ? `, and ${record.changedSince.length - 10} more` : "";
+    return [`Files other than the plan file changed after the test run of the newest report of the independent reviewer: ${shown}${more}. Submit the report again with \`${submit}\`, so that the tests run on the current commit.`];
+  }
+  return [];
 };
 
 // WHY: after the rebase of the update-branch phase, the logs of the runs of #65, #66, #141, #163 and #173 named commits that were no longer on the branch (ticket #165).
@@ -182,7 +212,13 @@ export const PHASES: readonly Phase[] = [
   phase("plan", "5", MAIN, ["questions"], { done: planDone, writes: ["Approved at"] }),
   phase("build", "6", EXEC, ["plan"], { start: buildStart, done: buildDone }),
   phase("review", "7", EXEC, ["build"], { done: filled("Review log") }),
-  phase("independent-review", "8", EXEC, ["review"], { done: independentReviewLogged }),
+  phase("independent-review", "8", EXEC, ["review"], {
+    done: (context) => {
+      const lines = allOf(independentReviewLogged, reviewerRunPassed)(context);
+      const record = lines.length > 0 ? context.reviewerReport() : undefined;
+      return record ? [...lines, `The newest report of the independent reviewer is saved in ${record.path}. Read it with the Read tool.`] : lines;
+    },
+  }),
   phase("update-branch", "9", EXEC, ["independent-review"], { done: allOf(noGoneCommit) }),
   phase("document", "10.3", EXEC, ["update-branch"], { done: filled("Documentation") }),
   phase("briefing", "10.1", EXEC, ["document"], { done: filled("Briefing") }),

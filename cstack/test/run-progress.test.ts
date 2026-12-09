@@ -75,6 +75,7 @@ describe("missingToStart", () => {
     doneAt: {},
     fileOnTarget: () => ({ ref: "main", state: "exists" }),
     commitOnBranch: () => ({ ref: "main", state: "kept" }),
+    reviewerReport: () => undefined,
   };
 
   it("names a dependency that is not done", () => {
