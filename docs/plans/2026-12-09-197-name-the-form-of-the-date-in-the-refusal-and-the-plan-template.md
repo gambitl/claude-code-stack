@@ -285,7 +285,9 @@ Reviewers. I did not start the four reviewer sub-agents, because the whole code 
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on ticket #197 (https://github.com/gambitl/claude-code-stack/issues/197), posted 2026-12-09 with `cstack tracker comment`.
+- Template of the skill: `cstack/skills/resolve-issue/templates/plan.md`, changed by unit 2.
+- Dependent tickets, decision record, README, specification page: not applicable, as "Documentation duties" says.
 
 ## Executor notes
 
