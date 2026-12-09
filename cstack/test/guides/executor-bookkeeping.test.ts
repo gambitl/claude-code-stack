@@ -97,6 +97,14 @@ describe("the end of each executor guide points to the close rule", () => {
       "Run `cstack next --done publish --plan <plan file>` in the same shell call as the submit of step 4, joined before it with `&&`.",
     );
   });
+
+  it("update-branch: step 4 says to replace each commit hash of the logs after a rebase", () => {
+    const text = guideText("update-branch");
+    expect(text).toContain(
+      'After a rebase, replace each commit hash in the "Review log" and the "Hand-off log" with the new hash of the same commit, because `cstack next --done update-branch` refuses a hash that is no longer on the branch. When the rebase dropped a commit, delete its hash.',
+    );
+    expect(text).toContain("5. Run the commands of the `testCommands` setting again.");
+  });
 });
 
 const EXECUTOR_GUIDES = [...PHASE_GUIDES, "ready", "publish"];
