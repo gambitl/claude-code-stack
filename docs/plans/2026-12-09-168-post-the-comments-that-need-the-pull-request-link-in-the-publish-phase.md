@@ -441,6 +441,7 @@ none
 <one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
 - 2026-12-09: executor run started the build. Moved ticket #168 to "in progress" with cstack tracker move.
+- 2026-12-09: update-branch. Rebased onto main (76b8cca, #204 of #176). One conflict, in the `cstack publish` paragraph of README.md. Kept both sides: the `cstack marker fix` line and the new publish text of #176, plus the waiting-comment sentences of this ticket. Typecheck and full suite pass (2438 tests).
 
 ## History
 
