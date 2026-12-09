@@ -53,6 +53,7 @@ describe("cstack next and the settings", () => {
       "commitAttribution",
       "testCommands",
       "review",
+      "commitSubjectPattern",
     ]);
     expect(stdout).toContain("\n\n");
   });

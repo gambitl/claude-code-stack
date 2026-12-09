@@ -55,3 +55,15 @@ describe("publish guide: the old tests", () => {
     expect(step).toContain("These lines start with `publish: old test`.");
   });
 });
+
+describe("publish guide: the commit subjects", () => {
+  it("the part Exit code 1 sends a refused commit subject to a needs-decision report", () => {
+    const part = section(guide(), "Exit code 1");
+    expect(part).toContain(
+      "A reason about commit subjects that do not match `commitSubjectPattern` leads to a needs-decision report that lists those commits, because only the user may rewrite them.",
+    );
+    expect(part).toContain(
+      "A blocking question that is still open leads to a needs-decision report that lists it. A reason about commit subjects",
+    );
+  });
+});

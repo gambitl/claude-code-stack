@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -1504,5 +1504,137 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(yes.code).toBe(0);
     expect(pushedUnits(env)).toHaveLength(1);
     expect(env.bodies()[0]).toContain("The user accepted it in blocking question 1.");
+  });
+});
+
+describe("cstack publish checks the commit subjects", () => {
+  const LINK = "https://github.com/o/r/pull/7";
+  const created = { "gh pr create": { stdout: `${LINK}\n` } };
+  const PATTERN = "^(docs|feat)(\\([a-z]+\\))?: ";
+  const REPO_PATTERN = "^((docs|chore)(\\([a-z-]+\\))?|[a-z]+\\((cli|skill|tests)\\)): \\S";
+  const SETTINGS = ".cstack/settings.json";
+  const withPattern = (env: PublishEnv, pattern = PATTERN) => {
+    mkdirSync(join(env.repo, ".cstack"), { recursive: true });
+    writeFileSync(join(env.repo, SETTINGS), JSON.stringify({ version: 1, commitSubjectPattern: pattern }));
+  };
+  const add = (env: PublishEnv, message: string) => {
+    git(env.repo, "commit", "--allow-empty", "-m", message);
+    return git(env.repo, "log", "-1", "--format=%h");
+  };
+  const unitPushes = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"));
+
+  it("refuses a commit whose subject does not match, names its short hash and its subject, and pushes nothing", async () => {
+    const env = makePublishEnv();
+    withPattern(env);
+    const short = add(env, "wip");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    refused(env);
+    expect(out.stderr).toContain(`${short} "wip"`);
+  });
+
+  it("gives the whole reason word for word, with the pattern, the base and the advice to keep the Cstack-Unit line", async () => {
+    const env = makePublishEnv();
+    withPattern(env);
+    const short = add(env, "wip");
+    const { out } = await run(env, ["--grace", "0"]);
+    expect(out.stderr).toContain(
+      `These commits have a subject that does not match the pattern \`${PATTERN}\` of \`commitSubjectPattern\` in \`.cstack/settings.json\`: ${short} "wip". Only the user may rewrite them, because a run cannot use \`git commit --amend\`. In their own terminal, the user runs \`git rebase -i --rebase-merges ${short}^\`, marks each of these commits \`reword\`, and changes only the first line of its message. The \`Cstack-Unit\` line must stay, because \`cstack publish\` finds the commit of a unit by that line.`,
+    );
+  });
+
+  it("starts the advice at the parent of the oldest refused commit, and lists the refused commits from the oldest", async () => {
+    const env = makePublishEnv();
+    withPattern(env);
+    const first = add(env, "wip one");
+    add(env, "feat: fine");
+    const last = add(env, "wip two");
+    const { out } = await run(env, ["--grace", "0"]);
+    expect(out.stderr).toContain(`${first} "wip one", ${last} "wip two"`);
+    expect(out.stderr).toContain(`git rebase -i --rebase-merges ${first}^`);
+  });
+
+  it("pushes when every subject matches, then refuses a new commit whose subject does not match", async () => {
+    const env = makePublishEnv();
+    withPattern(env);
+    env.scenario(created);
+    const first = await run(env, ["--grace", "0"]);
+    expect(first.code).toBe(0);
+    expect(unitPushes(env)).toHaveLength(1);
+    const short = add(env, "wip");
+    const second = await run(env, ["--grace", "0"]);
+    expect(second.code).toBe(1);
+    expect(unitPushes(env)).toHaveLength(1);
+    expect(second.out.stderr).toContain(`${short} "wip"`);
+  });
+
+  it("never names a merge commit, but names a commit that the merge brings in", async () => {
+    const env = makePublishEnv();
+    withPattern(env);
+    const main = git(env.repo, "symbolic-ref", "--short", "HEAD");
+    git(env.repo, "checkout", "-q", "-b", "side");
+    add(env, "side work");
+    git(env.repo, "checkout", "-q", main);
+    git(env.repo, "merge", "--no-ff", "-m", "Merge branch side", "side");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain(`"side work"`);
+    expect(out.stderr).not.toContain("Merge branch side");
+  });
+
+  it("refuses a subject that does not match, then pushes the same commits once the settings no longer hold commitSubjectPattern", async () => {
+    const env = makePublishEnv();
+    withPattern(env);
+    env.scenario(created);
+    add(env, "wip");
+    const first = await run(env, ["--grace", "0"]);
+    expect(first.code).toBe(1);
+    expect(unitPushes(env)).toEqual([]);
+    rmSync(join(env.repo, SETTINGS));
+    const second = await run(env, ["--grace", "0"]);
+    expect(second.code).toBe(0);
+    expect(unitPushes(env)).toHaveLength(1);
+  });
+
+  it("refuses a fix commit without a scope made after the review, with the pattern of this repository", async () => {
+    const env = makePublishEnv();
+    withPattern(env, REPO_PATTERN);
+    const short = add(env, "fix: apply the review findings");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    refused(env);
+    expect(out.stderr).toContain(`${short} "fix: apply the review findings"`);
+    expect(out.stderr).not.toContain("feat(cli): unit 1");
+  });
+
+  it("quotes only the first line of a message whose first paragraph has two lines", async () => {
+    const env = makePublishEnv();
+    withPattern(env);
+    add(env, "wip first line\nsecond line");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain(`"wip first line"`);
+    expect(out.stderr).not.toContain("second line");
+  });
+
+  it("removes control characters from the subject and the pattern in the message", async () => {
+    const env = makePublishEnv();
+    withPattern(env, "^(docs|feat)(\\([a-z]+\\))?: |\u0007");
+    add(env, "wip \u001b[31mred");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain(`"wip [31mred"`);
+    expect(out.stderr).not.toContain("\u001b");
+    expect(out.stderr).not.toContain("\u0007");
+  });
+
+  it("does not let a commit message fake a record with the old separator bytes", async () => {
+    const env = makePublishEnv();
+    withPattern(env, "^(docs|feat)(\\([a-z]+\\))?: ");
+    env.scenario(created);
+    add(env, "feat(cli): fine\n\nbody\u001e\u001b[31mRED\u001fok");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(out.stderr).not.toContain("RED");
   });
 });

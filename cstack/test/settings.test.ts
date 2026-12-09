@@ -76,11 +76,38 @@ describe("readSettings results", () => {
       commitAttribution: ["Co-Authored-By: Claude <noreply@anthropic.com>"],
       testCommands: { all: "npm test", file: "npm test -- {file}" },
       review: { agent: "codex", model: "gpt-5" },
+      commitSubjectPattern: "^x",
     };
     const s = readSettings(repo(full));
     const { version: _v, ...expected } = full;
     expect(s.values).toEqual(expected);
     expect(Object.values(s.sources).every((v) => v === "file")).toBe(true);
+  });
+});
+
+describe("readSettings commitSubjectPattern", () => {
+  it("reads commitSubjectPattern from the file, marked as from the file", () => {
+    const value = "^(docs|feat)(\\([a-z]+\\))?: ";
+    const s = readSettings(repo({ version: 1, commitSubjectPattern: value }));
+    expect(s.values.commitSubjectPattern).toBe(value);
+    expect(s.sources.commitSubjectPattern).toBe("file");
+  });
+  it("leaves commitSubjectPattern undefined, marked as the default, when the file does not hold it", () => {
+    const s = readSettings(repo({ version: 1 }));
+    expect(s.values.commitSubjectPattern).toBeUndefined();
+    expect(s.sources.commitSubjectPattern).toBe("default");
+  });
+  it("refuses a commitSubjectPattern that is not a valid regular expression, with the path of the key", () => {
+    const e = refusal(repo({ version: 1, commitSubjectPattern: "(" }));
+    expect(e.problems).toHaveLength(1);
+    expect(e.problems[0].path).toBe("commitSubjectPattern");
+    expect(e.problems[0].text.startsWith("must be a valid regular expression, not ")).toBe(true);
+  });
+  it("refuses a commitSubjectPattern that is not a string, with the path of the key", () => {
+    const e = refusal(repo({ version: 1, commitSubjectPattern: 3 }));
+    expect(e.problems).toHaveLength(1);
+    expect(e.problems[0].path).toBe("commitSubjectPattern");
+    expect(e.problems[0].text).toBe("must be a string that holds a regular expression, not 3");
   });
 });
 
@@ -249,7 +276,7 @@ describe("the example settings file", () => {
     expect(s.found).toBe(true);
     expect(s.values).toEqual({ ...DEFAULTS, testCommands: s.values.testCommands });
     const keys = Object.keys(JSON.parse(text)).sort();
-    const expected = ["version", ...Object.keys(DEFAULTS).filter((k) => k !== "review")].sort();
+    const expected = ["version", ...Object.keys(DEFAULTS).filter((k) => k !== "review" && k !== "commitSubjectPattern")].sort();
     expect(keys).toEqual(expected);
   });
   it("the example settings file declares the vitest commands with a per-case report", () => {

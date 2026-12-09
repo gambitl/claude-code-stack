@@ -23,6 +23,7 @@ import {
   readGitlabChecks,
 } from "../publish/forge.js";
 import { readPublishRecord, readTestMarker, removeTestMarker, writePublishRecord, writeTestMarker } from "../publish/record.js";
+import { commitSubjectProblems } from "../publish/commit-subjects.js";
 import { homeFolderProblems } from "../publish/home-folder.js";
 import { runProgram } from "../publish/program.js";
 import { redact } from "../publish/remote.js";
@@ -91,6 +92,7 @@ function brokenRules(root: string, plan: PlanRead, deps: PublishDeps): string[] 
     const advice = exists ? "" : ` Run \`git branch --track ${target} origin/${target}\`, then run \`cstack publish\` again.`;
     problems.push(`cstack cannot tell which units have a commit: ${error.message}${advice}`);
   }
+  problems.push(...commitSubjectProblems(git, root, target, readSettings(root).values.commitSubjectPattern));
 
   const entries = git(["status", "--porcelain=v1", "-z", "--untracked-files=no"]).stdout.split("\0").filter((e) => e !== "");
   const changed: string[] = [];

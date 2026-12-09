@@ -40,7 +40,7 @@ The target branch moved and the update conflicts. You did not read the `update-b
 
 ## Exit code 1
 
-Read the reasons. A blocking question that is still open leads to a needs-decision report that lists it. Fix any other reason, and run the command again.
+Read the reasons. A blocking question that is still open leads to a needs-decision report that lists it. A reason about commit subjects that do not match `commitSubjectPattern` leads to a needs-decision report that lists those commits, because only the user may rewrite them. Fix any other reason, and run the command again.
 
 A reason can say that an old test case fails on the new code. When the plan declares the case only after its approval, the reason says that this is a blocking question for the user. Add the question under `## Blocking questions`, as `after-build-questions.md` says, and copy into it the words of the case that the reason prints. Offer "Yes" as the first answer, because the case counts only when the answer starts with that word. Commit the plan file, then return a needs-decision report that gives the question word for word. When the user answers no, remove the late `- Changes test:` line, and change the code or the test until the old test passes.
 
