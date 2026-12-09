@@ -465,6 +465,8 @@ Review, conventions: no finding. Follow-up: `reviewerRunPassed` repeats the ten-
 Review, simplicity: proposal to delete the check that the tests changed the worktree is declined, because a decision of the plan requires it (unit 2). The other proposals (one `exitCode` line, a second read of the report in the phase check, a required `planFile`) are small and are recorded as follow-ups.
 Tests: `npm run typecheck` and `npm test` passed on the six units (2479 tests); after the fixes, `report.test.ts` passes.
 
+Independent review: no code change, and typecheck plus the full suite passed (124 files, 2479 tests). Judgment calls for the pull request body: (1) The subject of the commit "note that the reviewer submits its report through cstack" uses `skill:` and should be `fix(skill):`. It is not reworded, because only the user may rewrite the history of a run. (2) README.md, the ADR and the specification page are not written yet and belong to the document phase. (3) `reviewerRunPassed` repeats the ten-path trimming of `listPaths`, and the phase check reads the saved report twice when the Review log line is missing. Both are recorded follow-ups. (4) The run-records rule of the hook might refuse a reviewer report that quotes the run folder path inside its heredoc. This was not tested. The reviewer did not submit through `cstack report submit independent-review`, because its prompt is the version before this branch.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
