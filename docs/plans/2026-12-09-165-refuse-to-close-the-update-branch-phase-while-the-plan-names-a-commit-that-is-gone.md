@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/gone-commit-check
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-09T10:30:35+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-09T11:08:12+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -422,7 +422,37 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): refuse to close the update-branch phase while the plan names a gone commit
+
+````markdown
+## What this does
+
+After a rebase, the commits that the "Review log" and the "Hand-off log" name can get new hashes. Then the logs point at commits that are no longer on the branch. This change makes `cstack next --done update-branch` refuse such a hash. The message names the hash and its section. It says to write the hash that the same commit has after the rebase, or to delete it when the rebase dropped the commit.
+
+The check finds every word of 7 to 40 hexadecimal characters in the two logs. It keeps only words that git resolves to a commit. A colour code is ignored. A commit that `HEAD` or the target branch holds is accepted.
+
+## Decisions and why
+
+- `cstack publish` runs the same check, with the same messages, after its own update of the branch and its tests, and before the push. The user chose this, because a rebase that comes after the update-branch phase also makes hashes gone. It stays after the tests so that a refusal leaves a test marker.
+- The check reaches git through a new function field of `PhaseContext`, `commitOnBranch`, bound like `fileOnTarget`. It does not use a plain repository root. This keeps the check testable with a fake function, and the next ticket (#166) adds its own field the same way.
+- The update-branch guide has two new sentences in step 4. The README and the specification page describe the check.
+
+## Files touched
+
+`cstack/src/plan/commits.ts`, `cstack/src/phases.ts`, `cstack/src/run-progress.ts`, `cstack/src/report/reports.ts`, `cstack/src/commands/publish.ts`, `cstack/guides/resolve-issue/update-branch.md`, their tests, `README.md` and `docs/projects/run-lessons-into-checks.md`.
+
+## Judgment calls from the independent review
+
+The reviewer changed nothing. It raised three limits that are accepted. An ambiguous short hash, or a commit that `git gc` already deleted, is ignored, so a gone commit written that way is not caught. A word made only of digits, such as a date, is also asked to git, which is harmless. The close of the update-branch phase reads only local refs, while `cstack publish` fetches first, so a commit that only local `main` holds counts as gone.
+
+## Risk
+
+This pull request changes `cstack/src/commands/publish.ts` and `README.md`, as #168 does. The sentences of the README may conflict when the second one merges. Keep both sentences.
+
+The plan file is `docs/plans/2026-12-09-165-refuse-to-close-the-update-branch-phase-while-the-plan-names-a-commit-that-is-gone.md`.
+
+Fixes #165
+````
 
 ## Documentation
 
