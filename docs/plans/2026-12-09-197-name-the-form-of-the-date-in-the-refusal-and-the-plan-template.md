@@ -263,6 +263,8 @@ none
 
 Impact notes (phase review, 2026-12-09). The branch changes one string in `noOpenQuestion` (`cstack/src/phases.ts`) and one line of the template comment. A search for the old words finds only the sentences of the guides that the plan leaves unchanged on purpose (Decisions, 2026-12-09), and a test that reads the guide `coordinator-questions.md`. `cstack publish` has its own refusal that prints only the first line, and it also stays unchanged on purpose. The tests that read the refusal (`phases.test.ts`, `e2e/resolve-issue.test.ts`) check only the first line. `npm run typecheck` and the full `npm test` pass: 122 files, 2396 tests.
 
+Independent review: none. The reviewer changed nothing and found no bug, security problem or broken convention. Judgment call for the pull request body: the sentences of the guides that ask for "its source and its date" and the refusal of `cstack publish` stay unchanged on purpose, so a follow-up ticket may name the form there. The reviewer also noted that the executor skipped the four reviewer sub-agents of the review phase.
+
 Reviewers. I did not start the four reviewer sub-agents, because the whole code diff is two changed strings and two tests, and I read it in full. I found no bug, security issue, broken convention or unneeded code. No fix commit was needed.
 
 ## Briefing
