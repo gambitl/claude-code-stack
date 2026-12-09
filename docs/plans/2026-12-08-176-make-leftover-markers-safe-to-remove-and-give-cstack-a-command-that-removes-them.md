@@ -538,7 +538,9 @@ I checked security, data model lock-in, scale, failure and rollback, operations 
 ## Non-blocking questions
 
 1. Should the guides tell the agent that runs the ticket to run `cstack marker fix` itself when an implementer reports a leftover marker, or when `cstack publish` exits with 5 because test files are not back, instead of stopping the run for the user? (For: the maintainer)
+   - Answer: yes, in a follow-up ticket, with the option "Oui, dans un ticket de suite (Recommandé) : le run se répare seul, sans s'arrêter pour toi." (2026-12-09, the user, through the coordinator)
 2. Should `cstack marker fix` remove the marker of a worktree that no longer exists even when the process id of that marker is alive, since no file of that worktree can still hold the patch? (For: the maintainer)
+   - Answer: yes, in a follow-up ticket, with the option "Oui, dans un ticket de suite : un worktree disparu ne garde aucun fichier à remettre." (2026-12-09, the user, through the coordinator)
 
 ## Pull request
 
@@ -579,10 +581,12 @@ Judgment calls and follow-ups that I did not do:
 
 ## Open questions, not needed for this pull request
 
-This pull request can be merged without these answers.
+This pull request can be merged without these answers. The user answered both on 2026-12-09, and each answer leads to a follow-up ticket.
 
 1. Should the guides tell the agent that runs the ticket to run `cstack marker fix` itself when an implementer reports a leftover marker, or when `cstack publish` exits with 5 because test files are not back, instead of stopping the run for the user? (For: the maintainer)
+   - Answer: yes, in a follow-up ticket. The run will then fix the files itself, without stopping for the user.
 2. Should `cstack marker fix` remove the marker of a worktree that no longer exists even when the process id of that marker is alive, since no file of that worktree can still hold the patch? (For: the maintainer)
+   - Answer: yes, in a follow-up ticket. A worktree that no longer exists keeps no file to put back.
 
 Fixes #176
 ````
@@ -608,6 +612,8 @@ Fixes #176
 2026-12-08, executor run 1: moved #176 to in progress, committed the plan, built units 1 to 8 and 13. Unit 9 is blocked (see its Blocked line), so units 10, 11, 12 and 14 did not start. Returned a needs-decision report.
 
 2026-12-08, executor run 2: removed the Blocked line of unit 9 on the user's decision, rebuilt unit 9 and built units 10, 11, 12 and 14. All 14 units are committed.
+
+2026-12-09, update of the branch: `main` moved to 22513b7 with #200, #201, #202 and #203 after the pull request opened, and the pull request conflicted. The branch was already on origin, and `cstack publish` never forces a push, so the update merged `origin/main` into the branch instead of a rebase (commit 15517a4). The only conflict was the imports at the top of `cstack/test/publish.test.ts`, and the merge kept both sides. The two answers to the non-blocking questions were recorded at the same time.
 
 ## History
 
