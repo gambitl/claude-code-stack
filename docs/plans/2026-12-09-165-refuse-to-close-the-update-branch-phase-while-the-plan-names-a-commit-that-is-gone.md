@@ -380,7 +380,39 @@ Independent review: changed nothing, no bug found. Judgment calls for the pull r
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+**What you should know about what was built**
+
+The branch does what the ticket asked, and one thing more that you chose. `cstack next --done update-branch` now refuses a hash in the "Review log" or the "Hand-off log" that is on neither the branch nor its target. The refusal names the hash and says to replace it, or to delete it when the rebase dropped the commit. As you decided, `cstack publish` runs the same check after its own rebase and tests, right before the push. I ran the type check and the six changed test files again: 153 cases pass. The full suite passed after the rebase onto `main`.
+
+**What you need to do**
+
+Merge the pull request once it is open and its checks are green. Nothing else needs your decision.
+
+**What to watch**
+
+- The check catches the usual case, not every case. A gone hash passes without a word when it is too short to be unique, when `git gc` already deleted the old commit, or in a fresh clone. The close of the branch update phase also reads only local refs, so it trusts the last fetch.
+- Before the first push, each `cstack publish` rebases again when `main` moved, and the hashes you just fixed are gone again. In a busy wave, expect one or two refusals, each after a full test run of about 90 seconds.
+- I tried the merge with the branch of the ticket that posts the comments that need the pull request link (#168). `publish.ts` merges cleanly, but `README.md` conflicts on the `cstack next` and `cstack publish` lines, because both tickets add a sentence there. Whoever merges second keeps both sentences. The open pull request #205 merges cleanly.
+
+**What changed since the plan**
+
+- Three cases of the branch update close also name the commit that the rebase replaced, so that they could fail before the code existed. Each checks the refusal first, then fixes the plan and checks that the close passes.
+
+### Details
+
+The build matches the approved plan. `commitOnBranch()` in `cstack/src/plan/commits.ts` (lines 68 to 85) asks git about one word: `git rev-parse --verify --quiet --end-of-options <word>^{commit}`, then `git merge-base --is-ancestor` against `HEAD`, and only then against the ref of `targetRef()`. `PhaseContext` has the new function field `commitOnBranch` (`cstack/src/phases.ts`, line 33), bound in `phaseContext()` (`cstack/src/run-progress.ts`, line 38) and in `checkExecutor()` (`cstack/src/report/reports.ts`, line 71). The pure check `noGoneCommit` (`cstack/src/phases.ts`, lines 93 to 112) reads the content lines of the two logs and builds the two refusal lines that `## Decisions` fixes word for word. The update-branch phase uses it through `allOf` (`cstack/src/phases.ts`, line 186). `cstack publish` calls it right before `checkOldTests()`, under its `WHY:` comment (`cstack/src/commands/publish.ts`, lines 250 to 255). Step 4 of `cstack/guides/resolve-issue/update-branch.md` carries the two approved sentences. On 2026-12-09 I ran `npm run typecheck` and vitest on `plan/commits.test.ts`, `phases.test.ts`, `next.test.ts`, `publish-gone-commits.test.ts`, `run-progress.test.ts` and `guides/executor-bookkeeping.test.ts`: the type check passed and 153 cases passed. The "Hand-off log" says the full suite passed after the rebase, and the correctness reviewer ran 2418 tests green.
+
+The earlier questions are all resolved. Blocking question 1 (the rebases after the branch update phase) was answered by adding the check to `cstack publish`, which unit 5 built, with the recovery case that the plan added. Blocking question 2 (how the check reaches git) was answered with the bound function field, which unit 2 built, and the comment on #166 that explains it is posted. The dropped commit case is in both the refusal line and the guide sentence. The conflict risk with #176 is gone: its pull request #204 merged at 76b8cca, which is now both `origin/main` and the merge base of this branch, and the rebase had no conflict. The limit about a fresh clone, noted before the plan, still holds and is part of the first item below.
+
+The first item to watch comes from the independent review, and it is non-blocking. The check ignores any word that git cannot resolve to exactly one commit, so an ambiguous short hash, a commit that `git gc` pruned, or a fresh clone lets a gone hash through. The close of the branch update phase compares with the ref of `targetRef()`, which is the upstream `origin/main` when the local branch has one (`cstack/src/plan/commits.ts`, line 33), and it does not fetch. Step 1 of the update guide fetches first, so this matters only when local `main` holds commits that `origin/main` lacks. A word made only of digits, such as a date written without dashes, is also asked to git, which is harmless unless it starts the hash of a gone commit. I propose no change: making the check stricter would turn a missing object into a refusal, which goes against decision 5 and the narrow check the user chose on 2026-12-05. By default these limits go into the pull request body as judgment calls of the review.
+
+The refusal loop in `cstack publish` is non-blocking. Before the first push, each call fetches and rebases when the target moved (`cstack/src/commands/publish.ts`, line 220), runs the full suite, and then the new check refuses the hashes that the rebase replaced. The loop ends when `main` stays still between two calls. A fix would need `cstack publish` to rewrite the plan itself, which only a fix commit of the run may do, so I keep the plan's choice.
+
+The conflicts are non-blocking. On 2026-12-09 I ran `git merge-tree --write-tree` of this branch with `gambitl/waiting-comments` (the branch of #168) and with `gambitl/date-form` (pull request #205 of #197). With the first, `cstack/src/commands/publish.ts`, `cstack/src/manifest.ts`, `cstack/test/publish.test.ts` and `cstack/test/audit.test.ts` merged without conflict, and `README.md` conflicted on the bullet of `cstack next` and the bullet of `cstack publish`, where each branch adds its own sentence. Decision 13 of the specification says the branch update phase resolves such a conflict, so whoever merges second keeps both sentences. With the second, the merge was clean, although both branches change `cstack/src/phases.ts`, `cstack/test/next.test.ts` and `cstack/test/template.test.ts`.
+
+Two things changed from the plan, both in tests or tooling, not in behaviour. Unit 4 was escalated once, and its three accepting cases also name the old hash so that they can fail first, then rewrite the plan and check a clean close; the successful close checks that standard error does not hold "cannot be closed", because `cstack next` also prints a hook warning there. The review phase used `git diff 22513b7..HEAD` instead of the stale `git diff origin/main` after #204 merged. The executor notes also record that `cstack unit red` appended a warning note to the plan file during unit 6, which belongs in the retrospective. This run uses the installed `cstack` 0.5.0, so the new check does not guard this run itself; its own logs name no commit anyway.
+
+I found no new question after the build. I checked security and authorization, data model lock-in, scale and performance, failure modes and rollback, operations and cost, reversibility and hidden coupling, and found nothing more to raise: words are hexadecimal only and go after `--end-of-options`, each log holds a few hashes asked once per section, the field is internal, a revert removes the check cleanly, and every builder of `PhaseContext` gives the new field.
 
 ## Non-blocking questions
 
