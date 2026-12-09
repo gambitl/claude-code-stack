@@ -185,6 +185,57 @@ describe("saving and reading reports", () => {
   });
 });
 
+describe("the newest report of the independent reviewer", () => {
+  const run = (exitCode: number) => ({ command: "all", exitCode, timedOut: false, changed: [], output: "" });
+  const newest = async (where: { root: string; planFile: string }) =>
+    (await import("../src/report/reports.js")).newestReviewerReport(where);
+
+  it("gives nothing when no report of the reviewer is saved, and leaves out the reports of the executor", async () => {
+    const { where } = setup();
+    saveReport(where, { kind: "done", text: "x" }, new Date("2026-11-18T10:00:00Z"));
+    expect(await newest(where)).toBeUndefined();
+    saveReport(where, { kind: "independent-review", text: "review" }, new Date("2026-11-18T11:00:00Z"));
+    expect((await newest(where))?.report.text).toBe("review");
+  });
+
+  it("gives the newest record by its time, and prefers a record with a test run at the same time", async () => {
+    const { where } = setup();
+    saveReport(where, { kind: "independent-review", text: "first", tests: run(0) }, new Date("2026-11-18T10:00:00Z"));
+    saveReport(where, { kind: "independent-review", text: "second", tests: run(1) }, new Date("2026-11-18T11:00:00Z"));
+    expect((await newest(where))?.report.text).toBe("second");
+    const same = new Date("2026-11-18T12:00:00Z");
+    saveReport(where, { kind: "independent-review", text: "bare" }, same);
+    saveReport(where, { kind: "independent-review", text: "tested", tests: run(0) }, same);
+    saveReport(where, { kind: "independent-review", text: "bare again" }, same);
+    expect((await newest(where))?.report.text).toBe("tested");
+  });
+
+  it("lists the files other than the plan file that changed between the commit of the record and HEAD", async () => {
+    const { dir, where } = setup();
+    const commit = git(dir, "rev-parse", "HEAD");
+    saveReport(where, { kind: "independent-review", text: "r", commit }, new Date("2026-11-18T10:00:00Z"));
+    expect((await newest(where))?.changedSince).toEqual([]);
+    commitPlan(dir, `${full}\nmore\n`);
+    expect((await newest(where))?.changedSince).toEqual([]);
+    commitFiles(dir, ["src/x.ts"]);
+    expect((await newest(where))?.changedSince).toEqual(["src/x.ts"]);
+  });
+
+  it("gives no list of files when git cannot read the commit of the record", async () => {
+    const { where } = setup();
+    const save = (commit: string, minute: number) =>
+      saveReport(where, { kind: "independent-review", text: commit, commit }, new Date(`2026-11-18T10:0${minute}:00Z`));
+    save("0".repeat(40), 0);
+    const missing = await newest(where);
+    expect(missing?.report.commit).toBe("0".repeat(40));
+    expect(missing?.changedSince).toBeUndefined();
+    save("HEAD", 1);
+    const word = await newest(where);
+    expect(word?.report.commit).toBe("HEAD");
+    expect(word?.changedSince).toBeUndefined();
+  });
+});
+
 describe("cstack report submit", () => {
   const submit = async (kind: string, dir: string, input: Buffer | undefined, extra: string[] = []) => {
     const { out, io } = collect();

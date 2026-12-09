@@ -191,3 +191,32 @@ export function lastAcceptedDoneReportAt(where: Where): string | undefined {
     .sort((a, b) => Date.parse(a) - Date.parse(b))
     .at(-1);
 }
+
+/** The newest saved record of the independent reviewer, with the files that changed after its test run. */
+export interface ReviewerReport {
+  /** The path of the saved record. */
+  path: string;
+  report: SavedReport;
+  /** The files, other than the plan file, that differ between the commit of the record and `HEAD`. Undefined when git cannot read that commit. */
+  changedSince: string[] | undefined;
+}
+
+/**
+ * The newest record of the kind `independent-review`, by its time, or nothing.
+ * At the same time, a record with `tests` wins over a record without it.
+ */
+export function newestReviewerReport(where: Where): ReviewerReport | undefined {
+  const time = (report: SavedReport) => Date.parse(report.time);
+  const newest = readReports(where)
+    .filter(({ report }) => report.kind === "independent-review")
+    .sort((a, b) => time(a.report) - time(b.report) || Number(a.report.tests !== undefined) - Number(b.report.tests !== undefined))
+    .at(-1);
+  if (!newest) return undefined;
+  const { commit } = newest.report;
+  let changedSince: string[] | undefined;
+  if (commit !== undefined && /^[0-9a-f]{40}$/.test(commit)) {
+    const diff = git(where.root, ["diff", "--name-only", "-z", "--no-renames", commit, "HEAD"]);
+    if (diff.status === 0) changedSince = diff.stdout.split("\0").filter((path) => path && path !== where.planFile);
+  }
+  return { ...newest, changedSince };
+}
