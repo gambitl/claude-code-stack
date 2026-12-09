@@ -9,6 +9,8 @@ import { RunStateError, runFolder, type PublishRecord, type SavedReport } from "
 
 export const EXECUTOR_KINDS = ["done", "needs-decision", "failed", "published"] as const;
 
+export const REPORT_KINDS = [...EXECUTOR_KINDS, "independent-review"] as const;
+
 export interface Report {
   kind: string;
   text: string;
@@ -100,8 +102,11 @@ function checkExecutor(report: Report, where: Where, plan: PlanRead): string[] {
  * It throws PlanFormatError or RunStateError (exit code 3) when the plan or the run cannot be read.
  */
 export function checkReport(report: Report, where: Where): string[] {
-  if (!(EXECUTOR_KINDS as readonly string[]).includes(report.kind)) {
-    return [`The kind ${report.kind} is not allowed for the role executor. Allowed kinds: ${EXECUTOR_KINDS.join(", ")}.`];
+  if (!(REPORT_KINDS as readonly string[]).includes(report.kind)) {
+    return [`The kind ${report.kind} is not allowed. Allowed kinds: ${REPORT_KINDS.join(", ")}.`];
+  }
+  if (report.kind === "independent-review") {
+    return report.text.trim() ? [] : ["An independent-review report needs a text that is not empty."];
   }
   const plan = readPlan(readFileSync(join(where.root, where.planFile), "utf8"));
   return checkExecutor(report, where, plan);
@@ -110,7 +115,7 @@ export function checkReport(report: Report, where: Where): string[] {
 const reportsFolder = (where: Where) => join(runFolder(where.root, where.planFile), "reports");
 
 /** Writes `<folder>/<time>-<kind>.json` and never replaces a file that exists. Returns the path. */
-function saveInFolder(folder: string, record: { kind: string; text: string; helper?: string }, now: Date): string {
+function saveInFolder(folder: string, record: { kind: string; text: string; helper?: string; commit?: string; tests?: SavedReport["tests"] }, now: Date): string {
   mkdirSync(folder, { recursive: true });
   const time = now.toISOString();
   const content = `${JSON.stringify({ ...record, time }, null, 2)}\n`;
@@ -139,8 +144,13 @@ function saveInFolder(folder: string, record: { kind: string; text: string; help
 }
 
 /** Writes `reports/<time>-<kind>.json`. It never replaces a report that exists. Returns the path. */
-export function saveReport(where: Where, report: { kind: SavedReport["kind"]; text: string }, now = new Date()): string {
-  return saveInFolder(reportsFolder(where), { kind: report.kind, text: report.text }, now);
+export function saveReport(
+  where: Where,
+  report: { kind: SavedReport["kind"]; text: string; commit?: string; tests?: SavedReport["tests"] },
+  now = new Date(),
+): string {
+  const { kind, text, commit, tests } = report;
+  return saveInFolder(reportsFolder(where), { kind, text, ...(commit === undefined ? {} : { commit }), ...(tests === undefined ? {} : { tests }) }, now);
 }
 
 function readReports(where: Where): { path: string; report: SavedReport }[] {

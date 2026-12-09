@@ -143,7 +143,7 @@ export const COMMANDS: CommandEntry[] = [
   },
   planCommand({
     usage: "cstack report submit <kind> [--plan <file>]",
-    summary: "Check and save the report of the executor.",
+    summary: "Check and save the report of the executor or of the independent reviewer.",
     exitCodes: { 0: OK, 1: REFUSED, 2: USAGE, 3: INVALID },
     file: "report-submit.ts",
     ticket: 16,

@@ -41,9 +41,27 @@ export interface SavedTestRun {
 
 /** One accepted report, in `reports/<time>-<kind>.json`. */
 export interface SavedReport {
-  kind: "done" | "needs-decision" | "failed" | "published";
+  kind: "done" | "needs-decision" | "failed" | "published" | "independent-review";
   text: string;
   time: string;
+  /** The full hash of `HEAD` before the tests started. Only for the kind `independent-review`. */
+  commit?: string;
+  /** The test run of the kind `independent-review`. It is missing from the first record of a submit. */
+  tests?: SavedReviewerRun | "no test commands";
+}
+
+/** The whole test suite, run for the independent reviewer. */
+export interface SavedReviewerRun {
+  /** The script that ran. */
+  command: string;
+  /** The exit code of the shell, or `null` when the run reached the time limit. */
+  exitCode: number | null;
+  /** Whether the run reached the time limit. */
+  timedOut: boolean;
+  /** The files, other than the plan file, that the tests changed or added. */
+  changed: string[];
+  /** The last 40 lines of the output, after `redact()`. */
+  output: string;
 }
 
 /** The result of the run of the old tests before a push. */

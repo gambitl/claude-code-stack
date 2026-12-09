@@ -133,6 +133,14 @@ describe("checkReport, other kinds", () => {
     }
   });
 
+  it("refuses an unknown kind, lists the five kinds and names no role", async () => {
+    const { checkReport: check } = await import("../src/report/reports.js");
+    const { where } = setup();
+    const reason = joined(check({ kind: "complete", text: "" }, where));
+    for (const kind of ["done", "needs-decision", "failed", "published", "independent-review"]) expect(reason).toContain(kind);
+    expect(reason).not.toContain("role");
+  });
+
   it("checks published against publish.json and HEAD", () => {
     const { dir, where } = setup();
     const published = { kind: "published", text: "" } as const;
@@ -250,5 +258,104 @@ describe("cstack report submit", () => {
     expect(JSON.parse(readFileSync(join(folder, name), "utf8")).text).toBe(text);
     expect(existsSync(join(dir, "pwned"))).toBe(false);
     expect(existsSync(join(process.cwd(), "pwned"))).toBe(false);
+  });
+});
+
+describe("cstack report submit independent-review", () => {
+  const withTests = (dir: string, command: string | undefined) => {
+    mkdirSync(join(dir, ".cstack"), { recursive: true });
+    const settings = command === undefined ? { version: 1 } : { version: 1, testCommands: { all: command } };
+    writeFileSync(join(dir, ".cstack", "settings.json"), JSON.stringify(settings));
+    git(dir, "add", ".cstack/settings.json");
+    git(dir, "commit", "-m", "chore: settings");
+  };
+  const submit = async (dir: string, extra: { testTimeoutMs?: number } = {}) => {
+    const { out, io } = collect();
+    const code = await reportSubmit(["independent-review", "--plan", PLAN], io, {
+      cwd: dir,
+      readInput: async () => Buffer.from("The review text.\n"),
+      ...extra,
+    });
+    return { code, ...out };
+  };
+  const records = (dir: string) => {
+    const folder = join(runFolder(dir, PLAN), "reports");
+    if (!existsSync(folder)) return [];
+    return readdirSync(folder)
+      .filter((name) => name.endsWith("-independent-review.json"))
+      .sort()
+      .map((name) => ({ path: join(folder, name), ...JSON.parse(readFileSync(join(folder, name), "utf8")) }));
+  };
+
+  it("saves the report and a passing run with the hash of HEAD, and prints the path of the saved file", async () => {
+    const { dir } = setup();
+    withTests(dir, "true");
+    const r = await submit(dir);
+    expect(r.code).toBe(0);
+    const saved = records(dir);
+    expect(saved).toHaveLength(2);
+    const head = git(dir, "rev-parse", "HEAD");
+    expect(saved[0].commit).toBe(head);
+    expect(saved[0].text).toBe("The review text.\n");
+    expect(saved[1].commit).toBe(head);
+    expect(saved[1].tests.exitCode).toBe(0);
+    expect(saved[1].tests.timedOut).toBe(false);
+    expect(saved[1].tests.changed).toEqual([]);
+    expect(r.stdout).toContain(saved[1].path);
+  });
+
+  it("saves the report and the failing run, and exits with 1 when the tests fail", async () => {
+    const { dir } = setup();
+    withTests(dir, "false");
+    const r = await submit(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain("The tests failed with exit code 1.");
+    const saved = records(dir);
+    expect(saved).toHaveLength(2);
+    expect(saved[1].tests.exitCode).toBe(1);
+    expect(r.stderr).toContain(saved[1].path);
+  });
+
+  it("saves the report text before the tests start", async () => {
+    const { dir } = setup();
+    const folder = join(runFolder(dir, PLAN), "reports");
+    withTests(dir, `ls '${folder}' | grep -q -- '-independent-review[.]json$'`);
+    const r = await submit(dir);
+    expect(r.code).toBe(0);
+    expect(records(dir)).toHaveLength(2);
+  });
+
+  it("counts a run that reaches the time limit as a failing run", async () => {
+    const { dir } = setup();
+    withTests(dir, "sleep 5");
+    const r = await submit(dir, { testTimeoutMs: 200 });
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain("The tests did not end within the time limit, so cstack stopped them.");
+    const saved = records(dir);
+    expect(saved[1].tests.timedOut).toBe(true);
+    expect(saved[1].tests.exitCode).toBeNull();
+  });
+
+  it("saves the report alone and says so when the settings have no testCommands", async () => {
+    const { dir } = setup();
+    withTests(dir, undefined);
+    const r = await submit(dir);
+    expect(r.code).toBe(0);
+    const saved = records(dir);
+    expect(saved).toHaveLength(1);
+    expect(saved[0].tests).toBe("no test commands");
+    expect(r.stdout).toContain("The tests did not run because .cstack/settings.json has no testCommands.");
+    expect(r.stdout).toContain(saved[0].path);
+  });
+
+  it("refuses an empty report text and saves nothing", async () => {
+    const { dir } = setup();
+    withTests(dir, "true");
+    const { out, io } = collect();
+    const code = await reportSubmit(["independent-review", "--plan", PLAN], io, { cwd: dir, readInput: async () => Buffer.from(" \n ") });
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("An independent-review report needs a text that is not empty.");
+    expect(records(dir)).toEqual([]);
+    expect(existsSync(join(runFolder(dir, PLAN), "reports"))).toBe(false);
   });
 });
