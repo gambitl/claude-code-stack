@@ -334,6 +334,8 @@ Note of cstack unit red: these cases are not named in this unit, and they passed
 - Files: `cstack/src/audit/waiting-comments.ts`, `cstack/src/commands/audit.ts`, `cstack/test/audit.test.ts`
 - Test: `cstack/test/audit.test.ts`: cstack audit, the waiting comments > shows a waiting comment as a done step of the publish phase when publish.json records its post
 - Test: `cstack/test/audit.test.ts`: cstack audit, the waiting comments > shows a waiting comment that publish.json does not record as skipped, and exits with 1
+- Changes test: `cstack/test/audit.test.ts`: cstack audit, the waiting comments > shows a waiting comment as a done step of the publish phase when publish.json records its post — the review fix 63f915f changed the printed line from `waiting comment #12 posted` to `waiting comment on '#12'`, which is how the plan words it.
+- Changes test: `cstack/test/audit.test.ts`: cstack audit, the waiting comments > shows a waiting comment that publish.json does not record as skipped, and exits with 1 — the same change of wording.
 - Minimum code: In the new file `cstack/src/audit/waiting-comments.ts`, write a function that reads the waiting comments with `readWaitingComments()` and `publish.json` of the run folder, and returns one `Line` of `cstack/src/audit/evaluate.ts` for each comment. In `cstack/src/commands/audit.ts`, add these lines after the step lines, in the list that the filter of the phases that are not over reads.
 - Refactor: None.
 - Commit message: feat(cli): show each waiting comment as a step of the publish phase in cstack audit
@@ -389,6 +391,11 @@ Which name does the new flag of `cstack tracker comment` take, and which placeho
 Scope item 4 says that a comment that was posted is never posted twice. GitHub once answered a comment with a 504 error and still posted it. `cstack` cannot read the comments of a ticket today, so the next `cstack publish` posts such a comment again. Do you accept that rare duplicate? The recommended answer is yes: a post that ended with an error waits for the next `cstack publish`, and the ticket may then show it twice. The other option is to add a read of the comments of a ticket to each tracker client, which widens the ticket.
 - For: the user
 - Answer: Yes. The user accepts the rare duplicate, with no read of the comments of a ticket. The user, through the coordinator, on 2026-12-09.
+
+### Question 4: A changed line of cstack audit
+The review fix 63f915f changed the line that `cstack audit` prints for a waiting comment. It was `publish: waiting comment #12 posted: done ...` and is now `publish: waiting comment on '#12': done ...`, which is the wording of the plan. Two test cases of unit 3 in `cstack/test/audit.test.ts` still expect the old line, so the check of the old tests refuses the push: "cstack audit, the waiting comments > shows a waiting comment as a done step of the publish phase when publish.json records its post" and "cstack audit, the waiting comments > shows a waiting comment that publish.json does not record as skipped, and exits with 1". Do you accept that these two cases change with the new wording? The recommended answer is yes.
+- For: the user
+- Answer: open
 
 ## Changes to what the ticket fixes
 
