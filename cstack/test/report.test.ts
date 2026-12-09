@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -346,6 +346,37 @@ describe("cstack report submit independent-review", () => {
     expect(saved[0].tests).toBe("no test commands");
     expect(r.stdout).toContain("The tests did not run because .cstack/settings.json has no testCommands.");
     expect(r.stdout).toContain(saved[0].path);
+  });
+
+  it("refuses a change other than the plan file before any test, saves nothing, and accepts a change of the plan file alone", async () => {
+    const { dir } = setup();
+    const outside = mkdtempSync(join(tmpdir(), "cstack-outside-"));
+    const marker = join(outside, "ran");
+    withTests(dir, `touch '${marker}'`);
+    writeFileSync(join(dir, "src", "extra.ts"), "export {};\n");
+    const refused = await submit(dir);
+    expect(refused.code).toBe(1);
+    expect(refused.stderr).toContain("src/extra.ts");
+    expect(records(dir)).toEqual([]);
+    expect(existsSync(marker)).toBe(false);
+    rmSync(join(dir, "src", "extra.ts"));
+    writeFileSync(join(dir, PLAN), `${readFileSync(join(dir, PLAN), "utf8")}\nA note.\n`);
+    const accepted = await submit(dir);
+    expect(accepted.code).toBe(0);
+    expect(existsSync(marker)).toBe(true);
+    expect(records(dir)).toHaveLength(2);
+  });
+
+  it("saves a run that changed a tracked file or added an untracked one as a failing run, and names the files", async () => {
+    const { dir } = setup();
+    withTests(dir, "echo x >> README.md && touch new.txt");
+    const r = await submit(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain("The tests changed files that the commit does not hold: README.md, new.txt.");
+    const saved = records(dir);
+    expect(saved).toHaveLength(2);
+    expect(saved[1].tests.exitCode).toBe(0);
+    expect(saved[1].tests.changed).toEqual(["README.md", "new.txt"]);
   });
 
   it("refuses an empty report text and saves nothing", async () => {

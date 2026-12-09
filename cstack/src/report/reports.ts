@@ -43,6 +43,17 @@ function changedPaths(root: string): string[] {
   return paths;
 }
 
+/** The changed paths without the plan file, which the run itself edits. */
+export function changedWithoutPlan(where: Where): string[] {
+  return changedPaths(where.root).filter((path) => path !== where.planFile);
+}
+
+/** At most ten paths, then the count of the others. */
+function listPaths(paths: string[]): string {
+  const more = paths.length > MAX_PATHS ? `, and ${paths.length - MAX_PATHS} more` : "";
+  return `${paths.slice(0, MAX_PATHS).join(", ")}${more}`;
+}
+
 function readPublish(folder: string): PublishRecord | undefined {
   const path = join(folder, "publish.json");
   let text: string;
@@ -81,9 +92,7 @@ function checkExecutor(report: Report, where: Where, plan: PlanRead): string[] {
     if (plan.header["Ready for review at"] === "not yet") reasons.push("Ready for review at is still `not yet`.");
     const changed = changedPaths(where.root);
     if (changed.length > 0) {
-      const shown = changed.slice(0, MAX_PATHS).join(", ");
-      const more = changed.length > MAX_PATHS ? `, and ${changed.length - MAX_PATHS} more` : "";
-      reasons.push(`The worktree has uncommitted changes: ${shown}${more}. Commit them first.`);
+      reasons.push(`The worktree has uncommitted changes: ${listPaths(changed)}. Commit them first.`);
     }
   } else if (report.kind === "published") {
     const publish = readPublish(runFolder(where.root, where.planFile));
@@ -106,7 +115,9 @@ export function checkReport(report: Report, where: Where): string[] {
     return [`The kind ${report.kind} is not allowed. Allowed kinds: ${REPORT_KINDS.join(", ")}.`];
   }
   if (report.kind === "independent-review") {
-    return report.text.trim() ? [] : ["An independent-review report needs a text that is not empty."];
+    if (!report.text.trim()) return ["An independent-review report needs a text that is not empty."];
+    const changed = changedWithoutPlan(where);
+    return changed.length > 0 ? [`The worktree has uncommitted changes: ${listPaths(changed)}. Commit them first.`] : [];
   }
   const plan = readPlan(readFileSync(join(where.root, where.planFile), "utf8"));
   return checkExecutor(report, where, plan);

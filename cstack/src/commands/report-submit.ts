@@ -2,7 +2,7 @@
 import type { Io } from "../io.js";
 import { parseArgs } from "node:util";
 import { locatePlan } from "../plan/locate.js";
-import { checkReport, saveReport } from "../report/reports.js";
+import { changedWithoutPlan, checkReport, saveReport } from "../report/reports.js";
 import { redact } from "../publish/remote.js";
 import { RunStateError, type SavedReport } from "../run-state.js";
 import { readSettings } from "../settings.js";
@@ -103,19 +103,23 @@ async function submitReview(where: { root: string; planFile: string }, text: str
   const run = await runTests(where.root, script, undefined, timeoutMs);
   const output = redact(lastLines(run.output));
   const exitCode = run.timedOut ? null : (run.exitCode ?? null);
+  const changed = changedWithoutPlan(where);
   const path = saveReport(where, {
     kind: "independent-review",
     text,
     commit,
-    tests: { command: script, exitCode, timedOut: run.timedOut, changed: [], output },
+    tests: { command: script, exitCode, timedOut: run.timedOut, changed, output },
   });
-  if (!run.timedOut && exitCode === 0) {
+  if (!run.timedOut && exitCode === 0 && changed.length === 0) {
     io.stdout(`The tests passed. The report and the test run are saved in ${path}.\n`);
     return 0;
   }
   const causes = run.timedOut
     ? "The tests did not end within the time limit, so cstack stopped them."
-    : `The tests failed with exit code ${exitCode}.`;
-  io.stderr(`${causes}\n${output}\nThe report and the failing run are saved in ${path}. Fix the cause, commit the fix, and submit the report again.\n`);
+    : exitCode === 0
+      ? "The tests passed, but they changed the worktree."
+      : `The tests failed with exit code ${exitCode}.`;
+  const files = changed.length > 0 ? `The tests changed files that the commit does not hold: ${changed.join(", ")}.\n` : "";
+  io.stderr(`${causes}\n${output}\n${files}The report and the failing run are saved in ${path}. Fix the cause, commit the fix, and submit the report again.\n`);
   return 1;
 }
