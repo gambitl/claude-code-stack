@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/reviewer-report
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-09T15:42:32+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-09T16:13:21+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -513,9 +513,44 @@ The hook refuses `cstack report submit independent-review` when the heredoc body
 
 ## Pull request
 
-<!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
+Title: feat(cli): let the independent reviewer submit its report and a test run through cstack
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+````markdown
+## What this changes
+
+The independent reviewer can now hand its report to `cstack report submit independent-review`. The command saves the report, runs the whole test suite itself in the foreground, and saves the result next to the report. The close of the independent-review phase now needs a saved report and a passing run. Before, a reviewer that ended its turn while its tests ran could send its report to the wrong place.
+
+A run counts while no file other than the plan file has changed since its commit, because the executor commits the plan file after the review. The command stops the tests after nine minutes and counts that as a failing run. It also refuses to start on a dirty worktree, and it fails a run whose tests change files. A repository without `testCommands` closes with the report alone.
+
+## Key decisions
+
+The reviewer uses a new kind of `cstack report submit`, not a new command, because the command already reads a report from standard input and saves it. One submit saves two records, so the report text survives even if the tests are cut short. The reasons are in `docs/decisions/ADR-RLC-B-how-the-reviewer-hands-its-result.md`.
+
+## Files
+
+- `cstack/src/commands/report-submit.ts`, `cstack/src/report/reports.ts`, `cstack/src/run-state.ts`: the new kind, its records and the lookup of the newest one.
+- `cstack/src/phases.ts`, `cstack/src/run-progress.ts`: the new check at the close of the phase.
+- `cstack/skills/resolve-issue/agents/pr-reviewer.md`, `cstack/guides/resolve-issue/independent-review.md`: the prompt calls the new command, and the guide tells the executor to read the saved report.
+- `cstack/src/manifest.ts`, `README.md`, the ADR, the specification page and `cstack/skills/resolve-issue/settled-decisions.md`: documentation.
+- The plan file: `docs/plans/2026-12-09-166-let-the-independent-reviewer-submit-its-report-and-a-test-run-through-cstack.md`.
+
+## Judgment calls and follow-ups from the reviews
+
+- The commit "skill: note that the reviewer submits its report through cstack" should have the scope `fix(skill):`. It was not reworded, because only the user may rewrite the history of a run.
+- Refusal messages print the real path of the plan, through a new optional field `planFile` of `PhaseContext`. The plan text had a literal placeholder.
+- Follow-ups: `reviewerRunPassed` repeats the ten-path trimming of `listPaths`. The phase check reads the saved report twice when the Review log line is missing. The `EOF` delimiter of the heredoc in the reviewer prompt could collide with a report line that is exactly `EOF`. A repository with SHA-256 object names would never close the phase.
+- The hook might refuse a report whose text names the folder of the run records. The reviewer of this run did not use the new command, because its prompt was the version before this branch, so the new path has not run with a real reviewer.
+
+## Tests
+
+`npm run typecheck` and `npm test` pass in `cstack/`, with 124 files and 2479 tests.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without an answer. Question for the user: the hook refuses `cstack report submit independent-review` when the heredoc body of the report names the folder of the run records. Should a follow-up ticket let the run-records rule ignore the heredoc body of a call that is a single cstack command, or should the reviewer prompt tell the reviewer never to quote that folder in its report?
+
+Fixes #166
+````
 
 ## Documentation
 
@@ -531,10 +566,11 @@ The hook refuses `cstack report submit independent-review` when the heredoc body
 
 - A foreground `sleep` was refused by the harness while I waited for the first implementer, so I waited with a Monitor and the sub-agent messages instead.
 - Unit 6 went beyond the plan text on one point: the refusal messages name the real plan path, through a new optional `planFile` field of `PhaseContext`, because the saved red test expected it.
+- The auto mode classifier refused me when I tried to run the installed `cstack report submit independent-review` to try the new kind, so I did not try it; the reviewer did not use it either.
 
 ## Hand-off log
 
-2026-12-09: executor run started; moved #166 to "in progress" through cstack tracker move. Built units 1 to 6 with fresh implementers, none stuck. Full typecheck and npm test pass (2479 tests).
+2026-12-09: executor run started; moved #166 to "in progress" through cstack tracker move. Built units 1 to 6 with fresh implementers, none stuck. Full typecheck and npm test pass (2479 tests). Reviews and the independent review done, documented in the ticket, #160, #169, ADR-RLC-B and the specification, drafted the pull request. Returned a done report.
 
 ## History
 
