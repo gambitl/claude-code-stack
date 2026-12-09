@@ -119,7 +119,9 @@ export function checkReport(report: Report, where: Where): string[] {
   if (report.kind === "independent-review") {
     if (!report.text.trim()) return ["An independent-review report needs a text that is not empty."];
     const changed = changedWithoutPlan(where);
-    return changed.length > 0 ? [`The worktree has uncommitted changes: ${listPaths(changed)}. Commit them first.`] : [];
+    return changed.length > 0
+      ? [`The worktree has changes other than the plan file: ${listPaths(changed)}. Commit them, then submit the report again. Nothing was saved.`]
+      : [];
   }
   const plan = readPlan(readFileSync(join(where.root, where.planFile), "utf8"));
   return checkExecutor(report, where, plan);

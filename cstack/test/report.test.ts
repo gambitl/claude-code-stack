@@ -408,6 +408,7 @@ describe("cstack report submit independent-review", () => {
     const refused = await submit(dir);
     expect(refused.code).toBe(1);
     expect(refused.stderr).toContain("src/extra.ts");
+    expect(refused.stderr).toContain("Commit them, then submit the report again. Nothing was saved.");
     expect(records(dir)).toEqual([]);
     expect(existsSync(marker)).toBe(false);
     rmSync(join(dir, "src", "extra.ts"));
