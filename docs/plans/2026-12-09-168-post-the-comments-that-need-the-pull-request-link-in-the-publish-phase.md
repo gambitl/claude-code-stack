@@ -406,6 +406,13 @@ Review phase. Four reviewers ran.
 - Conventions: the ADR-RLC-C file is missing. Declined here, because the Documentation duties give it to the document phase. The exit 5 text of the manifest and guide is declined, because a Decision leaves the manifest text alone while #176 rewrites it.
 - Simplicity: four possible cuts (an exported key check in tracker/checked.ts, an env option on createRunner, a later read in tracker-comment.ts, reuse of printable). Recorded as follow-ups, because the first two need refactors outside the Files lines.
 
+Independent review: one fix, commit 0a08fa2 (fix(cli): keep the output of cstack audit when publish.json is broken and a comment may wait). `cstack audit` crashed with exit code 1 on a broken `publish.json` even when no comment waited. It now reads the file only when a comment waits. The full suite passes (2410 tests) and the types are clean.
+Judgment calls for the pull request body:
+- The guide section "Exit codes 4 and 5" and the manifest text of exit 5 do not mention a failed comment post. The Decisions leave both alone on purpose because #176 rewrites that line. A follow-up should add the case.
+- Exit code 7 prints the line that names the waiting comments, but only exit code 6 has a test for it.
+- A broken comment file under `comments/` makes the audit exit with 1, where exit 3 might fit better.
+- `readWaitingComments` and `writeWaitingComment` have no direct cases in `publish-record.test.ts`.
+
 
 ## Briefing
 
