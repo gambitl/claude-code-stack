@@ -461,9 +461,48 @@ For the user: Pull request #204, which reworked the review markers (#176), is no
 
 ## Pull request
 
-<!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
+Title: feat(cli): post waiting comments with the pull request link in cstack publish
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+````markdown
+## What this does
+
+A run can now keep a ticket comment that needs the link of its pull request, and `cstack publish` posts it once the pull request exists and its checks are green.
+
+The run hands the comment to `cstack tracker comment '<key>' --after-publish --body-file <file> --plan <plan file>`. That saves the text in the run folder and posts nothing. The text can hold `{pull-request}`, which `cstack publish` replaces with the link. A ticket has at most one waiting comment.
+
+`cstack publish` records each post in `publish.json`, so a recorded comment is never posted again. When the checks fail it posts nothing and names the waiting comments. When a post fails it keeps posting the others, leaves the failed one for the next run, and exits with 5. `cstack audit` shows one line for each waiting comment, as done or skipped.
+
+## Key decisions
+
+- The comment waits in a file of the run folder, not in the plan file or in the notes of the executor. ADR-RLC-C records the options and the reason.
+- A tracker can answer with an error after it saved a comment, so a comment can rarely show twice. We accepted this, because `cstack` does not read the comments of a ticket.
+- The posting code lives in the new file `cstack/src/publish/comments.ts`, so `cstack/src/commands/publish.ts` changes only after `describeOutcome()`.
+
+## Files touched
+
+`cstack/src/commands/tracker-comment.ts`, `cstack/src/commands/publish.ts`, `cstack/src/commands/audit.ts`, `cstack/src/manifest.ts`, `cstack/src/run-state.ts`, `cstack/src/publish/` (new `comments.ts`, plus `record.ts` and `program.ts`), `cstack/src/audit/waiting-comments.ts`, the document and publish guides, `README.md`, `docs/decisions/ADR-RLC-C-where-a-comment-waits-for-the-pull-request.md` and the specification page. New cases are in `cstack/test/tracker/comment-after-publish.test.ts`, `cstack/test/publish.test.ts` and `cstack/test/audit.test.ts`.
+
+## Review
+
+The independent review found one bug and fixed it: `cstack audit` crashed on a broken `publish.json` even when no comment waited. Judgment calls it left open:
+
+- The text of exit code 5 in the manifest and in the publish guide does not yet say that a failed comment post also gives 5.
+- Exit code 7 prints the line that names the waiting comments, but only exit code 6 has a test for it.
+- A broken comment file under `comments/` makes the audit exit with 1, where exit 3 might fit better.
+- `readWaitingComments` and `writeWaitingComment` have no direct cases in `publish-record.test.ts`.
+
+Follow-ups from the review: `programRunner` has no timeout, and `keepWaiting` could reuse a key check exported from `tracker/checked.ts`.
+
+The plan file is `docs/plans/2026-12-09-168-post-the-comments-that-need-the-pull-request-link-in-the-publish-phase.md`.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without an answer to these.
+
+- For the user: Pull request #204, which reworked the review markers (#176), is now merged. Should a follow-up ticket add to the text of exit code 5 of `cstack publish`, in `cstack/src/manifest.ts` and in the section "Exit codes 4 and 5" of the publish guide, that a failed post of a waiting comment also gives exit code 5? The recommendation is yes, as a small follow-up ticket.
+
+Fixes #168
+````
 
 ## Documentation
 
@@ -476,7 +515,11 @@ For the user: Pull request #204, which reworked the review markers (#176), is no
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Foreground `sleep` was refused ("Blocked: sleep 150"), so waiting for implementers and reviewers needed polling loops. Background sleeps finished at once and only produced notifications.
+- The report of a running sub-agent reached me only as a message during a tool call, so I read the plan status and the git log to see when a unit was done.
+- The unit 2 implementer started `cstack unit break` twice by mistake, and the runs overlapped. The saved result was the second one, and the files were left right.
+- The independent review ran for a long time because its full test run competed with other worktrees on the machine.
+- The review log names the audit fix as commit 0a08fa2. After the rebase onto main that commit has another hash, and the briefing details give both.
 
 ## Hand-off log
 
@@ -484,6 +527,7 @@ For the user: Pull request #204, which reworked the review markers (#176), is no
 
 - 2026-12-09: executor run started the build. Moved ticket #168 to "in progress" with cstack tracker move.
 - 2026-12-09: update-branch. Rebased onto main (76b8cca, #204 of #176). One conflict, in the `cstack publish` paragraph of README.md. Kept both sides: the `cstack marker fix` line and the new publish text of #176, plus the waiting-comment sentences of this ticket. Typecheck and full suite pass (2438 tests).
+- 2026-12-09: review, independent review, document, briefing and after-build questions done. Ticket comment posted, ADR-RLC-C written, epic #160 body updated. Returned a done report.
 
 ## History
 
