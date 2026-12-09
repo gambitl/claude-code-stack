@@ -412,12 +412,12 @@ Do you accept that these two cases change with the new wording? The recommended 
 Impact notes. The new symbols (readWaitingComments, writeWaitingComment, waitingCommentLines, postWaitingComments, programRunner) are used only in cstack/src/publish/, cstack/src/audit/waiting-comments.ts and the commands publish, audit and tracker-comment. No outside dependent breaks. The usual companions of publish.ts and manifest.ts (publish.test.ts, manifest.test.ts, cli.test.ts, README.md) were checked: the full suite passes (2408 tests) and the types are clean.
 
 Review phase. Four reviewers ran.
-- Correctness: one bug. The audit line did not use the wording of the Decisions. Fixed in commit 5b2485f, code and tests.
+- Correctness: one bug. The audit line did not use the wording of the Decisions. Fixed in commit 63f915f, code and tests.
 - Security: no finding. Three notes below the threshold: programRunner has no timeout (the other git and gh calls of publish have none either), a broken run file in tracker comment --after-publish exits with 1, a comment can repeat after a failed record write (accepted in the Decisions). Recorded as follow-ups.
 - Conventions: the ADR-RLC-C file is missing. Declined here, because the Documentation duties give it to the document phase. The exit 5 text of the manifest and guide is declined, because a Decision leaves the manifest text alone while #176 rewrites it.
 - Simplicity: four possible cuts (an exported key check in tracker/checked.ts, an env option on createRunner, a later read in tracker-comment.ts, reuse of printable). Recorded as follow-ups, because the first two need refactors outside the Files lines.
 
-Independent review: one fix, commit 0a08fa2 (fix(cli): keep the output of cstack audit when publish.json is broken and a comment may wait). `cstack audit` crashed with exit code 1 on a broken `publish.json` even when no comment waited. It now reads the file only when a comment waits. The full suite passes (2410 tests) and the types are clean.
+Independent review: one fix, commit 555284a (fix(cli): keep the output of cstack audit when publish.json is broken and a comment may wait). `cstack audit` crashed with exit code 1 on a broken `publish.json` even when no comment waited. It now reads the file only when a comment waits. The full suite passes (2410 tests) and the types are clean.
 Judgment calls for the pull request body:
 - The guide section "Exit codes 4 and 5" and the manifest text of exit 5 do not mention a failed comment post. The Decisions leave both alone on purpose because #176 rewrites that line. A follow-up should add the case.
 - Exit code 7 prints the line that names the waiting comments, but only exit code 6 has a test for it.
@@ -469,6 +469,7 @@ I checked security and authorization, data model lock-in, scale and performance,
 ## Non-blocking questions
 
 For the user: Pull request #204, which reworked the review markers (#176), is now merged. Should a follow-up ticket add to the text of exit code 5 of `cstack publish`, in `cstack/src/manifest.ts` and in the section "Exit codes 4 and 5" of the publish guide, that a failed post of a waiting comment also gives exit code 5? The recommendation is yes, as a small follow-up ticket.
+- Answer: yes, a small follow-up ticket, with the option "Oui, un petit ticket de suite (recommandé)". (2026-12-09, the user, through the coordinator)
 
 ## Pull request
 
@@ -530,7 +531,7 @@ Fixes #168
 - The report of a running sub-agent reached me only as a message during a tool call, so I read the plan status and the git log to see when a unit was done.
 - The unit 2 implementer started `cstack unit break` twice by mistake, and the runs overlapped. The saved result was the second one, and the files were left right.
 - The independent review ran for a long time because its full test run competed with other worktrees on the machine.
-- The review log names the audit fix as commit 0a08fa2. After the rebase onto main that commit has another hash, and the briefing details give both.
+- The review log named the two review fixes by the hashes they had before the rebase onto main. The update of the branch after the pull request opened replaced them with 63f915f and 555284a. The check that #206 added to `cstack publish` refuses a plan whose review log names a commit that is gone.
 
 ## Hand-off log
 
@@ -539,6 +540,7 @@ Fixes #168
 - 2026-12-09: executor run started the build. Moved ticket #168 to "in progress" with cstack tracker move.
 - 2026-12-09: update-branch. Rebased onto main (76b8cca, #204 of #176). One conflict, in the `cstack publish` paragraph of README.md. Kept both sides: the `cstack marker fix` line and the new publish text of #176, plus the waiting-comment sentences of this ticket. Typecheck and full suite pass (2438 tests).
 - 2026-12-09: review, independent review, document, briefing and after-build questions done. Ticket comment posted, ADR-RLC-C written, epic #160 body updated. Returned a done report.
+- 2026-12-09: update of the branch after the pull request opened. `main` moved to d6bf304 with #205 (#197) and #206 (#165), and pull request #207 conflicted. The branch was already on origin, and `cstack publish` never forces a push, so the update merged `origin/main` into the branch instead of a rebase (commit 4c5d723). The only conflict was in README.md. Both sides added sentences to the paragraphs about `cstack audit`, `cstack next` and `cstack publish`, and the merge keeps all of them. The review log now gives the hashes of the two review fixes after the rebase, because the check of #206 refuses a hash that is gone. Typecheck and full suite pass (2467 tests).
 
 ## History
 
