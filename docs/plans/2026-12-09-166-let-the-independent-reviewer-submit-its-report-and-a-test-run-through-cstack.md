@@ -511,6 +511,8 @@ I checked security and authorization, data model lock-in, scale and performance,
 
 The hook refuses `cstack report submit independent-review` when the heredoc body of the report names the folder of the run records. Should a follow-up ticket let the run-records rule ignore the heredoc body of a call that is a single cstack command, or should the reviewer prompt tell the reviewer never to quote that folder in its report?
 
+Answer: the user chose a follow-up ticket for the hook. In that ticket, the run-records rule ignores the heredoc body of a call that is a single cstack command. The coordinator writes the ticket. Source: the user, through the coordinator, on 2026-12-09.
+
 ## Pull request
 
 Title: feat(cli): let the independent reviewer submit its report and a test run through cstack
@@ -543,11 +545,13 @@ The reviewer uses a new kind of `cstack report submit`, not a new command, becau
 
 ## Tests
 
-`npm run typecheck` and `npm test` pass in `cstack/`, with 124 files and 2479 tests.
+`npm run typecheck` and `npm test` pass in `cstack/`, with 124 files and 2479 tests. After the update with `main`, which brought in #207, they pass with 125 files and 2497 tests.
 
 ## Open questions, not needed for this pull request
 
 This pull request can be merged without an answer. Question for the user: the hook refuses `cstack report submit independent-review` when the heredoc body of the report names the folder of the run records. Should a follow-up ticket let the run-records rule ignore the heredoc body of a call that is a single cstack command, or should the reviewer prompt tell the reviewer never to quote that folder in its report?
+
+The user answered on 2026-12-09, after this pull request opened. The answer is a follow-up ticket for the hook. In that ticket, the run-records rule ignores the heredoc body of a call that is a single cstack command. The ticket is written separately.
 
 Fixes #166
 ````
@@ -571,6 +575,8 @@ Fixes #166
 ## Hand-off log
 
 2026-12-09: executor run started; moved #166 to "in progress" through cstack tracker move. Built units 1 to 6 with fresh implementers, none stuck. Full typecheck and npm test pass (2479 tests). Reviews and the independent review done, documented in the ticket, #160, #169, ADR-RLC-B and the specification, drafted the pull request. Returned a done report.
+
+2026-12-09: #207 merged into `main`, and the pull request of #166 conflicted with it. The branch was already pushed, and `cstack publish` never forces a push, so `main` came in through the merge commit 5398eac instead of a rebase. The conflicts in `README.md` and in the specification page were resolved by keeping the sentences of both sides. The specification page keeps the ADR-RLC-B line of this branch and the ADR-RLC-C line of `main`. No commit of the branch was dropped, so the logs of this plan name no commit that is gone. The answer to the non-blocking question was recorded.
 
 ## History
 
