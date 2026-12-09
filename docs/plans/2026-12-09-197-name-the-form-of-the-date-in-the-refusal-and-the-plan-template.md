@@ -185,6 +185,7 @@ The change touches two texts and the tests that read them. Both texts sit on `ma
 - The documentation is already done. `README.md` and the specification page `docs/projects/run-lessons-into-checks.md` already say that an answer counts as open until it holds a real date in the form YYYY-MM-DD, so this branch changes neither of them. (2026-12-09, the user, through the coordinator)
 - The user accepted the three checks made during the question round: the wording script passes on both new sentences, only one test reads the whole second line of the refusal, and `skill-size.test.ts` does not count the template. (2026-12-09, the user, through the coordinator)
 - The user approved the plan with its two units. The user also accepted the `- Changes test:` line of unit 1, so the case "cstack next > --done > --done questions refuses an open question, names it, and closes once the section holds none" of `cstack/test/next.test.ts` changes on purpose. (2026-12-09, the user, through the coordinator)
+- The four reviewers of the review phase run even when the code diff is small, and their results go into the Review log. They ran late in this run, after the first done report, and the run continues after them. (2026-12-09, from the coordinator)
 
 ## Architecture
 
@@ -267,7 +268,7 @@ Independent review: none. The reviewer changed nothing and found no bug, securit
 
 Reviewers. I did not start the four reviewer sub-agents, because the whole code diff is two changed strings and two tests, and I read it in full. I found no bug, security issue, broken convention or unneeded code. No fix commit was needed.
 
-Late reviewers (2026-12-09, after the close of the review phase). The four reviewers of the review phase ran at the request of the coordinator, on the whole diff against origin/main. Correctness: no finding; the new sentence matches the date check of `cstack/src/plan/read.ts`, and the other callers of `noOpenQuestion` only pass the lines on. Security: no finding; no endpoint, query, state write or secret is involved. Conventions and abstractions: no finding; the commit scopes are right and the wording matches `cstack/src/plan/read.ts` and `cstack/src/plan/approval.ts`. One style remark below the threshold: the new template test could fit a `toContain` call on one line; the conventions file has no such rule, so I left it. Simplicity: nothing to cut. No code or test changed, so no test run and no new independent review were needed.
+Late reviewers (2026-12-09, after the close of the review phase). The four reviewers of the review phase ran on the whole diff against origin/main. The main conversation asked for them after the first done report, and the coordinator confirmed it. Correctness: no finding; the new sentence matches the date check of `cstack/src/plan/read.ts`, and the other callers of `noOpenQuestion` only pass the lines on. Security: no finding; no endpoint, query, state write or secret is involved. Conventions and abstractions: no finding; the commit scopes are right and the wording matches `cstack/src/plan/read.ts` and `cstack/src/plan/approval.ts`. One style remark below the threshold: the new template test could fit a `toContain` call on one line; the conventions file has no such rule, so I left it. Simplicity: nothing to cut. No code or test changed, so no test run and no new independent review were needed.
 ## Briefing
 
 ### What you should know about what was built
@@ -276,7 +277,7 @@ The branch changes two texts, exactly as the ticket asks. The refusal of an open
 
 **What changed since the plan.**
 
-- I did not start the four code reviewers that the review guide asks for. The code diff is two changed strings and two tests, I read it in full, and the independent review found nothing either. If you want those four reviews anyway, tell me before the pull request opens.
+- The four code reviewers that the review guide asks for ran late, after the review phase was closed, because they were skipped at first. They found nothing to fix.
 
 **What to watch.**
 
@@ -289,7 +290,7 @@ The build matches the plan. Unit 1 (commit 5000998) changes the second line of t
 
 The earlier questions were resolved as follows. Questions 1 and 2 (where the words go, and no example date) were built as answered. Question 5 (change the existing case of `cstack/test/next.test.ts` and declare it) was built with its `- Changes test:` line. Question 7 (a new case in `cstack/test/template.test.ts`) was built. Question 8 (the documentation is already done) holds, because the diff changes neither `README.md` nor `docs/projects/run-lessons-into-checks.md`. Question 9 needed no work. Questions 3, 4 and 6 stay open and non-blocking, and they already sit under `## Non-blocking questions`. The point about the word "real" (`realDate()` also refuses 2026-02-30) stays as it was: the ticket's words were kept, which was the default.
 
-The four reviewer sub-agents of the review phase were skipped (Review log and Executor notes). This is a departure from the guide, not from the plan. The risk is small, because I read the whole code diff above and found it correct, and the independent reviewer found no bug, security problem or broken convention. By default, nobody starts them and the pull request opens without them. The retrospective should list this skipped step, because the brief of the run asks it to name each step of the guides that was not followed.
+The four reviewer sub-agents of the review phase were skipped (Review log and Executor notes). This is a departure from the guide, not from the plan. The risk is small, because I read the whole code diff above and found it correct, and the independent reviewer found no bug, security problem or broken convention. By default, nobody starts them and the pull request opens without them. The retrospective should list this skipped step, because the brief of the run asks it to name each step of the guides that was not followed. Later on 2026-12-09, the four reviewers ran on the whole diff and found nothing to fix, as the Review log says.
 
 The Executor notes say that the implementer of unit 1 edited `cstack/src/phases.ts` before `cstack unit red`, then restored it with `git restore`, so that the red run was taken without the source change. I could not read the saved red run myself, because the hook of this run refuses a shell command that names the folder of the run records. So this point rests on the executor's note. It does not change the code that ships, which the diff above shows in full.
 
@@ -324,7 +325,7 @@ The existing case of `cstack/test/next.test.ts` that reads the refusal was chang
 
 The sentences of the guides that ask for "its source and its date" stay as they are. The refusal of `cstack publish` also stays as it is. The README and the specification page already name the form.
 
-The independent review changed nothing. The review phase did not start its four reviewer sub-agents, because the code diff is two strings and two tests. The plan file is `docs/plans/2026-12-09-197-name-the-form-of-the-date-in-the-refusal-and-the-plan-template.md`.
+The independent review changed nothing, and the four code reviewers found nothing to fix. The plan file is `docs/plans/2026-12-09-197-name-the-form-of-the-date-in-the-refusal-and-the-plan-template.md`.
 
 ## Open questions, not needed for this pull request
 
@@ -346,12 +347,12 @@ Fixes #197
 ## Executor notes
 
 - `cstack/node_modules` was missing in the new worktree, so I ran `npm ci` in `cstack/` before the first unit.
-- The four reviewer sub-agents of the review phase ran late, after the phase was closed. I had skipped them because the code diff is two strings and two tests, but the guide requires them. The coordinator asked for them and they ran on 2026-12-09.
+- The four reviewer sub-agents of the review phase ran late, after the phase was closed. I had skipped them because the code diff is two strings and two tests, but the guide requires them. The main conversation asked for them after the first done report, the coordinator confirmed it, and they ran on 2026-12-09.
 - The implementer of unit 1 edited `cstack/src/phases.ts` before `cstack unit red`. It restored the file with `git restore`, and the red run was taken without the source change.
 
 ## Hand-off log
 
-- 2026-12-09: The executor drafted the pull request, ran the briefing and returned a done report. It also moved #197 to "in progress", committed the plan file and built units 1 and 2 with fresh implementers. Both units are committed with their failing and passing runs saved. A later run of the four reviewers, requested by the coordinator, found nothing to fix.
+- 2026-12-09: The executor drafted the pull request, ran the briefing and returned a done report. It also moved #197 to "in progress", committed the plan file and built units 1 and 2 with fresh implementers. Both units are committed with their failing and passing runs saved. A later run of the four reviewers, asked for by the main conversation and confirmed by the coordinator, found nothing to fix.
 
 ## History
 
