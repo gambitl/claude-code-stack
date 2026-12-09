@@ -336,4 +336,44 @@ describe("the guide coordinator-questions", () => {
       "Say that the answer came too late for this pull request, and that the coordinator keeps it for a follow-up ticket.",
     );
   });
+
+  it("moves an answered question to the heading of the answered questions in the drafted body", () => {
+    const t = text();
+    expect(t).toContain("In that body, the `ready` phase put the question under the heading of the open questions.");
+    expect(t).toContain(
+      'Move the question and its answer from there to the heading "Answered questions, not needed for this pull request".',
+    );
+    expect(t).toContain("When that heading is not there yet, add it after the whole section of the open questions, which ends with its last question.");
+  });
+
+  it("removes the heading of the open questions and the sentence under it when no question stays open", () => {
+    const t = text();
+    expect(t).toContain(
+      "When no question stays under the heading of the open questions, remove that whole section.",
+    );
+  });
+
+  it("keeps the plan file path and the closing reference at the end of the body", () => {
+    const t = text();
+    expect(t).toContain("Keep the plan file path and the closing reference at the end of the body.");
+  });
+
+  it("names the heading of the open questions by its role and uses the forge's own word in the new heading", () => {
+    const t = text();
+    expect(t).toContain("Use the forge's own word in it, as the heading of the open questions does.");
+    expect(t).not.toContain("Open questions, not needed for this pull request");
+  });
+
+  it("settled-decisions.md names the heading of the answered questions next to the heading of the open questions", () => {
+    const line = settled()
+      .split("\n")
+      .find((l) => l.startsWith("- Blocking questions are answered before the plan"));
+    expect(line).toBeDefined();
+    expect(line).toContain(
+      'A non-blocking question appears in the pull request only under the heading "Open questions, not needed for this pull request"',
+    );
+    expect(line).toContain(
+      'Since 2026-12-08, an Orca worker moves a non-blocking question to a second heading, "Answered questions, not needed for this pull request", when the user answers it before the retrospective commit.',
+    );
+  });
 });

@@ -42,6 +42,7 @@ export type SettingValues = {
   commitAttribution: string[];
   testCommands: TestCommands | undefined;
   review: Review;
+  commitSubjectPattern: string | undefined;
 };
 
 export type SettingKey = keyof SettingValues;
@@ -62,6 +63,7 @@ export const DEFAULTS: SettingValues = {
   // "opus" copies the header of skills/resolve-issue/agents/pr-reviewer.md (line 4).
   // The ticket that launches the review (#22) passes a model only when the source of `review` is "file".
   review: { agent: "claude", model: "opus" },
+  commitSubjectPattern: undefined,
 };
 
 // Keys that left the format. Only the top level of the file refuses them with these texts.
@@ -316,6 +318,19 @@ export function readSettings(root: string): Settings {
         ok = false;
       }
       if (ok && typeof o.agent === "string" && typeof o.model === "string") set("review", { agent: o.agent, model: o.model });
+    }
+  }
+  if (Object.hasOwn(data, "commitSubjectPattern")) {
+    const v = data.commitSubjectPattern;
+    if (typeof v !== "string") {
+      problems.push({ path: "commitSubjectPattern", text: `must be a string that holds a regular expression, not ${quote(v)}` });
+    } else {
+      try {
+        new RegExp(v);
+        set("commitSubjectPattern", v);
+      } catch {
+        problems.push({ path: "commitSubjectPattern", text: `must be a valid regular expression, not ${quote(v)}` });
+      }
     }
   }
 

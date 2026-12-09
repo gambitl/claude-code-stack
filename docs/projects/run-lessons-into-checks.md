@@ -162,6 +162,7 @@ An Orca worker is a session that Orca runs for one ticket, next to a main sessio
 - AC3: A reply counts as the user's answer only when it quotes the user's choice. At the approval gate, only a quoted option that approves counts as approval.
 - AC4: Orca's automatic message that the coordinator stopped without answering is not the user's answer.
 - AC5 (#190): An answer to a question that can wait, which reaches the worker after the retrospective commit, makes no commit. The worker tells the coordinator that the answer came too late, and the coordinator keeps it for a follow-up ticket. Orca's automatic message outside a stop stops nothing: the worker sends nothing and goes on.
+- AC6 (#196): An answer to a question that can wait, which reaches the worker before the retrospective commit, moves that question to the heading of the answered questions in the drafted pull request body. The worker removes the heading of the open questions when no question stays open.
 - AC (negative): a guide that lets any message of the coordinator count as approval makes a guide test fail.
 
 ## 5. Scope
@@ -254,6 +255,8 @@ No design surface. This project changes a command-line tool, the prose of a skil
 13. A change to `README.md` does not make a ticket wait for another one. Each ticket changes a different paragraph of it, and the update-branch phase merges them.
 14. Inside this project, the tickets that change the same file also wait for each other. This applies to the list of phases and to `cstack/src/commands/publish.ts`, but not to the separate entries of `cstack/src/manifest.ts`.
 15. A refused commit subject of US-8 stops the run with a needs-decision report, because only the user may rewrite the history of a run.
+
+The settings of this repository do not hold `commitSubjectPattern` yet. `cstack` 0.5.0 refuses a settings key that it does not know, so a follow-up ticket turns the key on after the release that ships it (#167).
 
 **Open questions.** Each question has a default that applies if nobody decides.
 
