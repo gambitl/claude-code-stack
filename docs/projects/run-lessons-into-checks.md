@@ -150,6 +150,8 @@ The default `integration` setting is `rebase`. A rebase gives the commits of the
 - AC2: It refuses when a hash names no commit that can be reached from `HEAD` or from the target branch. The message names each hash and says to replace it with the new one.
 - AC3: The `update-branch` guide says, in one sentence, to update the hashes after a rebase.
 - AC (negative): a hash of a commit that the rebase replaced is refused. A hash of a commit on the target branch is accepted.
+- AC (publish): on 2026-12-09 the user decided that `cstack publish` runs the same check, with the same messages, after its own update of the branch and its tests and before the push. A rebase that comes after the update-branch phase can also make a hash gone, and the push is the last moment to catch it.
+- Built: the check reaches git through the function field `commitOnBranch` of `PhaseContext`, bound to the repository root and the target branch as `fileOnTarget` is, and not through a plain root. The ticket that follows adds its own lazy field the same way.
 
 ### US-10: an Orca worker sends each stop to the coordinator
 

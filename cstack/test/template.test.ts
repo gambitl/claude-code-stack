@@ -59,6 +59,7 @@ describe("the plan template", () => {
       commits: { units: {}, invalid: [] },
       doneAt: {},
       fileOnTarget: () => ({ ref: "main", state: "exists" }),
+      commitOnBranch: () => ({ ref: "main", state: "kept" }),
     };
     expect(ticket.done!(context)).toEqual(["Ticket is not filled."]);
   });
@@ -89,5 +90,15 @@ describe("the plan template", () => {
     expect(units).toContain("- Changes test: `<test file>`: <the case> — <the reason>");
     expect(units).toContain("- Changes test: `<test file>` — <the reason>");
     expect(units).toContain("as the test report names it on the target branch");
+  });
+
+  it("names the form YYYY-MM-DD of the date in the answer line of its Blocking questions comment", () => {
+    const start = template.indexOf("## Blocking questions\n");
+    const section = template.slice(start, template.indexOf("\n## ", start + 1));
+    expect(section).toContain("- For: <who can answer it>");
+    expect(section).toContain('Write "- Answer: open" until someone answers.');
+    expect(section).toContain(
+      "- Answer: <the answer, its source and its date in the form YYYY-MM-DD>",
+    );
   });
 });

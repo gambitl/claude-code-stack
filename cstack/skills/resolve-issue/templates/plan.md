@@ -84,7 +84,7 @@ Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph o
 ### Question <n>: <a few words>
 <the question, word for word>
 - For: <who can answer it>
-- Answer: <the answer, its source and its date>
+- Answer: <the answer, its source and its date in the form YYYY-MM-DD>
 Write "- Answer: open" until someone answers. Number the questions from 1 with no gap. -->
 
 <"none", or the questions>
