@@ -97,7 +97,7 @@ export const noOpenQuestion: PhaseCheck = ({ plan }) => {
   const lines = plan.blockingQuestions.filter((q) => q.open).map((q) => `Blocking question ${q.number} (${q.title}) is still open.`);
   if (lines.length > 0) {
     lines.push(
-      "Only the person on the `- For:` line of a question can answer it. Write that answer after `- Answer:`, with its source and its date.",
+      "Only the person on the `- For:` line of a question can answer it. Write that answer after `- Answer:`, with its source and its date in the form YYYY-MM-DD.",
     );
   }
   return lines;
