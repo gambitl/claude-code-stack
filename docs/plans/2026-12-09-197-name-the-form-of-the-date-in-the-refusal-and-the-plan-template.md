@@ -267,6 +267,7 @@ Independent review: none. The reviewer changed nothing and found no bug, securit
 
 Reviewers. I did not start the four reviewer sub-agents, because the whole code diff is two changed strings and two tests, and I read it in full. I found no bug, security issue, broken convention or unneeded code. No fix commit was needed.
 
+Late reviewers (2026-12-09, after the close of the review phase). The four reviewers of the review phase ran at the request of the coordinator, on the whole diff against origin/main. Correctness: no finding; the new sentence matches the date check of `cstack/src/plan/read.ts`, and the other callers of `noOpenQuestion` only pass the lines on. Security: no finding; no endpoint, query, state write or secret is involved. Conventions and abstractions: no finding; the commit scopes are right and the wording matches `cstack/src/plan/read.ts` and `cstack/src/plan/approval.ts`. One style remark below the threshold: the new template test could fit a `toContain` call on one line; the conventions file has no such rule, so I left it. Simplicity: nothing to cut. No code or test changed, so no test run and no new independent review were needed.
 ## Briefing
 
 ### What you should know about what was built
@@ -345,12 +346,12 @@ Fixes #197
 ## Executor notes
 
 - `cstack/node_modules` was missing in the new worktree, so I ran `npm ci` in `cstack/` before the first unit.
-- I skipped the four reviewer sub-agents of the review phase, because the code diff is two strings and two tests. The guide asks for them.
+- The four reviewer sub-agents of the review phase ran late, after the phase was closed. I had skipped them because the code diff is two strings and two tests, but the guide requires them. The coordinator asked for them and they ran on 2026-12-09.
 - The implementer of unit 1 edited `cstack/src/phases.ts` before `cstack unit red`. It restored the file with `git restore`, and the red run was taken without the source change.
 
 ## Hand-off log
 
-- 2026-12-09: The executor drafted the pull request, ran the briefing and returned a done report. It also moved #197 to "in progress", committed the plan file and built units 1 and 2 with fresh implementers. Both units are committed with their failing and passing runs saved.
+- 2026-12-09: The executor drafted the pull request, ran the briefing and returned a done report. It also moved #197 to "in progress", committed the plan file and built units 1 and 2 with fresh implementers. Both units are committed with their failing and passing runs saved. A later run of the four reviewers, requested by the coordinator, found nothing to fix.
 
 ## History
 
