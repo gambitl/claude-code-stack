@@ -226,6 +226,7 @@ On 2026-12-09 the user chose to add the check to `cstack publish` (blocking ques
 - When this run reaches the publish phase, it updates the branch from `main` first. It expects a conflict in `cstack/src/commands/publish.ts` if #168 or #176 merged before. Pull request #204 of #176 is green and waits for the user's merge. (2026-12-09, from the coordinator)
 - The first case of `cstack/test/publish-gone-commits.test.ts` goes on after the refusal: it writes the new hash into the plan, commits the plan, runs `cstack publish` again, and checks exit code 0 and exactly one push. Unit 5 builds it. (2026-12-09, the user, through the coordinator)
 - The user approved the plan with its six units. The plan declares no change of an existing test. (2026-12-09, the user, through the coordinator)
+- Pull request #204 of #176 is merged into `main` at 76b8cca. It changes `cstack/src/commands/publish.ts` (one import and the reading of the review markers), the imports of `cstack/test/publish.test.ts`, and the text of exit code 5 in `cstack/src/manifest.ts`. Keep building as planned. When the branch is updated from `main`, in the update-branch phase and again before publishing, expect these changes and keep both sides of any conflict. (2026-12-09, from the coordinator)
 
 ## Architecture
 
@@ -308,6 +309,8 @@ The cases call `noGoneCommit` with the helper `context()` of the file and a fake
 - Depends on: 3
 
 Each case builds its repository with `makeRepo()` and the helpers of `cstack/test/helpers/plan-repo.ts`, switches to a branch named `gambitl/units` (the `Branch` line of the fixture), commits on it with `commitFiles()`, and writes the plan from the fixture `ready-for-review.md` with that hash in its "Review log" or "Hand-off log". A rebase case then commits on `main` and runs `git rebase main` on the branch, so the hash in the plan is gone. It starts the run with the phases before update-branch marked done, as the tests of the ready phase do. A refused close exits with 1, prints "cstack: the phase update-branch cannot be closed.", prints the line of unit 3 with the old hash and with `main` as the ref, and leaves the phase not done. In the same case, a check of something present proves that the close works: after the plan names the new hash, the same close exits with 0. The colour code case writes `#ffaa0099` in the Review log next to the new hash of a real commit, and the close exits with 0.
+
+Escalated on 2026-12-09: the first implementer saved a failing run with a broken test setup and could not reach green, so the second attempt discarded its code line and ran `cstack unit red 4` again. Departures from the unit as written: the three cases that accept a commit or a colour code also name the old commit that the rebase replaced, so that they can fail first. They check that the first close names only the old hash, then rewrite the plan and check exit code 0. The target-branch commit sits only on `main`, added after the rebase. The successful close checks that stderr does not contain "cannot be closed", because `cstack next` also prints a hook warning there.
 
 ### Unit 5: Refuse the push while a log names a gone commit
 - Files: `cstack/src/commands/publish.ts`, `cstack/test/publish-gone-commits.test.ts`
