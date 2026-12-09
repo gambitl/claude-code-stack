@@ -3,9 +3,9 @@ import { homedir } from "node:os";
 import { parseArgs } from "node:util";
 import type { Io } from "../io.js";
 import { locatePlan } from "../plan/locate.js";
-import { listUnitCommits } from "../plan/commits.js";
+import { commitOnBranch, listUnitCommits } from "../plan/commits.js";
 import { PlanFormatError, readPlan, type PlanRead } from "../plan/read.js";
-import { buildDone } from "../phases.js";
+import { buildDone, noGoneCommit } from "../phases.js";
 import { checkOldTests } from "../publish/old-tests.js";
 import { oldTestLines } from "../audit/old-tests.js";
 import { pushBranch, PublishFailure, remoteBranchHead, updateBranch } from "../publish/branch.js";
@@ -247,6 +247,12 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         }
       }
       const checkIo: Io = { stdout: (t) => io.stdout(redact(t)), stderr: (t) => io.stderr(redact(t)) };
+      // WHY: this check comes after the tests of the update. A refusal before them would leave no test marker, so the next run would push the rebased code untested (plan of ticket #165).
+      const gone = noGoneCommit({ plan, commitOnBranch: (word) => commitOnBranch(located.root, plan.header["Target branch"], word) });
+      if (gone.length > 0) {
+        io.stderr(`cstack publish: nothing was pushed, because ${gone.length} rule(s) are broken.\n${gone.map((p) => `- ${p}\n`).join("")}${summary(record, madeNow)}`);
+        return 1;
+      }
       const old = await checkOldTests({
         root: located.root,
         runDir: folder,

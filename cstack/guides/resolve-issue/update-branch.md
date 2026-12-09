@@ -12,7 +12,7 @@ In this phase you bring the branch up to date with its target. The settings that
 1. Fetch the target branch.
 2. If it did not move since the branch was created, there is nothing to update.
 3. If it moved, follow the `integration` setting. With `rebase`, rebase the branch onto the target branch. With `merge`, merge the target branch into the branch.
-4. Resolve each conflicting file by keeping the intent of the feature branch on top of the target. Apply any rule that the conventions file gives for files that conflict often. Then continue the rebase or finish the merge.
+4. Resolve each conflicting file by keeping the intent of the feature branch on top of the target. Apply any rule that the conventions file gives for files that conflict often. Then continue the rebase or finish the merge. After a rebase, replace each commit hash in the "Review log" and the "Hand-off log" with the new hash of the same commit, because `cstack next --done update-branch` refuses a hash that is no longer on the branch. When the rebase dropped a commit, delete its hash.
 5. Run the commands of the `testCommands` setting again.
 
 Nothing is pushed yet, so a rebase needs no forced update of a remote branch.

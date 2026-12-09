@@ -329,6 +329,91 @@ describe("cstack next", () => {
       expect(result.stderr.split("Blocking question 2 (Which name) is still open.").length - 1).toBe(1);
     });
 
+    {
+      const BEFORE = ["ticket", "dependencies", "code-map", "questions", "plan", "build", "review", "independent-review"];
+      const withReview = (text: string) => readyPlan().replace("Text of the review log.", text);
+      const withHandOff = (text: string) => readyPlan().replace(/## Hand-off log\n[\s\S]*?\n## History/, `## Hand-off log\n\n${text}\n\n## History`);
+      const goneLine = (section: string, word: string) =>
+        `${section} names the commit \`${word}\`, which is on neither the branch nor \`main\`. Under \`## ${section}\`, replace \`${word}\` with the hash that the same commit has after the rebase, or delete it when the rebase dropped that commit. \`git log --oneline main..HEAD\` lists the commits of the branch.`;
+      // The branch of the fixture holds one commit, then a rebase onto a new commit of main gives that commit a new hash.
+      function rebasedRepo() {
+        const dir = makeRepo();
+        git(dir, "checkout", "-q", "-b", "gambitl/units");
+        const old = commitFiles(dir, ["src/a.txt"], 1);
+        git(dir, "checkout", "-q", "main");
+        commitFiles(dir, ["src/base.txt"]);
+        git(dir, "checkout", "-q", "gambitl/units");
+        git(dir, "rebase", "-q", "main");
+        return { dir, old, rebased: git(dir, "rev-parse", "HEAD") };
+      }
+      async function firstClose(dir: string, text: string) {
+        commitPlan(dir, text, PLAN);
+        startRun(dir, BEFORE);
+        return run(dir, "--done", "update-branch");
+      }
+      async function closeAgain(dir: string, text: string) {
+        commitPlan(dir, text, PLAN);
+        return run(dir, "--done", "update-branch");
+      }
+      function expectRefused(dir: string, result: Awaited<ReturnType<typeof run>>) {
+        expect(result.code).toBe(1);
+        expect(result.stderr).toContain("cstack: the phase update-branch cannot be closed.");
+        expect(readState(dir, PLAN)?.phases["update-branch"]?.doneAt).toBeUndefined();
+      }
+      async function expectClosed(dir: string, text: string) {
+        const result = await closeAgain(dir, text);
+        expect(result.stderr).not.toContain("cannot be closed");
+        expect(result.code).toBe(0);
+        expect(readState(dir, PLAN)?.phases["update-branch"]?.doneAt).toBeDefined();
+      }
+
+      it("--done update-branch refuses a commit of the Review log that a rebase replaced, and names the hash", async () => {
+        const { dir, old, rebased } = rebasedRepo();
+        const refused = await firstClose(dir, withReview(`Fixed in ${old.slice(0, 9)}.`));
+        expectRefused(dir, refused);
+        expect(refused.stderr).toContain(goneLine("Review log", old.slice(0, 9)));
+        await expectClosed(dir, withReview(`Fixed in ${rebased.slice(0, 9)}.`));
+      });
+
+      it("--done update-branch refuses a commit of the Hand-off log that a rebase replaced", async () => {
+        const { dir, old, rebased } = rebasedRepo();
+        const refused = await firstClose(dir, withHandOff(`- 2026-11-18, executor: built ${old}.`));
+        expectRefused(dir, refused);
+        expect(refused.stderr).toContain(goneLine("Hand-off log", old));
+        await expectClosed(dir, withHandOff(`- 2026-11-18, executor: built ${rebased}.`));
+      });
+
+      it("--done update-branch accepts the hash of a commit of the branch after the rebase", async () => {
+        const { dir, old, rebased } = rebasedRepo();
+        const refused = await firstClose(dir, withReview(`Fixed in ${rebased.slice(0, 9)}, not in ${old.slice(0, 9)}.`));
+        expectRefused(dir, refused);
+        expect(refused.stderr).toContain(goneLine("Review log", old.slice(0, 9)));
+        expect(refused.stderr).not.toContain(rebased.slice(0, 9));
+        await expectClosed(dir, withReview(`Fixed in ${rebased.slice(0, 9)}.`));
+      });
+
+      it("--done update-branch accepts the hash of a commit on the target branch", async () => {
+        const { dir, old } = rebasedRepo();
+        git(dir, "checkout", "-q", "main");
+        const onTarget = commitFiles(dir, ["src/c.txt"]);
+        git(dir, "checkout", "-q", "gambitl/units");
+        const refused = await firstClose(dir, withReview(`Fixed in ${onTarget.slice(0, 9)}, not in ${old.slice(0, 9)}.`));
+        expectRefused(dir, refused);
+        expect(refused.stderr).toContain(goneLine("Review log", old.slice(0, 9)));
+        expect(refused.stderr).not.toContain(onTarget.slice(0, 9));
+        await expectClosed(dir, withReview(`Fixed in ${onTarget.slice(0, 9)}.`));
+      });
+
+      it("--done update-branch ignores a hexadecimal word that names no commit, such as a colour code", async () => {
+        const { dir, old, rebased } = rebasedRepo();
+        const refused = await firstClose(dir, withReview(`The colour is #ffaa0099, fixed in ${rebased.slice(0, 9)}, not in ${old.slice(0, 9)}.`));
+        expectRefused(dir, refused);
+        expect(refused.stderr).toContain(goneLine("Review log", old.slice(0, 9)));
+        expect(refused.stderr).not.toContain("ffaa0099");
+        await expectClosed(dir, withReview(`The colour is #ffaa0099, fixed in ${rebased.slice(0, 9)}.`));
+      });
+    }
+
     it("--done of each executor phase records the close and prints the next guide in the same call", async () => {
       const dir = makeRepo();
       commitPlan(dir, readyPlan(), PLAN);

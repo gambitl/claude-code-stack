@@ -52,6 +52,38 @@ export function fileOnTarget(repoDir: string, targetBranch: string, path: string
   return { ref, state: found.status === 0 ? "exists" : "missing" };
 }
 
+/** Whether a word of the plan names a commit that HEAD or the target ref holds. */
+export interface CommitOnBranch {
+  /** The target ref that was asked, or the target branch name when it was not read. */
+  ref: string;
+  state: "kept" | "gone" | "not-a-commit" | "unreadable";
+}
+
+/**
+ * Says whether a word of the plan names a commit that is kept: reachable from
+ * HEAD, or from the target ref of `targetRef()`. The target is asked only for
+ * a commit that HEAD does not hold. `unreadable` means such a commit could not
+ * be checked because the target branch cannot be read.
+ */
+export function commitOnBranch(repoDir: string, targetBranch: string, word: string): CommitOnBranch {
+  const parsed = git(repoDir, ["rev-parse", "--verify", "--quiet", "--end-of-options", `${word}^{commit}`]);
+  const hash = parsed.stdout.trim();
+  if (parsed.status !== 0 || !hash.startsWith(word.toLowerCase())) {
+    return { ref: targetBranch, state: "not-a-commit" };
+  }
+  const inHead = git(repoDir, ["merge-base", "--is-ancestor", "--end-of-options", hash, "HEAD"]);
+  if (inHead.status === 0) return { ref: targetBranch, state: "kept" };
+  let ref: string;
+  try {
+    ref = targetRef(repoDir, targetBranch);
+  } catch (error) {
+    if (error instanceof PlanFormatError) return { ref: targetBranch, state: "unreadable" };
+    throw error;
+  }
+  const onTarget = git(repoDir, ["merge-base", "--is-ancestor", "--end-of-options", hash, ref]);
+  return { ref, state: onTarget.status === 0 ? "kept" : "gone" };
+}
+
 /**
  * Lists the commits of HEAD that are not on the target branch, grouped by the
  * `Cstack-Unit` trailers of their messages. The target branch is compared by

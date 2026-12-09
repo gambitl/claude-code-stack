@@ -1,4 +1,4 @@
-import type { TargetFile, UnitCommits } from "./plan/commits.js";
+import type { CommitOnBranch, TargetFile, UnitCommits } from "./plan/commits.js";
 import { changeProblems, declarationProblems, uncoveredCriteria } from "./plan/approval.js";
 import type { PlanRead, SectionName } from "./plan/read.js";
 
@@ -29,6 +29,8 @@ export interface PhaseContext {
   lastAcceptedDoneReportAt?: string;
   /** Says whether a path exists on the target branch. Git runs only when it is called. */
   fileOnTarget: (path: string) => TargetFile;
+  /** Says whether a word of the plan names a commit that HEAD or the target branch holds. Git runs only when it is called. */
+  commitOnBranch: (word: string) => CommitOnBranch;
   /** Says whether the hook wrote its trace in the run folder. A context without it counts as a missing trace. */
   hookTraced?: boolean;
 }
@@ -87,6 +89,27 @@ export const handOffLogged: PhaseCheck = ({ plan }) => {
     ),
   ];
 };
+
+// WHY: after the rebase of the update-branch phase, the logs of the runs of #65, #66, #141, #163 and #173 named commits that were no longer on the branch (ticket #165).
+export const noGoneCommit = ({ plan, commitOnBranch }: Pick<PhaseContext, "plan" | "commitOnBranch">): string[] =>
+  (["Review log", "Hand-off log"] as const).flatMap((name) => {
+    const lines = plan.sections.find((s) => s.name === name)?.contentLines ?? [];
+    const words = [...new Set(lines.join("\n").match(/(?<![0-9A-Za-z_])[0-9A-Fa-f]{7,40}(?![0-9A-Za-z_])/g) ?? [])];
+    return words.flatMap((word) => {
+      const { ref, state } = commitOnBranch(word);
+      if (state === "gone") {
+        return [
+          `${name} names the commit \`${word}\`, which is on neither the branch nor \`${ref}\`. Under \`## ${name}\`, replace \`${word}\` with the hash that the same commit has after the rebase, or delete it when the rebase dropped that commit. \`git log --oneline ${ref}..HEAD\` lists the commits of the branch.`,
+        ];
+      }
+      if (state === "unreadable") {
+        return [
+          `${name} names the commit \`${word}\`, which is not on the branch, and cstack cannot read the target branch \`${ref}\` to check it. Check the \`Target branch\` line of the plan, fetch the branch, and run the same command again.`,
+        ];
+      }
+      return [];
+    });
+  });
 
 export const allOf =
   (...checks: PhaseCheck[]): PhaseCheck =>
@@ -160,7 +183,7 @@ export const PHASES: readonly Phase[] = [
   phase("build", "6", EXEC, ["plan"], { start: buildStart, done: buildDone }),
   phase("review", "7", EXEC, ["build"], { done: filled("Review log") }),
   phase("independent-review", "8", EXEC, ["review"], { done: independentReviewLogged }),
-  phase("update-branch", "9", EXEC, ["independent-review"]),
+  phase("update-branch", "9", EXEC, ["independent-review"], { done: allOf(noGoneCommit) }),
   phase("document", "10.3", EXEC, ["update-branch"], { done: filled("Documentation") }),
   phase("briefing", "10.1", EXEC, ["document"], { done: filled("Briefing") }),
   phase("after-build-questions", "10.2", EXEC, ["briefing"], { done: filled("Non-blocking questions") }),

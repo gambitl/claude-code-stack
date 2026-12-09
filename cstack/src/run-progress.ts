@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { traceExists } from "./hook/trace.js";
 import { PHASES, type PhaseContext, type PhaseName } from "./phases.js";
-import { fileOnTarget, listUnitCommits } from "./plan/commits.js";
+import { commitOnBranch, fileOnTarget, listUnitCommits } from "./plan/commits.js";
 import type { PlanRead } from "./plan/read.js";
 import { lastAcceptedDoneReportAt } from "./report/reports.js";
 import { RunStateError, currentRunPath, readState, runFolder, writeState, type RunState } from "./run-state.js";
@@ -35,6 +35,7 @@ export function phaseContext(cwd: string, planFile: string, plan: PlanRead, stat
     plan,
     doneAt,
     fileOnTarget: (path: string) => fileOnTarget(cwd, plan.header["Target branch"], path),
+    commitOnBranch: (word: string) => commitOnBranch(cwd, plan.header["Target branch"], word),
   } as PhaseContext;
   Object.defineProperty(context, "commits", {
     enumerable: true,
