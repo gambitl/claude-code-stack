@@ -483,7 +483,13 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- `README.md`, the paragraphs of `cstack report submit` and `cstack next`, in one `docs:` commit.
+- `docs/decisions/ADR-RLC-B-how-the-reviewer-hands-its-result.md`, new.
+- `docs/projects/run-lessons-into-checks.md`: US-7, open questions 4 and 5, and the ADR status.
+- `cstack/skills/resolve-issue/settled-decisions.md`: the entry of 2026-12-04 now says that the reviewer submits through `cstack`.
+- Comment on #166: https://github.com/gambitl/claude-code-stack/issues/166
+- Comment on the epic #160: https://github.com/gambitl/claude-code-stack/issues/160
+- Comment on the next ticket #169: https://github.com/gambitl/claude-code-stack/issues/169
 
 ## Executor notes
 
