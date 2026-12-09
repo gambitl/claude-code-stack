@@ -5,7 +5,7 @@ import type { Line } from "./evaluate.js";
 export function waitingCommentLines(folder: string): Line[] {
   const posted = readPublishRecord(folder)?.comments ?? [];
   return readWaitingComments(folder).map((comment) => {
-    const text = `publish: waiting comment ${comment.key} posted`;
+    const text = `publish: waiting comment on '${comment.key}'`;
     const time = Date.parse(posted.find((entry) => entry.key === comment.key)?.time ?? "");
     return Number.isNaN(time) ? { text, verdict: "skipped" } : { text, verdict: "done", time, record: "run state" };
   });

@@ -1924,7 +1924,7 @@ describe("cstack audit, the waiting comments", () => {
     const at = "2026-12-05T11:00:00.000Z";
     writeFileSync(join(folderOf(s), "publish.json"), JSON.stringify({ pullRequest: "https://example.test/pr/1", pushes: [], comments: [{ key: "#12", time: at }] }));
     const r = await run(s);
-    expect(lines(r.stdout)).toEqual([`publish: waiting comment #12 posted: done ${localTime(new Date(at))} run state`]);
+    expect(lines(r.stdout)).toEqual([`publish: waiting comment on '#12': done ${localTime(new Date(at))} run state`]);
     expect(r.code).toBe(0);
   });
 
@@ -1935,8 +1935,8 @@ describe("cstack audit, the waiting comments", () => {
     writeFileSync(join(folderOf(s), "publish.json"), JSON.stringify({ pullRequest: "https://example.test/pr/1", pushes: [], comments: [{ key: "#12", time: "2026-12-05T11:00:00.000Z" }] }));
     const r = await run(s);
     expect(lines(r.stdout)).toEqual([
-      `publish: waiting comment #12 posted: done ${localTime(new Date("2026-12-05T11:00:00.000Z"))} run state`,
-      "publish: waiting comment #13 posted: skipped",
+      `publish: waiting comment on '#12': done ${localTime(new Date("2026-12-05T11:00:00.000Z"))} run state`,
+      "publish: waiting comment on '#13': skipped",
     ]);
     expect(r.code).toBe(1);
   });
