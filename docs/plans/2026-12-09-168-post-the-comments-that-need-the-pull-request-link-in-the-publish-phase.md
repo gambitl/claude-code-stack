@@ -416,7 +416,44 @@ Judgment calls for the pull request body:
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+A run can now hand a ticket comment to `cstack tracker comment --after-publish`, with `{pull-request}` where the link goes. `cstack publish` posts it once the checks are green, records the post in `publish.json`, and exits with 5 and names the comment when a post fails. `cstack audit` shows one line for each waiting comment in the publish phase. It does what the ticket asked, with the softer reading of "never posted twice" that you accepted. I ran the 15 new test cases again and they pass. The full suite passed after the branch was brought up to date with `main`. You have nothing to do beyond the usual review and merge.
+
+**What to watch.**
+
+- When the checks still run at the timeout (exit code 7), the run ends with the pull request open, and the comment stays unposted. Nothing runs `cstack publish` again by itself. The final report names the comment, so run `cstack publish --plan <plan file>` once the checks are green, or post it by hand.
+- This run used the installed `cstack` 0.5.0, so nobody has used the new flag in a real run yet. In the first run after the next release, check that the ticket comment holds the real link and that the audit line reads done.
+- A tracker can save a comment and still answer with an error, as GitHub once did with a 504. The next `cstack publish` then posts it again. You accepted this rare duplicate.
+
+**What changed since the plan.**
+
+- The pull request of the ticket about review markers (#176) merged during the run. The plan left the text of exit code 5 alone because of it. That reason is gone, but the text in the manifest and in the publish guide still does not mention a failed comment post.
+- The independent review found that `cstack audit` crashed on a broken `publish.json` even when no comment waited. It now reads that file only when a comment waits.
+
+### Details
+
+The build matches the approved plan. `keepWaiting()` in `cstack/src/commands/tracker-comment.ts` (lines 60 to 93) saves the comment after every check of a plain comment, then after the placeholder check, the client check and the run lookup. `cstack/src/commands/publish.ts` calls `postWaitingComments()` only after the verdict has exit code 0 (line 313), and adds `waitingLine()` to the error output of exits 6 and 7 (line 310). `cstack/src/audit/waiting-comments.ts` builds the lines, and `cstack/src/commands/audit.ts` adds them before the filter of the phases that are not over (line 158). I reran the cases whose names hold "waiting" or "after-publish" in `cstack/test/tracker/comment-after-publish.test.ts`, `cstack/test/publish.test.ts` and `cstack/test/audit.test.ts`: 15 passed. The hand-off log records 2438 passing tests and clean types after the rebase onto `76b8cca`.
+
+The earlier questions were resolved as decided. Blocking question 1 (the exit code of a failed post) is built as exit 5, with the message of `## Decisions` (`cstack/src/commands/publish.ts`, lines 315 to 320). A missing client at that moment is caught in the loop of `cstack/src/publish/comments.ts` (line 37), so it gives 5 and never 4. Blocking question 2 (the names) is built as `--after-publish` and `{pull-request}`, in the usage line of `cstack/src/manifest.ts` (line 281). Blocking question 3 (the rare duplicate) is recorded in ADR-RLC-C and in the WHY comment at the top of `cstack/src/publish/comments.ts`. The points accepted without discussion at the question round are all in the code: the hand-off opens the client and exits with 4 when none can post, a text without the placeholder is refused, and exits 6 and 7 name the comments that still wait. The two guide sentences are in `cstack/guides/resolve-issue/document.md` (line 14) and `cstack/guides/resolve-issue/publish.md` (line 35).
+
+Exit code 7 leaves the comment unposted. The publish guide ends the run with the pull request open when the checks still run at the timeout (`cstack/guides/resolve-issue/publish.md`, line 35). The ticket forbids a post before green checks, so the comment stays in the run folder. Only a later `cstack publish` posts it, and nothing schedules one. The continuous integration of this repository sometimes waits a long time for a macOS machine, so this case is real here. The report copies the line that names the comment, and `cstack audit` shows the comment as skipped and exits with 1 until it is posted. Nothing more is needed in this ticket. If it happens often, a later ticket could let the coordinator rerun `cstack publish` when the checks turn green.
+
+No real run has used the flag yet. The run of this ticket used the installed `cstack` 0.5.0, which does not know `--after-publish`, and its own ticket comment needed no link. The tests use fake `gh` programs (`cstack/test/helpers/publish-env.ts`), so the real `gh issue comment` call through `programRunner()` (`cstack/src/publish/program.ts`, line 37) has only been proved by the plain comment path, which uses the same client. The first run after the release is the real check. The things to look at there are the link in the posted comment, the `comments` entry of `publish.json`, and the done line of the audit.
+
+The rare duplicate is the accepted trade-off of blocking question 3. It can now happen in two ways: the tracker saves the comment and answers with an error, or `writePublishRecord()` fails right after a successful post (`cstack/src/publish/comments.ts`, lines 37 to 39). Both are rare, and both lead to one extra comment, never a lost one.
+
+The text of exit code 5 is now out of date. The plan kept it unchanged because pull request #204 of #176 was rewriting the same line. That pull request merged at `76b8cca` during this run. The manifest still reads "A tool that cstack ran failed, such as a push or a forge call, or an old test could not run" (`cstack/src/manifest.ts`, line 244). The publish guide still reads "Exit code `5` means that a push or a forge call failed" (`cstack/guides/resolve-issue/publish.md`, line 53). A tracker post is a tool that `cstack` ran, so the manifest text is not wrong, only incomplete. The guide text leads to a failed report after one retry, which is what blocking question 1 decided. Changing it now would be an unplanned unit, and the guide limit of two sentences for this story (decision 6 of the epic) is already used. ADR-RLC-C already names this as a follow-up.
+
+New question, non-blocking, for the user: "Pull request #204, which reworked the review markers (#176), is now merged. Should a follow-up ticket add to the text of exit code 5 of `cstack publish`, in `cstack/src/manifest.ts` and in the section 'Exit codes 4 and 5' of the publish guide, that a failed post of a waiting comment also gives exit code 5?" I recommend yes, as a small follow-up ticket. If nobody answers, the texts stay incomplete, and the error message of `cstack publish` still explains the case.
+
+The independent review found one bug in the audit. Before commit `555284a` (`0a08fa2` before the rebase), the audit read `publish.json` for the waiting comments on every run, so a broken file crashed it even with no comment. `postedComments()` in `cstack/src/audit/waiting-comments.ts` (lines 6 to 15) now runs only when `readWaitingComments()` finds a comment, and turns a `RunStateError` into "no posts". A broken file under `comments/` still makes `readWaitingComments()` throw (`cstack/src/publish/record.ts`, line 54). In `cstack publish`, that call sits outside the loop's `try` (`cstack/src/publish/comments.ts`, line 30), so `failWith()` returns exit 3 after the pull request is open. Only a person editing `.git/cstack` by hand can break such a file, because the hook refuses agents and `cstack` writes through `writeFileAtomic()`. I leave it as it is.
+
+Two smaller points stay as follow-ups of the review log. `programRunner()` has no time limit, like every other `gh` call of `cstack publish`. A text close to 65,536 bytes can grow past the tracker's limit when the link replaces `{pull-request}`, and each `cstack publish` then fails with 5 on that comment. Both are rare and visible.
+
+The key becomes a file name only after `checkedTracker()` accepted it, and `isValidKey()` allows only the key forms of each tracker (`cstack/src/tracker/keys.ts`, line 13). So a key cannot hold a path separator or `..`.
+
+I checked security and authorization, data model lock-in, scale and performance, failure modes and rollback, user-facing edge cases, operations and cost, reversibility and hidden coupling. I found nothing beyond the points above in scale, operations and cost, and data model lock-in: `publish.json` gains an optional field that its other readers ignore.
 
 ## Non-blocking questions
 
