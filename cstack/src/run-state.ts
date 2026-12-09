@@ -85,6 +85,8 @@ export interface PublishRecord {
   checks?: string;
   /** The result of the run of the old tests before the last push. */
   oldTests?: OldTestsRecord;
+  /** The waiting comments that `cstack publish` posted. */
+  comments?: { key: string; time: string }[];
 }
 
 const PLAN_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;

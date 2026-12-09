@@ -278,12 +278,12 @@ export const COMMANDS: CommandEntry[] = [
     built: true,
   },
   {
-    usage: "cstack tracker comment <key> --body-file <path> [--tracker <name>]",
-    summary: "Add a comment to a ticket.",
-    flags: ["--body-file", "--tracker"],
+    usage: "cstack tracker comment <key> --body-file <path> [--tracker <name>] [--after-publish] [--plan <file>]",
+    summary: "Add a comment to a ticket, or keep it for cstack publish to post once the checks are green.",
+    flags: ["--body-file", "--tracker", "--after-publish", "--plan"],
     exitCodes: { 0: OK, 1: REFUSED, 2: USAGE, 3: INVALID, 4: NO_TOOL, 5: TOOL_FAILED },
     file: "tracker-comment.ts",
-    ticket: [25, 26],
+    ticket: [25, 26, 168],
     built: true,
   },
 ];
