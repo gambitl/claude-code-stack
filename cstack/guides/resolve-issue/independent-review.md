@@ -24,15 +24,16 @@ The `review` setting names the agent and the model of the review.
 
 Give the reviewer only the repository path, the branch name, the plan file path and the conventions file path. It reviews the local branch against its target, because the pull request does not exist yet.
 
+A reviewer that is not Claude does not read the prompt of `resolve-issue:pr-reviewer`. Tell it in its task to end by piping its report into `cstack report submit independent-review --plan <plan file>`, in a shell call with the longest time limit it has.
+
 ## After the review
 
-1. Read its report.
-2. If it changed code, run the commands of the `testCommands` setting again.
-3. Write its entry into the "Review log". The first line of the entry starts with `Independent review:`, word for word.
-4. When the reviewer changed nothing and raised no judgment call, that first line is `Independent review: none`. Otherwise, list each fix with its commit, and each judgment call, after `Independent review:`. You can write them on the same line or on the lines below. The judgment calls go into the pull request body.
+1. Read its report. When its message does not reach you, read its saved report with the Read tool, at the path that the refusal of `cstack next --done independent-review --plan <plan file>` prints.
+2. Write its entry into the "Review log". The first line of the entry starts with `Independent review:`, word for word.
+3. When the reviewer changed nothing and raised no judgment call, that first line is `Independent review: none`. Otherwise, list each fix with its commit, and each judgment call, after `Independent review:`. You can write them on the same line or on the lines below. The judgment calls go into the pull request body.
 
 ## End of the phase
 
-`cstack next --done independent-review` refuses to close the phase while the "Review log" has no line that starts with `Independent review:`.
+`cstack next --done independent-review` refuses to close the phase while the "Review log" has no line that starts with `Independent review:`. It also refuses until the newest saved report of the reviewer holds a passing run of the whole test suite. A run counts only when no file other than the plan file changed since its commit. When the settings have no `testCommands`, the saved report alone is enough. When the run failed, fix the cause, commit the fix, and submit the report of the reviewer again with `cstack report submit independent-review --plan <plan file>`.
 
 Run `cstack next --done independent-review --plan <plan file>` in the same shell call as the last command of the phase, or in the same answer as its last edit, as your prompt says.
