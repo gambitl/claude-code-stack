@@ -37,3 +37,15 @@ export const writeTestMarker = (folder: string, marker: TestMarker) =>
   writeJson(join(folder, "publish-tests.json"), marker);
 
 export const removeTestMarker = (folder: string) => rmSync(join(folder, "publish-tests.json"), { force: true });
+
+/** A comment that `cstack tracker comment --after-publish` keeps until `cstack publish` has its pull request link. */
+export interface WaitingComment {
+  key: string;
+  tracker: string;
+  text: string;
+  time: string;
+}
+
+/** Writes `<folder>/comments/<key without #>.json`. A second write for the same key replaces the first. */
+export const writeWaitingComment = (folder: string, comment: WaitingComment) =>
+  writeJson(join(folder, "comments", `${comment.key.replace(/^#/, "")}.json`), comment);
