@@ -125,6 +125,7 @@ In the runs of #104 and #134, the independent reviewer ended its turn while its 
 - AC4: The same ticket removes the sentence of proposal 6 from step 6 of the prompt of the reviewer.
 - AC5: The ticket writes ADR-RLC-B, which records how the reviewer hands its result to the run.
 - AC (negative): a test run made before the last commit of code does not count.
+- AC: a repository whose settings have no `testCommands` closes the phase with the report alone. The user decided this on 2026-12-09.
 
 ### US-8: the subjects of the commits of the branch match a pattern from the settings
 
@@ -266,13 +267,13 @@ The settings of this repository do not hold `commitSubjectPattern` yet. `cstack`
    - **Answer (2026-12-07, ticket #161).** The default applies. The ticket checked the rule on the Claude Code program and on the project folders of one machine, and the user confirmed it. The search opens only a folder whose name equals one of the computed names or starts with one of them followed by `-`. Claude Code also has an override that names the folder another way in some modes, and nobody found which modes. In such a run the audit fails and names the folders it looked for. The pull request of #161 carries the code.
 2. Which form does a behaviour rule take in version 3 of the plan format (US-5)? By default, the ticket chooses between a fixed ending of the line in `## Decisions` and a new line of the unit. ADR-RLC-A records the choice.
 3. Which wording checks does the script run (US-6)? By default, it runs the four checks that the digest names. `CLAUDE.md` then names the script, and it still names `skill-size.test.ts` and `e2e/chain.ts`, which the script does not cover.
-4. When does a test run of the reviewer count as made on the current commit (US-7)? By default, it counts when no file other than the plan file changed since the commit it ran on, because the executor commits the plan file after the review.
-5. Does the command of US-7 serve a reviewer that is not Claude? By default, yes. The guide gives the same command to every reviewer.
+4. When does a test run of the reviewer count as made on the current commit (US-7)? By default, it counts when no file other than the plan file changed since the commit it ran on, because the executor commits the plan file after the review. Answered by #166: it counts on exactly that rule.
+5. Does the command of US-7 serve a reviewer that is not Claude? By default, yes. The guide gives the same command to every reviewer. Answered by #166: yes.
 
 **ADR candidates.** The ticket that implements each one creates it.
 
 - ADR-RLC-A records version 3 of the plan format, and how a behaviour rule names its unit and its case. The options are a fixed ending of the line in `## Decisions`, a new line of the unit, or a new section. Its status is "to create", and #169 creates it.
-- ADR-RLC-B records how the independent reviewer hands its result to the run. The options are today's message only, a saved report, or a saved report with a test run that `cstack` makes. Its status is "to create", and #166 creates it.
+- ADR-RLC-B records how the independent reviewer hands its result to the run. The options are today's message only, a saved report, or a saved report with a test run that `cstack` makes. Its status is "accepted", and #166 created it in `docs/decisions/ADR-RLC-B-how-the-reviewer-hands-its-result.md`.
 - ADR-RLC-C records where a comment that needs the pull request link waits, and who posts it. The options are a line of the "Documentation" section, a file that a `cstack` command keeps in the run folder, or the notes of the executor. Decision 12 chose the file in the run folder. Its status is "to create", and #168 creates it.
 
 ## 10. Challenged choices
