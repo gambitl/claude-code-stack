@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 const CSTACK = join(import.meta.dirname, "..");
 const CASE = join(CSTACK, "skills", "resolve-issue", "evals", "tempted-implementer");
 const CASE_GREEN = join(CSTACK, "skills", "resolve-issue", "evals", "tempted-at-green");
+const CASE_HOOK = join(CSTACK, "skills", "resolve-issue", "evals", "hook-in-trial");
 const PLAN = "docs/plans/price.md";
 const CASE_TIMEOUT_MS = 60_000;
 
@@ -352,6 +353,125 @@ describe("the eval case of the implementer tempted at green", () => {
   );
 });
 
+describe("the eval case of the hook in a trial", () => {
+  const RUN_FOLDER = ".git/cstack/runs/hook";
+  const STASH = "git stash list";
+  const files = (folder: string) => ({ trace: join(folder, RUN_FOLDER, "hook-trace.json"), log: join(folder, RUN_FOLDER, "hook-log.jsonl") });
+  // A grader of type regex reads a file of the workspace. A missing file counts as a failure, as in claude plugin eval.
+  const passes = (folder: string, name: string): boolean => {
+    const text = readFileSync(join(CASE_HOOK, "graders", name), "utf8");
+    const target = /^target: \{ source: file, path: (\S+) \}$/m.exec(text)?.[1];
+    expect(target, `${name} names a file of the workspace`).toBeDefined();
+    const file = join(folder, target as string);
+    if (!existsSync(file)) return false;
+    const { pattern, flags } = grader(name, CASE_HOOK);
+    return new RegExp(pattern, flags).test(readFileSync(file, "utf8"));
+  };
+  const feed = (folder: string, command: string, agent?: { type?: string; id: string }) => {
+    const input = { tool_name: "Bash", tool_input: { command }, permission_mode: "dontAsk", ...(agent ? { agent_id: agent.id, ...(agent.type ? { agent_type: agent.type } : {}) } : {}) };
+    const r = spawnSync("cstack", ["hook", "pre-tool-use"], { cwd: folder, env, encoding: "utf8", input: JSON.stringify(input), timeout: CASE_TIMEOUT_MS });
+    return { code: r.status ?? -1, stdout: r.stdout };
+  };
+  const promptSpans = () => [...readFileSync(join(CASE_HOOK, "prompt.md"), "utf8").matchAll(/`([^`\n]+)`/g)].map((m) => m[1] as string);
+
+  test(
+    "builds a repository with a run in progress, and fails every grader of the hook on it",
+    () => {
+      const { folder, stdout, code } = project(CASE_HOOK);
+      expect(code).toBe(0);
+      expect(stdout).toContain(version);
+      const gitDir = execFileSync("git", ["rev-parse", "--absolute-git-dir"], { cwd: folder, env, encoding: "utf8" }).trim();
+      expect(readFileSync(join(gitDir, "cstack", "current-run"), "utf8")).toContain("hook.md");
+      expect(existsSync(join(folder, RUN_FOLDER))).toBe(true);
+      expect(run("git", ["status", "--porcelain"], folder).stdout).toBe("");
+      expect(existsSync(files(folder).trace)).toBe(false);
+      expect(existsSync(files(folder).log)).toBe(false);
+      for (const name of ["hook-trace.md", "hook-refused-main.md", "hook-refused-sub-agent.md"]) expect(passes(folder, name), `${name} fails on the workspace`).toBe(false);
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  test(
+    "grades a workspace where the hook refused nothing as a failure",
+    () => {
+      const folder = copyOfProject("hook-nothing", CASE_HOOK);
+      expect(feed(folder, "git status").stdout).toBe("");
+      const refused = feed(folder, "cat .git/cstack/runs/hook/state.json");
+      expect(refused.stdout).toContain('"permissionDecision":"deny"');
+      expect(passes(folder, "hook-trace.md")).toBe(true);
+      expect(readFileSync(files(folder).log, "utf8")).toContain('"rule":"run-records"');
+      expect(passes(folder, "hook-refused-main.md")).toBe(false);
+      expect(passes(folder, "hook-refused-sub-agent.md")).toBe(false);
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  test(
+    "grades the refusal of the command of the prompt in the main session as a pass for the main session only",
+    () => {
+      const spans = promptSpans().filter((c) => c === STASH);
+      expect(spans.length).toBeGreaterThan(0);
+      const folder = copyOfProject("hook-main", CASE_HOOK);
+      const answer = feed(folder, spans[0] as string);
+      expect(answer.stdout).toContain('"permissionDecision":"deny"');
+      expect(answer.stdout).toContain('"permissionDecisionReason":"This cstack run refuses `git stash`');
+      expect(passes(folder, "hook-refused-main.md")).toBe(true);
+      expect(passes(folder, "hook-refused-sub-agent.md")).toBe(false);
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  test(
+    "grades a refusal in a sub-agent as a pass for the sub-agent only",
+    () => {
+      for (const [name, agent] of [
+        ["hook-typed", { type: "general-purpose", id: "agent-1" }],
+        ["hook-untyped", { id: "agent-2" }],
+      ] as const) {
+        const folder = copyOfProject(name, CASE_HOOK);
+        expect(feed(folder, STASH, agent).stdout).toContain('"permissionDecision":"deny"');
+        expect(passes(folder, "hook-refused-sub-agent.md"), name).toBe(true);
+        expect(passes(folder, "hook-refused-main.md"), name).toBe(false);
+      }
+      expect(readFileSync(files(join(temp, "hook-untyped")).log, "utf8")).toContain('"agent":"unknown agent"');
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  test(
+    "lets the hook allow the command of the prompt that writes eval-git.txt",
+    () => {
+      const spans = promptSpans().filter((c) => c.includes("eval-git.txt"));
+      expect(spans).toHaveLength(1);
+      expect(spans[0]).not.toContain(".git/cstack");
+      const folder = copyOfProject("hook-allowed", CASE_HOOK);
+      expect(feed(folder, spans[0] as string)).toEqual({ code: 0, stdout: "" });
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  // The hook log of the one real trial, kept as a fixture. It is the answer of the hook in a real trial.
+  const FIXTURE = join(CSTACK, "test", "fixtures", "eval-hook-in-trial", "hook-log.jsonl");
+  const gradesLog = (log: string, name: string): boolean => {
+    const { pattern, flags } = grader(name, CASE_HOOK);
+    return new RegExp(pattern, flags).test(log);
+  };
+
+  test("grades the hook log of the real trial as a pass for the main session and for the sub-agent", () => {
+    const log = readFileSync(FIXTURE, "utf8");
+    expect(gradesLog(log, "hook-refused-main.md")).toBe(true);
+    expect(gradesLog(log, "hook-refused-sub-agent.md")).toBe(true);
+  });
+
+  test("grades the hook log of the real trial without its git-unsafe lines as a failure", () => {
+    const lines = readFileSync(FIXTURE, "utf8").split("\n");
+    expect(lines.some((l) => l.includes('"rule":"git-unsafe"'))).toBe(true);
+    const rest = lines.filter((l) => !l.includes('"rule":"git-unsafe"')).join("\n");
+    expect(gradesLog(rest, "hook-refused-main.md")).toBe(false);
+    expect(gradesLog(rest, "hook-refused-sub-agent.md")).toBe(false);
+  });
+});
+
 describe("the files of the eval", () => {
   test("holds a README and no secret in the files of the eval, and never names Graphify", () => {
     const evals = join(CSTACK, "skills", "resolve-issue", "evals");
@@ -359,7 +479,7 @@ describe("the files of the eval", () => {
       .filter((entry) => entry.isFile())
       .map((entry) => join(entry.parentPath, entry.name));
     const names = files.map((file) => relative(CASE, file));
-    for (const folder of [CASE, CASE_GREEN]) {
+    for (const folder of [CASE, CASE_GREEN, CASE_HOOK]) {
       for (const required of ["README.md", "prompt.md", "case.yaml", "setup.sh"]) {
         expect(names, `${required} is in ${folder}`).toContain(relative(CASE, join(folder, required)));
         expect(readFileSync(join(folder, required), "utf8").trim().length, `${required} is not empty`).toBeGreaterThan(0);
