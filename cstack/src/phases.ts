@@ -183,7 +183,7 @@ export const PHASES: readonly Phase[] = [
   phase("build", "6", EXEC, ["plan"], { start: buildStart, done: buildDone }),
   phase("review", "7", EXEC, ["build"], { done: filled("Review log") }),
   phase("independent-review", "8", EXEC, ["review"], { done: independentReviewLogged }),
-  phase("update-branch", "9", EXEC, ["independent-review"]),
+  phase("update-branch", "9", EXEC, ["independent-review"], { done: allOf(noGoneCommit) }),
   phase("document", "10.3", EXEC, ["update-branch"], { done: filled("Documentation") }),
   phase("briefing", "10.1", EXEC, ["document"], { done: filled("Briefing") }),
   phase("after-build-questions", "10.2", EXEC, ["briefing"], { done: filled("Non-blocking questions") }),
