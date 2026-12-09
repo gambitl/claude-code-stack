@@ -1,4 +1,4 @@
-import type { TargetFile, UnitCommits } from "./plan/commits.js";
+import type { CommitOnBranch, TargetFile, UnitCommits } from "./plan/commits.js";
 import { changeProblems, declarationProblems, uncoveredCriteria } from "./plan/approval.js";
 import type { PlanRead, SectionName } from "./plan/read.js";
 
@@ -29,6 +29,8 @@ export interface PhaseContext {
   lastAcceptedDoneReportAt?: string;
   /** Says whether a path exists on the target branch. Git runs only when it is called. */
   fileOnTarget: (path: string) => TargetFile;
+  /** Says whether a word of the plan names a commit that HEAD or the target branch holds. Git runs only when it is called. */
+  commitOnBranch: (word: string) => CommitOnBranch;
   /** Says whether the hook wrote its trace in the run folder. A context without it counts as a missing trace. */
   hookTraced?: boolean;
 }

@@ -59,6 +59,7 @@ describe("the plan template", () => {
       commits: { units: {}, invalid: [] },
       doneAt: {},
       fileOnTarget: () => ({ ref: "main", state: "exists" }),
+      commitOnBranch: () => ({ ref: "main", state: "kept" }),
     };
     expect(ticket.done!(context)).toEqual(["Ticket is not filled."]);
   });

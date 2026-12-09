@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -74,6 +74,7 @@ describe("missingToStart", () => {
     commits: { units: {}, invalid: [] },
     doneAt: {},
     fileOnTarget: () => ({ ref: "main", state: "exists" }),
+    commitOnBranch: () => ({ ref: "main", state: "kept" }),
   };
 
   it("names a dependency that is not done", () => {
@@ -153,6 +154,17 @@ describe("the target branch check of the phase context", () => {
     git(repo, "fetch", "origin");
     const context = phaseContext(repo, planFile, plan, s);
     expect(context.fileOnTarget(planFile)).toEqual({ ref: "origin/main", state: "exists" });
+  });
+
+  it("says through the phase context whether a word names a commit that the branch or its target holds", () => {
+    const { repo, plan, planFile, s } = setup();
+    writeFileSync(join(repo, "extra.txt"), "x\n");
+    git(repo, "add", "extra.txt");
+    git(repo, "commit", "-m", "extra");
+    const hash = git(repo, "rev-parse", "HEAD").trim();
+    const context = phaseContext(repo, planFile, plan, s);
+    expect(context.commitOnBranch(hash)).toEqual({ ref: "main", state: "kept" });
+    expect(context.commitOnBranch("ffaa0099")).toEqual({ ref: "main", state: "not-a-commit" });
   });
 
   it("says that it cannot read a target branch that does not exist", () => {

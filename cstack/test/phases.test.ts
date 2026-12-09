@@ -14,7 +14,7 @@ const fixture = (name: string) =>
   readFileSync(new URL(`./fixtures/plans/${name}.md`, import.meta.url), "utf8");
 
 function context(text: string, overrides: Partial<PhaseContext> = {}): PhaseContext {
-  return { plan: readPlan(text), commits: { units: {}, invalid: [] }, doneAt: {}, fileOnTarget: () => ({ ref: "main", state: "exists" }), ...overrides };
+  return { plan: readPlan(text), commits: { units: {}, invalid: [] }, doneAt: {}, fileOnTarget: () => ({ ref: "main", state: "exists" }), commitOnBranch: () => ({ ref: "main", state: "kept" }), ...overrides };
 }
 const phase = (name: PhaseName) => PHASES.find((p) => p.name === name)!;
 const answered = (text: string) => text.replace("- Answer: open", "- Answer: Yes. The maintainer, 2026-11-19.");
