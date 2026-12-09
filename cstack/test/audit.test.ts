@@ -1940,4 +1940,23 @@ describe("cstack audit, the waiting comments", () => {
     ]);
     expect(r.code).toBe(1);
   });
+
+  it("keeps the output of a run with no waiting comment when publish.json is broken", async () => {
+    const s = setup();
+    mkdirSync(folderOf(s), { recursive: true });
+    writeFileSync(join(folderOf(s), "publish.json"), "nope");
+    const r = await run(s);
+    expect(r.stdout).toContain("publish: old tests: publish.json holds no result of the check");
+    expect(lines(r.stdout)).toEqual([]);
+    expect(r.code).toBe(0);
+  });
+
+  it("shows a waiting comment as skipped when publish.json is broken", async () => {
+    const s = setup();
+    keep(s, "#12");
+    writeFileSync(join(folderOf(s), "publish.json"), "nope");
+    const r = await run(s);
+    expect(lines(r.stdout)).toEqual(["publish: waiting comment on '#12': skipped"]);
+    expect(r.code).toBe(1);
+  });
 });
