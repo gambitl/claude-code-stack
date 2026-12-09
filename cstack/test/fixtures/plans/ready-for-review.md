@@ -124,7 +124,7 @@ Text of the notes.
 
 ## Hand-off log
 
-<!-- later -->
+- 2026-11-18, executor: built the units and drafted the pull request. Returned a done report.
 
 ## History
 

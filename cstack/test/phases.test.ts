@@ -222,8 +222,8 @@ describe("the done checks and start conditions", () => {
     expect(phase("build").done!(context(text, { commits: all }))).toEqual([]);
   });
 
-  it("ready needs the Pull request and Executor notes sections", () => {
-    expect(phase("ready").done!(context(fixture("approved"))).length).toBe(2);
+  it("ready needs the Pull request, Executor notes and Hand-off log sections", () => {
+    expect(phase("ready").done!(context(fixture("approved"))).length).toBe(3);
     expect(phase("ready").done!(context(fixture("ready-for-review")))).toEqual([]);
   });
 

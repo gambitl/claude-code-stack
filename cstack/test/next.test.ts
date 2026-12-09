@@ -357,6 +357,76 @@ describe("cstack next", () => {
       expect(result.stdout).toBe("The next phase, retro, runs in the main conversation. Finish this guide, then submit your report.\n");
     });
 
+    {
+      const PLACEHOLDER =
+        "<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in \"Decisions\", not here.>";
+      const EMPTY = "Hand-off log is not filled. Under `## Hand-off log`, write a dated entry that says what this executor run did and which report it returns. The section ends at `## History`, so an entry at the end of the file does not count.";
+      const ENTRY = "- 2026-11-18, executor: built the units.";
+      const SECOND = "- 2026-11-18, executor: wrote the notes.";
+      const withLog = (body: string, tail = "") => {
+        const text = readyPlan().replace(/## Hand-off log\n[\s\S]*?\n## History/, `## Hand-off log\n\n${body}\n\n## History`);
+        return text + tail;
+      };
+      const lineOf = (text: string, needle: string) => text.split("\n").findIndex((l) => l === needle) + 1;
+      async function closeWith(text: string) {
+        const dir = makeRepo();
+        commitPlan(dir, text, PLAN);
+        startRun(dir, [...FIRST_NINE, "document", "briefing", "after-build-questions"]);
+        const result = await run(dir, "--done", "ready");
+        return { dir, result };
+      }
+      function expectRefused({ dir, result }: Awaited<ReturnType<typeof closeWith>>) {
+        expect(result.code).toBe(1);
+        expect(result.stderr).toContain("cstack: the phase ready cannot be closed.");
+        expect(planText(dir)).toContain("Status: approved");
+        expect(readState(dir, PLAN)?.phases.ready?.doneAt).toBeUndefined();
+      }
+
+      it("--done ready refuses an empty Hand-off log, names the section, and closes once it holds an entry", async () => {
+        const refused = await closeWith(withLog(""));
+        expectRefused(refused);
+        expect(refused.result.stderr).toContain(EMPTY);
+        const closed = await closeWith(withLog(ENTRY));
+        expect(closed.result.code).toBe(0);
+        expect(planText(closed.dir)).toContain("Status: ready for review");
+      });
+
+      it("--done ready refuses a Hand-off log whose only entry sits at the end of the file, under History", async () => {
+        const refused = await closeWith(withLog("", `\n${ENTRY}\n`));
+        expectRefused(refused);
+        expect(refused.result.stderr).toContain(EMPTY);
+      });
+
+      it("--done ready refuses a placeholder above a real entry and says to delete it", async () => {
+        const text = withLog(`${PLACEHOLDER}\n${ENTRY}`);
+        const refused = await closeWith(text);
+        expectRefused(refused);
+        const line = lineOf(text, PLACEHOLDER);
+        expect(refused.result.stderr).toContain(`Hand-off log still holds a placeholder at line ${line}. Delete that line, which starts with \`<\`.`);
+        expect(refused.result.stderr).not.toContain("Hand-off log is not filled.");
+      });
+
+      it("--done ready refuses a placeholder below the real entries", async () => {
+        const text = withLog(`${ENTRY}\n${SECOND}\n${PLACEHOLDER}`);
+        const refused = await closeWith(text);
+        expectRefused(refused);
+        const line = lineOf(text, PLACEHOLDER);
+        expect(refused.result.stderr).toContain(`Hand-off log still holds a placeholder at line ${line}. Delete that line, which starts with \`<\`.`);
+        expect(refused.result.stderr).not.toContain("Hand-off log is not filled.");
+      });
+
+      it("--done ready refuses a Hand-off log that holds only the placeholder", async () => {
+        const text = withLog(PLACEHOLDER);
+        const refused = await closeWith(text);
+        expectRefused(refused);
+        const line = lineOf(text, PLACEHOLDER);
+        const stderr = refused.result.stderr;
+        expect(stderr).toContain(EMPTY);
+        expect(stderr).toContain(`Hand-off log still holds a placeholder at line ${line}. Delete that line, which starts with \`<\`.`);
+        expect(stderr.indexOf(EMPTY)).toBeLessThan(stderr.indexOf("still holds a placeholder"));
+      });
+    }
+
     it("--done ready names retro when retro was done earlier", async () => {
       const dir = makeRepo();
       commitPlan(dir, readyPlan(), PLAN);
