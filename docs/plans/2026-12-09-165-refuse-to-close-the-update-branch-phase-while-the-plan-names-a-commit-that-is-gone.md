@@ -394,15 +394,23 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on the ticket #165, posted with `cstack tracker comment`: https://github.com/gambitl/claude-code-stack/issues/165
+- Comment on the next ticket #166: https://github.com/gambitl/claude-code-stack/issues/166
+- `README.md`: one sentence each in the paragraphs of `cstack next` and `cstack publish`.
+- Specification page `docs/projects/run-lessons-into-checks.md`: two lines added to US-9.
+- Guide `cstack/guides/resolve-issue/update-branch.md`: written by unit 6.
+- Decision record: none, as the plan says.
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Unit 4 got stuck: the first implementer saved a failing run with a broken test setup, and `cstack unit green 4` refused the fixed test. The escalated implementer discarded its code line and ran `cstack unit red 4` again.
+- `cstack unit red` appended a warning note to the plan file during unit 6, and the implementer restored the file with `git restore`.
+- The review phase listed `git diff origin/main` that was stale after #204 merged, so I gave the reviewers `git diff 22513b7..HEAD`.
 
 ## Hand-off log
 
 - 2026-12-09: executor run started the build and moved the ticket #165 to "in progress".
+- 2026-12-09: the same run built the six units (unit 4 was escalated once), reviewed the branch, rebased it onto `main` with no conflict, and documented the ticket. The full tests passed after the rebase.
 
 ## History
 
