@@ -1680,3 +1680,73 @@ describe("cstack publish checks the commit subjects", () => {
     expect(out.stderr).not.toContain("RED");
   });
 });
+
+describe("cstack publish posts the waiting comments", () => {
+  const LINK = "https://github.com/o/r/pull/7";
+  const passing = { stdout: JSON.stringify([{ name: "build", state: "PASS", bucket: "pass", link: "https://ci.example/build" }]), code: 0 };
+  const failing = { stdout: JSON.stringify([{ name: "lint", state: "FAIL", bucket: "fail", link: "https://ci.example/lint" }]), code: 0 };
+  const waiting = (env: PublishEnv, number: string, text = `The pull request is {pull-request}.`) => {
+    const folder = join(runFolder(env.repo, PLAN_PATH), "comments");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, `${number}.json`), JSON.stringify({ key: `#${number}`, tracker: "github", text, time: "2026-11-19T12:00:00.000Z" }));
+  };
+  const record = (env: PublishEnv) => JSON.parse(readFileSync(join(runFolder(env.repo, PLAN_PATH), "publish.json"), "utf8"));
+  const posts = (env: PublishEnv) => env.calls().filter((c) => c.program === "gh" && c.args.slice(0, 3).join(" ").startsWith("issue comment 12"));
+
+  it("posts a waiting comment once after green checks, with the link of the pull request in place of {pull-request}", async () => {
+    const env = makePublishEnv();
+    waiting(env, "12", "See {pull-request} and again {pull-request}.");
+    env.scenario({ "gh pr create": { stdout: `${LINK}\n` }, "gh pr checks": passing, "gh issue comment": { stdout: "" } });
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(posts(env)).toHaveLength(1);
+    expect(env.bodies().filter((b) => b.includes("See "))).toEqual([`See ${LINK} and again ${LINK}.`]);
+    expect(out.stdout).toContain("Posted the waiting comment on '#12'.");
+    expect(record(env).comments).toEqual([{ key: "#12", time: expect.any(String) }]);
+  });
+
+  it("does not post a comment again that publish.json records as posted", async () => {
+    const env = makePublishEnv();
+    waiting(env, "12");
+    waiting(env, "13", "Other {pull-request}.");
+    const folder = runFolder(env.repo, PLAN_PATH);
+    writeFileSync(join(folder, "publish.json"), JSON.stringify({ pullRequest: "", pushes: [], comments: [{ key: "#12", time: "2026-11-19T12:30:00.000Z" }] }));
+    env.scenario({ "gh pr create": { stdout: `${LINK}\n` }, "gh pr checks": passing, "gh issue comment": { stdout: "" } });
+    const { code } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(posts(env)).toHaveLength(0);
+    expect(env.calls().some((c) => c.program === "gh" && c.args.slice(0, 3).join(" ").startsWith("issue comment 13"))).toBe(true);
+    expect(record(env).comments.map((c: { key: string }) => c.key)).toEqual(["#12", "#13"]);
+  });
+
+  it("never posts a waiting comment when the checks failed, and names it", async () => {
+    const env = makePublishEnv();
+    waiting(env, "12");
+    waiting(env, "13");
+    env.scenario({ "gh pr create": { stdout: `${LINK}\n` }, "gh pr checks": failing, "gh issue comment": { stdout: "" } });
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(6);
+    expect(out.stderr).toContain("lint");
+    expect(out.stderr).toContain("These waiting comments wait for green checks, and the next cstack publish posts them: '#12', '#13'.");
+    expect(env.calls().filter((c) => c.args[0] === "issue")).toEqual([]);
+  });
+
+  it("exits with 5 and names a comment whose post fails, and the next cstack publish posts it", async () => {
+    const env = makePublishEnv();
+    waiting(env, "12");
+    env.scenario({
+      "gh pr create": { stdout: `${LINK}\n` },
+      "gh pr checks": passing,
+      "gh issue comment": [{ stderr: "boom\u001b[31m", code: 1 }, { stdout: "" }],
+    });
+    const first = await run(env, ["--grace", "0"]);
+    expect(first.code).toBe(5);
+    expect(first.out.stderr).toContain("cstack publish: All checks passed. The pull request is open, but 1 waiting comment(s) could not be posted. The next cstack publish posts them.\n- '#12': ");
+    expect(first.out.stderr).not.toContain("\u001b");
+    expect(record(env).comments ?? []).toEqual([]);
+    const second = await run(env, ["--grace", "0"]);
+    expect(second.code).toBe(0);
+    expect(posts(env)).toHaveLength(2);
+    expect(record(env).comments).toEqual([{ key: "#12", time: expect.any(String) }]);
+  });
+});

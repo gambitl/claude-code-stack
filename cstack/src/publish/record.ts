@@ -1,5 +1,5 @@
 // WHY: ADR-SIC-B. `publish.json` and the test marker live in the run folder. They are read and written here, so `src/run-state.ts` stays as it is.
-import { readFileSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { RunStateError, writeFileAtomic, type PublishRecord } from "../run-state.js";
 
@@ -49,3 +49,19 @@ export interface WaitingComment {
 /** Writes `<folder>/comments/<key without #>.json`. A second write for the same key replaces the first. */
 export const writeWaitingComment = (folder: string, comment: WaitingComment) =>
   writeJson(join(folder, "comments", `${comment.key.replace(/^#/, "")}.json`), comment);
+
+/** The waiting comments of `<folder>/comments/`, in the order of their file names. No folder means no comments. */
+export function readWaitingComments(folder: string): WaitingComment[] {
+  let names: string[];
+  try {
+    names = readdirSync(join(folder, "comments"));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw new RunStateError(`The folder ${join(folder, "comments")} cannot be read.`);
+  }
+  return names
+    .filter((name) => name.endsWith(".json"))
+    .sort()
+    .map((name) => readJson<WaitingComment>(join(folder, "comments", name)))
+    .filter((comment): comment is WaitingComment => comment !== undefined);
+}
