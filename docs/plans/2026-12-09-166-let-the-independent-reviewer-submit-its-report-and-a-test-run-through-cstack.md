@@ -457,7 +457,13 @@ The hook of the run refuses any shell command that names the folder of the run r
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes (phase review): callers of the changed symbols (`REPORT_KINDS`, `PhaseContext`, `newestReviewerReport`, `changedWithoutPlan`) are in `phases.ts`, `run-progress.ts`, `commands/next.ts`, `report/reports.ts` and `commands/report-submit.ts`, and all are covered by the six touched test files. Only `lastAcceptedDoneReportAt` filters saved reports by kind, and it still selects `done`. `README.md` line 92 and the ADR are documentation duties for a later phase.
+
+Review, correctness: no bug. Two findings. The refusal of a dirty worktree did not use the wording of the decisions: fixed in a fix commit. The settled-decisions entry of 2026-12-04 said the opposite of the new prompt: fixed with one sentence. The line of the changed-files cause comes after the output, not before it: declined, it is only an ordering of two printed lines.
+Review, security: no finding. Two observations below the threshold: the `EOF` heredoc delimiter in the reviewer prompt and SHA-256 repositories. Both declined as unlikely; recorded as follow-ups.
+Review, conventions: no finding. Follow-up: `reviewerRunPassed` repeats the ten-path trimming of `listPaths`.
+Review, simplicity: proposal to delete the check that the tests changed the worktree is declined, because a decision of the plan requires it (unit 2). The other proposals (one `exitCode` line, a second read of the report in the phase check, a required `planFile`) are small and are recorded as follow-ups.
+Tests: `npm run typecheck` and `npm test` passed on the six units (2479 tests); after the fixes, `report.test.ts` passes.
 
 ## Briefing
 
