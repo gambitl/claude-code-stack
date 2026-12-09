@@ -457,7 +457,7 @@ I checked security and authorization, data model lock-in, scale and performance,
 
 ## Non-blocking questions
 
-none
+For the user: Pull request #204, which reworked the review markers (#176), is now merged. Should a follow-up ticket add to the text of exit code 5 of `cstack publish`, in `cstack/src/manifest.ts` and in the section "Exit codes 4 and 5" of the publish guide, that a failed post of a waiting comment also gives exit code 5? The recommendation is yes, as a small follow-up ticket.
 
 ## Pull request
 
