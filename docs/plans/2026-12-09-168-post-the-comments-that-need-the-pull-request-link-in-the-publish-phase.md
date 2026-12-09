@@ -398,7 +398,14 @@ Scope item 4 says that a comment that was posted is never posted twice. GitHub o
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes. The new symbols (readWaitingComments, writeWaitingComment, waitingCommentLines, postWaitingComments, programRunner) are used only in cstack/src/publish/, cstack/src/audit/waiting-comments.ts and the commands publish, audit and tracker-comment. No outside dependent breaks. The usual companions of publish.ts and manifest.ts (publish.test.ts, manifest.test.ts, cli.test.ts, README.md) were checked: the full suite passes (2408 tests) and the types are clean.
+
+Review phase. Four reviewers ran.
+- Correctness: one bug. The audit line did not use the wording of the Decisions. Fixed in commit 5b2485f, code and tests.
+- Security: no finding. Three notes below the threshold: programRunner has no timeout (the other git and gh calls of publish have none either), a broken run file in tracker comment --after-publish exits with 1, a comment can repeat after a failed record write (accepted in the Decisions). Recorded as follow-ups.
+- Conventions: the ADR-RLC-C file is missing. Declined here, because the Documentation duties give it to the document phase. The exit 5 text of the manifest and guide is declined, because a Decision leaves the manifest text alone while #176 rewrites it.
+- Simplicity: four possible cuts (an exported key check in tracker/checked.ts, an env option on createRunner, a later read in tracker-comment.ts, reuse of printable). Recorded as follow-ups, because the first two need refactors outside the Files lines.
+
 
 ## Briefing
 
