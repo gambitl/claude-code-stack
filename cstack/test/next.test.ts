@@ -296,7 +296,7 @@ describe("cstack next", () => {
       expect(planText(dir)).toBe(before);
     });
 
-    it("--done questions refuses an open question, names it, and closes once the section holds none", async () => {
+    it("--done questions refuses an open question, names it and the form of its date, and closes once the section holds none", async () => {
       const dir = makeRepo();
       const open = draft().replace("- Answer: A short name. The maintainer, 2026-11-19.", "- Answer: open");
       commitPlan(dir, open, PLAN);
@@ -307,7 +307,7 @@ describe("cstack next", () => {
       expect(refused.stderr).toContain("cstack: the phase questions cannot be closed.");
       expect(refused.stderr).toContain("Blocking question 2 (Which name) is still open.");
       expect(refused.stderr).toContain(
-        "Only the person on the `- For:` line of a question can answer it. Write that answer after `- Answer:`, with its source and its date.",
+        "Only the person on the `- For:` line of a question can answer it. Write that answer after `- Answer:`, with its source and its date in the form YYYY-MM-DD.",
       );
       expect(readState(dir, PLAN)?.phases.questions?.doneAt).toBeUndefined();
       const body = open.slice(open.indexOf("## Blocking questions"), open.indexOf("## Changes to what the ticket fixes"));
