@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/date-form
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-09T10:26:45+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-09T10:41:47+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -306,7 +306,35 @@ No new question came up after the build. I checked security and authorization, d
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): name the form YYYY-MM-DD of the date in the refusal of an open blocking question
+
+````markdown
+## What this changes
+
+Since #163, an answer to a blocking question counts only when it holds a real date in the form YYYY-MM-DD. The refusal message and the plan template did not say so. This change names the form in both places.
+
+The second line of the refusal in `cstack/src/phases.ts` now ends with "with its source and its date in the form YYYY-MM-DD." The answer line in the comment under `## Blocking questions` of `cstack/skills/resolve-issue/templates/plan.md` says the same. The first line of the refusal did not change.
+
+## Tests
+
+The existing case of `cstack/test/next.test.ts` that reads the refusal was changed on purpose to expect the new line. A new case in `cstack/test/template.test.ts` checks the template line. The full test suite and the type check pass.
+
+## Left unchanged on purpose
+
+The sentences of the guides that ask for "its source and its date" stay as they are. The refusal of `cstack publish` also stays as it is. The README and the specification page already name the form.
+
+The independent review changed nothing. The review phase did not start its four reviewer sub-agents, because the code diff is two strings and two tests. The plan file is `docs/plans/2026-12-09-197-name-the-form-of-the-date-in-the-refusal-and-the-plan-template.md`.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+- Should a follow-up ticket make the plan guide (line 91 of `cstack/guides/resolve-issue/plan.md`) say that an answer found after the build also goes after `- Answer:`, with its date in the form YYYY-MM-DD? For the maintainer.
+- Should the other sentences of the guides that ask for "its source and its date" name the form YYYY-MM-DD too? They are in `cstack/guides/resolve-issue/questions.md` (lines 47, 80 and 92). For the maintainer.
+- Should the refusal of `cstack publish`, which prints only "Blocking question <n> (<title>) is still open.", also say how to write the answer? For the maintainer.
+
+Fixes #197
+````
 
 ## Documentation
 
@@ -322,7 +350,7 @@ No new question came up after the build. I checked security and authorization, d
 
 ## Hand-off log
 
-- 2026-12-09: The executor moved #197 to "in progress", committed the plan file and built units 1 and 2 with fresh implementers. Both units are committed with their failing and passing runs saved.
+- 2026-12-09: The executor drafted the pull request, ran the briefing and returned a done report. It also moved #197 to "in progress", committed the plan file and built units 1 and 2 with fresh implementers. Both units are committed with their failing and passing runs saved.
 
 ## History
 
