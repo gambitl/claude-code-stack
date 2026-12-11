@@ -46,6 +46,13 @@ describe("plan guide: the three guards", () => {
       expect(bullet(units(), "Test cases")).toContain(sentence);
     });
   }
+  it("the Test cases bullet gives the two endings of a line of Decisions and no longer asks the rule to name its unit", () => {
+    const text = bullet(units(), "Test cases");
+    expect(text).toContain(
+      "End each line of `## Decisions` with `Built by Unit <n>: <the case>` when it says how the code behaves, and with `Not a behaviour rule.` otherwise.",
+    );
+    expect(text).not.toContain("Give each behaviour rule of `## Decisions` its own named case, and write in the rule which unit builds it.");
+  });
   it("puts the Test cases bullet right after the Tests bullet", () => {
     const names = [...units().matchAll(/^- \*\*(.*?)\.\*\*/gm)].map((m) => m[1]);
     expect(names[names.indexOf("Tests") + 1]).toBe("Test cases");
