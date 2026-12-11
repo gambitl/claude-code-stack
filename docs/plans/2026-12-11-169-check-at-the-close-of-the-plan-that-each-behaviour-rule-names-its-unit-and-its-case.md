@@ -465,7 +465,36 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): add plan format version 3 and check each behaviour rule at the close of the plan
+
+````markdown
+## What this does
+
+The plan format is now version 3. Each line of `## Decisions` must end with `Built by Unit <n>: <the case>` when it says how the code behaves, or with `Not a behaviour rule.` otherwise. The close of the plan refuses a line with neither ending, a rule whose unit the plan does not have, and a rule whose case the unit does not name. Each message names the line and says what to add.
+
+A run now refuses a plan of version 2 and names 0.5.0 as the last release that reads it. `cstack audit` and `cstack measure` still read version 2.
+
+## Key decisions
+
+The user chose a fixed ending of the line over a new line of the unit and over a new section, because it adds the least code and the fewest words. The user also chose to change only the planning guide and the plan template. ADR-RLC-A records this in `docs/decisions/ADR-RLC-A-plan-format-version-3.md`.
+
+## Files touched
+
+The reader and the format are in `cstack/src/plan/read.ts`. The check is in `cstack/src/plan/approval.ts` and `cstack/src/phases.ts`. The template and the planning guide give the two endings. The fixtures, the evals and the simulated run moved to version 3. The README, ADR-RQG-B and the project specification changed too. The plan file is `docs/plans/2026-12-11-169-check-at-the-close-of-the-plan-that-each-behaviour-rule-names-its-unit-and-its-case.md`.
+
+## Review
+
+One fix came from the review: the lookup of the last reader of a format no longer finds names such as `constructor`. The independent reviewer changed nothing.
+
+Judgment calls for you:
+
+- Three guides still say to end a line of `## Decisions` with its date and source, and do not name the new ending. The user decided this. The refusal at the close of the plan teaches the ending.
+- A line inside a fenced block of `## Decisions` needs an ending too. A skip of such lines would be a cheap follow-up.
+
+Do not publish a release before this pull request merges. The code says that 0.5.0 is the last release that reads version 2, and the release notes of the next release need to ask users to finish their runs in progress before they upgrade.
+
+Fixes #169
+````
 
 ## Documentation
 
@@ -479,13 +508,16 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- My first wait for unit 1 matched `Cstack-Unit: 1` in older history of the branch, so it ended at once and I had to restrict it to the new commits.
+- A foreground `sleep` was blocked, and the tool `Monitor` was refused until I loaded its schema with ToolSearch.
+- Unit 3 was stuck: its fixture change broke the helper of `cstack/test/plan/read.test.ts`, a file outside its Files line. I added the file to the unit and escalated it, and the second attempt finished.
 
 ## Hand-off log
 
 <one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
 - 2026-12-11, build phase: moved #169 to "in progress" with `cstack tracker move`. Built units 1 to 5, each with a commit. Unit 3 was escalated: its change of the fixture `approved.md` broke the helper of `cstack/test/plan/read.test.ts`, so that file was added to the Files line of unit 3.
+- 2026-12-11, later phases: ran the review with four reviewers and one fix commit, the independent review (no change), the documentation (ADR-RLC-A, specification, README, epic #160, comment on #169) and the briefing. No question stays open. Returned a done report.
 
 ## History
 
