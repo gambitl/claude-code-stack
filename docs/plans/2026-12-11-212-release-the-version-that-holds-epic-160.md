@@ -401,7 +401,13 @@ The ticket has one negative criterion: "Negative: the run of this ticket pushes 
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes: the branch changes the version on three lines, adds one page of release notes and fixes one word of the README. The only dependents that name 0.5.0 are `cstack/src/plan/read.ts` (`LAST_VERSION_2_READER`, still right) and `cstack/test/plan/read.test.ts`. `cstack/test/pack.test.ts` reads the version and passes. No decision record conflicts.
+
+Correctness reviewer: three findings in the release notes, all fixed in fd9afca. Only commands that read the plan file refuse a plan of version 2. The refusal of an old-template plan comes at the first `cstack next` that reads the plan. Only the document guide uses `--after-publish`.
+Security reviewer: no finding.
+Conventions reviewer: no blocking finding. Declined: the README sentence "the first release after 0.5.0 reads only version 3" stays, because a decision of this plan keeps it and it is still true. Declined: splitting long bullets and explaining more terms, because the notes follow the shape of the 0.5.0 notes. Fixed: the sentence about #148 now says what the runs showed (fd9afca).
+Simplicity reviewer: four optional trims of the notes, about seven lines. Declined, because the plan fixes the text and the repeated advice helps a reader who reads one section only.
+Tests: `npm run typecheck` and `npm test` passed in unit 1 on the same code. The fix commit changes only a Markdown file.
 
 ## Briefing
 
