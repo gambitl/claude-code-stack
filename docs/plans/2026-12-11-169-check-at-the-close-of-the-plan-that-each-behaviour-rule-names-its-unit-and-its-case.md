@@ -409,6 +409,8 @@ Security reviewer: nothing. Conventions reviewer: nothing at confidence 80. The 
 
 Simplicity reviewer: declined 1 (the final full stop is a decision of the plan), 2 (the constant is named by unit 1), 3 (the first match is the plan's rule), 4 (the `other` kind is a distinct state) and 5 (unit 3 requires the WHY comment).
 
+Independent review: none. The reviewer changed nothing, and the typecheck and the full test run passed. Judgment calls for the pull request body: three guides (`ticket.md`, `coordinator-questions.md` and the coordinator paragraph of `plan.md`) still ask for a date and a source and do not name the new ending, as the user decided in question 2. The reader does not skip lines inside a fenced block of `## Decisions`, so each such line is refused as a decision without an ending, as the plan's rule says. The comment at `read.ts` line 377 still says `cstack-plan/2`, and it is a record of ADR-RQG-B.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
