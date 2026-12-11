@@ -45,6 +45,32 @@ export function uncoveredCriteria(plan: PlanRead): string[] {
     .map((k) => `Negative criterion ${k} is covered by no unit. Add a \`- Negative criterion ${k}:\` line to the unit whose test proves it.`);
 }
 
+// WHY: in the runs of #86, #89, #100, #112 and #118 a behaviour rule of `## Decisions` had no test case. In the runs of #66 and #108 a unit built the rule of a later unit.
+// Ticket #169 and ADR-RLC-A (docs/decisions/ADR-RLC-A-plan-format-version-3.md) make each line of `## Decisions` name its unit and its case, or say that it is not a behaviour rule.
+/** One message for each line of `## Decisions` that has no valid ending. */
+export function behaviourRuleProblems(plan: PlanRead): string[] {
+  const problems: string[] = [];
+  for (const decision of plan.decisions) {
+    if (decision.kind === "unmarked") {
+      problems.push(
+        `The decision at line ${decision.line} of the plan says neither which unit builds it nor that it is not a behaviour rule. End the line with \`Built by Unit <n>: <the case>\` when it says how the code behaves, or with \`Not a behaviour rule.\` otherwise.`,
+      );
+    } else if (decision.kind === "rule") {
+      const unit = plan.units.find((u) => u.number === decision.unit);
+      if (!unit) {
+        problems.push(
+          `The decision at line ${decision.line} of the plan names Unit ${decision.unit}, which the plan does not have. After \`Built by Unit\`, name a unit of \`## Implementation units\`.`,
+        );
+      } else if (!(unit.test?.cases ?? []).some((c) => c === decision.case || c === `${decision.case}.` || `${c}.` === decision.case)) {
+        problems.push(
+          `The decision at line ${decision.line} of the plan names the case "${decision.case}", which no \`- Test:\` line of Unit ${decision.unit} names. Write the case exactly as a \`- Test:\` line of that unit names it, or add a \`- Test:\` line with that case to Unit ${decision.unit}.`,
+        );
+      }
+    }
+  }
+  return problems;
+}
+
 /** One message for each fact whose source is not a real date, or not a real line of a real file inside the repository. */
 export function factProblems(root: string, facts: PlanFact[]): string[] {
   const problems: string[] = [];

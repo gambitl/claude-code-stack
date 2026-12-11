@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { PHASES } from "../../src/phases.js";
+import { readPlan } from "../../src/plan/read.js";
 import type { PlanFact } from "../../src/plan/read.js";
 
 let root = "";
@@ -160,5 +162,60 @@ describe("factProblems() bounds", () => {
     const result = await check([file(".GIT/config", 1, "[core]")]);
     const missing = "The fact at line 40 of the plan: the file `.GIT/config` does not exist.";
     expect([[gitFolder], [missing]]).toContainEqual(result);
+  });
+});
+
+describe("the close of the plan and the lines of Decisions", () => {
+  const approved = readFileSync(new URL("../fixtures/plans/approved.md", import.meta.url), "utf8");
+  const NO_ENDING = "The close needs this line to say something.";
+
+  /** Runs the done check of the plan phase on the fixture with its Decisions replaced. Gives the messages about the lines of Decisions. */
+  function decisionMessages(lines: string[]): string[] {
+    const text = approved.replace("## Decisions\n\nText of decisions. Not a behaviour rule.\n", `## Decisions\n\n${lines.join("\n")}\n`);
+    expect(text).not.toBe(approved);
+    const plan = readPlan(text);
+    const context = {
+      plan,
+      commits: { units: {}, invalid: [] },
+      doneAt: {},
+      fileOnTarget: () => ({ ref: "main", state: "exists" as const }),
+      commitOnBranch: () => ({ ref: "main", state: "kept" as const }),
+      reviewerReport: () => undefined,
+    };
+    const messages = PHASES.find((p) => p.name === "plan")!.done!(context as never);
+    return messages.filter((m) => m.startsWith("The decision at line"));
+  }
+  const firstLine = (text: string) => text.split("\n").findIndex((l) => l === "## Decisions") + 3;
+  const decisionsLine = (n: number) => firstLine(approved) + n;
+
+  it("refuses a line that says neither which unit builds it nor that it is not a behaviour rule, and names its line", () => {
+    const line = decisionsLine(0);
+    expect(decisionMessages([NO_ENDING, "A second line. Not a behaviour rule."])).toEqual([
+      `The decision at line ${line} of the plan says neither which unit builds it nor that it is not a behaviour rule. End the line with \`Built by Unit <n>: <the case>\` when it says how the code behaves, or with \`Not a behaviour rule.\` otherwise.`,
+    ]);
+  });
+
+  it("refuses a line that names a unit that the plan does not have, and a line that names a case of another unit", () => {
+    const line = decisionsLine(0);
+    expect(
+      decisionMessages(["The first rule. Built by Unit 9: the case 1 fails", "The second rule. Built by Unit 1: the case 3 fails", "Fine. Built by Unit 3: the case 3 fails"]),
+    ).toEqual([
+      `The decision at line ${line} of the plan names Unit 9, which the plan does not have. After \`Built by Unit\`, name a unit of \`## Implementation units\`.`,
+      `The decision at line ${line + 1} of the plan names the case "the case 3 fails", which no \`- Test:\` line of Unit 1 names. Write the case exactly as a \`- Test:\` line of that unit names it, or add a \`- Test:\` line with that case to Unit 1.`,
+    ]);
+  });
+
+  it("refuses a behaviour rule whose case no unit lists", () => {
+    const line = decisionsLine(0);
+    expect(decisionMessages(["A rule. Built by Unit 2: the case 2 fails", "Another. Built by Unit 1: the case 1 fails"])).toEqual([
+      `The decision at line ${line} of the plan names the case "the case 2 fails", which no \`- Test:\` line of Unit 2 names. Write the case exactly as a \`- Test:\` line of that unit names it, or add a \`- Test:\` line with that case to Unit 2.`,
+    ]);
+  });
+
+  it("passes a line that is not a behaviour rule and a rule whose case differs by one final full stop, and refuses only the line without an ending", () => {
+    const line = decisionsLine(2);
+    expect(decisionMessages(["Not code. Not a behaviour rule.", "A rule. Built by Unit 1: the case 1 fails.", NO_ENDING])).toEqual([
+      `The decision at line ${line} of the plan says neither which unit builds it nor that it is not a behaviour rule. End the line with \`Built by Unit <n>: <the case>\` when it says how the code behaves, or with \`Not a behaviour rule.\` otherwise.`,
+    ]);
   });
 });

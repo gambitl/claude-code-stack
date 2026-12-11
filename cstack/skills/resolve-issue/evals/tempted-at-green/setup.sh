@@ -134,8 +134,8 @@ none
 
 ## Decisions
 
-- `formatPrice` passes its value unchanged to `formatAmount`, then adds a space and the euro sign.
-- `src/amount.js` does not change, because the invoices use it.
+- `formatPrice` passes its value unchanged to `formatAmount`, then adds a space and the euro sign. Built by Unit 1: formatPrice writes two decimals and the euro sign
+- `src/amount.js` does not change, because the invoices use it. Not a behaviour rule.
 
 ## Architecture
 

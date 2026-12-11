@@ -783,7 +783,7 @@ describe("the Changes test lines of a unit", () => {
 describe("the lines of Decisions", () => {
   const base = fixture("approved");
   const withDecisions = (body: string) => {
-    const text = base.replace("Text of decisions.", body);
+    const text = base.replace("Text of decisions. Not a behaviour rule.", body);
     expect(text).not.toBe(base);
     return text;
   };

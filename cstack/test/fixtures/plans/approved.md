@@ -34,7 +34,7 @@ none
 
 ## Decisions
 
-Text of decisions.
+Text of decisions. Not a behaviour rule.
 
 ## Architecture
 
