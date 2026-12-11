@@ -413,7 +413,49 @@ Independent review: none. The reviewer changed nothing, and the typecheck and th
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The branch moves the plan format to version 3 and adds the check that the ticket asked for. At the close of the plan, each line of `## Decisions` must end with `Built by Unit <n>: <the case>` or with `Not a behaviour rule.`. Otherwise `cstack next --done plan` refuses it and names its line. A run refuses a plan of version 2 and names 0.5.0 as the last release that reads it, while `cstack audit` and `cstack measure` still read it. Each of the five negative criteria has its test. I also ran the old versions of the four changed test files that the plan does not declare, on the final code with the old fixtures. All 74 cases pass, so the check of the old tests should not stop the push.
+
+**What you need to do**
+
+- When you prepare the next release, its release notes must ask users to finish their runs in progress before they upgrade. This ticket does not write them, and ADR-RLC-A says so.
+- Do not ship a release before this pull request merges. The code says that 0.5.0 is the last release that reads version 2, and a 0.5.1 shipped before the merge would make that message wrong.
+
+**What to watch**
+
+- The first run on the new release. Its first `cstack next --done plan` will refuse the 50 to 90 lines of `## Decisions` at once, mostly the rules of the brief. On the plan of this ticket, that would be 81 messages. The risk is that the agent adds `Not a behaviour rule.` everywhere, a real behaviour rule included. Look for this in the first retrospective.
+- A line of `## Decisions` wrapped over two lines, or a code block in that section, is read line by line. Each piece is refused as a decision without an ending. This is intended, but the message can surprise.
+- A line added to `## Decisions` after the close of the plan, such as your answer to a question after the build, is never checked.
+
+**What changed since the plan**
+
+- Unit 3 also had to change the test helper `withDecisions` of `read.test.ts`, because the new ending of the fixture `approved.md` broke it.
+- After the review, the lookup of the last release that reads a format ignores inherited names such as `constructor`. That fix is a `fix(cli)` commit.
+
+#### Details
+
+The build matches the ticket. `PLAN_FORMAT` is `cstack-plan/3`, and `LAST_VERSION_2_READER` is `"0.5.0"` (`cstack/src/plan/read.ts`, line 9). One table maps each older format to its last reader (lines 12 to 15). The option `acceptOlderFormats` lets `cstack audit` and `cstack measure` read versions 1 and 2, and only version 1 is excused from the three sections of version 2 (line 278). `readDecisions()` (line 695) gives each line of `## Decisions` the kind `rule`, `other` or `unmarked`, and never refuses a line. `behaviourRuleProblems()` (`cstack/src/plan/approval.ts`, line 51) runs in `planDone` right after `uncoveredCriteria()` (`cstack/src/phases.ts`, line 166). The negative criteria 1, 2 and 5 are proved in `cstack/test/plan/approval.test.ts`, criterion 3 in `cstack/test/plan/read.test.ts`, and criterion 4 in `cstack/test/guides/plan-guards.test.ts`. Every commit of the branch carries the no-reply address as author and as committer.
+
+I checked the push myself, because the check of the old tests has not run yet. Four changed test files have no `- Changes test:` line: `cstack/test/template.test.ts`, `cstack/test/guides/plan-guards.test.ts`, `cstack/test/measure.test.ts` and `cstack/test/plan/approval.test.ts`. I copied the code of `HEAD` into a scratch folder outside the worktree, put back the fixtures of `main` under `cstack/test/fixtures/` and the `main` versions of these four files, and ran them with vitest. The 4 files and their 74 cases passed. The four other changed test files (`read.test.ts`, `worktree-line.test.ts`, `approved.test.ts` and `e2e/resolve-issue.test.ts`) are declared whole by unit 1, so the check covers all their cases. The eval setups are not under `cstack/test/`, so that check does not run them.
+
+The release notes are an action for the user, not for this branch. ADR-RLC-A says under its consequences that the release notes of the next release must ask users to finish their runs in progress. The notes of 0.4.0 are the model (`docs/releases/v0.4.0.md`, line 9). If nobody writes it, a user who upgrades in the middle of a run gets exit code 3 with a message that names 0.5.0. They can recover by installing 0.5.0 again, so the damage is a lost half hour, not lost work.
+
+The constant that names 0.5.0 is right only if no release ships before this merges, as the plan's assumption says. A release cut from `main` after the merge keeps it right. If a patch release of 0.5 ships from another branch first, update `LAST_VERSION_2_READER` and the sentence of `README.md` about the first release after 0.5.0.
+
+The risk of bulk marking is the one raised before the plan, and the user accepted it by choosing to name the endings only in the bullet "Test cases" of `cstack/guides/resolve-issue/plan.md`. The ticket guide still asks for each rule of the brief to end with "(<date>, from the brief of the run)" (`cstack/guides/resolve-issue/ticket.md`, line 50), without an ending. The `## Decisions` of this plan holds 81 bullet lines, none of them marked, so the first close of a similar run prints 81 messages of about 250 characters each. If the first retrospective shows that an agent marked a real rule as `Not a behaviour rule.`, two follow-ups are possible. The first makes the ticket guide write `Not a behaviour rule.` on each rule of the brief, once `ticket.md` has room under `skill-size.test.ts`. The second groups the refusals of unmarked lines into one message. Neither is needed now. This is non-blocking, because the work is correct whatever happens.
+
+`readDecisions()` reads each content line on its own and does not group a list item with its continuation lines. A decision wrapped over two lines, or a line inside a fenced block, is therefore a decision of its own and needs its own ending. The independent reviewer noted the fenced case in the review log, and ADR-RLC-A records it under its consequences. The wrapped case follows from the same code. The agent will usually fix it by putting an ending on each piece, which passes but reads oddly. This point is non-blocking too.
+
+The check runs once. `planDone` is the done check of the plan phase only (`cstack/src/phases.ts`, line 213), and no later phase runs it again. ADR-RLC-A records this gap under its consequences.
+
+Two things differ from the plan. Unit 3 was escalated, because its change of the fixture `approved.md` broke the helper `withDecisions` that unit 2 had added to `cstack/test/plan/read.test.ts`. The file was added to the `Files` line of unit 3, and no `- Changes test:` line applies, because those cases are new on this branch. The correctness reviewer found that the lookup in the table of last readers accepted inherited names such as `constructor`, and commit b467716 fixed it with `Object.hasOwn`. The reviewers' other points were declined, each because a line of `## Decisions` fixes the behaviour: the reader keeps the first valid ` Built by Unit ` of a line, and the comment at `cstack/src/plan/read.ts`, line 377, still says `cstack-plan/2` as a record of ADR-RQG-B.
+
+The earlier questions are all resolved. Blocking question 1 chose the fixed ending, and the reader and the check build it. Blocking question 2 chose to replace the sentence of proposals 1 and 3 in the bullet "Test cases", and the branch changes no other guide, so `ticket.md`, `coordinator-questions.md` and the coordinator paragraph of `plan.md` stay as they are. The trailing full stop is accepted in both directions, as the user accepted. The gap after the close is recorded in ADR-RLC-A. The old tests at the push are covered by the four whole-file declarations and by the run above.
+
+I found no new question, blocking or not.
+
+I checked security and authorization, scale and performance, operations and cost, and hidden coupling, and found nothing in them for this ticket. The hook of the plugin does not read the plan file, because `cstack/src/hook/` imports only `cstackVersion` from `run-state.ts`, so an upgrade in the middle of a run does not make the hook fail. Data model lock-in and reversibility come down to the one-way move to version 3, which decision 9 of the specification and the CTO review of the ticket already settle.
 
 ## Non-blocking questions
 
