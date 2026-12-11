@@ -427,7 +427,13 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Ticket comment: posted on #169 (https://github.com/gambitl/claude-code-stack/issues/169).
+- Dependent tickets: none, because the ticket feeds no other ticket.
+- Decision record: `docs/decisions/ADR-RLC-A-plan-format-version-3.md`, created.
+- Earlier decision record: `docs/decisions/ADR-RQG-B-plan-format-version-2.md`, status line updated.
+- Specification: `docs/projects/run-lessons-into-checks.md`, open question 2 answered and ADR-RLC-A marked created.
+- Epic: body of #160 (https://github.com/gambitl/claude-code-stack/issues/160), line of ADR-RLC-A marked created.
+- README: `README.md`, paragraph about updates.
 
 ## Executor notes
 
