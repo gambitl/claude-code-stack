@@ -78,7 +78,7 @@ The settings file `.cstack/settings.json` no longer accepts the keys `setupComma
 
 ## Commands
 
-`cstack` has twenty commands. Run `cstack` with no argument to see how to call each one.
+`cstack` has twenty-one commands. Run `cstack` with no argument to see how to call each one.
 
 - `cstack doctor` checks that your Mac has everything `cstack` needs. The "Requirements" section above lists these items.
 - `cstack guide <phase>` prints the guide of one phase of a skill, at the version of `cstack` that you installed. It leaves out the block of mandatory steps at the top of a guide. It exits with code 3 when that block never closes. The skill is `resolve-issue` unless you add `--skill <name>`. It also prints the guide `coordinator-questions`, which is not a phase.
