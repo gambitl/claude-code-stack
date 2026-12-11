@@ -1,5 +1,5 @@
 # Plan: #1 — A small ticket
-Format: cstack-plan/3
+Format: cstack-plan/4
 Written by: cstack 9.0.0
 Date: 2026-11-18
 Ticket: #1

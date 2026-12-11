@@ -1,5 +1,5 @@
 # Plan: #99 — A full example plan
-Format: cstack-plan/2
+Format: cstack-plan/3
 Written by: cstack 0.1.0
 Date: 2026-11-18
 Ticket: #99

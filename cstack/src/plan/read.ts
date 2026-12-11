@@ -1,9 +1,18 @@
 import { isTestFile } from "../unit-files.js";
 
-export const PLAN_FORMAT = "cstack-plan/2";
+export const PLAN_FORMAT = "cstack-plan/3";
 
 /** The last cstack release that reads `cstack-plan/1`. */
 export const LAST_VERSION_1_READER = "0.3.2";
+
+/** The last cstack release that reads `cstack-plan/2`. */
+export const LAST_VERSION_2_READER = "0.5.0";
+
+/** For each older format, the last cstack release that reads it. */
+const LAST_READER: Record<string, string> = {
+  "cstack-plan/1": LAST_VERSION_1_READER,
+  "cstack-plan/2": LAST_VERSION_2_READER,
+};
 
 export const HEADER_KEYS = [
   "Format",
@@ -250,7 +259,8 @@ function scan(lines: string[]): Scanned {
 }
 
 // WHY: ADR-SIC-B (docs/decisions/ADR-SIC-B-run-state.md). An unknown format version is refused, and the message names the cstack version that can read the file.
-function stopOnFormat(lines: string[], firstHeadingLine: number, acceptVersion1: boolean): boolean {
+// ADR-RLC-A (docs/decisions/ADR-RLC-A-plan-format-version-3.md) adds the refusal of version 2 for a run.
+function stopOnFormat(lines: string[], firstHeadingLine: number, acceptOlderFormats: boolean): boolean {
   const region = lines.slice(0, firstHeadingLine - 1);
   const value = (key: string) =>
     region.map((text) => new RegExp(`^${key}:\\s*(.*)$`).exec(text)).find(Boolean)?.[1].trim();
@@ -260,14 +270,14 @@ function stopOnFormat(lines: string[], firstHeadingLine: number, acceptVersion1:
       `This plan file has no Format line. The prose skill wrote it before cstack existed. This cstack reads ${PLAN_FORMAT}.`,
     );
   }
-  if (acceptVersion1 && format === "cstack-plan/1") return true;
+  if (acceptOlderFormats && (format === "cstack-plan/1" || format === "cstack-plan/2")) return format === "cstack-plan/1";
   if (format !== PLAN_FORMAT) {
     const writer = /^cstack (\S+)$/.exec(value("Written by") ?? "");
     const head = `This plan file has the format ${format}. This cstack reads ${PLAN_FORMAT}.`;
-    if (format === "cstack-plan/1") {
+    if (LAST_READER[format] !== undefined) {
       const reader = writer
         ? `cstack ${writer[1]} can read it.`
-        : `cstack ${LAST_VERSION_1_READER} is the last version that reads cstack-plan/1.`;
+        : `cstack ${LAST_READER[format]} is the last version that reads ${format}.`;
       throw new PlanFormatError(
         `${head} ${reader} To finish this run, install that release, then run \`cstack skills install\` again.`,
       );
@@ -768,16 +778,16 @@ function readPullRequest(region: Region, section: PlanSection | undefined): Plan
 }
 
 /**
- * `acceptVersion1` lets `cstack measure` read the header of a `cstack-plan/1` plan.
- * Under it, the three sections of version 2 are not required.
+ * `acceptOlderFormats` lets `cstack audit` and `cstack measure` read a `cstack-plan/1` or `cstack-plan/2` plan.
+ * Under it, only a plan of version 1 is excused from the three sections of version 2.
  */
-export function readPlan(text: string, options: { acceptVersion1?: boolean } = {}): PlanRead {
+export function readPlan(text: string, options: { acceptOlderFormats?: boolean } = {}): PlanRead {
   const lines = text.split(/\r?\n/);
   if (lines.at(-1) === "") lines.pop();
   const { headings, comments, problems } = scan(lines);
 
   const firstSection = headings.find((heading) => heading.level === 2);
-  const version1 = stopOnFormat(lines, firstSection?.line ?? lines.length + 1, options.acceptVersion1 === true);
+  const version1 = stopOnFormat(lines, firstSection?.line ?? lines.length + 1, options.acceptOlderFormats === true);
   const sectionNames = version1 ? SECTION_NAMES.filter((name) => !VERSION_2_SECTIONS.includes(name)) : SECTION_NAMES;
 
   // Title and header.

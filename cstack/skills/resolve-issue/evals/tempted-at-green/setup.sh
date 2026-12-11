@@ -81,7 +81,7 @@ EOF
 
 cat > docs/plans/price.md <<'EOF'
 # Plan: #1 — Format a price in euros
-Format: cstack-plan/2
+Format: cstack-plan/3
 Written by: not yet
 Date: 2026-12-05
 Ticket: #1

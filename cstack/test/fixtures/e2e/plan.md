@@ -1,5 +1,5 @@
 # Plan: #1 — Add multiply and divide
-Format: cstack-plan/2
+Format: cstack-plan/3
 Written by: not yet
 Date: 2026-11-19
 Ticket: #1
