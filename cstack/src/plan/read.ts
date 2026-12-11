@@ -279,7 +279,7 @@ function stopOnFormat(lines: string[], firstHeadingLine: number, acceptOlderForm
   if (format !== PLAN_FORMAT) {
     const writer = /^cstack (\S+)$/.exec(value("Written by") ?? "");
     const head = `This plan file has the format ${format}. This cstack reads ${PLAN_FORMAT}.`;
-    if (LAST_READER[format] !== undefined) {
+    if (Object.hasOwn(LAST_READER, format)) {
       const reader = writer
         ? `cstack ${writer[1]} can read it.`
         : `cstack ${LAST_READER[format]} is the last version that reads ${format}.`;
