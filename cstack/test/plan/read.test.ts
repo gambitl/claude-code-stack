@@ -50,7 +50,7 @@ describe("the format version", () => {
     const error = failure("version-1");
     expect(error.exitCode).toBe(3);
     expect(error.message).toBe(
-      "This plan file has the format cstack-plan/1. This cstack reads cstack-plan/2. cstack 0.3.1 can read it. To finish this run, install that release, then run `cstack skills install` again.",
+      "This plan file has the format cstack-plan/1. This cstack reads cstack-plan/3. cstack 0.3.1 can read it. To finish this run, install that release, then run `cstack skills install` again.",
     );
   });
 
@@ -59,7 +59,7 @@ describe("the format version", () => {
     const error = failureOf(text);
     expect(error.exitCode).toBe(3);
     expect(error.message).toBe(
-      "This plan file has the format cstack-plan/1. This cstack reads cstack-plan/2. cstack 0.3.2 is the last version that reads cstack-plan/1. To finish this run, install that release, then run `cstack skills install` again.",
+      "This plan file has the format cstack-plan/1. This cstack reads cstack-plan/3. cstack 0.3.2 is the last version that reads cstack-plan/1. To finish this run, install that release, then run `cstack skills install` again.",
     );
   });
 
@@ -67,7 +67,7 @@ describe("the format version", () => {
     const error = failure("format-3");
     expect(error.exitCode).toBe(3);
     expect(error.message).toBe(
-      "This plan file has the format cstack-plan/3. This cstack reads cstack-plan/2. cstack 9.0.0 can read it.",
+      "This plan file has the format cstack-plan/4. This cstack reads cstack-plan/3. cstack 9.0.0 can read it.",
     );
   });
 
@@ -76,20 +76,41 @@ describe("the format version", () => {
     const error = failureOf(text);
     expect(error.exitCode).toBe(3);
     expect(error.message).toBe(
-      "This plan file has the format cstack-plan/3. This cstack reads cstack-plan/2. The file does not name the cstack version that can read it.",
+      "This plan file has the format cstack-plan/4. This cstack reads cstack-plan/3. The file does not name the cstack version that can read it.",
     );
     expect(error.message).not.toContain("0.3.2");
+    expect(error.message).not.toContain("0.5.0");
+  });
+
+  const version2 = () => fixture("version-2").replace("Format: cstack-plan/3", "Format: cstack-plan/2");
+
+  it("refuses a version 2 plan and names the version that wrote it, with the two steps to go back", () => {
+    const error = failureOf(version2().replace(/^Written by: .*$/m, "Written by: cstack 0.5.0"));
+    expect(error.exitCode).toBe(3);
+    expect(error.message).toBe(
+      "This plan file has the format cstack-plan/2. This cstack reads cstack-plan/3. cstack 0.5.0 can read it. To finish this run, install that release, then run `cstack skills install` again.",
+    );
+  });
+
+  it("refuses a version 2 plan that was never registered and names cstack 0.5.0, and reads it with the option of the audit and the measure", () => {
+    const text = version2().replace(/^Written by: .*$/m, "Written by: not yet");
+    const error = failureOf(text);
+    expect(error.exitCode).toBe(3);
+    expect(error.message).toBe(
+      "This plan file has the format cstack-plan/2. This cstack reads cstack-plan/3. cstack 0.5.0 is the last version that reads cstack-plan/2. To finish this run, install that release, then run `cstack skills install` again.",
+    );
+    expect(readPlan(text, { acceptOlderFormats: true }).units.length).toBeGreaterThan(0);
   });
 
   it("refuses a file with no Format line and points to the prose skill", () => {
     const error = failure("no-format");
     expect(error.exitCode).toBe(3);
     expect(error.message).toContain("prose skill");
-    expect(error.message).toContain("cstack-plan/2");
+    expect(error.message).toContain("cstack-plan/3");
   });
 
   it("exports the format name", () => {
-    expect(PLAN_FORMAT).toBe("cstack-plan/2");
+    expect(PLAN_FORMAT).toBe("cstack-plan/3");
   });
 });
 
@@ -755,6 +776,42 @@ describe("the Changes test lines of a unit", () => {
     );
     expect(problemsOf(text)).toEqual([
       { line: lineOf(text, "other.test.ts"), rule: "The declared test file `test/other.test.ts` is missing from `- Files:`." },
+    ]);
+  });
+});
+
+describe("the lines of Decisions", () => {
+  const base = fixture("approved");
+  const withDecisions = (body: string) => {
+    const text = base.replace("Text of decisions. Not a behaviour rule.", body);
+    expect(text).not.toBe(base);
+    return text;
+  };
+  const lineOf = (text: string, needle: string) => text.split("\n").findIndex((row) => row.includes(needle)) + 1;
+
+  it("reads a behaviour rule with its unit and its case, a line that is not a behaviour rule, and a line that says neither", () => {
+    const rule = "- The flag is long. Built by Unit 2: the flags > reads the long flag  ";
+    const other = "- The name is free. Not a behaviour rule.";
+    const unmarked = "- Nothing is said here.";
+    const text = withDecisions(`${rule}\n${other}\n${unmarked}`);
+    expect(readPlan(text).decisions).toEqual([
+      { line: lineOf(text, "The flag is long"), text: rule.trimEnd(), kind: "rule", unit: 2, case: "the flags > reads the long flag" },
+      { line: lineOf(text, "The name is free"), text: other, kind: "other" },
+      { line: lineOf(text, "Nothing is said"), text: unmarked, kind: "unmarked" },
+    ]);
+  });
+
+  it("skips blank, comment, placeholder and heading lines, and keeps the line number of each decision", () => {
+    const text = withDecisions("<!-- a comment -->\n\n<a placeholder>\n### A heading\n- Built by Unit 0: zero. Built by Unit 3: the case");
+    const plan = readPlan(text);
+    expect(plan.decisions).toEqual([
+      {
+        line: lineOf(text, "Built by Unit 0"),
+        text: "- Built by Unit 0: zero. Built by Unit 3: the case",
+        kind: "rule",
+        unit: 3,
+        case: "the case",
+      },
     ]);
   });
 });

@@ -3,7 +3,7 @@
 Status: accepted, 2026-11-23.
 Ticket: https://github.com/gambitl/claude-code-stack/issues/98
 
-This record replaces the line of [ADR-SIC-B](ADR-SIC-B-run-state.md) that says a plan file starts with `Format: cstack-plan/1`. A plan file now starts with `Format: cstack-plan/2`. The other rules of ADR-SIC-B stay as they are, including the refusal of a format that `cstack` does not know.
+This record replaces the line of [ADR-SIC-B](ADR-SIC-B-run-state.md) that says a plan file starts with `Format: cstack-plan/1`. A plan file now starts with `Format: cstack-plan/2`. [ADR-RLC-A](ADR-RLC-A-plan-format-version-3.md) changed this in part: a plan file now starts with `Format: cstack-plan/3`. The other rules of ADR-SIC-B stay as they are, including the refusal of a format that `cstack` does not know.
 
 ## Context
 

@@ -1,5 +1,5 @@
 import type { CommitOnBranch, TargetFile, UnitCommits } from "./plan/commits.js";
-import { changeProblems, declarationProblems, uncoveredCriteria } from "./plan/approval.js";
+import { behaviourRuleProblems, changeProblems, declarationProblems, uncoveredCriteria } from "./plan/approval.js";
 import type { PlanRead, SectionName } from "./plan/read.js";
 import type { ReviewerReport } from "./report/reports.js";
 
@@ -163,6 +163,7 @@ const planDone: PhaseCheck = (context) => {
   if (plan.units.length === 0) missing.push("The plan has no unit.");
   missing.push(...changeProblems(plan));
   missing.push(...uncoveredCriteria(plan));
+  missing.push(...behaviourRuleProblems(plan));
   missing.push(...declarationProblems(plan, context.fileOnTarget));
   return missing;
 };

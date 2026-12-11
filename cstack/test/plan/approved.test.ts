@@ -55,7 +55,7 @@ describe("approvedDeclarations", () => {
   it("throws a PlanFormatError when the approved version cannot be read", async () => {
     const { approvedDeclarations } = await import("../../src/plan/approved.js");
     const repo = makeRepo();
-    const file = commitPlan(repo, base.replace("Format: cstack-plan/2", "Format: cstack-plan/9"));
+    const file = commitPlan(repo, base.replace("Format: cstack-plan/3", "Format: cstack-plan/9"));
     expect(() => approvedDeclarations(repo, file)).toThrow(PlanFormatError);
   });
 

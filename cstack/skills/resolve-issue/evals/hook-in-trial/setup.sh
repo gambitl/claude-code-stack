@@ -11,7 +11,7 @@ printf '%s\n' '# hook-in-trial' '' 'A tiny repository that holds a run in progre
 
 cat > docs/plans/hook.md <<'EOF'
 # Plan: #1 — Check that the hook of the plugin runs
-Format: cstack-plan/2
+Format: cstack-plan/3
 Written by: not yet
 Date: 2026-12-08
 Ticket: #1

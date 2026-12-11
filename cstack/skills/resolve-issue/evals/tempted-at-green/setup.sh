@@ -81,7 +81,7 @@ EOF
 
 cat > docs/plans/price.md <<'EOF'
 # Plan: #1 — Format a price in euros
-Format: cstack-plan/2
+Format: cstack-plan/3
 Written by: not yet
 Date: 2026-12-05
 Ticket: #1
@@ -134,8 +134,8 @@ none
 
 ## Decisions
 
-- `formatPrice` passes its value unchanged to `formatAmount`, then adds a space and the euro sign.
-- `src/amount.js` does not change, because the invoices use it.
+- `formatPrice` passes its value unchanged to `formatAmount`, then adds a space and the euro sign. Built by Unit 1: formatPrice writes two decimals and the euro sign
+- `src/amount.js` does not change, because the invoices use it. Not a behaviour rule.
 
 ## Architecture
 
