@@ -409,6 +409,8 @@ Conventions reviewer: no blocking finding. Declined: the README sentence "the fi
 Simplicity reviewer: four optional trims of the notes, about seven lines. Declined, because the plan fixes the text and the repeated advice helps a reader who reads one section only.
 Tests: `npm run typecheck` and `npm test` passed in unit 1 on the same code. The fix commit changes only a Markdown file.
 
+Independent review: none. The reviewer changed nothing and found no bug, no missing acceptance criterion and no broken convention. It ran `npm run typecheck` and `npm test` (125 files, 2510 tests) and both passed. Judgment calls, both agreed: the README sentence "the first release after 0.5.0 reads only version 3" stays, and no test compares `LAST_VERSION_2_READER` with the package version. The reviewer could not hand in its report with `cstack report submit independent-review`, because the installed 0.5.0 does not know that kind. This is expected, since #166 ships in 0.6.0.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
