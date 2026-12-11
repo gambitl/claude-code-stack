@@ -443,6 +443,9 @@ describe("the resolve-issue skill, end to end", { timeout: 120_000 }, () => {
     expectGuide(follow(lastGuide, ["next", "--done", "build", "--plan", PLAN]), "review");
     fill("Review log", "review-log.md");
     expectGuide(follow(lastGuide, ["next", "--done", "review", "--plan", PLAN]), "independent-review");
+    const reviewed = follow(lastGuide, ["report", "submit", "independent-review", "--plan", PLAN], "The reviewer changed nothing.\n");
+    expect(reviewed.code, reviewed.stderr).toBe(0);
+    expect(reviewed.stdout).toContain("The tests passed.");
     expectGuide(follow(lastGuide, ["next", "--done", "independent-review", "--plan", PLAN]), "update-branch");
     expectGuide(follow(lastGuide, ["next", "--done", "update-branch", "--plan", PLAN]), "document");
     fill("Documentation", "documentation.md");

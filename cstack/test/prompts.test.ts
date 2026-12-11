@@ -342,4 +342,19 @@ describe("the independent reviewer prompt", () => {
   it("no longer says plainly to read the conventions file", () => {
     expect(text).not.toContain("Read the conventions file.");
   });
+
+  it("submits its report with cstack report submit independent-review and no longer runs the suite on its own", () => {
+    expect(text).toContain("cstack report submit independent-review --plan <plan file> <<'EOF'");
+    expect(text).not.toContain("in the foreground, and wait for its result before you end your turn");
+    expect(text).toContain("The whole suite runs when you submit your report.");
+  });
+
+  it("gives the submit call the longest time limit of the shell tool and never runs it in the background", () => {
+    expect(sentences.some((s) => s.includes("the longest time limit that your shell tool allows") && s.includes("never run it in the background"))).toBe(true);
+  });
+
+  it("passes the report through a quoted heredoc and submits it again after a fix", () => {
+    expect(sentences.some((s) => s.includes("The quotes around `EOF` stop the shell from running the backticks of your report"))).toBe(true);
+    expect(sentences.some((s) => s.includes("Fix the cause, commit the fix, and submit the report again."))).toBe(true);
+  });
 });

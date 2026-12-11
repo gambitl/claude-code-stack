@@ -10,12 +10,19 @@ import {
   noGoneCommit,
 } from "../src/phases.js";
 import { readPlan } from "../src/plan/read.js";
+import type { ReviewerReport } from "../src/report/reports.js";
 
 const fixture = (name: string) =>
   readFileSync(new URL(`./fixtures/plans/${name}.md`, import.meta.url), "utf8");
 
+const PASSING_REVIEWER_REPORT: ReviewerReport = {
+  path: "/run/reports/passing.json",
+  report: { kind: "independent-review", text: "Nothing to change.", time: "2026-11-19T08:00:00.000Z", commit: "a".repeat(40), tests: "no test commands" },
+  changedSince: [],
+};
+
 function context(text: string, overrides: Partial<PhaseContext> = {}): PhaseContext {
-  return { plan: readPlan(text), commits: { units: {}, invalid: [] }, doneAt: {}, fileOnTarget: () => ({ ref: "main", state: "exists" }), commitOnBranch: () => ({ ref: "main", state: "kept" }), ...overrides };
+  return { plan: readPlan(text), commits: { units: {}, invalid: [] }, doneAt: {}, fileOnTarget: () => ({ ref: "main", state: "exists" }), commitOnBranch: () => ({ ref: "main", state: "kept" }), reviewerReport: () => PASSING_REVIEWER_REPORT, ...overrides };
 }
 const phase = (name: PhaseName) => PHASES.find((p) => p.name === name)!;
 const answered = (text: string) => text.replace("- Answer: open", "- Answer: Yes. The maintainer, 2026-11-19.");
@@ -240,12 +247,13 @@ describe("the done checks and start conditions", () => {
   describe("the independent review entry", () => {
     const MESSAGE =
       'Review log has no line that starts with "Independent review:". Add that line to the Review log, followed by the findings of the independent review or by the word none.';
+    const PATH_LINE = `The newest report of the independent reviewer is saved in ${PASSING_REVIEWER_REPORT.path}. Read it with the Read tool.`;
     const withLog = (lines: string[], text = fixture("approved")) =>
       text.replace("## Review log\n\n<!-- later -->", "## Review log\n\n" + lines.join("\n"));
 
     it("independent-review refuses a Review log that holds only the entries of the review phase", () => {
       const text = withLog(["The review found nothing to change."]);
-      expect(phase("independent-review").done?.(context(text)) ?? []).toEqual([MESSAGE]);
+      expect(phase("independent-review").done?.(context(text)) ?? []).toEqual([MESSAGE, PATH_LINE]);
     });
 
     it("independent-review closes with the line Independent review: none", () => {
@@ -265,12 +273,12 @@ describe("the done checks and start conditions", () => {
 
     it("independent-review refuses the older forms of the entry", () => {
       const text = withLog(["Independent review (phase 8): none", "- Independent review: none"]);
-      expect(phase("independent-review").done?.(context(text)) ?? []).toEqual([MESSAGE]);
+      expect(phase("independent-review").done?.(context(text)) ?? []).toEqual([MESSAGE, PATH_LINE]);
     });
 
     it("independent-review does not count the line inside a comment", () => {
       const text = withLog(["The review found nothing to change.", "<!-- Independent review: none -->"]);
-      expect(phase("independent-review").done?.(context(text)) ?? []).toEqual([MESSAGE]);
+      expect(phase("independent-review").done?.(context(text)) ?? []).toEqual([MESSAGE, PATH_LINE]);
     });
 
     it("independent-review does not count the line in another section", () => {
@@ -278,7 +286,7 @@ describe("the done checks and start conditions", () => {
         "## Executor notes\n\n<!-- later -->",
         "## Executor notes\n\nIndependent review: none",
       );
-      expect(phase("independent-review").done?.(context(text)) ?? []).toEqual([MESSAGE]);
+      expect(phase("independent-review").done?.(context(text)) ?? []).toEqual([MESSAGE, PATH_LINE]);
     });
   });
 

@@ -2,12 +2,18 @@
 import type { Io } from "../io.js";
 import { parseArgs } from "node:util";
 import { locatePlan } from "../plan/locate.js";
-import { checkReport, saveReport } from "../report/reports.js";
-import { type SavedReport } from "../run-state.js";
+import { changedWithoutPlan, checkReport, saveReport } from "../report/reports.js";
+import { redact } from "../publish/remote.js";
+import { RunStateError, type SavedReport } from "../run-state.js";
+import { readSettings } from "../settings.js";
+import { lastLines, runTests, testScript } from "../test-run.js";
+import { spawnSync } from "node:child_process";
 import { failWith } from "./errors.js";
 import { warnForRun } from "../temporary-patch.js";
 
 export const MAX_BYTES = 65_536;
+// WHY: the Bash tool of Claude Code stops a shell call after ten minutes. cstack stops the tests first, so that it saves the failing run before the tool ends the call (ticket #166, ADR-RLC-B).
+export const REVIEW_TEST_TIMEOUT_MS = 540_000;
 const USAGE = "Usage: cstack report submit <kind> [--plan <file>]";
 
 /** Reads standard input, and stops as soon as more than the limit has arrived. Returns nothing when standard input is a terminal. */
@@ -29,7 +35,7 @@ export async function readStdin(
 export async function reportSubmit(
   args: string[],
   io: Io,
-  options: { cwd: string; readInput: () => Promise<Buffer | undefined> | Buffer | undefined },
+  options: { cwd: string; readInput: () => Promise<Buffer | undefined> | Buffer | undefined; testTimeoutMs?: number },
 ): Promise<number> {
   let parsed;
   try {
@@ -72,10 +78,48 @@ export async function reportSubmit(
       io.stderr(`${reasons.join("\n")}\n`);
       return 1;
     }
+    if (kind === "independent-review") return await submitReview(where, text, io, options.testTimeoutMs ?? REVIEW_TEST_TIMEOUT_MS);
     saveReport(where, { kind: kind as SavedReport["kind"], text });
     io.stdout(`The ${kind} report was accepted and saved.\n`);
     return 0;
   } catch (error) {
     return failWith(error, io);
   }
+}
+
+async function submitReview(where: { root: string; planFile: string }, text: string, io: Io, timeoutMs: number): Promise<number> {
+  const settings = readSettings(where.root).values;
+  const head = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: where.root, encoding: "utf8" });
+  if (head.status !== 0) throw new RunStateError(`git rev-parse HEAD failed: ${head.stderr.trim()}`);
+  const commit = head.stdout.trim();
+  if (settings.testCommands === undefined) {
+    const path = saveReport(where, { kind: "independent-review", text, commit, tests: "no test commands" });
+    io.stdout(`The tests did not run because .cstack/settings.json has no testCommands. The independent-review report is saved in ${path}.\n`);
+    return 0;
+  }
+  const first = saveReport(where, { kind: "independent-review", text, commit });
+  io.stdout(`The independent-review report is saved in ${first}. The tests run now.\n`);
+  const script = testScript(settings.testCommands);
+  const run = await runTests(where.root, script, undefined, timeoutMs);
+  const output = redact(lastLines(run.output));
+  const exitCode = run.timedOut ? null : (run.exitCode ?? null);
+  const changed = changedWithoutPlan(where);
+  const path = saveReport(where, {
+    kind: "independent-review",
+    text,
+    commit,
+    tests: { command: script, exitCode, timedOut: run.timedOut, changed, output },
+  });
+  if (!run.timedOut && exitCode === 0 && changed.length === 0) {
+    io.stdout(`The tests passed. The report and the test run are saved in ${path}.\n`);
+    return 0;
+  }
+  const causes = run.timedOut
+    ? "The tests did not end within the time limit, so cstack stopped them."
+    : exitCode === 0
+      ? "The tests passed, but they changed the worktree."
+      : `The tests failed with exit code ${exitCode}.`;
+  const files = changed.length > 0 ? `The tests changed files that the commit does not hold: ${changed.join(", ")}.\n` : "";
+  io.stderr(`${causes}\n${output}\n${files}The report and the failing run are saved in ${path}. Fix the cause, commit the fix, and submit the report again.\n`);
+  return 1;
 }

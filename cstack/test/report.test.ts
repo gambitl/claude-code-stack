@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -133,6 +133,14 @@ describe("checkReport, other kinds", () => {
     }
   });
 
+  it("refuses an unknown kind, lists the five kinds and names no role", async () => {
+    const { checkReport: check } = await import("../src/report/reports.js");
+    const { where } = setup();
+    const reason = joined(check({ kind: "complete", text: "" }, where));
+    for (const kind of ["done", "needs-decision", "failed", "published", "independent-review"]) expect(reason).toContain(kind);
+    expect(reason).not.toContain("role");
+  });
+
   it("checks published against publish.json and HEAD", () => {
     const { dir, where } = setup();
     const published = { kind: "published", text: "" } as const;
@@ -174,6 +182,57 @@ describe("saving and reading reports", () => {
     saveReport(where, { kind: "failed", text: "x" }, new Date("2026-11-18T12:00:00Z"));
     saveReport(where, { kind: "done", text: "" }, new Date("2026-11-18T11:00:00Z"));
     expect(lastAcceptedDoneReportAt(where)).toBe("2026-11-18T11:00:00.000Z");
+  });
+});
+
+describe("the newest report of the independent reviewer", () => {
+  const run = (exitCode: number) => ({ command: "all", exitCode, timedOut: false, changed: [], output: "" });
+  const newest = async (where: { root: string; planFile: string }) =>
+    (await import("../src/report/reports.js")).newestReviewerReport(where);
+
+  it("gives nothing when no report of the reviewer is saved, and leaves out the reports of the executor", async () => {
+    const { where } = setup();
+    saveReport(where, { kind: "done", text: "x" }, new Date("2026-11-18T10:00:00Z"));
+    expect(await newest(where)).toBeUndefined();
+    saveReport(where, { kind: "independent-review", text: "review" }, new Date("2026-11-18T11:00:00Z"));
+    expect((await newest(where))?.report.text).toBe("review");
+  });
+
+  it("gives the newest record by its time, and prefers a record with a test run at the same time", async () => {
+    const { where } = setup();
+    saveReport(where, { kind: "independent-review", text: "first", tests: run(0) }, new Date("2026-11-18T10:00:00Z"));
+    saveReport(where, { kind: "independent-review", text: "second", tests: run(1) }, new Date("2026-11-18T11:00:00Z"));
+    expect((await newest(where))?.report.text).toBe("second");
+    const same = new Date("2026-11-18T12:00:00Z");
+    saveReport(where, { kind: "independent-review", text: "bare" }, same);
+    saveReport(where, { kind: "independent-review", text: "tested", tests: run(0) }, same);
+    saveReport(where, { kind: "independent-review", text: "bare again" }, same);
+    expect((await newest(where))?.report.text).toBe("tested");
+  });
+
+  it("lists the files other than the plan file that changed between the commit of the record and HEAD", async () => {
+    const { dir, where } = setup();
+    const commit = git(dir, "rev-parse", "HEAD");
+    saveReport(where, { kind: "independent-review", text: "r", commit }, new Date("2026-11-18T10:00:00Z"));
+    expect((await newest(where))?.changedSince).toEqual([]);
+    commitPlan(dir, `${full}\nmore\n`);
+    expect((await newest(where))?.changedSince).toEqual([]);
+    commitFiles(dir, ["src/x.ts"]);
+    expect((await newest(where))?.changedSince).toEqual(["src/x.ts"]);
+  });
+
+  it("gives no list of files when git cannot read the commit of the record", async () => {
+    const { where } = setup();
+    const save = (commit: string, minute: number) =>
+      saveReport(where, { kind: "independent-review", text: commit, commit }, new Date(`2026-11-18T10:0${minute}:00Z`));
+    save("0".repeat(40), 0);
+    const missing = await newest(where);
+    expect(missing?.report.commit).toBe("0".repeat(40));
+    expect(missing?.changedSince).toBeUndefined();
+    save("HEAD", 1);
+    const word = await newest(where);
+    expect(word?.report.commit).toBe("HEAD");
+    expect(word?.changedSince).toBeUndefined();
   });
 });
 
@@ -250,5 +309,136 @@ describe("cstack report submit", () => {
     expect(JSON.parse(readFileSync(join(folder, name), "utf8")).text).toBe(text);
     expect(existsSync(join(dir, "pwned"))).toBe(false);
     expect(existsSync(join(process.cwd(), "pwned"))).toBe(false);
+  });
+});
+
+describe("cstack report submit independent-review", () => {
+  const withTests = (dir: string, command: string | undefined) => {
+    mkdirSync(join(dir, ".cstack"), { recursive: true });
+    const settings = command === undefined ? { version: 1 } : { version: 1, testCommands: { all: command } };
+    writeFileSync(join(dir, ".cstack", "settings.json"), JSON.stringify(settings));
+    git(dir, "add", ".cstack/settings.json");
+    git(dir, "commit", "-m", "chore: settings");
+  };
+  const submit = async (dir: string, extra: { testTimeoutMs?: number } = {}) => {
+    const { out, io } = collect();
+    const code = await reportSubmit(["independent-review", "--plan", PLAN], io, {
+      cwd: dir,
+      readInput: async () => Buffer.from("The review text.\n"),
+      ...extra,
+    });
+    return { code, ...out };
+  };
+  const records = (dir: string) => {
+    const folder = join(runFolder(dir, PLAN), "reports");
+    if (!existsSync(folder)) return [];
+    return readdirSync(folder)
+      .filter((name) => name.endsWith("-independent-review.json"))
+      .sort()
+      .map((name) => ({ path: join(folder, name), ...JSON.parse(readFileSync(join(folder, name), "utf8")) }));
+  };
+
+  it("saves the report and a passing run with the hash of HEAD, and prints the path of the saved file", async () => {
+    const { dir } = setup();
+    withTests(dir, "true");
+    const r = await submit(dir);
+    expect(r.code).toBe(0);
+    const saved = records(dir);
+    expect(saved).toHaveLength(2);
+    const head = git(dir, "rev-parse", "HEAD");
+    expect(saved[0].commit).toBe(head);
+    expect(saved[0].text).toBe("The review text.\n");
+    expect(saved[1].commit).toBe(head);
+    expect(saved[1].tests.exitCode).toBe(0);
+    expect(saved[1].tests.timedOut).toBe(false);
+    expect(saved[1].tests.changed).toEqual([]);
+    expect(r.stdout).toContain(saved[1].path);
+  });
+
+  it("saves the report and the failing run, and exits with 1 when the tests fail", async () => {
+    const { dir } = setup();
+    withTests(dir, "false");
+    const r = await submit(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain("The tests failed with exit code 1.");
+    const saved = records(dir);
+    expect(saved).toHaveLength(2);
+    expect(saved[1].tests.exitCode).toBe(1);
+    expect(r.stderr).toContain(saved[1].path);
+  });
+
+  it("saves the report text before the tests start", async () => {
+    const { dir } = setup();
+    const folder = join(runFolder(dir, PLAN), "reports");
+    withTests(dir, `ls '${folder}' | grep -q -- '-independent-review[.]json$'`);
+    const r = await submit(dir);
+    expect(r.code).toBe(0);
+    expect(records(dir)).toHaveLength(2);
+  });
+
+  it("counts a run that reaches the time limit as a failing run", async () => {
+    const { dir } = setup();
+    withTests(dir, "sleep 5");
+    const r = await submit(dir, { testTimeoutMs: 200 });
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain("The tests did not end within the time limit, so cstack stopped them.");
+    const saved = records(dir);
+    expect(saved[1].tests.timedOut).toBe(true);
+    expect(saved[1].tests.exitCode).toBeNull();
+  });
+
+  it("saves the report alone and says so when the settings have no testCommands", async () => {
+    const { dir } = setup();
+    withTests(dir, undefined);
+    const r = await submit(dir);
+    expect(r.code).toBe(0);
+    const saved = records(dir);
+    expect(saved).toHaveLength(1);
+    expect(saved[0].tests).toBe("no test commands");
+    expect(r.stdout).toContain("The tests did not run because .cstack/settings.json has no testCommands.");
+    expect(r.stdout).toContain(saved[0].path);
+  });
+
+  it("refuses a change other than the plan file before any test, saves nothing, and accepts a change of the plan file alone", async () => {
+    const { dir } = setup();
+    const outside = mkdtempSync(join(tmpdir(), "cstack-outside-"));
+    const marker = join(outside, "ran");
+    withTests(dir, `touch '${marker}'`);
+    writeFileSync(join(dir, "src", "extra.ts"), "export {};\n");
+    const refused = await submit(dir);
+    expect(refused.code).toBe(1);
+    expect(refused.stderr).toContain("src/extra.ts");
+    expect(refused.stderr).toContain("Commit them, then submit the report again. Nothing was saved.");
+    expect(records(dir)).toEqual([]);
+    expect(existsSync(marker)).toBe(false);
+    rmSync(join(dir, "src", "extra.ts"));
+    writeFileSync(join(dir, PLAN), `${readFileSync(join(dir, PLAN), "utf8")}\nA note.\n`);
+    const accepted = await submit(dir);
+    expect(accepted.code).toBe(0);
+    expect(existsSync(marker)).toBe(true);
+    expect(records(dir)).toHaveLength(2);
+  });
+
+  it("saves a run that changed a tracked file or added an untracked one as a failing run, and names the files", async () => {
+    const { dir } = setup();
+    withTests(dir, "echo x >> README.md && touch new.txt");
+    const r = await submit(dir);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain("The tests changed files that the commit does not hold: README.md, new.txt.");
+    const saved = records(dir);
+    expect(saved).toHaveLength(2);
+    expect(saved[1].tests.exitCode).toBe(0);
+    expect(saved[1].tests.changed).toEqual(["README.md", "new.txt"]);
+  });
+
+  it("refuses an empty report text and saves nothing", async () => {
+    const { dir } = setup();
+    withTests(dir, "true");
+    const { out, io } = collect();
+    const code = await reportSubmit(["independent-review", "--plan", PLAN], io, { cwd: dir, readInput: async () => Buffer.from(" \n ") });
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("An independent-review report needs a text that is not empty.");
+    expect(records(dir)).toEqual([]);
+    expect(existsSync(join(runFolder(dir, PLAN), "reports"))).toBe(false);
   });
 });

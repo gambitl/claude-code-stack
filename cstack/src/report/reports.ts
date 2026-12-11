@@ -9,6 +9,8 @@ import { RunStateError, runFolder, type PublishRecord, type SavedReport } from "
 
 export const EXECUTOR_KINDS = ["done", "needs-decision", "failed", "published"] as const;
 
+export const REPORT_KINDS = [...EXECUTOR_KINDS, "independent-review"] as const;
+
 export interface Report {
   kind: string;
   text: string;
@@ -41,6 +43,17 @@ function changedPaths(root: string): string[] {
   return paths;
 }
 
+/** The changed paths without the plan file, which the run itself edits. */
+export function changedWithoutPlan(where: Where): string[] {
+  return changedPaths(where.root).filter((path) => path !== where.planFile);
+}
+
+/** At most ten paths, then the count of the others. */
+function listPaths(paths: string[]): string {
+  const more = paths.length > MAX_PATHS ? `, and ${paths.length - MAX_PATHS} more` : "";
+  return `${paths.slice(0, MAX_PATHS).join(", ")}${more}`;
+}
+
 function readPublish(folder: string): PublishRecord | undefined {
   const path = join(folder, "publish.json");
   let text: string;
@@ -69,6 +82,8 @@ function checkExecutor(report: Report, where: Where, plan: PlanRead): string[] {
       doneAt: {},
       fileOnTarget: (path) => fileOnTarget(where.root, plan.header["Target branch"], path),
       commitOnBranch: (word) => commitOnBranch(where.root, plan.header["Target branch"], word),
+      planFile: where.planFile,
+      reviewerReport: () => newestReviewerReport(where),
     };
     for (const name of DONE_REPORT_SECTIONS) {
       if (name === "Ticket") reasons.push(...ticketCopied(context));
@@ -79,9 +94,7 @@ function checkExecutor(report: Report, where: Where, plan: PlanRead): string[] {
     if (plan.header["Ready for review at"] === "not yet") reasons.push("Ready for review at is still `not yet`.");
     const changed = changedPaths(where.root);
     if (changed.length > 0) {
-      const shown = changed.slice(0, MAX_PATHS).join(", ");
-      const more = changed.length > MAX_PATHS ? `, and ${changed.length - MAX_PATHS} more` : "";
-      reasons.push(`The worktree has uncommitted changes: ${shown}${more}. Commit them first.`);
+      reasons.push(`The worktree has uncommitted changes: ${listPaths(changed)}. Commit them first.`);
     }
   } else if (report.kind === "published") {
     const publish = readPublish(runFolder(where.root, where.planFile));
@@ -100,8 +113,15 @@ function checkExecutor(report: Report, where: Where, plan: PlanRead): string[] {
  * It throws PlanFormatError or RunStateError (exit code 3) when the plan or the run cannot be read.
  */
 export function checkReport(report: Report, where: Where): string[] {
-  if (!(EXECUTOR_KINDS as readonly string[]).includes(report.kind)) {
-    return [`The kind ${report.kind} is not allowed for the role executor. Allowed kinds: ${EXECUTOR_KINDS.join(", ")}.`];
+  if (!(REPORT_KINDS as readonly string[]).includes(report.kind)) {
+    return [`The kind ${report.kind} is not allowed. Allowed kinds: ${REPORT_KINDS.join(", ")}.`];
+  }
+  if (report.kind === "independent-review") {
+    if (!report.text.trim()) return ["An independent-review report needs a text that is not empty."];
+    const changed = changedWithoutPlan(where);
+    return changed.length > 0
+      ? [`The worktree has changes other than the plan file: ${listPaths(changed)}. Commit them, then submit the report again. Nothing was saved.`]
+      : [];
   }
   const plan = readPlan(readFileSync(join(where.root, where.planFile), "utf8"));
   return checkExecutor(report, where, plan);
@@ -110,7 +130,7 @@ export function checkReport(report: Report, where: Where): string[] {
 const reportsFolder = (where: Where) => join(runFolder(where.root, where.planFile), "reports");
 
 /** Writes `<folder>/<time>-<kind>.json` and never replaces a file that exists. Returns the path. */
-function saveInFolder(folder: string, record: { kind: string; text: string; helper?: string }, now: Date): string {
+function saveInFolder(folder: string, record: { kind: string; text: string; helper?: string; commit?: string; tests?: SavedReport["tests"] }, now: Date): string {
   mkdirSync(folder, { recursive: true });
   const time = now.toISOString();
   const content = `${JSON.stringify({ ...record, time }, null, 2)}\n`;
@@ -139,8 +159,13 @@ function saveInFolder(folder: string, record: { kind: string; text: string; help
 }
 
 /** Writes `reports/<time>-<kind>.json`. It never replaces a report that exists. Returns the path. */
-export function saveReport(where: Where, report: { kind: SavedReport["kind"]; text: string }, now = new Date()): string {
-  return saveInFolder(reportsFolder(where), { kind: report.kind, text: report.text }, now);
+export function saveReport(
+  where: Where,
+  report: { kind: SavedReport["kind"]; text: string; commit?: string; tests?: SavedReport["tests"] },
+  now = new Date(),
+): string {
+  const { kind, text, commit, tests } = report;
+  return saveInFolder(reportsFolder(where), { kind, text, ...(commit === undefined ? {} : { commit }), ...(tests === undefined ? {} : { tests }) }, now);
 }
 
 function readReports(where: Where): { path: string; report: SavedReport }[] {
@@ -169,4 +194,33 @@ export function lastAcceptedDoneReportAt(where: Where): string | undefined {
     .map(({ report }) => report.time)
     .sort((a, b) => Date.parse(a) - Date.parse(b))
     .at(-1);
+}
+
+/** The newest saved record of the independent reviewer, with the files that changed after its test run. */
+export interface ReviewerReport {
+  /** The path of the saved record. */
+  path: string;
+  report: SavedReport;
+  /** The files, other than the plan file, that differ between the commit of the record and `HEAD`. Undefined when git cannot read that commit. */
+  changedSince: string[] | undefined;
+}
+
+/**
+ * The newest record of the kind `independent-review`, by its time, or nothing.
+ * At the same time, a record with `tests` wins over a record without it.
+ */
+export function newestReviewerReport(where: Where): ReviewerReport | undefined {
+  const time = (report: SavedReport) => Date.parse(report.time);
+  const newest = readReports(where)
+    .filter(({ report }) => report.kind === "independent-review")
+    .sort((a, b) => time(a.report) - time(b.report) || Number(a.report.tests !== undefined) - Number(b.report.tests !== undefined))
+    .at(-1);
+  if (!newest) return undefined;
+  const { commit } = newest.report;
+  let changedSince: string[] | undefined;
+  if (commit !== undefined && /^[0-9a-f]{40}$/.test(commit)) {
+    const diff = git(where.root, ["diff", "--name-only", "-z", "--no-renames", commit, "HEAD"]);
+    if (diff.status === 0) changedSince = diff.stdout.split("\0").filter((path) => path && path !== where.planFile);
+  }
+  return { ...newest, changedSince };
 }
