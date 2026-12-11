@@ -413,7 +413,42 @@ Independent review: none. The reviewer changed nothing and found no bug, no miss
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The branch raises `cstack` to 0.6.0 on the three planned lines. It adds the release notes `docs/releases/v0.6.0.md` and changes "twenty" to "twenty-one" commands in the README. It does what the ticket asks before the merge. The notes name all fifteen tickets since 0.5.0, and they open with the warning to finish the runs of 0.5.0 first. No tag `v0.6.0` exists, locally or on GitHub. The type check and the 2510 tests pass.
+
+**What you need to do.**
+
+- Merge with "Create a merge commit", as for the earlier pull requests. The repository also allows squash, which would fold the version commit and the notes commit into one, and the ticket wants them apart.
+- After the merge, follow the maintainer steps of the pull request in their order. First close every Claude Code session that still runs a ticket with 0.5.0, this one included. Only then pull `main`, tag its merge commit `v0.6.0`, push the tag, and replace the automatic notes.
+
+**What to watch.**
+
+- The first real run on 0.6.0 will be one of the measured runs (#214, #215). The new checks, above all the ending `Built by Unit <n>: <the case>` that the close of the plan now asks for, have never run in a real ticket. A surprise refusal there would cost tokens inside the measure. If you want to avoid that, run one small real ticket on 0.6.0 first.
+- `cstack doctor` exiting with 0 does not prove that the skills of 0.6.0 are installed. Also check that `cstack --version` prints 0.6.0 and that the installed plan template says `Format: cstack-plan/3`. The pull request steps already say so.
+
+**What changed since the plan.**
+
+- The notes differ from the text that the plan fixed in four sentences. The review corrected three wrong claims and reworded the line about #148 (fd9afca).
+- The independent reviewer could not hand in its report with `cstack report submit independent-review`, because 0.5.0 does not know that command. That is expected, since #166 ships in 0.6.0.
+
+#### Details
+
+The build matches the plan's three units. `git diff main...HEAD` shows only `"version": "0.5.0"` changed to `"0.6.0"` at line 3 of `cstack/package.json` and lines 3 and 9 of `cstack/package-lock.json`, the new `docs/releases/v0.6.0.md`, the one-word change at line 81 of `README.md`, and the plan file. The notes name #169, #163, #197, #164, #165, #166, #186, #185, #176, #168, #167, #190, #196, #195 and #148, which is the full list of the code mapping. `git log v0.5.0..origin/main --merges --oneline` still ends at 33a55ae, the merge of #211, so no pull request merged since the ticket was written, as far as the local copy of `origin/main` shows. `git tag -l 'v0.6*'` and `git ls-remote --tags origin 'v0.6*'` printed nothing at the time of this briefing. Every commit of the branch carries the no-reply address as author and committer. The independent reviewer ran `npm run typecheck` and `npm test` (125 files, 2510 tests), and both passed.
+
+The merge method is an action of the maintainer. `gh api repos/gambitl/claude-code-stack` reports that merge commits, squash and rebase are all allowed. The recent history of `main` shows "Merge pull request #211", "#209", "#208", so the habit is a merge commit. A squash would put the version change, the notes and the README change in one commit, against step 3 of the ticket's scope, which asks for the notes in their own commit. If nobody chooses, GitHub usually offers the method used last, which is a merge commit here. So the risk is small.
+
+The order after the merge was settled in the question round, and the pull request body carries it. The point of repeating it is the tag target. `.github/workflows/release.yml` compares the tag with the package version (lines 28 to 36), so a tag on the branch head would also pass, but the release would then point to a commit that is not on `main`. Tagging the merge commit of `main` after `git pull` avoids that. The coordinator works on #213 at the same time. If that work runs a ticket with the installed 0.5.0, it is one of the sessions to close first, because a global install of 0.6.0 makes its plan of format 2 refused (`cstack/src/plan/read.ts`, line 268, `stopOnFormat`).
+
+The first real use of the new checks is a watch point, not a question. The check of the decision endings lives in `cstack/src/plan/approval.ts`, line 56, and the parsing of `Built by Unit` in `cstack/src/plan/read.ts`, line 697. They are covered by tests, but no ticket has yet been planned under format 3, because this very run uses 0.5.0. Decision 1 of epic #210 says that the measured runs use the new release, and I do not reopen it. A small real ticket on 0.6.0 before run 5 is optional. It costs one run, and it keeps the cost of the first contact with the new checks out of the measured figures. If nobody does it, a surprise refusal during run 5 is still recoverable, but its tokens count in the baseline. The same applies to #166: `cstack/src/commands/report-submit.ts`, line 16, stops the test run of the independent review after 540000 milliseconds, and the suite of the measured repository must fit in it.
+
+The weakness of `cstack doctor` was raised before the plan, and the plan records the extra checks in the pull request body (decision of 2026-12-11, "an assumption not asked"). `cstack/src/doctor/requirements.ts` checks Node, git, the forge client and Orca, and none of these looks at `~/.claude/skills`.
+
+Changes since the plan. The plan fixed the text of the notes word for word in unit 2. The correctness reviewer found three claims that were wrong, and fd9afca fixed them. The first said that every command refuses a plan of format 2, when only the commands that read the plan file do. The second said the refusal comes at the first `cstack next`, when it comes at the first one that reads the plan. The third said that the document and publish guides both use `--after-publish`, when only `cstack/guides/resolve-issue/document.md`, line 14, does. The same commit reworded the sentence about #148 after the conventions review. These are corrections of facts, not changes of scope. The independent reviewer could not use `cstack report submit independent-review`, because the installed 0.5.0 does not know that kind of report. The phase of 0.5.0 does not require it, so nothing was skipped.
+
+Earlier questions, all resolved. Blocking question 1, the negative criterion, was answered yes on 2026-12-11, and the proof is the two empty tag outputs above, which the pull request body quotes. The README count was answered yes, and it is its own commit 5dcdd8b. The twin test for format 2 was answered no, and none was added. The two points about the upgrade section and the maintainer steps were answered yes, and they are in the notes and in the pull request body. I found no new question after the build.
+
+I checked security and authorization, the data model, scale and performance, operations and cost, and reversibility beyond the pushed tag, and found nothing in them for this ticket.
 
 ## Non-blocking questions
 
