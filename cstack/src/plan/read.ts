@@ -166,6 +166,10 @@ export interface TicketChange {
   question: number;
 }
 
+export type PlanDecision =
+  | { line: number; text: string; kind: "rule"; unit: number; case: string }
+  | { line: number; text: string; kind: "other" | "unmarked" };
+
 export interface PlanPullRequest {
   title: string;
   body: string;
@@ -178,6 +182,7 @@ export interface PlanRead {
   negativeCriteria: NegativeCriterion[];
   facts: PlanFact[];
   ticketChanges: TicketChange[];
+  decisions: PlanDecision[];
   units: PlanUnit[];
   blockingQuestions: BlockingQuestion[];
   pullRequest?: PlanPullRequest;
@@ -687,6 +692,27 @@ function readFacts(region: Region, section: PlanSection | undefined): PlanFact[]
   return facts;
 }
 
+function readDecisions(region: Region, section: PlanSection | undefined): PlanDecision[] {
+  if (!section) return [];
+  const BUILT = " Built by Unit ";
+  const decisions: PlanDecision[] = [];
+  for (const { line, text } of contentLines(region, section.first + 1, section.last)) {
+    const row = text.trimEnd();
+    if (isPlaceholder(row.trim()) || /^ {0,3}#{1,6}(\s|$)/.test(row)) continue;
+    if (row.endsWith("Not a behaviour rule.")) {
+      decisions.push({ line, text: row, kind: "other" });
+      continue;
+    }
+    let found: PlanDecision | undefined;
+    for (let at = row.indexOf(BUILT); at !== -1 && !found; at = row.indexOf(BUILT, at + 1)) {
+      const rest = /^([1-9]\d*): (\S.*)$/.exec(row.slice(at + BUILT.length));
+      if (rest) found = { line, text: row, kind: "rule", unit: Number(rest[1]), case: rest[2].trim() };
+    }
+    decisions.push(found ?? { line, text: row, kind: "unmarked" });
+  }
+  return decisions;
+}
+
 function readTicketChanges(region: Region, section: PlanSection | undefined): TicketChange[] {
   const changes: TicketChange[] = [];
   for (const { line, text } of listLines(region, section, "a change")) {
@@ -881,6 +907,7 @@ export function readPlan(text: string, options: { acceptOlderFormats?: boolean }
   const negativeCriteria = readNegativeCriteria(region, section("Negative criteria"));
   const facts = readFacts(region, section("Facts"));
   const ticketChanges = readTicketChanges(region, section("Changes to what the ticket fixes"));
+  const decisions = readDecisions(region, section("Decisions"));
   const units = readUnits(region, section("Implementation units"), negativeCriteria.length);
   const blockingQuestions = readQuestions(region, section("Blocking questions"));
   const pullRequest = readPullRequest(region, section("Pull request"));
@@ -892,5 +919,5 @@ export function readPlan(text: string, options: { acceptOlderFormats?: boolean }
       problems,
     );
   }
-  return { header, headings, sections, negativeCriteria, facts, ticketChanges, units, blockingQuestions, pullRequest };
+  return { header, headings, sections, negativeCriteria, facts, ticketChanges, decisions, units, blockingQuestions, pullRequest };
 }

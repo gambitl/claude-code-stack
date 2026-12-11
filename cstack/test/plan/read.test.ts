@@ -779,3 +779,39 @@ describe("the Changes test lines of a unit", () => {
     ]);
   });
 });
+
+describe("the lines of Decisions", () => {
+  const base = fixture("approved");
+  const withDecisions = (body: string) => {
+    const text = base.replace("Text of decisions.", body);
+    expect(text).not.toBe(base);
+    return text;
+  };
+  const lineOf = (text: string, needle: string) => text.split("\n").findIndex((row) => row.includes(needle)) + 1;
+
+  it("reads a behaviour rule with its unit and its case, a line that is not a behaviour rule, and a line that says neither", () => {
+    const rule = "- The flag is long. Built by Unit 2: the flags > reads the long flag  ";
+    const other = "- The name is free. Not a behaviour rule.";
+    const unmarked = "- Nothing is said here.";
+    const text = withDecisions(`${rule}\n${other}\n${unmarked}`);
+    expect(readPlan(text).decisions).toEqual([
+      { line: lineOf(text, "The flag is long"), text: rule.trimEnd(), kind: "rule", unit: 2, case: "the flags > reads the long flag" },
+      { line: lineOf(text, "The name is free"), text: other, kind: "other" },
+      { line: lineOf(text, "Nothing is said"), text: unmarked, kind: "unmarked" },
+    ]);
+  });
+
+  it("skips blank, comment, placeholder and heading lines, and keeps the line number of each decision", () => {
+    const text = withDecisions("<!-- a comment -->\n\n<a placeholder>\n### A heading\n- Built by Unit 0: zero. Built by Unit 3: the case");
+    const plan = readPlan(text);
+    expect(plan.decisions).toEqual([
+      {
+        line: lineOf(text, "Built by Unit 0"),
+        text: "- Built by Unit 0: zero. Built by Unit 3: the case",
+        kind: "rule",
+        unit: 3,
+        case: "the case",
+      },
+    ]);
+  });
+});
