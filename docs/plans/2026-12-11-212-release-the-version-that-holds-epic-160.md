@@ -458,7 +458,53 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: chore(cli): prepare the release of cstack 0.6.0
+
+````markdown
+## What this pull request does
+
+It prepares the release of `cstack` 0.6.0. It does not publish it. The maintainer publishes it after the merge.
+
+The branch makes three changes. It raises the version from 0.5.0 to 0.6.0 on the three lines that hold it, in `cstack/package.json` and `cstack/package-lock.json`. It adds `docs/releases/v0.6.0.md`, the release notes. It also changes one sentence of `README.md`, which now says that `cstack` has twenty-one commands.
+
+The plan file is `docs/plans/2026-12-11-212-release-the-version-that-holds-epic-160.md`.
+
+## Key decisions
+
+The minor number goes up because version 0.6.0 reads only plan format 3. It refuses the plan file of a run that 0.5.0 started. The release notes open with a warning that such a run must finish before the upgrade, as the decision record ADR-RLC-A asks.
+
+The notes list the 15 tickets that 0.5.0 does not hold. They also tell users who skip `cstack skills install` that the plan template stays in format 2, and that 0.6.0 then refuses the first plan of a new ticket. They say how to go back to 0.5.0.
+
+No code and no test changed. `cstack/test/pack.test.ts` already reads the version, and `npm run typecheck` and `npm test` pass in `cstack/`.
+
+## Reviews
+
+Four reviewers read the branch. They found three wrong claims in the first draft of the release notes. All three are fixed in a separate commit. The independent review changed nothing and raised two judgment calls, and it agreed with both. The README sentence "the first release after 0.5.0 reads only version 3" stays, because it is still true. No test compares the last reader of plan format 2 with the package version, because the plan decided so.
+
+The independent reviewer could not use `cstack report submit independent-review`, because the installed 0.5.0 does not know that command. It arrives with 0.6.0.
+
+## No tag was pushed
+
+The negative criterion says that this run pushes no tag. Before this pull request, both commands printed nothing.
+
+```text
+$ git tag -l v0.6.0
+
+$ git ls-remote --tags origin v0.6.0
+
+```
+
+## Steps for the maintainer after the merge
+
+1. Close every Claude Code session that runs 0.5.0, this run included. Check that no file `cstack/current-run` is left in the git folder of a repository or worktree where a run happened.
+2. Update `main` and push the tag `v0.6.0`.
+3. Watch the release workflow. If it fails, rerun it with `gh run rerun <run id>`. Never move a tag that is pushed.
+4. Replace the automatic notes with `gh release edit v0.6.0 --notes-file docs/releases/v0.6.0.md`.
+5. Install the release, then run `cstack skills install`.
+6. Check that `cstack --version` prints 0.6.0 and that `cstack doctor` exits with 0. Also check that the installed plan template says `Format: cstack-plan/3`, because `cstack doctor` does not check the installed skills.
+
+Fixes #212
+````
 
 ## Documentation
 
@@ -471,11 +517,12 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- The independent reviewer could not run `cstack report submit independent-review`: the installed 0.5.0 answered "The kind independent-review is not allowed for the role executor". The kind arrives with #166 in 0.6.0, so this was expected. [guard]
+- The first review found three claims of the release notes that were too broad or wrong. The plan had fixed the text word for word, so the fix went in as a separate docs commit (fd9afca).
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-11: moved #212 to in progress. Built units 1 to 3, ran the four reviewers and the independent review, documented the ticket and #214 and #215, wrote the briefing and drafted the pull request. Next report: published, after cstack publish.
 
 ## History
 
