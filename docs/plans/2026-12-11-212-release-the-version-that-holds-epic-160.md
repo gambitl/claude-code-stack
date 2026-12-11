@@ -427,7 +427,12 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on #212: https://github.com/gambitl/claude-code-stack/issues/212
+- Comment on #214: https://github.com/gambitl/claude-code-stack/issues/214
+- Comment on #215: https://github.com/gambitl/claude-code-stack/issues/215
+- Release notes: `docs/releases/v0.6.0.md`, in the branch.
+- README: `README.md`, in the branch.
+- No decision record and no specification page, as the plan says.
 
 ## Executor notes
 
