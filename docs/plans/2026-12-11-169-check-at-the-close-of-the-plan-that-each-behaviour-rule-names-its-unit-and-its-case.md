@@ -401,7 +401,13 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes. `acceptVersion1` is renamed `acceptOlderFormats`, and its only callers are `audit.ts` and `measure/moments.ts`. `cstack-plan/2` now remains only in old plans, the ADRs, the v0.4.0 release notes, the audit fixture and tests that write version 2 on purpose. The ADR-RLC-A file named in two `WHY:` comments is a documentation duty of the document phase.
+
+Correctness reviewer: no bug at confidence 80. Two weak points. The lookup of the last reader found names such as `constructor`: fixed with `Object.hasOwn` in a fix commit. The reader takes the first ` Built by Unit <n>: ` of a line, not the last: declined, because the plan's unit 2 fixes the first match.
+
+Security reviewer: nothing. Conventions reviewer: nothing at confidence 80. The missing ADR file is planned work of the document phase.
+
+Simplicity reviewer: declined 1 (the final full stop is a decision of the plan), 2 (the constant is named by unit 1), 3 (the first match is the plan's rule), 4 (the `other` kind is a distinct state) and 5 (unit 3 requires the WHY comment).
 
 ## Briefing
 
