@@ -28,7 +28,7 @@ The first command installs the `cstack` command. The second command copies the s
 
 To update, run the same two commands with the link of the newer release. Do not use `npm update -g`. It cannot update `cstack`, and it stops with a 404 error.
 
-Before you update, finish every run of `resolve-issue` that is in progress. A newer `cstack` can refuse the plan file of a run that an older version started. For example, `cstack` 0.4.0 reads only version 2 of the plan format, so it refuses the plan of a run that 0.3.2 started. When a run stops on that refusal, its message names the release that can read the plan. Install that release, run `cstack skills install` again, and finish the run.
+Before you update, finish every run of `resolve-issue` that is in progress. A newer `cstack` can refuse the plan file of a run that an older version started. For example, `cstack` 0.4.0 reads only version 2 of the plan format, so it refuses the plan of a run that 0.3.2 started. In the same way, the first release after 0.5.0 reads only version 3, so it refuses the plan of a run that 0.5.0 started. When a run stops on that refusal, its message names the release that can read the plan. Install that release, run `cstack skills install` again, and finish the run.
 
 To go back to an older release, first finish every run that the newer release started, because an older `cstack` refuses its plan file. An older `cstack` also refuses a settings key that it does not know. So remove such a key from `.cstack/settings.json` first. For example, remove the key `report` and the placeholder `{report}` from `testCommands` when you go back to 0.3.2. Then install the older release the same way, and run `cstack skills install` again.
 
