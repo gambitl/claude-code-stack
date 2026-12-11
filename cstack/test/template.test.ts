@@ -102,4 +102,15 @@ describe("the plan template", () => {
       "- Answer: <the answer, its source and its date in the form YYYY-MM-DD>",
     );
   });
+
+  it("gives the two endings of a line of Decisions", () => {
+    const start = template.indexOf("## Decisions\n");
+    const section = template.slice(start, template.indexOf("\n## ", start + 1));
+    expect(section).toContain(
+      "the user's answer, an assumption not asked, a tested answer, or the answer of someone else. " +
+        "Then end the line with `Built by Unit <n>: <the case>` when it says how the code behaves, or with `Not a behaviour rule.` otherwise. " +
+        "Write the case exactly as a `- Test:` line of that unit names it. " +
+        "`cstack next --done plan` refuses a line that has neither ending.",
+    );
+  });
 });
