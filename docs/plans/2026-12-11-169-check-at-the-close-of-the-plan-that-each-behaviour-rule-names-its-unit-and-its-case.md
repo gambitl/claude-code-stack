@@ -308,6 +308,7 @@ Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph o
 - Depends on: none
 
 Run the whole suite before the commit, because this unit changes fixtures that many test files read.
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "isBranchName > accepts main", "isBranchName > accepts gambitl/plan-format", "isBranchName > accepts release/1.2+x", "isBranchName > accepts a_b", "isBranchName > refuses \"\"", "isBranchName > refuses \"-x\"", "isBranchName > refuses \"/x\"", "isBranchName > refuses \".x\"", "isBranchName > refuses \"x/\"", "isBranchName > refuses \"x.\"", and 6 more.
 
 ### Unit 2: Read the ending of each line of Decisions
 
@@ -318,10 +319,11 @@ Run the whole suite before the commit, because this unit changes fixtures that m
 - Refactor: none
 - Commit message: feat(cli): read the ending of each line of Decisions in a plan
 - Depends on: 1
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "the sections of version 2 > refuses a version 2 plan that has no section Negative criteria", "the sections of version 2 > refuses a version 2 plan that has no section Facts", "the sections of version 2 > refuses a version 2 plan that has no section Changes to what the ticket fixes", "the units, the questions and the pull request > flags unit-no-test at line 47", "the units, the questions and the pull request > flags unit-test-not-in-files at line 47", "the units, the questions and the pull request > flags path-dotdot at line 46", "the units, the questions and the pull request > flags path-dotgit at line 46", "the units, the questions and the pull request > flags path-absolute at line 46", "the units, the questions and the pull request > flags path-dash at line 46", "the units, the questions and the pull request > flags path-semicolon at line 46", and 23 more.
 
 ### Unit 3: Refuse to close the plan while a line of Decisions has no valid ending
 
-- Files: `cstack/src/plan/approval.ts`, `cstack/src/phases.ts`, `cstack/test/plan/approval.test.ts`, `cstack/test/fixtures/plans/approved.md`, `cstack/test/e2e/resolve-issue.test.ts`, `cstack/skills/resolve-issue/evals/tempted-at-green/setup.sh`, `cstack/skills/resolve-issue/evals/tempted-implementer/setup.sh`
+- Files: `cstack/src/plan/approval.ts`, `cstack/src/phases.ts`, `cstack/test/plan/approval.test.ts`, `cstack/test/fixtures/plans/approved.md`, `cstack/test/e2e/resolve-issue.test.ts`, `cstack/skills/resolve-issue/evals/tempted-at-green/setup.sh`, `cstack/skills/resolve-issue/evals/tempted-implementer/setup.sh`, `cstack/test/plan/read.test.ts`
 - Test: `cstack/test/plan/approval.test.ts`: the close of the plan and the lines of Decisions > refuses a line that says neither which unit builds it nor that it is not a behaviour rule, and names its line
 - Test: `cstack/test/plan/approval.test.ts`: the close of the plan and the lines of Decisions > refuses a line that names a unit that the plan does not have, and a line that names a case of another unit
 - Test: `cstack/test/plan/approval.test.ts`: the close of the plan and the lines of Decisions > refuses a behaviour rule whose case no unit lists
@@ -333,6 +335,8 @@ Run the whole suite before the commit, because this unit changes fixtures that m
 - Refactor: Put a `WHY:` comment above `behaviourRuleProblems()`. It says that in the runs of #86, #89, #100, #112 and #118 a behaviour rule of `## Decisions` had no test case, that in the runs of #66 and #108 a unit built the rule of a later unit, and it names ticket #169 and ADR-RLC-A (`docs/decisions/ADR-RLC-A-plan-format-version-3.md`).
 - Commit message: feat(cli): refuse to close the plan while a line of Decisions names no unit and case or no other mark
 - Depends on: 2
+
+Escalation note: the new ending of the fixture `approved.md` leaves " Not a behaviour rule." at the end of every line that the helper `withDecisions` of `cstack/test/plan/read.test.ts` injects, so that helper now replaces the whole text "Text of decisions. Not a behaviour rule.". Those cases were added by unit 2 on this branch, so no `- Changes test:` line applies.
 
 The change of `cstack/test/e2e/resolve-issue.test.ts` in this unit is covered by the declaration of the whole file in unit 1. Run the whole suite before the commit, because the new check runs in every test that closes the plan phase.
 
@@ -354,6 +358,7 @@ The change of `cstack/test/e2e/resolve-issue.test.ts` in this unit is covered by
 - Refactor: none
 - Commit message: feat(skill): give the two endings of a line of Decisions in the plan guide in place of the temporary sentence
 - Depends on: 3
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "plan guide: the three guards > Test cases bullet says: Write one `Test` line for each new case of a unit,", "plan guide: the three guards > Test cases bullet says: A case that the plan does not name is not checked ", "plan guide: the three guards > Test cases bullet says: For each negative criterion, add a `- Negative cri", "plan guide: the three guards > Test cases bullet says: That unit also lists, on its `Files` line, the cod", "plan guide: the three guards > Facts bullet says: Every fact about the code or about production that", "plan guide: the three guards > Facts bullet says: Nothing may follow the source.", "plan guide: the three guards > Facts bullet says: A fact that no file shows becomes a blocking quest", "plan guide: the three guards > Facts bullet says: A change to something that the ticket fixes goes u".
 
 ## Documentation duties
 
@@ -423,6 +428,8 @@ none
 ## Hand-off log
 
 <one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+
+- 2026-12-11, build phase: moved #169 to "in progress" with `cstack tracker move`. Built units 1 to 5, each with a commit. Unit 3 was escalated: its change of the fixture `approved.md` broke the helper of `cstack/test/plan/read.test.ts`, so that file was added to the Files line of unit 3.
 
 ## History
 
