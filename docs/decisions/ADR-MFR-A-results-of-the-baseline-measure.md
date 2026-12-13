@@ -70,7 +70,7 @@ A private script split the tokens of each run in two ways, as #87 did for runs 3
 - **The main session.** It explains about half of the extra cached tokens, compared with the prose skill. In runs 5 and 6, the main session reads clearly more than in any earlier run. The context of one call is everything the model reads at that call. The largest context of the main session is also the largest of the six runs.
 - **The phases.** A phase counts the tokens of every agent that works during it. Compared with runs 3 and 4, the phases that grew the most are the question round, the code map and the retrospective. Runs 1 and 2 have no phase marks, so the split by phase compares only with runs 3 and 4.
 - **The executor and the implementers.** They explain the other half. The executor is a sub-agent again in 0.6.0, but it still reads more than in the prose skill. In run 5, it reads about as much as the executor of 0.3.1, which was a full Orca session.
-- **The gap between runs 5 and 6.** It comes mostly from the build phase. In run 6, one unit was handed to the escalation implementer. That helper takes over a unit when the first implementer reports that it is stuck. The implementers of run 6 read about three times as many cached tokens as those of run 5.
+- **The gap between runs 5 and 6.** It comes mostly from the build phase. In run 6, three units were handed to the escalation implementer. That helper takes over a unit when the first implementer reports that it is stuck. Each of the three units got its own escalation implementer. The implementers of run 6 read about three times as many cached tokens as those of run 5.
 - **The reviewers.** They read a little less than in the prose skill.
 
 ### The other private measures
@@ -80,7 +80,7 @@ The specification names four private measures. They stay in the private sandbox,
 1. **Questions to the maintainer.** As in runs 1 to 4, each run asked the maintainer for answers in its question round, then for approval at the approval gate. After the build, each run also sent a notice that needed no answer. Each run also asked questions that the answer sheet did not cover. So the maintainer still had to answer during the runs. Run 6 asked more of these questions than run 5.
 2. **Size of the plan file.** The plan of run 5 has about the size of the plans of runs 1 to 4. The plan of run 6 is the longest of the six runs, at the approval and at the end. In every run, the plan grows between the approval and the end.
 3. **Tokens by agent and by phase.** The section above gives them in words.
-4. **Largest context of each agent.** The main session reaches the largest context in every run. In runs 5 and 6, its largest context is larger than in any earlier run. The largest context of a helper is still the executor's, and it stays in the range of runs 1 to 4. In run 6, the escalation implementer reached a larger context than any implementer of the earlier runs.
+4. **Largest context of each agent.** The main session reaches the largest context in every run. In runs 5 and 6, its largest context is larger than in any earlier run. The largest context of a helper is still the executor's, and it stays in the range of runs 1 to 4. In run 6, the escalation implementer of one unit reached a larger context than any implementer of the earlier runs.
 
 ### Quality
 
@@ -126,4 +126,4 @@ The results show why the target matters. Step 2 of the roadmap proves the ticket
 - A study of the gap between 0.3.1 and 0.6.0 comes next, before step 2. It reads the session files of runs 3 to 6, which the private sandbox already holds. So it needs no new run. Its result tells the maintainer which cost the next step must cut. The maintainer then decides whether step 2 stays the next step.
 - Runs 5 and 6 stay the baseline of the roadmap. Every later step compares its two runs with them, to show what the step brought. It also compares with runs 1 and 2, to show the total gain.
 - The private protocol of the measure gained a section of lessons from runs 5 and 6. The most important lesson is that the maintainer must stay at the screen when each run starts, to answer the dialog about the MCP server.
-- In run 6, the hook of `cstack` refused commands of the escalation implementer that named the folder of the run records. This point goes to the next digest of the retrospectives.
+- In run 6, the hook of `cstack` refused two commands of the escalation implementers. Both commands named the folder of the run records. This point goes to the next digest of the retrospectives.
