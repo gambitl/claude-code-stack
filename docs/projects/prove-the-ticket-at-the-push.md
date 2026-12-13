@@ -52,6 +52,7 @@ As the maintainer, I want `cstack publish` to prove the tests of the branch when
 - AC5: The plan can say once, for the whole ticket, that the ticket adds no new behaviour, with a reason. A refactoring or a change of documentation is an example. Then the check of AC1 does not run, and the summary and the pull request give the reason.
 - AC6: Both checks run at every push, not only at the first one. The section of the pull request is updated at every push.
 - AC7: Both checks reuse the temporary patches and the marker of the old-test check of today. A marker is a file that says that a check is in progress. So when `cstack` stops in the middle of a check, it can repair the working copy.
+- AC8: `cstack publish` has an option that runs the checks at the push and then stops. The forge is the service that hosts the repository and its pull requests, such as GitHub or GitLab. With this option, `cstack publish` does not look for the forge and does not push. Runs 7 and 8 use it, because the sandbox has no forge.
 - AC (negative): A branch whose new and changed tests all pass on the old code is refused, unless its plan holds the line of AC5.
 
 #### US-2: Run the integration and end-to-end tests at the push
@@ -59,7 +60,7 @@ As the maintainer, I want `cstack publish` to prove the tests of the branch when
 As the maintainer, I want the integration and end-to-end tests of the repository to run at the push when they exist, so that the proof of a ticket sits closer to the product.
 
 - AC1: A new optional field of `.cstack/settings.json` names the command that runs these tests.
-- AC2: When the field is set, `cstack publish` runs the command on the new code. When the command fails, `cstack publish` refuses the push.
+- AC2: When the field is set, `cstack publish` runs the command on the new code. When the command fails, `cstack publish` refuses the push. The option of AC8 of US-1 runs this command too.
 - AC3: When the field is not set, the summary and the pull request say that the repository has no integration or end-to-end test.
 - AC4: `cstack` checks the new field like the other fields of the settings file, and it reports a wrong value.
 
@@ -95,8 +96,9 @@ As the maintainer, I want the new version released and measured twice like runs 
 - AC1: The version number in `cstack/package.json` goes up. The release notes say what changed since 0.6.0. They say that a run started with 0.6.0 must finish before the upgrade, because version 4 of the plan format refuses its plan.
 - AC2: The maintainer pushes the tag and installs the release as a user does.
 - AC3: The coordinator runs the release twice on the comparison ticket, with the protocol that #210 wrote in the sandbox. These two runs are runs 7 and 8.
-- AC4: The measure adds four things to that protocol. The first is the split of the output tokens by family of agents and by phase. The second is the share of grouped tool calls for each family of agents. A call is grouped when one answer of the model asks for several tool calls at once. The third is the number of questions about tests. The fourth is each escalation with its cause, reported apart from the rest.
-- AC5: The measure records the time that `cstack publish` takes in each run.
+- AC4: Runs 1 to 6 stopped after their retrospective and never ran `cstack publish`. Runs 7 and 8 run `cstack publish` with the option of AC8 of US-1. When it refuses, the run fixes its tests and runs it again. Then the run stops. The protocol and the conventions file of the sandbox change for this.
+- AC5: The measure adds four things to that protocol. The first is the split of the output tokens by family of agents and by phase. The second is the share of grouped tool calls for each family of agents. A call is grouped when one answer of the model asks for several tool calls at once. The third is the number of questions about tests. The fourth is each escalation with its cause, reported apart from the rest.
+- AC6: The measure records the time that the checks at the push take in each run.
 - AC (negative): The run of the release ticket pushes no tag.
 
 #### US-6: Rank the eight branches blind and record the decision
@@ -145,13 +147,13 @@ The runs of this repository use the version of `cstack` that npm installed, whic
 - **Shared code that stays.** `cstack publish` also uses `cstack/src/temporary-patch.ts`, `commit-lock.ts` and `commands/marker-fix.ts`. These files stay.
 - **The plan format.** `readPlan()` in `cstack/src/plan/read.ts` parses the plan, and `PLAN_FORMAT` is `cstack-plan/3`. `readUnit()` reads the lines of a unit in a fixed order. The per-unit declarations are also read by `plan/approval.ts`, `plan/approved.ts`, `publish/old-test-verdict.ts`, `phases.ts`, `commands/plan-status.ts` and the files of `cstack/src/audit/`.
 - **The questions about changed tests.** Only the guides ask them, in `cstack/guides/resolve-issue/plan.md` and `coordinator-questions.md`. The code only checks that each declared file exists on the target branch.
-- **`cstack publish`.** `cstack/src/commands/publish.ts` checks the markers and the unit commits, updates the branch and runs the old tests before it pushes. `listOldTests()` in `cstack/src/publish/old-tests.ts` picks the old tests, as ADR-PVL-C describes. They run in the working copy itself, through temporary patches, one file at a time. Today `judgeFailures` blocks every failing case that the plan did not declare. The section about old tests reaches the pull request only when `cstack publish` creates it. The full suite runs only before the first push, or when a marker asks for it. No check runs new tests on the old code at the push today.
+- **`cstack publish`.** `cstack/src/commands/publish.ts` checks the markers and the unit commits, updates the branch and runs the old tests before it pushes. `listOldTests()` in `cstack/src/publish/old-tests.ts` picks the old tests, as ADR-PVL-C describes. They run in the working copy itself, through temporary patches, one file at a time. Today `judgeFailures` blocks every failing case that the plan did not declare. The section about old tests reaches the pull request only when `cstack publish` creates it. No code edits the body of an existing pull request today. The full suite runs only before the first push, or when a marker asks for it. No check runs new tests on the old code at the push today.
 - **The settings.** `.cstack/settings.json` gives the test commands in `testCommands`, with the fields `all`, `file` and `report`. `cstack/src/settings.ts` checks them. No setting names integration or end-to-end tests. The setting named `integration` chooses between a merge and a rebase.
 - **The hook.** `cstack/src/hook/rules.ts` holds four rules. Only `implementer-commit` depends on units. It refuses `git add` and `git commit` from an implementer, because `cstack unit commit` makes the commit.
 - **The commits of a unit.** `cstack unit commit` commits with the line `Cstack-Unit: <n>`. `cstack/src/plan/commits.ts` reads that line to know which units are done. The executor starts one implementer at a time, in the same working copy, as ADR-RQG-A decided.
 - **The audit.** `cstack audit` reads the block of mandatory steps of each guide. `cstack/guides/resolve-issue/build.md` lists the unit commands there, and `cstack/src/audit/evaluate.ts` ties each implementer to its unit commands.
 - **The prose.** The unit steps appear in the guides `build.md`, `plan.md`, `publish.md`, `questions.md` and `coordinator-questions.md`. They also appear in the prompts `agents/implementer.md` and `agents/implementer-escalation.md`, in `templates/plan.md`, in `settled-decisions.md` and in `README.md`. The evals `tempted-at-green` and `tempted-implementer` are built around the red and green steps.
-- **The measure.** `cstack measure` prints the four kinds of tokens of one run. The protocol of the measure lives in the sandbox, where #210 wrote it. The brief of the blind review is the one of #217.
+- **The measure.** `cstack measure` prints the four kinds of tokens of one run. In the sandbox, every push goes to a local folder, so the runs have no forge. The protocol tells each run to stop after its retrospective, so runs 1 to 6 never ran `cstack publish`. The protocol of the measure lives in the sandbox, where #210 wrote it. The brief of the blind review is the one of #217.
 
 ## 8. Design briefs
 
@@ -163,7 +165,7 @@ No design surface: this project changes a command-line tool and its prose.
 2. **Going back.** If the results of P3 disappoint the maintainer, P2 must be easy to undo. The recommendation is that P2 lands in two or three pull requests at most.
 3. **Runs in progress during the upgrade.** Version 4 of the plan format refuses a plan of version 3. So a run started with 0.6.0 cannot finish with the new version. The recommendation is to accept this and to say it in the release notes, as AC1 of US-5 does.
 4. **Hidden coupling.** The build status, `cstack audit` and `cstack publish` read the line `Cstack-Unit` of the commits. The recommendation is that implementers keep writing this line, as AC5 of US-4 says.
-5. **The time of a push.** Both checks run at every push, so a branch with many test files makes each push longer. The recommendation is to measure the time of `cstack publish` in runs 7 and 8, as AC5 of US-5 says, before changing anything.
+5. **The time of a push.** Both checks run at every push, so a branch with many test files makes each push longer. The recommendation is to measure the time of `cstack publish` in runs 7 and 8, as AC6 of US-5 says, before changing anything.
 
 **ADR candidates.**
 
@@ -190,6 +192,7 @@ No design surface: this project changes a command-line tool and its prose.
 - **The escalation implementer** is the helper agent that takes over a unit when the first implementer reports that it is stuck.
 - **The merge base** is the last commit that the branch and its target branch share.
 - **The old code** is the code of the merge base.
+- **The forge** is the service that hosts the repository and its pull requests, such as GitHub or GitLab.
 - **The new and changed tests** are the test files that the branch adds or changes since the merge base.
 - **A load error** is a failure of a case because the code that it needs does not exist yet.
 - **An information line** is a line of the summary and of the pull request that reports a fact. It never blocks the push and asks nothing.
