@@ -151,7 +151,7 @@ No design surface: this project measures a command-line tool and writes prose.
 4. **The same answers in both runs.** If the special coordinator answers a question differently in run 5 and in run 6, the two runs are not comparable. AC2 of US-4 settles it: each new answer goes into the sheet before the second run.
 5. **The version number.** Version 3 of the plan format refuses a plan of version 2 for a run, so the release changes how people use `cstack`. The default is a new minor version, 0.6.0. The ticket of US-1 decides.
 
-**ADR candidate.** ADR-MFR-A, "Results of the baseline measure", is to create in US-6. Like ADR-SIC-G, it records results and a decision rather than a trade-off chosen beforehand.
+**ADR candidate.** ADR-MFR-A, "Results of the baseline measure", was created in US-6 by #218. Like ADR-SIC-G, it records results and a decision rather than a trade-off chosen beforehand. The record is in [`docs/decisions/ADR-MFR-A-results-of-the-baseline-measure.md`](../decisions/ADR-MFR-A-results-of-the-baseline-measure.md).
 
 ## 10. Challenged choices
 
