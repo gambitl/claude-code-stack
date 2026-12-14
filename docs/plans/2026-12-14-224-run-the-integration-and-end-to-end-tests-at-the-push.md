@@ -450,7 +450,7 @@ I checked security, data model lock-in, scale, failure modes, user-facing edge c
 
 - Two guides of the skill run every command of `testCommands`: step 5 of `update-branch.md` and the tests of `review.md`. Once a repository sets `testCommands.endToEnd`, the executor and the reviewers also run its integration and end-to-end tests there, so runs get longer. Should a later ticket make those guides skip the `endToEnd` command, or keep running it? For: the maintainer. Open, not needed for this ticket.
 
-- When `git diff` fails after the integration and end-to-end tests, `cstack publish` refuses with exit code 1. The manifest describes exit code 5 as "A tool that cstack ran failed", and exit code 1 as "Refused before any push". Should this case use exit code 5 instead? For: the maintainer. Source: `cstack/src/manifest.ts`, lines 240 and 244. Open, not needed for this ticket.
+- When `git diff` fails after the integration and end-to-end tests, `cstack publish` refuses with exit code 1. The manifest describes exit code 5 as "A tool that cstack ran failed", and exit code 1 as "Refused before any push". Should this case use exit code 5 instead? For: the maintainer. Source: `cstack/src/manifest.ts`, lines 240 and 244. Answer: yes, exit code 5, in a follow-up ticket, because ticket #223 owns the entry of `cstack publish` in the manifest. The user picked "Oui, le code 5 dans un ticket de suivi, car le ticket #223 possède l'entrée du manifeste (recommandé)", through the coordinator, on 2026-12-14.
 
 ## Pull request
 
@@ -490,7 +490,10 @@ The plan is `docs/plans/2026-12-14-224-run-the-integration-and-end-to-end-tests-
 This pull request can be merged without their answers.
 
 - Two guides of the skill run every command of `testCommands`: step 5 of `update-branch.md` and the tests of `review.md`. Once a repository sets `testCommands.endToEnd`, the executor and the reviewers also run its integration and end-to-end tests there, so runs get longer. Should a later ticket make those guides skip the `endToEnd` command, or keep running it? For: the maintainer.
+## Answered questions, not needed for this pull request
+
 - When `git diff` fails after the integration and end-to-end tests, `cstack publish` refuses with exit code 1. The manifest describes exit code 5 as "A tool that cstack ran failed", and exit code 1 as "Refused before any push". Should this case use exit code 5 instead? For: the maintainer.
+  Answer: yes, exit code 5, in a follow-up ticket, because ticket #223 owns the entry of `cstack publish` in the manifest. The maintainer chose it on 2026-12-14.
 
 Fixes #224
 ````
