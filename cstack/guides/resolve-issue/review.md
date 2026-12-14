@@ -40,7 +40,7 @@ When a fix would go against a line of `## Decisions` or `## Facts`, do not make 
 
 The fixes are ordinary commits, written in the commit format of the conventions file. They do not carry the `Cstack-Unit` trailer, because they are not units.
 
-Then run the tests. Run first the tests that the impact notes list. Then run the commands of the `testCommands` setting. Review tools of the harness may run in addition, and never instead.
+Then run the tests. Run first the tests that the impact notes list. Then run the commands of the `testCommands` setting. Skip `testCommands.endToEnd`, because `cstack publish` runs it before the push. Review tools of the harness may run in addition, and never instead.
 
 ## End of the phase
 
