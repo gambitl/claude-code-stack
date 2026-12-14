@@ -478,6 +478,15 @@ none
 
 ## Review log
 
+### Impact notes (phase review)
+
+- Removed or changed symbols: `approvedDeclarations`, `refusalText`, `BlockingCase`, `DeclaredCase`, `pullRequestSection` and the field `section` of the `checkOldTests()` result. A search of `cstack/`, `README.md` and `docs/` found them only in older plans, which are history. No source or test file still uses them.
+- Usual companions of `cstack/src/commands/publish.ts`: `cstack/test/publish.test.ts`, `cstack/test/helpers/publish-env.ts`, `cstack/src/publish/forge.ts`, `cstack/src/publish/old-tests.ts`, `cstack/src/run-state.ts`. All of them are in the diff. `cstack/src/audit/old-tests.ts` prints only the lines "publish: old test", so the new "publish: new test" lines reach the report through the guide, not through the audit.
+- The ADRs ADR-PVL-A and ADR-PVL-C still describe the declarations. ADR-PTP-A says that it replaces and amends them once #226 lands, as the ticket asks.
+- Tests to run first: `cstack/test/publish.test.ts`, `new-tests.test.ts`, `checks-section.test.ts`, `old-test-verdict.test.ts`, `test/plan/*.test.ts`, `junit-report.test.ts`, `cli.test.ts`, `manifest-implemented.test.ts`, `test/guides/publish-guards.test.ts`, `skill-size.test.ts`.
+
+### Reviewer findings
+
 <phase review findings and fixes; phase independent-review: fixes and judgment calls>
 
 ## Briefing
