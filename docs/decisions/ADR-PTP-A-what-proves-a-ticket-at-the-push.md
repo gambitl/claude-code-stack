@@ -9,7 +9,7 @@ Until now, `cstack` proved a ticket unit by unit. Each unit had to show a failin
 
 Epic #221 moves the proof to the push. `cstack publish` now runs two checks at every push. This record explains what each check counts, what it refuses, and what the choices cost.
 
-It will replace ADR-PVL-A and amend ADR-PVL-C. That happens when ticket #226 removes the checks of each unit. Until then, the old records describe the code that still exists.
+It replaces ADR-PVL-A and amends ADR-PVL-C. That happened when ticket #226 removed the checks of each unit.
 
 ## What the check of the new tests does
 
