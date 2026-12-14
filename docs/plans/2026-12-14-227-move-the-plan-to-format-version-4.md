@@ -438,11 +438,15 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Unit 5 was stuck: the implementer edited the guides before `cstack unit red 5`, so `cstack unit green 5` refused. The escalation restored the guides, ran red, and re-applied the same wording.
+- Unit 4 was stuck: the saved red run held seven stale line numbers in `read.test.ts`, so `cstack unit green 4` refused with "The test seems to have been changed to fit the code". The escalation restored the code files, ran red again, and re-applied the code.
+- Unit 6 also edited its prompt before red, and its implementer moved the edit aside by hand. `check-wording.ts` and `e2e/chain.ts` were not run by the implementers of units 6 and 7.
+- `npm run typecheck` failed after unit 5, because `test/template.test.ts` from unit 1 built a context without `fileOnTarget`. Unit 2 fixed it.
+- `cstack/test/plan/approval.test.ts` still mentions `fileOnTarget` inside a cast `as never` (reported by unit 2).
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-14: Moved the ticket to "in progress", committed the plan, and built units 1 to 8 one after the other with fresh implementers. Units 4 and 5 were escalated once each and then committed. Every unit has its commit.
 
 ## History
 
