@@ -452,6 +452,7 @@ The third paragraph of "When a unit gets stuck" becomes: "When the second attemp
 - Refactor: none.
 - Commit message: feat(skill): remove the unit commands from the plan guide and show the lines of the new tests
 - Depends on: none
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "plan guide: the three guards > Test cases bullet says: Write one `Test` line for each new case of a unit,", "plan guide: the three guards > Test cases bullet says: A case that the plan does not name is not checked ", "plan guide: the three guards > Test cases bullet says: For each negative criterion, add a `- Negative cri", "plan guide: the three guards > Facts bullet says: Every fact about the code or about production that", "plan guide: the three guards > Facts bullet says: Nothing may follow the source.", "plan guide: the three guards > Facts bullet says: A fact that no file shows becomes a blocking quest", "plan guide: the three guards > Facts bullet says: A change to something that the ticket fixes goes u".
 
 ### Unit 7: Read the line Cstack-Unit of each git commit call in the session files
 
@@ -463,6 +464,7 @@ The third paragraph of "When a unit gets stuck" becomes: "When the second attemp
 - Refactor: none.
 - Commit message: feat(cli): read the line Cstack-Unit of each git commit call in the session files
 - Depends on: none
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "readCalls launches > returns an Orca worker launch for orca orchestration worker-start", "readCalls launches > returns an Orca worker launch for orca-dev orchestration worker-start", "readCalls launches > returns an Orca worker launch for orca-ide orchestration worker-start", "readCalls launches > returns no launch for echo orca orchestration worker-start", "readCalls launches > returns no launch for orca orchestration check", "readCalls launches > returns no launch for 'orca' orchestration worker-start", "readCalls launches > transcript link > links no launch for a transcript that has no meta file, and leaves unreadableFiles at 0", "readCalls launches > transcript link > links no launch for a transcript that has a meta file that is not valid JSON, and leaves unreadableFiles at 0", "readCalls launches > transcript link > links no launch for a transcript that has a meta file whose toolUseId is not a string, and leaves unreadableFiles at 0".
 
 ### Unit 8: Tie each implementer to its unit through its commit and drop the unit conditions
 
@@ -493,6 +495,9 @@ command: cstack tracker comment '<key>' --body-file <file> --tracker <name> | ea
 command: cstack next --done build --plan <plan file>
 -->
 ```
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack audit command steps > prints a step out of order when it comes before the step that precedes it", "cstack audit conditional command steps > lists only the dependent-ticket step among that step and a stuck-unit step".
+
+- Escalated: the first implementer fixed two wrong expected values of the red test after the red run, so `cstack unit green` refused the test as changed to fit the code. The second attempt saved the code as a patch, discarded it, ran a new red run with the corrected tests, applied the patch back and committed. Departure: the code was written before the red run that counts and was put back from the saved patch. It is the code of the "Minimum code" line.
 
 ### Unit 9: Drop the saved runs and the check of files outside a unit from cstack plan status
 
