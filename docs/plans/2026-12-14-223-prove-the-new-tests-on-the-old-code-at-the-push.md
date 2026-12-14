@@ -383,6 +383,7 @@ Note of cstack unit red: these cases are not named in this unit, and they passed
 - Refactor: none.
 - Commit message: feat(cli): write the section of the checks at the push for the pull request
 - Depends on: 4, 6
+- Escalated: the first implementer was stuck, because the test saved at red had wrong expectations about the lines of `caseWords()`. The escalation implementer saved a fresh red outside the worktree and committed the unit with no departure. `section.ts` also words the results `no test file` and `stopped`, which the unit does not word.
 
 ### Unit 10: Write the section into a new or existing pull request at every push
 
