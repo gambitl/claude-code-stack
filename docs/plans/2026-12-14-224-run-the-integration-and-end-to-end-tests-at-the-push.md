@@ -251,6 +251,7 @@ Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph o
 - Depends on: none
 
 The first case reads a file with `testCommands` `{ all: "npm test", endToEnd: "npm run e2e", endToEndTimeoutMinutes: 20 }` and checks that `values.testCommands` equals that object and that its source is "file". The second case checks three files: `endToEnd: 5` gives the text "must be a non-empty one-line command with no control character, not 5", `endToEnd: "e2e {file}"` gives "must not contain {file}. Put a command for one file in testCommands.file", and `endToEnd: "e2e {report}"` gives the text of the `{report}` rule above. Each problem has the path `testCommands.endToEnd`. The third case checks `0`, `1.5`, `1441` and `"20"`, and accepts `1` and `1440` in the same case. The fourth case checks the path and the text of that refusal.
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "readSettings value rules > refuses review.agent \"my agent\"", "readSettings value rules > refuses review.agent \"Claude\"", "readSettings value rules > refuses review.agent \"a;b\"", "readSettings value rules > refuses review.agent \"1abc\"", "readSettings value rules > refuses review.agent \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"", "readSettings value rules > refuses review.model \"a b\"", "readSettings value rules > refuses review.model \"a\\\"b\"", "readSettings value rules > refuses review.model \"a$b\"", "readSettings value rules > refuses review.model \"a;b\"", "readSettings value rules > refuses review.model \"\"", and 13 more.
 
 ### Unit 2: Let runTests stop the processes that a command leaves running
 - Files: `cstack/src/test-run.ts`, `cstack/test/test-run.test.ts`
@@ -261,6 +262,7 @@ The first case reads a file with `testCommands` `{ all: "npm test", endToEnd: "n
 - Depends on: none
 
 The case runs `sleep 30 & echo $! > pid` with the option, so the shell ends at once and leaves `sleep` running. It checks that the exit code is 0, then that the pid of `sleep` is gone within two seconds, as the case "kills the whole process group at the timeout" does. It kills the pid in a `finally` block, so a failing run of the case leaves nothing behind.
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "testScript > replaces {report} with \"$2\" and {file} with \"$1\", and never writes a real path".
 
 ### Unit 3: Run testCommands.endToEnd in a function of its own
 - Files: `cstack/src/publish/end-to-end-tests.ts`, `cstack/test/publish-end-to-end.test.ts`
@@ -307,6 +309,7 @@ The test file imports `checkEndToEnd` with a dynamic `import()` inside each case
 - Depends on: 3
 
 The new describe block uses `makePublishEnv()`, the scenario `{ "gh pr create": { stdout: "<link>\n" } }` and a local helper that commits the settings file, like the block "cstack publish brings the branch up to date and runs the tests". The case of a failure uses `endToEnd: "echo e2e-boom; exit 1"` and checks the exit code 1, the words "e2e-boom" and "nothing was pushed" in the error output, and that no push reached the branch. The case of a pass uses `endToEnd: "touch e2e-ran"`, and checks that the file exists, the exit code 0, one push, the line `publish: integration and end-to-end tests: passed on commit <short>` in the output, and the pass line in the body from `env.bodies()`. The case of "none" sets only `all`, and checks the line of "none" in the output and the line of "none" in the body. The case of the record runs `cstack publish` twice on the same commit with `endToEnd: "echo run >> e2e-count"`, checks that `publish.json` holds `endToEndPassed` equal to `HEAD`, that `e2e-count` holds one line, and that the second output holds the line of "passed before". The case of the order moves `main`, as `moveMain()` does, sets `all: "touch all-ran"` and `endToEnd: "test -f all-ran && touch e2e-ran"`, and checks that `e2e-ran` exists.
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack publish input errors > gives 2 for --timeout 0", "cstack publish input errors > gives 2 for --poll abc", "cstack publish input errors > gives 2 for --poll 0", "cstack publish input errors > gives 2 for --grace -1", "cstack publish input errors > gives 2 for --timeout 1.5", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with rebase, names the file and leaves the branch as it was", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with merge, names the file and leaves the branch as it was".
 
 ### Unit 5: Describe testCommands.endToEnd and its time limit in the README
 - Files: `README.md`
