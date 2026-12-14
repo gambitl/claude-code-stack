@@ -365,6 +365,13 @@ none
 
 ## Documentation
 
+- Ticket #236: a waiting comment, posted by `cstack publish` once the checks are green, with the link of the pull request.
+- Ticket #228 (feeds the release): a comment about the release notes, posted at https://github.com/gambitl/claude-code-stack/issues/228.
+- Manifest: the meaning of code 5 in the entry of `cstack publish` in `cstack/src/manifest.ts`, by Unit 1.
+- Guide: the section "Exit codes 4 and 5" of `cstack/guides/resolve-issue/publish.md`, by Unit 2.
+- Follow-up ticket for the six other reads of HEAD: the coordinator creates it. The pull request names it.
+- README, decision record and specification page: not applicable, as the plan says.
+
 ## Executor notes
 
 - Unit 1 left a type error (TS2345, `env` may be undefined) in `publish.ts` that its implementer did not catch because it ran no typecheck. Unit 2's implementer found it through `no-orca.test.ts`. I fixed it in a separate commit.
