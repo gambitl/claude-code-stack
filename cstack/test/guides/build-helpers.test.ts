@@ -11,12 +11,6 @@ describe("the build sections of the build guide", () => {
     expect(units).toContain("resolve-issue:implementer-escalation");
   });
 
-  it("builds the units one at a time, in the order of cstack unit order", () => {
-    expect(units).toContain(
-      "Build the units one at a time, in the order that `cstack unit order` prints: the units of batch 1 from left to right, then those of batch 2, and so on.",
-    );
-  });
-
   it("gives each implementer its four inputs", () => {
     expect(units).toContain(
       "For each unit, start a fresh sub-agent of type `resolve-issue:implementer`. Give it four inputs: the repository path, the plan file path, the unit number and the conventions file path.",
@@ -50,18 +44,6 @@ describe("the build sections of the build guide", () => {
     expect(line, "no sentence holds both uncommitted changes and needs-decision report at once").toBeDefined();
   });
 
-  it("says that an implementer runs cstack unit break for each negative criterion", () => {
-    expect(units).toContain(
-      "An implementer runs `cstack unit red` and `cstack unit green`, which prove that its test failed first. For each negative criterion of its unit, it then runs `cstack unit break`, which proves that the case of the criterion fails when the rule is broken.",
-    );
-  });
-
-  it("returns a needs-decision report without an escalation when cstack unit break exits with 3", () => {
-    expect(units).toContain(
-      "A unit can also stop because `cstack unit break` exited with `3`, since the settings declare no per-case report. Do not escalate it either. Return a needs-decision report that quotes the message.",
-    );
-  });
-
   it("keeps the rule that the executor never builds a unit itself", () => {
     expect(units).toContain("Never build a unit yourself");
   });
@@ -70,5 +52,31 @@ describe("the build sections of the build guide", () => {
     for (const text of ["--child-worktree", "cstack helper", "cstack unit collect", "testCommands.file", "Worktree", "in parallel"]) {
       expect(units, `the build sections still name ${text}`).not.toContain(text);
     }
+  });
+});
+
+describe("the build guide without the unit commands", () => {
+  it("takes the units in the order of their numbers and builds them one at a time", () => {
+    expect(units).toContain("1. Take the units in the order of their numbers.");
+    expect(units).toContain(
+      "2. Build them one at a time. When the `Depends on` line of a unit names a unit that is not built yet, build that unit first.",
+    );
+  });
+
+  it("says that the implementer commits its unit with the line Cstack-Unit", () => {
+    expect(units).toContain("The implementer writes the code and the tests of its unit, and commits them with the line `Cstack-Unit: <n>`.");
+  });
+
+  it("checks after each unit that it is done, with a commit that carries its line", () => {
+    expect(units).toContain(
+      "Check that the unit is done, with a commit that carries its line `Cstack-Unit: <n>`. When it is not done, treat the report as stuck and escalate the unit.",
+    );
+    expect(units).toContain("When its report names such a file, add the file to the `Files` line of the unit, with a short note.");
+  });
+
+  it("names no cstack unit command and still names cstack plan status", () => {
+    expect(units).toContain("cstack plan status --plan <plan file>");
+    expect(units).not.toMatch(/cstack unit/);
+    expect(build).not.toMatch(/cstack unit|each-unit-with-test|each-negative-criterion/);
   });
 });
