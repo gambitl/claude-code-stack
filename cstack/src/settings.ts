@@ -32,7 +32,7 @@ export class SettingsError extends Error {
   }
 }
 
-export type TestCommands = { all: string; file?: string; report?: "junit" };
+export type TestCommands = { all: string; file?: string; report?: "junit"; endToEnd?: string; endToEndTimeoutMinutes?: number };
 export type Review = { agent: string; model: string };
 
 export type SettingValues = {
@@ -75,7 +75,7 @@ const REMOVED_KEYS: Record<string, string> = {
 
 const TOP_KEYS = ["version", ...Object.keys(DEFAULTS)];
 const REVIEW_KEYS = ["agent", "model"];
-const TEST_KEYS = ["all", "file", "report"];
+const TEST_KEYS = ["all", "file", "report", "endToEnd", "endToEndTimeoutMinutes"];
 
 const HINT = "If this key comes from a newer cstack, update cstack.";
 
@@ -278,18 +278,30 @@ export function readSettings(root: string): Settings {
     const o = checkObjectKeys(data.testCommands, "testCommands", TEST_KEYS, ["all"], problems);
     if (o) {
       let ok = true;
-      for (const key of ["all", "file"]) {
+      for (const key of ["all", "file", "endToEnd"]) {
         if (Object.hasOwn(o, key) && !checkTestCommand(o[key], `testCommands.${key}`, key === "file", forbidden, problems)) ok = false;
       }
       if (Object.hasOwn(o, "report") && o.report !== "junit") {
         problems.push({ path: "testCommands.report", text: `must be "junit", not ${quote(o.report)}` });
         ok = false;
       }
+      if (Object.hasOwn(o, "endToEndTimeoutMinutes")) {
+        const m = o.endToEndTimeoutMinutes;
+        if (typeof m !== "number" || !Number.isInteger(m) || m < 1 || m > 1440) {
+          problems.push({ path: "testCommands.endToEndTimeoutMinutes", text: `must be a whole number of minutes from 1 to 1440, not ${quote(m)}` });
+          ok = false;
+        } else if (!Object.hasOwn(o, "endToEnd")) {
+          problems.push({ path: "testCommands.endToEndTimeoutMinutes", text: "needs testCommands.endToEnd, because the time limit applies to that command" });
+          ok = false;
+        }
+      }
       if (ok) {
         const count = (v: unknown) => (typeof v === "string" ? v.split("{report}").length - 1 : 0);
-        if (count(o.all) > 0) {
-          problems.push({ path: "testCommands.all", text: "must not contain {report}. Put a command for a report in testCommands.file" });
-          ok = false;
+        for (const key of ["all", "endToEnd"]) {
+          if (count(o[key]) > 0) {
+            problems.push({ path: `testCommands.${key}`, text: "must not contain {report}. Put a command for a report in testCommands.file" });
+            ok = false;
+          }
         }
         if (Object.hasOwn(o, "report") && !Object.hasOwn(o, "file")) {
           problems.push({ path: "testCommands.report", text: "needs testCommands.file, because the report comes from the command for one file" });
