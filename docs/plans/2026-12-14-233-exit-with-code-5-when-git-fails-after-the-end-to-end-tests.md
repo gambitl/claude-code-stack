@@ -322,6 +322,12 @@ Independent review: none. The reviewer changed nothing and the whole test suite 
 
 ## Documentation
 
+- README: section "Integration and end-to-end tests at the push" of `README.md` (Unit 4).
+- Manifest: meaning of code 5 in the entry of `cstack publish` in `cstack/src/manifest.ts` (Unit 2).
+- Ticket comment on #233: saved as a waiting comment, posted by `cstack publish` once the pull request is open and green.
+- Dependent ticket: comment on #228, https://github.com/gambitl/claude-code-stack/issues/228
+- Decision record and specification page: do not apply.
+
 ## Executor notes
 
 - Nothing this time. All four units were built by one implementer each, with no escalation.
