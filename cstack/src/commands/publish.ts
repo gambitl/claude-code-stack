@@ -11,7 +11,7 @@ import { lineInApprovedPlan } from "../plan/approved.js";
 import { checkNewTests, newTestLines } from "../publish/new-tests.js";
 import { checkOldTests, oldFailureLines } from "../publish/old-tests.js";
 import { oldTestLines } from "../audit/old-tests.js";
-import { pushBranch, PublishFailure, remoteBranchHead, updateBranch } from "../publish/branch.js";
+import { pushBranch, PublishFailure, readHead, remoteBranchHead, updateBranch } from "../publish/branch.js";
 import { waitForChecks, type ChecksOutcome } from "../publish/checks.js";
 import {
   createGithubPullRequest,
@@ -178,12 +178,6 @@ function describeOutcome(outcome: ChecksOutcome, pushed: string, kind: ForgeKind
         record: "timed out: the pull request never showed the pushed commit",
       };
   }
-}
-
-/** Reads HEAD. It gives the commit, or the error output of git when git fails. */
-function readHead(options: { cwd: string; env: NodeJS.ProcessEnv | undefined }): { commit: string } | { error: string } {
-  const r = runProgram("git", ["rev-parse", "--verify", "HEAD"], options);
-  return r.ok ? { commit: r.stdout.trim() } : { error: redact(r.stderr).trim() };
 }
 
 export async function publish(args: string[], io: Io, deps: PublishDeps = defaultPublishDeps()): Promise<number> {

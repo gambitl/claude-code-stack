@@ -10,6 +10,12 @@ export class PublishFailure extends Error {
   }
 }
 
+/** Reads HEAD. It gives the commit, or the error output of git when git fails. */
+export function readHead(options: Options): { commit: string } | { error: string } {
+  const r = runProgram("git", ["rev-parse", "--verify", "HEAD"], options);
+  return r.ok ? { commit: r.stdout.trim() } : { error: redact(r.stderr).trim() };
+}
+
 /** The commit of the branch on `origin`, or undefined when the branch is not there yet. */
 export function remoteBranchHead(branch: string, options: Options): string | undefined {
   const r = runProgram("git", ["ls-remote", "--heads", "origin", `refs/heads/${branch}`], options);
@@ -23,7 +29,14 @@ export function remoteBranchHead(branch: string, options: Options): string | und
  */
 export function pushBranch(branch: string, options: Options): string | undefined {
   const git = (args: string[]) => runProgram("git", args, options);
-  const head = git(["rev-parse", "--verify", "HEAD"]).stdout.trim();
+  const read = readHead(options);
+  if ("error" in read) {
+    throw new PublishFailure(
+      `git could not read HEAD before the push, so nothing was pushed. Check the repository, then run cstack publish again.\n${read.error}`,
+      5,
+    );
+  }
+  const head = read.commit;
   const remote = remoteBranchHead(branch, options);
   if (remote === head) return undefined;
   if (remote !== undefined) {
@@ -53,7 +66,14 @@ export function updateBranch(target: string, integration: "merge" | "rebase", op
   if (!fetched.ok) throw new PublishFailure(`Fetching ${target} from origin failed: ${redact(fetched.stderr.trim())}`, 5);
   if (git(["merge-base", "--is-ancestor", "--end-of-options", ref, "HEAD"]).ok) return false;
 
-  const before = git(["rev-parse", "--verify", "HEAD"]).stdout.trim();
+  const start = readHead(options);
+  if ("error" in start) {
+    throw new PublishFailure(
+      `git could not read HEAD before the update onto ${target}, so nothing was pushed and the branch did not change. Check the repository, then run cstack publish again.\n${start.error}`,
+      5,
+    );
+  }
+  const before = start.commit;
   const done =
     integration === "rebase"
       ? git(["rebase", "--end-of-options", ref])
@@ -62,12 +82,18 @@ export function updateBranch(target: string, integration: "merge" | "rebase", op
 
   const files = git(["diff", "--name-only", "--diff-filter=U"]).stdout.split("\n").filter(Boolean);
   git([integration === "rebase" ? "rebase" : "merge", "--abort"]);
-  const back = git(["rev-parse", "--verify", "HEAD"]).stdout.trim() === before;
-  const state = back ? "The branch is as it was." : `The branch could not be put back on ${before}. Check it with git status.`;
+  const after = readHead(options);
+  const state =
+    "error" in after
+      ? `Then git could not read HEAD after the abort, so cstack cannot say whether the branch is as it was. Check it with git status.\n${after.error}`
+      : after.commit === before
+        ? "The branch is as it was."
+        : `The branch could not be put back on ${before}. Check it with git status.`;
+  const code = "error" in after ? 5 : 8;
   if (files.length > 0) {
     throw new PublishFailure(
       `Updating the branch onto ${target} with ${integration} has a conflict in: ${files.join(", ")}. Nothing was pushed. ${state}`,
-      8,
+      code,
     );
   }
   throw new PublishFailure(`Updating the branch onto ${target} with ${integration} failed: ${redact(done.stderr.trim())} ${state}`, 5);

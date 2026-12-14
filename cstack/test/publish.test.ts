@@ -2342,3 +2342,110 @@ describe("cstack publish exits with 5 when git cannot read HEAD", () => {
     expect(entry.exitCodes[5]).toContain("After a push, it can also be a section of the checks in the pull request that could not be updated, or a waiting comment that could not be posted.");
   });
 });
+
+describe("cstack publish exits with 5 when git cannot read HEAD in the push or the update of the branch", () => {
+  const LINK = "https://github.com/o/r/pull/7";
+  const branchRef = "refs/heads/gambitl/units";
+  const scenario = { "gh pr create": { stdout: `${LINK}\n` } };
+  const realGit = () => execFileSync("sh", ["-c", "command -v git"], { env: process.env, encoding: "utf8" }).trim();
+  const branchPushes = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith(branchRef));
+  const creates = (env: PublishEnv) => env.calls().filter((c) => c.program === "gh" && c.args.slice(0, 2).join(" ") === "pr create");
+  const IS_HEAD_READ = `[ "$#" = 3 ] && [ "$1" = rev-parse ] && [ "$2" = --verify ] && [ "$3" = HEAD ]`;
+  const install = (env: PublishEnv, script: string) => {
+    const fakes = mkdtempSync(join(tmpdir(), "cstack-fake-git-"));
+    writeFileSync(join(fakes, "git"), `#!/bin/sh\n${script}\nexec '${realGit()}' "$@"\n`);
+    chmodSync(join(fakes, "git"), 0o755);
+    env.deps.env.PATH = `${fakes}:${env.deps.env.PATH ?? ""}`;
+    return fakes;
+  };
+  // The second read of HEAD in a call breaks HEAD in the repository, so the read of the push fails.
+  const installBreakAtSecondRead = (env: PublishEnv) => {
+    const fakes = mkdtempSync(join(tmpdir(), "cstack-fake-git-"));
+    writeFileSync(join(fakes, "reads"), "0\n");
+    writeFileSync(
+      join(fakes, "git"),
+      `#!/bin/sh\nif ${IS_HEAD_READ}; then\n  n=$(cat '${fakes}/reads'); n=$((n + 1)); echo $n > '${fakes}/reads'\n  if [ $n = 2 ]; then printf 'ref: refs/heads/missing\\n' > '${join(env.repo, ".git", "HEAD")}'; fi\nfi\nexec '${realGit()}' "$@"\n`,
+    );
+    chmodSync(join(fakes, "git"), 0o755);
+    env.deps.env.PATH = `${fakes}:${env.deps.env.PATH ?? ""}`;
+    return fakes;
+  };
+  const commitText = (env: PublishEnv, text: string) => {
+    writeFileSync(join(env.repo, "conflict.txt"), `${text}\n`);
+    git(env.repo, "add", "conflict.txt");
+    git(env.repo, "commit", "-q", "-m", `chore: ${text}`);
+  };
+  const failEveryRead = (env: PublishEnv) =>
+    install(env, `if ${IS_HEAD_READ}; then\n  echo "fatal: the fake git cannot read HEAD" >&2\n  exit 128\nfi`);
+
+  it("exits with 5 when the branch is on origin and git cannot read HEAD before the push, and pushes nothing", async () => {
+    const env = makePublishEnv();
+    env.scenario(scenario);
+    git(env.repo, "push", "-q", "origin", `HEAD~1:${branchRef}`);
+    const before = env.pushes().length;
+    installBreakAtSecondRead(env);
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(5);
+    expect(out.stderr).toContain("cstack publish: git could not read HEAD before the push, so nothing was pushed.");
+    expect(out.stderr).not.toContain("has a commit that your local branch does not have");
+    expect(env.pushes()).toHaveLength(before);
+    expect(creates(env)).toEqual([]);
+  });
+
+  it("exits with 5 when git cannot read HEAD before the update of the branch, pushes nothing and leaves the branch as it was", async () => {
+    const env = makePublishEnv();
+    env.scenario(scenario);
+    git(env.repo, "checkout", "-q", "main");
+    commitFiles(env.repo, ["main.txt"]);
+    git(env.repo, "push", "-q", "origin", "main");
+    git(env.repo, "checkout", "-q", "gambitl/units");
+    const saved = git(env.repo, "rev-parse", "HEAD");
+    failEveryRead(env);
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(5);
+    expect(out.stderr).toContain("cstack publish: git could not read HEAD before the update onto main, so nothing was pushed and the branch did not change.");
+    expect(git(env.repo, "rev-parse", "HEAD")).toBe(saved);
+    expect(branchPushes(env)).toEqual([]);
+  });
+
+  it("exits with 5 when the update has a conflict and git then cannot read HEAD after the abort, names the conflicting file and pushes nothing", async () => {
+    const env = makePublishEnv();
+    env.scenario(scenario);
+    git(env.repo, "checkout", "-q", "main");
+    commitText(env, "main");
+    git(env.repo, "push", "-q", "origin", "main");
+    git(env.repo, "checkout", "-q", "gambitl/units");
+    commitText(env, "branch");
+    const fakes = mkdtempSync(join(tmpdir(), "cstack-fake-git-"));
+    writeFileSync(
+      join(fakes, "git"),
+      `#!/bin/sh\nif ${IS_HEAD_READ} && [ -f '${fakes}/aborted' ]; then\n  echo "fatal: the fake git cannot read HEAD" >&2\n  exit 128\nfi\nif [ "$2" = --abort ]; then\n  '${realGit()}' "$@"; c=$?\n  touch '${fakes}/aborted'\n  exit $c\nfi\nexec '${realGit()}' "$@"\n`,
+    );
+    chmodSync(join(fakes, "git"), 0o755);
+    env.deps.env.PATH = `${fakes}:${env.deps.env.PATH ?? ""}`;
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(5);
+    expect(out.stderr).toContain("has a conflict in: conflict.txt. Nothing was pushed. Then git could not read HEAD after the abort, so cstack cannot say whether the branch is as it was.");
+    expect(out.stderr).not.toContain("could not be put back");
+    expect(branchPushes(env)).toEqual([]);
+  });
+
+  it("refuses with 1 when origin really has a commit that the local branch lacks, then exits with 5 when git cannot read HEAD before the push", async () => {
+    const env = makePublishEnv();
+    env.scenario(scenario);
+    git(env.repo, "checkout", "-q", "-b", "other", "main");
+    commitFiles(env.repo, ["other.txt"]);
+    git(env.repo, "push", "-q", "origin", `other:${branchRef}`);
+    git(env.repo, "checkout", "-q", "gambitl/units");
+    const before = env.pushes().length;
+    const first = await run(env, ["--grace", "0"]);
+    expect(first.code).toBe(1);
+    expect(first.out.stderr).toContain("never forces a push");
+    expect(first.out.stderr).toContain("has a commit that your local branch does not have");
+    installBreakAtSecondRead(env);
+    const second = await run(env, ["--grace", "0"]);
+    expect(second.code).toBe(5);
+    expect(second.out.stderr).toContain("cstack publish: git could not read HEAD before the push, so nothing was pushed.");
+    expect(env.pushes()).toHaveLength(before);
+  });
+});
