@@ -351,6 +351,8 @@ Reviewer findings. The correctness, security, conventions and simplicity reviewe
 
 Fixes made during the build. One commit fixed a type error (TS2345) of unit 1. The full `npm test` and `npm run typecheck` pass after it.
 
+Independent review: none. The reviewer changed nothing and found no bug, no missing criterion and no broken convention. Judgment calls for the pull request: the manifest and the guide name a git command that reads HEAD as a cause of code 5, which is not yet true for the six reads outside `publish()`, left to a follow-up ticket as the user decided. The test of `--checks-only` leaves one small temporary folder.
+
 ## Briefing
 
 ## Non-blocking questions
