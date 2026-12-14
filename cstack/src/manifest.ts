@@ -116,7 +116,7 @@ export const COMMANDS: CommandEntry[] = [
     usage: "cstack plan status [--plan <file>] [--json]",
     summary: "Print the status of each unit, taken from the commits.",
     flags: ["--json"],
-    exitCodes: { 0: OK, 1: "Git and the plan disagree: a commit names a unit that the plan does not have, or a unit commit changes a file outside its Files.", 2: USAGE, 3: INVALID },
+    exitCodes: { 0: OK, 1: "Git and the plan disagree: a commit names a unit that the plan does not have, or a Cstack-Unit value is not a unit number.", 2: USAGE, 3: INVALID },
     file: "plan-status.ts",
     ticket: 16,
     built: true,
