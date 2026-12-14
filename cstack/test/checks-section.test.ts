@@ -12,7 +12,7 @@ function newRecord(extra: Partial<NewTestsRecord>): NewTestsRecord {
 }
 
 function oldRecord(extra: Partial<OldTestsRecord>): OldTestsRecord {
-  return { time: "2026-01-01T00:00:00.000Z", commit: COMMIT, result: "nothing to check", runs: [], declared: [], ...extra };
+  return { time: "2026-01-01T00:00:00.000Z", commit: COMMIT, result: "nothing to check", runs: [], ...extra };
 }
 
 describe("checksSection", () => {

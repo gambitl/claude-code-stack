@@ -1221,7 +1221,6 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(env.bodies()[0]).toContain("These old cases fail on the new code. They report a change of behaviour, and they do not block the push:");
     expect(env.bodies()[0]).toContain(`- \`${OLD}\`: \`"keeps working"\`, in the version on the target branch.`);
     expect(record(env).oldTests.result).toBe("failed");
-    expect(record(env).oldTests.declared).toEqual([]);
   });
 
   it("runs only the old test files, never the whole suite", async () => {
@@ -1266,7 +1265,7 @@ describe("cstack publish runs the old tests before the push", () => {
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(0);
     const commit = shortHead(env);
-    expect(out.stdout).toContain(`publish: old tests: passed on commit ${commit}, 1 file run(s), 0 declared case(s), 0 unstable case(s)`);
+    expect(out.stdout).toContain(`publish: old tests: passed on commit ${commit}, 1 file run(s), 0 unstable case(s)`);
     expect(out.stdout).toContain(`publish: old test "${OLD}" in the version on the target branch: 1 case(s)`);
     expect(out.stdout.split("publish: old tests: ")).toHaveLength(2);
   });
@@ -1286,7 +1285,7 @@ describe("cstack publish runs the old tests before the push", () => {
     env.scenario({ ...scenario, "gh pr checks": { stdout: JSON.stringify(pending), code: 8 } });
     const { code, out } = await run(env, ["--grace", "0", "--timeout", "1", "--poll", "20"]);
     expect(code).toBe(7);
-    expect(out.stdout).toContain(`publish: old tests: passed on commit ${shortHead(env)}, 1 file run(s), 0 declared case(s), 0 unstable case(s)`);
+    expect(out.stdout).toContain(`publish: old tests: passed on commit ${shortHead(env)}, 1 file run(s), 0 unstable case(s)`);
   });
   const UNIT_TEST = "test/unit.test.ts";
   const unitCommit = (env: PublishEnv, files: Record<string, string>, unit: number) => {
@@ -1424,7 +1423,6 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(env.bodies()[0]).toContain(`- \`${OLD}\`: \`"keeps working"\`, in the version on the target branch.`);
     expect(env.bodies()[0]).not.toContain("the rule moves on purpose");
     expect(record(env).oldTests.result).toBe("failed");
-    expect(record(env).oldTests.declared).toEqual([]);
   });
 
   const SNAP = "test/snap.test.ts";
@@ -1926,7 +1924,7 @@ describe("cstack publish runs the new tests on the old code before the push", ()
     commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: { ...env.runner.commands, file: `echo changed >> src/value.txt && ${env.runner.commands.file}` } }), ".cstack/settings.json");
     const file = join(runFolder(env.repo, PLAN_PATH), "publish.json");
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify({ pullRequest: "", pushes: [], oldTests: { time: "2026-01-01T00:00:00.000Z", commit: "abc", result: "passed", runs: [], declared: [] } }));
+    writeFileSync(file, JSON.stringify({ pullRequest: "", pushes: [], oldTests: { time: "2026-01-01T00:00:00.000Z", commit: "abc", result: "passed", runs: [] } }));
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(5);
     expect(out.stderr).toContain("These files do not match the branch after cstack put back the old code:");

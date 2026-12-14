@@ -69,12 +69,11 @@ export interface OldTestsRecord {
   time: string;
   /** `HEAD` when the check ran. */
   commit: string;
-  result: "nothing to check" | "passed" | "failed" | "blocked" | "stopped";
+  result: "nothing to check" | "passed" | "failed" | "stopped";
   /** Why the check stopped. Only for the result `stopped`. */
   reason?: string;
   /** One entry per old test file that ran. */
   runs: { file: string; version: string; snapshot?: string; cases: number; rerun: boolean; failedTwice: string[]; unstable: string[] }[];
-  declared: { file: string; case?: string; version: string; snapshot?: string; reason: string; question?: number }[];
 }
 
 /** The result of the run of the new and changed tests on the old code before a push. */

@@ -148,7 +148,7 @@ const notBack = (marker: string, files: string[]) =>
 export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode: number; record: OldTestsRecord }> {
   const { root, io } = o;
   const head = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
-  const base = { time: new Date(o.now()).toISOString(), commit: head, declared: [] };
+  const base = { time: new Date(o.now()).toISOString(), commit: head };
   const listed = listOldTests(root, o.targetBranch);
   const files = [...listed.target, ...listed.units];
   if (files.length === 0) {
