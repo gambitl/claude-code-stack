@@ -7,7 +7,8 @@ export type EndToEndResult =
   | { kind: "none"; line: string; pullRequestLine: string }
   | { kind: "passed"; line: string; pullRequestLine: string; commit: string }
   | { kind: "passed before"; line: string; pullRequestLine: string; commit: string }
-  | { kind: "refused"; message: string };
+  | { kind: "refused"; message: string }
+  | { kind: "tool failed"; message: string };
 
 /**
  * Runs `testCommands.endToEnd` once for the commit that is about to be pushed.
@@ -50,7 +51,14 @@ export async function checkEndToEnd(o: {
   if (run.exitCode !== 0) {
     return { kind: "refused", message: `The integration and end-to-end tests failed, so nothing was pushed. Fix them, commit, and run cstack publish again.\n${tail}` };
   }
-  const after = runProgram("git", ["rev-parse", "--verify", "HEAD"], { cwd: o.root }).stdout.trim();
+  const headNow = runProgram("git", ["rev-parse", "--verify", "HEAD"], { cwd: o.root });
+  if (!headNow.ok) {
+    return {
+      kind: "tool failed",
+      message: `git could not read HEAD after the integration and end-to-end tests, so nothing was pushed. Check the repository, then run cstack publish again.\n${redact(headNow.stderr.trim())}`,
+    };
+  }
+  const after = headNow.stdout.trim();
   if (after !== o.head) {
     return {
       kind: "refused",
@@ -58,10 +66,10 @@ export async function checkEndToEnd(o: {
     };
   }
   const diff = runProgram("git", ["diff", "--name-only", "-z", "HEAD", "--"], { cwd: o.root });
-  // WHY: a git that fails prints no file, so without this refusal a broken check would let the push through.
+  // WHY: a git that fails prints no file, so without this stop a broken check would let the push through.
   if (!diff.ok) {
     return {
-      kind: "refused",
+      kind: "tool failed",
       message: `git could not list the tracked files that the integration and end-to-end tests changed, so nothing was pushed. Check the repository, then run cstack publish again.\n${redact(diff.stderr.trim())}`,
     };
   }

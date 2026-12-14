@@ -21,7 +21,7 @@ describe("checkEndToEnd", () => {
     const b = await checkEndToEnd({ root, commands: { all: "touch all-ran" }, head, passedOn: undefined });
     for (const r of [a, b]) {
       expect(r.kind).toBe("none");
-      if (r.kind !== "refused") {
+      if (r.kind === "none") {
         expect(r.line).toBe("publish: integration and end-to-end tests: none, because .cstack/settings.json has no testCommands.endToEnd");
         expect(r.pullRequestLine).toBe("This repository has no integration or end-to-end test, because `.cstack/settings.json` has no `testCommands.endToEnd`.");
       }
@@ -72,14 +72,26 @@ describe("checkEndToEnd", () => {
     }
   });
 
-  it("refuses when git cannot list the tracked files after testCommands.endToEnd, and runs it in the root", async () => {
+  it("says that a tool failed when git cannot list the tracked files after testCommands.endToEnd, and runs it in the root", async () => {
     const checkEndToEnd = await load();
     const { root, head } = repo();
     const r = await checkEndToEnd({ root, commands: { all: "true", endToEnd: "touch ran-here && echo broken > .git/index" }, head, passedOn: undefined });
     expect(existsSync(join(root, "ran-here"))).toBe(true);
-    expect(r.kind).toBe("refused");
-    if (r.kind === "refused") {
+    expect(r.kind).toBe("tool failed");
+    if (r.kind === "tool failed") {
       expect(r.message).toContain("git could not list the tracked files that the integration and end-to-end tests changed, so nothing was pushed.");
+    }
+  });
+
+  it("says that a tool failed when git cannot read HEAD after testCommands.endToEnd", async () => {
+    const checkEndToEnd = await load();
+    const { root, head } = repo();
+    const r = await checkEndToEnd({ root, commands: { all: "true", endToEnd: "touch ran-here && echo 'ref: refs/heads/missing' > .git/HEAD" }, head, passedOn: undefined });
+    expect(existsSync(join(root, "ran-here"))).toBe(true);
+    expect(r.kind).toBe("tool failed");
+    if (r.kind === "tool failed") {
+      expect(r.message).toContain("git could not read HEAD after the integration and end-to-end tests, so nothing was pushed.");
+      expect(r.message).not.toContain("HEAD moved");
     }
   });
 
@@ -99,7 +111,7 @@ describe("checkEndToEnd", () => {
     const { root, head } = repo();
     const r = await checkEndToEnd({ root, commands: { all: "true", endToEnd: "exit 1" }, head, passedOn: head });
     expect(r.kind).toBe("passed before");
-    if (r.kind !== "refused") {
+    if (r.kind === "passed before") {
       expect(r.line).toBe(`publish: integration and end-to-end tests: passed on commit ${head.slice(0, 7)} in an earlier run, so they did not run again`);
       expect(r.pullRequestLine).toBe(`The integration and end-to-end tests of \`testCommands.endToEnd\` passed on commit \`${head.slice(0, 7)}\` before the push.`);
     }

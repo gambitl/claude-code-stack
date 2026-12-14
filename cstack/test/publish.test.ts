@@ -2208,3 +2208,47 @@ describe("cstack publish --checks-only", () => {
     expect(out.stderr).toContain(`Usage: ${entry.usage} [--plan <file>]`);
   });
 });
+
+describe("cstack publish exits with 5 when git fails after the integration and end-to-end tests", () => {
+  const branchRef = "refs/heads/gambitl/units";
+  const all = (o: { stdout: string; stderr: string }) => o.stdout + o.stderr;
+  // The branch adds a new test that fails on the old code, so that the check of the new tests lets the push go.
+  const withEndToEnd = (env: PublishEnv, endToEnd: string) => {
+    mkdirSync(join(env.repo, "test"), { recursive: true });
+    writeFileSync(join(env.repo, "src/feature.txt"), "x\n");
+    writeFileSync(join(env.repo, "test/proves.test.ts"), "needs feature: src/feature.txt\n");
+    git(env.repo, "add", "src/feature.txt", "test/proves.test.ts");
+    git(env.repo, "commit", "-m", "chore: change");
+    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: { ...env.runner.commands, all: "true", endToEnd } }), ".cstack/settings.json");
+  };
+
+  it("exits with 5 when git cannot list the tracked files after testCommands.endToEnd, and pushes nothing", async () => {
+    const env = makePublishEnv();
+    env.scenario({ "gh pr create": { stdout: "https://github.com/o/r/pull/7\n" } });
+    withEndToEnd(env, "touch e2e-ran && echo broken > .git/index");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(5);
+    expect(existsSync(join(env.repo, "e2e-ran"))).toBe(true);
+    expect(out.stderr).toContain("cstack publish: git could not list the tracked files that the integration and end-to-end tests changed, so nothing was pushed.");
+    expect(env.pushes().filter((p) => p.startsWith(branchRef))).toEqual([]);
+    expect(env.calls().filter((c) => c.program === "gh" && c.args.slice(0, 2).join(" ") === "pr create")).toEqual([]);
+  });
+
+  it("exits with 5 with --checks-only when git cannot read HEAD after testCommands.endToEnd, and does not say that the checks are done", async () => {
+    const env = makePublishEnv();
+    withEndToEnd(env, "echo 'ref: refs/heads/missing' > .git/HEAD");
+    const { code, out } = await run(env, ["--checks-only"]);
+    expect(code).toBe(5);
+    expect(out.stderr).toContain("cstack publish: git could not read HEAD after the integration and end-to-end tests, so nothing was pushed.");
+    expect(all(out)).not.toContain("the checks are done");
+    expect(env.pushes()).toEqual([]);
+    expect(env.calls().filter((c) => c.program === "gh" || c.program === "glab")).toEqual([]);
+  });
+
+  it("names a git command after the integration and end-to-end tests among the examples of code 5 in the manifest", async () => {
+    const { COMMANDS } = await import("../src/manifest.js");
+    const entry = COMMANDS.find((c) => c.usage.startsWith("cstack publish"))!;
+    expect(entry.exitCodes[5]).toContain("a git command after the integration and end-to-end tests");
+    expect(entry.exitCodes[5]).toContain("A tool that cstack ran failed");
+  });
+});
