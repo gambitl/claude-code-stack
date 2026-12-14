@@ -1,6 +1,4 @@
-import { isTestFile } from "../test-files.js";
-
-export const PLAN_FORMAT = "cstack-plan/3";
+export const PLAN_FORMAT = "cstack-plan/4";
 
 /** The last cstack release that reads `cstack-plan/1`. */
 export const LAST_VERSION_1_READER = "0.3.2";
@@ -8,10 +6,14 @@ export const LAST_VERSION_1_READER = "0.3.2";
 /** The last cstack release that reads `cstack-plan/2`. */
 export const LAST_VERSION_2_READER = "0.5.0";
 
+/** The last cstack release that reads `cstack-plan/3`. */
+export const LAST_VERSION_3_READER = "0.6.0";
+
 /** For each older format, the last cstack release that reads it. */
 const LAST_READER: Record<string, string> = {
   "cstack-plan/1": LAST_VERSION_1_READER,
   "cstack-plan/2": LAST_VERSION_2_READER,
+  "cstack-plan/3": LAST_VERSION_3_READER,
 };
 
 export const HEADER_KEYS = [
@@ -105,25 +107,10 @@ export interface PlanSection {
   placeholderLines: number[];
 }
 
-export interface TestDeclaration {
-  /** The line of the plan file. */
-  line: number;
-  file: string;
-  /** Absent when the line declares a whole test file. */
-  case?: string;
-  reason: string;
-}
-
 export interface PlanUnit {
   number: number;
   name: string;
   line: number;
-  files: string[];
-  test?: { file: string; cases: string[] };
-  noTest?: string;
-  changesTests?: TestDeclaration[];
-  /** The negative criteria that the unit covers, each with the case that proves it. */
-  negativeCriteria: { criterion: number; case: string }[];
   minimumCode: string;
   refactor: string;
   commitMessage: string;
@@ -166,10 +153,6 @@ export interface TicketChange {
   question: number;
 }
 
-export type PlanDecision =
-  | { line: number; text: string; kind: "rule"; unit: number; case: string }
-  | { line: number; text: string; kind: "other" | "unmarked" };
-
 export interface PlanPullRequest {
   title: string;
   body: string;
@@ -182,7 +165,6 @@ export interface PlanRead {
   negativeCriteria: NegativeCriterion[];
   facts: PlanFact[];
   ticketChanges: TicketChange[];
-  decisions: PlanDecision[];
   units: PlanUnit[];
   noNewBehaviour?: { line: number; reason: string };
   blockingQuestions: BlockingQuestion[];
@@ -266,7 +248,9 @@ function scan(lines: string[]): Scanned {
 
 // WHY: ADR-SIC-B (docs/decisions/ADR-SIC-B-run-state.md). An unknown format version is refused, and the message names the cstack version that can read the file.
 // ADR-RLC-A (docs/decisions/ADR-RLC-A-plan-format-version-3.md) adds the refusal of version 2 for a run.
-function stopOnFormat(lines: string[], firstHeadingLine: number, acceptOlderFormats: boolean): boolean {
+// ADR-PTP-B (docs/decisions/ADR-PTP-B-plan-format-version-4.md) adds the refusal of version 3 for a run.
+/** Gives the older format that the plan has when `acceptOlderFormats` lets it through, else nothing. */
+function stopOnFormat(lines: string[], firstHeadingLine: number, acceptOlderFormats: boolean): string | undefined {
   const region = lines.slice(0, firstHeadingLine - 1);
   const value = (key: string) =>
     region.map((text) => new RegExp(`^${key}:\\s*(.*)$`).exec(text)).find(Boolean)?.[1].trim();
@@ -276,7 +260,7 @@ function stopOnFormat(lines: string[], firstHeadingLine: number, acceptOlderForm
       `This plan file has no Format line. The prose skill wrote it before cstack existed. This cstack reads ${PLAN_FORMAT}.`,
     );
   }
-  if (acceptOlderFormats && (format === "cstack-plan/1" || format === "cstack-plan/2")) return format === "cstack-plan/1";
+  if (acceptOlderFormats && (format === "cstack-plan/1" || format === "cstack-plan/2" || format === "cstack-plan/3")) return format;
   if (format !== PLAN_FORMAT) {
     const writer = /^cstack (\S+)$/.exec(value("Written by") ?? "");
     const head = `This plan file has the format ${format}. This cstack reads ${PLAN_FORMAT}.`;
@@ -293,7 +277,28 @@ function stopOnFormat(lines: string[], firstHeadingLine: number, acceptOlderForm
       : "The file does not name the cstack version that can read it.";
     throw new PlanFormatError(`${head} ${reader}`);
   }
-  return false;
+  return undefined;
+}
+
+// The unit lines that version 4 removed. A plan of an older version still has them.
+const REMOVED_UNIT_LINE = /^- (?:Files|Test|No test|Negative criterion \d+|Changes test):/;
+
+/** Blanks the removed unit lines of an older plan, with their continued lines, so that the other line numbers stay. */
+function dropRemovedUnitLines(lines: string[], headings: PlanHeading[], comments: Set<number>): void {
+  const unitHeadings = new Map(headings.filter((heading) => heading.level <= 3).map((heading) => [heading.line, heading]));
+  let inUnit = false;
+  let dropping = false;
+  lines.forEach((text, index) => {
+    const heading = unitHeadings.get(index + 1);
+    if (heading) {
+      inUnit = heading.level === 3 && /^Unit \d+:/.test(heading.text);
+      dropping = false;
+    }
+    if (!inUnit || comments.has(index + 1) || heading) return;
+    if (REMOVED_UNIT_LINE.test(text)) dropping = true;
+    else if (dropping && text.trim() !== "" && !text.startsWith("  ")) dropping = false;
+    if (dropping && text.trim() !== "") lines[index] = "";
+  });
 }
 
 /** The sections that version 2 added. A version 1 plan has none of them. */
@@ -363,8 +368,6 @@ function pathProblem(path: string): string | undefined {
 }
 
 const UNIT_FIELDS = [
-  ["Files"],
-  ["Test", "No test"],
   ["Minimum code"],
   ["Refactor"],
   ["Commit message"],
@@ -373,81 +376,37 @@ const UNIT_FIELDS = [
   ["Blocked"],
   ["Worktree"],
 ] as const;
-const REQUIRED_FIELDS = 6;
-const CRITERION_LINE = /^- Negative criterion (\d+):(?: (.*))?$/;
-// WHY: ADR-RQG-B. The Changes test line is optional, so a plan without it reads as before and the format stays cstack-plan/2.
-const CHANGES_LINE = /^- Changes test:(?: (.*))?$/;
-const CHANGES_OUT_OF_ORDER =
-  "The line `- Changes test:` is out of order. It comes after the `- Test:` or `- No test:` line and the `- Negative criterion` lines, and before `- Minimum code:`.";
-const CHANGES_FORM = /^`([^`]+)`(?:: (\S.*?))? —(?: (.*))?$/;
-const FIELD_LINE = /^- (Files|Test|No test|Minimum code|Refactor|Commit message|Depends on|Design specification|Blocked|Worktree):(?: (.*))?$/;
+const REQUIRED_FIELDS = 4;
+const FIELD_LINE = /^- (Minimum code|Refactor|Commit message|Depends on|Design specification|Blocked|Worktree):(?: (.*))?$/;
 
-function readUnit(region: Region, number: number, heading: PlanHeading, last: number, criteriaCount: number): PlanUnit {
+function readUnit(region: Region, number: number, heading: PlanHeading, last: number): PlanUnit {
   const { problems } = region;
   const values: Record<string, { line: number; text: string }> = {};
-  const tests: { line: number; text: string }[] = [];
-  const criteria: { line: number; criterion: number; text: string }[] = [];
-  const changes: { line: number; text: string }[] = [];
   let slot = -1;
   let current: string | undefined;
   for (let line = heading.line + 1; line <= last; line++) {
     const text = region.lines[line - 1];
     if (region.comments.has(line)) continue;
-    if (CHANGES_LINE.test(text)) {
-      if (slot !== 1) {
-        problems.push({ line, rule: CHANGES_OUT_OF_ORDER });
-        continue;
-      }
-      current = "Changes test";
-      changes.push({ line, text: (CHANGES_LINE.exec(text)?.[1] ?? "").trim() });
-      continue;
-    }
-    const criterion = CRITERION_LINE.exec(text);
-    if (criterion) {
-      if (current === "Changes test") {
-        problems.push({ line, rule: CHANGES_OUT_OF_ORDER });
-        continue;
-      }
-      // The Negative criterion lines come after the Test lines and before Minimum code.
-      if (slot !== 1) {
-        problems.push({ line, rule: "The line `- Negative criterion <k>:` is out of order. It comes after the `- Test:` lines and before `- Minimum code:`." });
-        continue;
-      }
-      current = "Negative criterion";
-      criteria.push({ line, criterion: Number(criterion[1]), text: (criterion[2] ?? "").trim() });
-      continue;
-    }
     const field = FIELD_LINE.exec(text);
     if (field) {
       const label = field[1];
       const index = UNIT_FIELDS.findIndex((names) => (names as readonly string[]).includes(label));
-      const nextTest = label === "Test" && current === "Test";
-      if (index <= slot && !nextTest) {
+      if (index <= slot) {
         problems.push({ line, rule: `The line \`- ${label}:\` is repeated or out of order. The unit lines come in a fixed order.` });
         continue;
       }
       for (let missing = slot + 1; missing < Math.min(index, REQUIRED_FIELDS); missing++) {
-        problems.push({
-          line,
-          rule: missing === 1
-            ? "Unit " + number + " has neither `- Test:` nor `- No test:` after `- Files:`."
-            : `Unit ${number} has no \`- ${UNIT_FIELDS[missing][0]}:\` line.`,
-        });
+        problems.push({ line, rule: `Unit ${number} has no \`- ${UNIT_FIELDS[missing][0]}:\` line.` });
       }
       slot = index;
       current = label;
       values[label] = { line, text: (field[2] ?? "").trim() };
-      if (label === "Test") tests.push(values[label]);
       continue;
     }
-    if (slot >= 5) continue; // After Depends on, free notes and optional lines follow.
+    if (slot >= 3) continue; // After Depends on, free notes and optional lines follow.
     const continues = text.trim() === "" || text.startsWith("  ");
     if (continues && current !== undefined && current !== "Commit message") {
-      if (text.trim() !== "") {
-        const target =
-          current === "Negative criterion" ? criteria[criteria.length - 1] : current === "Changes test" ? changes[changes.length - 1] : values[current];
-        target.text += ` ${text.trim()}`;
-      }
+      if (text.trim() !== "") values[current].text += ` ${text.trim()}`;
       continue;
     }
     if (text.trim() === "" && current === undefined) continue;
@@ -458,14 +417,9 @@ function readUnit(region: Region, number: number, heading: PlanHeading, last: nu
         : "This line does not belong to the unit. Write one of the unit lines in their fixed order, or indent a continued line by two spaces.",
     });
   }
-  if (slot < 5) {
+  if (slot < 3) {
     for (let missing = slot + 1; missing < REQUIRED_FIELDS; missing++) {
-      problems.push({
-        line: last,
-        rule: missing === 1
-          ? `Unit ${number} has neither \`- Test:\` nor \`- No test:\`.`
-          : `Unit ${number} has no \`- ${UNIT_FIELDS[missing][0]}:\` line.`,
-      });
+      problems.push({ line: last, rule: `Unit ${number} has no \`- ${UNIT_FIELDS[missing][0]}:\` line.` });
     }
   }
 
@@ -473,88 +427,11 @@ function readUnit(region: Region, number: number, heading: PlanHeading, last: nu
     number,
     name: heading.text.replace(/^Unit \d+:\s*/, ""),
     line: heading.line,
-    files: [],
     minimumCode: values["Minimum code"]?.text ?? "",
-    negativeCriteria: [],
     refactor: values["Refactor"]?.text ?? "",
     commitMessage: (values["Commit message"]?.text ?? "").replace(/^`(.*)`$/, "$1"),
     dependsOn: [],
   };
-  if (values["Files"]) {
-    const { line, text } = values["Files"];
-    if (!/^`[^`]+`(?:, `[^`]+`)*$/.test(text)) {
-      problems.push({ line, rule: "`- Files:` lists one or more paths in backticks, separated by `, `." });
-    } else {
-      unit.files = text.slice(1, -1).split("`, `");
-      for (const path of unit.files) {
-        const problem = pathProblem(path);
-        if (problem) problems.push({ line, rule: problem });
-      }
-    }
-  }
-  for (const { line, text } of tests) {
-    const parsed = /^`([^`]+)`: (.+)$/.exec(text);
-    if (!parsed) {
-      problems.push({ line, rule: "`- Test:` holds `<test file>`: <failing case>, with the file in backticks." });
-      continue;
-    }
-    const [, file, name] = parsed;
-    if (unit.test === undefined) {
-      unit.test = { file, cases: [name] };
-      if (!unit.files.includes(file)) {
-        problems.push({ line, rule: `The test file \`${file}\` is missing from \`- Files:\`.` });
-      }
-    } else if (file !== unit.test.file) {
-      problems.push({ line, rule: `All the \`- Test:\` lines of a unit name the same test file, \`${unit.test.file}\`. This one names \`${file}\`.` });
-    } else if (unit.test.cases.includes(name)) {
-      problems.push({ line, rule: `The case "${name}" is named twice in this unit. Name each case once.` });
-    } else unit.test.cases.push(name);
-  }
-  const seen = new Set<number>();
-  for (const { line, criterion, text } of criteria) {
-    if (criterion < 1 || criterion > criteriaCount) {
-      problems.push({ line, rule: `Unit ${number} names the negative criterion ${criterion}, which is not in \`## Negative criteria\`.` });
-    } else if (seen.has(criterion)) {
-      problems.push({ line, rule: `Unit ${number} names the negative criterion ${criterion} twice. Name each criterion once.` });
-    } else if (values["No test"]) {
-      problems.push({ line, rule: `Unit ${number} has a \`- No test:\` line, so it cannot name a negative criterion. Add a \`- Test:\` line.` });
-    } else if (!unit.test) {
-      problems.push({ line, rule: `Unit ${number} has no \`- Test:\` line in its fixed form, so it cannot name a negative criterion. Fix the \`- Test:\` line first.` });
-    } else if (!unit.test.cases.includes(text)) {
-      problems.push({ line, rule: `The case "${text}" of negative criterion ${criterion} is not one of the cases of the \`- Test:\` lines of Unit ${number}.` });
-    } else unit.negativeCriteria.push({ criterion, case: text });
-    seen.add(criterion);
-  }
-  for (const { line, text } of changes) {
-    const parsed = CHANGES_FORM.exec(text);
-    if (!parsed) {
-      problems.push({
-        line,
-        rule: "`- Changes test:` holds `<test file>`: <the case> — <the reason>, or `<test file>` — <the reason> for a whole test file, with the file in backticks.",
-      });
-      continue;
-    }
-    const file = parsed[1];
-    const pathIssue = pathProblem(file);
-    if (pathIssue) {
-      problems.push({ line, rule: pathIssue });
-      continue;
-    }
-    const reason = (parsed[3] ?? "").trim();
-    if (!isTestFile(file, unit.test?.file ?? "")) {
-      problems.push({ line, rule: `The declared file \`${file}\` is not a test file. A \`- Changes test:\` line names a test file that exists on the target branch.` });
-    }
-    if (!unit.files.includes(file)) {
-      problems.push({ line, rule: `The declared test file \`${file}\` is missing from \`- Files:\`.` });
-    }
-    if (reason === "") {
-      problems.push({ line, rule: `The \`- Changes test:\` line of \`${file}\` has an empty reason. Write why the test changes on purpose after " — ".` });
-    }
-    const declaration: TestDeclaration = { line, file, reason };
-    if (parsed[2] !== undefined) declaration.case = parsed[2].trim();
-    (unit.changesTests ??= []).push(declaration);
-  }
-  if (values["No test"]) unit.noTest = values["No test"].text;
   if (values["Design specification"]) unit.designSpecification = values["Design specification"].text;
   if (values["Blocked"]) unit.blocked = values["Blocked"].text;
   if (values["Worktree"]) {
@@ -565,7 +442,7 @@ function readUnit(region: Region, number: number, heading: PlanHeading, last: nu
     } else unit.worktree = text;
   }
   // An empty Blocked line would let the build check skip a unit with no reason.
-  for (const label of ["Minimum code", "Refactor", "Commit message", "Depends on", "No test", "Blocked", "Worktree"]) {
+  for (const label of ["Minimum code", "Refactor", "Commit message", "Depends on", "Blocked", "Worktree"]) {
     if (values[label] && values[label].text === "") {
       problems.push({ line: values[label].line, rule: `\`- ${label}:\` is empty.` });
     }
@@ -602,7 +479,7 @@ function readNoNewBehaviour(region: Region, section: PlanSection | undefined) {
   return found;
 }
 
-function readUnits(region: Region, section: PlanSection | undefined, criteriaCount: number): PlanUnit[] {
+function readUnits(region: Region, section: PlanSection | undefined): PlanUnit[] {
   if (!section) return [];
   const { problems } = region;
   const unitHeadings = region.headings.filter(
@@ -623,7 +500,7 @@ function readUnits(region: Region, section: PlanSection | undefined, criteriaCou
       problems.push({ line: heading.line, rule: `Unit ${number} is out of place. Units are numbered from 1 with no gap, so Unit ${units.length + 1} comes here.` });
     }
     const next = unitHeadings[index + 1]?.line ?? section.last + 1;
-    units.push(readUnit(region, number, heading, next - 1, criteriaCount));
+    units.push(readUnit(region, number, heading, next - 1));
   });
   for (const unit of units) {
     let line = unit.line;
@@ -717,27 +594,6 @@ function readFacts(region: Region, section: PlanSection | undefined): PlanFact[]
   return facts;
 }
 
-function readDecisions(region: Region, section: PlanSection | undefined): PlanDecision[] {
-  if (!section) return [];
-  const BUILT = " Built by Unit ";
-  const decisions: PlanDecision[] = [];
-  for (const { line, text } of contentLines(region, section.first + 1, section.last)) {
-    const row = text.trimEnd();
-    if (isPlaceholder(row.trim()) || /^ {0,3}#{1,6}(\s|$)/.test(row)) continue;
-    if (row.endsWith("Not a behaviour rule.")) {
-      decisions.push({ line, text: row, kind: "other" });
-      continue;
-    }
-    let found: PlanDecision | undefined;
-    for (let at = row.indexOf(BUILT); at !== -1 && !found; at = row.indexOf(BUILT, at + 1)) {
-      const rest = /^([1-9]\d*): (\S.*)$/.exec(row.slice(at + BUILT.length));
-      if (rest) found = { line, text: row, kind: "rule", unit: Number(rest[1]), case: rest[2].trim() };
-    }
-    decisions.push(found ?? { line, text: row, kind: "unmarked" });
-  }
-  return decisions;
-}
-
 function readTicketChanges(region: Region, section: PlanSection | undefined): TicketChange[] {
   const changes: TicketChange[] = [];
   for (const { line, text } of listLines(region, section, "a change")) {
@@ -829,8 +685,9 @@ function readPullRequest(region: Region, section: PlanSection | undefined): Plan
 }
 
 /**
- * `acceptOlderFormats` lets `cstack audit` and `cstack measure` read a `cstack-plan/1` or `cstack-plan/2` plan.
+ * `acceptOlderFormats` lets `cstack audit` and `cstack measure` read a `cstack-plan/1`, `cstack-plan/2` or `cstack-plan/3` plan.
  * Under it, only a plan of version 1 is excused from the three sections of version 2.
+ * It ignores the unit lines that version 4 removed.
  */
 export function readPlan(text: string, options: { acceptOlderFormats?: boolean } = {}): PlanRead {
   const lines = text.split(/\r?\n/);
@@ -838,7 +695,9 @@ export function readPlan(text: string, options: { acceptOlderFormats?: boolean }
   const { headings, comments, problems } = scan(lines);
 
   const firstSection = headings.find((heading) => heading.level === 2);
-  const version1 = stopOnFormat(lines, firstSection?.line ?? lines.length + 1, options.acceptOlderFormats === true);
+  const older = stopOnFormat(lines, firstSection?.line ?? lines.length + 1, options.acceptOlderFormats === true);
+  const version1 = older === "cstack-plan/1";
+  if (older !== undefined) dropRemovedUnitLines(lines, headings, comments);
   const sectionNames = version1 ? SECTION_NAMES.filter((name) => !VERSION_2_SECTIONS.includes(name)) : SECTION_NAMES;
 
   // Title and header.
@@ -932,8 +791,7 @@ export function readPlan(text: string, options: { acceptOlderFormats?: boolean }
   const negativeCriteria = readNegativeCriteria(region, section("Negative criteria"));
   const facts = readFacts(region, section("Facts"));
   const ticketChanges = readTicketChanges(region, section("Changes to what the ticket fixes"));
-  const decisions = readDecisions(region, section("Decisions"));
-  const units = readUnits(region, section("Implementation units"), negativeCriteria.length);
+  const units = readUnits(region, section("Implementation units"));
   const noNewBehaviour = readNoNewBehaviour(region, section("Implementation units"));
   const blockingQuestions = readQuestions(region, section("Blocking questions"));
   const pullRequest = readPullRequest(region, section("Pull request"));
@@ -945,5 +803,5 @@ export function readPlan(text: string, options: { acceptOlderFormats?: boolean }
       problems,
     );
   }
-  return { header, headings, sections, negativeCriteria, facts, ticketChanges, decisions, units, ...(noNewBehaviour ? { noNewBehaviour } : {}), blockingQuestions, pullRequest };
+  return { header, headings, sections, negativeCriteria, facts, ticketChanges, units, ...(noNewBehaviour ? { noNewBehaviour } : {}), blockingQuestions, pullRequest };
 }
