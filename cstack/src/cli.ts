@@ -18,11 +18,6 @@ import { trackerComment } from "./commands/tracker-comment.js";
 import { trackerList } from "./commands/tracker-list.js";
 import { trackerMove } from "./commands/tracker-move.js";
 import { trackerRead } from "./commands/tracker-read.js";
-import { unitBreak } from "./commands/unit-break.js";
-import { unitCommit } from "./commands/unit-commit.js";
-import { unitGreen } from "./commands/unit-green.js";
-import { unitOrder } from "./commands/unit-order.js";
-import { unitRed } from "./commands/unit-red.js";
 import { version } from "./commands/version.js";
 import { type Io, processIo } from "./io.js";
 import { COMMANDS, type CommandEntry, EXIT, commandWords, unbuiltRefusal } from "./manifest.js";
@@ -85,13 +80,6 @@ export const HANDLERS: Record<string, (args: string[], io: Io) => number | Promi
       comment: (a, i) => trackerComment(a, i, deps),
     });
   },
-  unit: (args, io) =>
-    dispatchSubcommand("unit", args, io, {
-      order: (a, i) => unitOrder(a, i), commit: (a, i) => unitCommit(a, i),
-      red: (a, i) => unitRed(a, i),
-      green: (a, i) => unitGreen(a, i),
-      break: (a, i) => unitBreak(a, i),
-    }),
 };
 
 /** `commands` decides which commands are not built yet. Tests pass their own list. */

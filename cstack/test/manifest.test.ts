@@ -63,8 +63,8 @@ describe("extractMentions", () => {
 
 describe("matchMention", () => {
   it("matches an entry with an argument", () => {
-    const result = matchMention("unit red 3");
-    expect(result.ok && result.entry.usage).toBe("cstack unit red <n> [--timeout <minutes>]");
+    const result = matchMention("report submit done");
+    expect(result.ok && result.entry.usage).toBe("cstack report submit <kind> [--plan <file>]");
   });
 
   it("refuses a flag that the entry does not have", () => {
@@ -110,14 +110,9 @@ describe("the flags that are not built yet", () => {
 });
 
 describe("the command list", () => {
-  it("holds twenty-one built commands and none that is not built", () => {
-    expect(COMMANDS.filter((c) => c.built)).toHaveLength(21);
+  it("holds sixteen built commands and none that is not built", () => {
+    expect(COMMANDS.filter((c) => c.built)).toHaveLength(16);
     expect(COMMANDS.filter((c) => !c.built)).toHaveLength(0);
-  });
-
-  it("summarises cstack unit order as the order the units run", () => {
-    const entry = COMMANDS.find((c) => commandWords(c).join(" ") === "unit order");
-    expect(entry?.summary).toBe("Print the units in the order they run.");
   });
 
   it("has no entry with the command words graph ensure", () => {

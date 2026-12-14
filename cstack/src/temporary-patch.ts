@@ -191,25 +191,6 @@ export function refuseForMarkers(io: Io, prefix: string, root: string, runDir: s
   return review.others.length > 0 ? 1 : undefined;
 }
 
-/** Like refuseForMarkers, but it removes a marker only under the commit lock. It refuses when the lock does not come. */
-export async function refuseForMarkersTakingLock(
-  io: Io,
-  prefix: string,
-  root: string,
-  runDir: string,
-  lock: { path: string; number: number; waitMs: number },
-): Promise<number | undefined> {
-  const review = await reviewMarkersTakingLock(root, runDir, lock);
-  printReview(io, prefix, review);
-  if (review.lockMessage !== undefined) {
-    io.stderr(
-      `${prefix}${review.lockMessage} cstack removes a leftover marker only while it holds this lock, so it removed nothing. Run this command again when that process ends.\n`,
-    );
-    return 1;
-  }
-  return review.others.length > 0 ? 1 : undefined;
-}
-
 /** Warns about each marker that is not back, and never removes a marker. */
 export function warnForMarkers(io: Io, prefix: string, root: string, runDir: string): void {
   for (const marker of reviewMarkers(root, runDir, false).others) {
