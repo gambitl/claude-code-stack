@@ -74,7 +74,7 @@ describe("how the guides start the executor and read its report", () => {
   it("the bullet Order of the plan guide runs the units one after the other", () => {
     const bullet = read("plan.md").split("\n").find((l) => l.startsWith("- **Order.**"))!;
     expect(bullet).toContain("one after the other");
-    expect(bullet).toContain("cstack unit order");
+    expect(bullet).toContain("in the order of their numbers");
     expect(bullet).not.toContain("in parallel");
   });
 

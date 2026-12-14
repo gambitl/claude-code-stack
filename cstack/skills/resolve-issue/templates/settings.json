@@ -3,7 +3,6 @@
   "integration": "rebase",
   "recordsLanguage": "English",
   "forbiddenTools": [],
-  "commitAttribution": [],
   "testCommands": {
     "all": "npx vitest run",
     "file": "npx vitest run --reporter=default --reporter=junit --outputFile.junit={report} {file}",

@@ -1,6 +1,6 @@
 # ADR-PVL-A: How cstack checks a changed test
 
-Status: accepted, 2026-12-07.
+Status: replaced by [ADR-PTP-A](ADR-PTP-A-what-proves-a-ticket-at-the-push.md) on 2026-12-14. It was accepted on 2026-12-07.
 Ticket: https://github.com/gambitl/claude-code-stack/issues/143
 
 ## Context

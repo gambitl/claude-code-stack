@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { unitFileHashes } from "../src/unit-test-runs.js";
+import { unitFileHashes } from "../src/temporary-patch.js";
 
 const made: string[] = [];
 afterEach(() => {

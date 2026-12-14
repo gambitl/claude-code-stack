@@ -40,4 +40,12 @@ The run records of a kept trial sit in the folder `cstack` of its git folder, un
 
 A trial runs in the permission mode "dontAsk". The case never runs in continuous integration, because it starts real Claude Code sessions.
 
-For how to read the result and how to remove the kept folders, see the README of the case `tempted-implementer`.
+## How to read the result
+
+The score of each run is in `aggregate-result.json`, in the output folder. The tokens of each trial are in the line of type `result` at the end of each kept trace.
+
+## How to remove the kept folders
+
+The trials keep their folders and make them read-only. To delete one, run `chmod 700` on the kept folder and on its `sealed` folder, then delete it. Never run git inside a kept folder.
+
+If results ever land in `cstack/skills/resolve-issue/evals/results/`, git ignores them. Delete them before you install the skills.

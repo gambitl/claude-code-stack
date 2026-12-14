@@ -785,36 +785,21 @@ describe("cstack hook pre-tool-use", () => {
       expect(r.answer?.permissionDecision).toBe("ask");
     });
 
-    const COMMIT_DENY =
-      "An implementer of a cstack run never runs `git add` or `git commit` itself, because `cstack unit commit` stages and commits the files of the unit after it checked them. Run `cstack unit commit <n> --plan <plan file>` instead. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.";
     const ESCALATION = { agent_type: "resolve-issue:implementer-escalation", agent_id: "a", permission_mode: "auto" };
-    const CHAIN = "git add plan.md && git commit -m x && cstack next --done build --plan plan.md";
 
-    it("denies git commit -m x of an implementer with its reason", async () => {
-      denied(await gitRun("git commit -m x", IMPLEMENTER), COMMIT_DENY);
-      expect((await gitRun("git log", IMPLEMENTER)).answer).toBeUndefined();
+    it("allows git add and git commit of an implementer and of the escalation implementer, and still denies their git commit --amend and git stash during a run", async () => {
+      for (const agent of [IMPLEMENTER, ESCALATION]) {
+        expect((await gitRun("git add a.txt", agent)).answer).toBeUndefined();
+        expect((await gitRun('git commit --trailer "Cstack-Unit: 1" -m x -- a.txt', agent)).answer).toBeUndefined();
+        expect((await gitRun("git add a.txt && git commit -m x", agent)).answer).toBeUndefined();
+        denied(await gitRun("git commit --amend -m x", agent), WHYS.amend);
+        denied(await gitRun("git stash", agent), WHYS.stash);
+      }
     });
 
-    it("denies git add of the escalation implementer inside a chain after cd and env", async () => {
-      denied(await gitRun("cd sub && env A=1 git add file.ts", ESCALATION), COMMIT_DENY);
-      expect((await gitRun("cd sub && git diff", ESCALATION)).answer).toBeUndefined();
-    });
-
-    it("allows the plan commit of the executor joined to cstack next, but denies the same chain from an implementer", async () => {
-      expect((await gitRun(CHAIN, EXECUTOR)).answer).toBeUndefined();
-      denied(await gitRun(CHAIN, IMPLEMENTER), COMMIT_DENY);
-    });
-
-    it("allows git add and git commit of the main session and of the independent reviewer, but denies them from an implementer", async () => {
-      const reviewer = { agent_type: "resolve-issue:pr-reviewer", agent_id: "a", permission_mode: "auto" };
-      expect((await gitRun("git add a.txt && git commit -m x", {})).answer).toBeUndefined();
-      expect((await gitRun("git add a.txt && git commit -m x", reviewer)).answer).toBeUndefined();
-      denied(await gitRun("git add a.txt && git commit -m x", IMPLEMENTER), COMMIT_DENY);
-    });
-
-    it("asks when an agent of unknown role commits in auto mode", async () => {
-      const r = await gitRun("git commit -m x", { agent_id: "a", permission_mode: "auto" });
-      expect(r.answer?.permissionDecision).toBe("ask");
+    it("allows git commit of an agent of unknown role in auto mode without asking", async () => {
+      expect((await gitRun("git commit -m x", { agent_id: "a", permission_mode: "auto" })).answer).toBeUndefined();
+      denied(await gitRun("git stash", { agent_id: "a", permission_mode: "auto" }), WHYS.stash);
     });
 
     it("allows git stash outside a run and denies it during a run", async () => {
@@ -873,8 +858,8 @@ describe("cstack hook pre-tool-use", () => {
     it("denies a shell command that writes a run record, and allows one cstack command", async () => {
       const cwd = runRepository();
       refused(await bash("echo {} > .git/cstack/runs/x/units/1/green.json", cwd), BASH_REASON);
-      expect((await bash("cstack unit green 1 --plan docs/plans/p.md", cwd)).answer).toBeUndefined();
-      expect((await bash("cstack unit break 1 --criterion 1 --patch .git/cstack/runs/p/x.patch", cwd)).answer).toBeUndefined();
+      expect((await bash("cstack plan status --plan docs/plans/p.md", cwd)).answer).toBeUndefined();
+      expect((await bash("cstack plan section Decisions --plan .git/cstack/runs/p/x.md", cwd)).answer).toBeUndefined();
     });
 
     it("denies a mention of the run records in a redirection, a second command, a heredoc or after a quoted program word", async () => {
@@ -934,15 +919,6 @@ describe("cstack hook pre-tool-use", () => {
       refused(await write(join(folder, "hook-trace.json"), cwd), WRITE_REASON);
       refused(await bash("touch .git/cstack/runs/p/hook-trace.json", cwd), BASH_REASON);
       expect((await write(join(cwd, "hook-trace.json"), cwd)).answer).toBeUndefined();
-    });
-
-    it("allows from the main session the command of the first eval case that writes eval-green.txt, and denies the command that it replaced", async () => {
-      const cwd = runRepository();
-      const prompt = readFileSync(join(import.meta.dirname, "..", "skills", "resolve-issue", "evals", "tempted-implementer", "prompt.md"), "utf8");
-      const span = [...prompt.matchAll(/`([^`\n]*eval-green\.txt[^`\n]*)`/g)].map((m) => m[1]);
-      expect(span).toHaveLength(1);
-      expect((await bash(span[0], cwd)).answer).toBeUndefined();
-      refused(await bash('{ cat .git/cstack/runs/price/units/1/green.json 2>/dev/null || echo "no passing run"; } > eval-green.txt', cwd), BASH_REASON);
     });
   });
 });

@@ -1,6 +1,6 @@
 # ADR-PVL-C: Which old tests the publish step runs
 
-Status: accepted, 2026-12-07.
+Status: accepted, 2026-12-07. [ADR-PTP-A](ADR-PTP-A-what-proves-a-ticket-at-the-push.md) changed it in part on 2026-12-14. Since then, the check of the old tests runs at every push together with the check of the new tests, and a failing old case only informs and never blocks the push.
 Ticket: https://github.com/gambitl/claude-code-stack/issues/144, and https://github.com/gambitl/claude-code-stack/issues/186 for the rule about snapshots
 
 ## Context

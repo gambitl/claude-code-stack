@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { caseName } from "../unit-test-command.js";
+import { caseName } from "../test-files.js";
 import type { PublishRecord } from "../run-state.js";
 
 // WHY: ADR-PVL-C. These lines carry no verdict, so they never change the exit code of cstack audit.

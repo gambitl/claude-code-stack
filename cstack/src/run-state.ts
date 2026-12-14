@@ -30,15 +30,6 @@ export interface RunState {
   phases: Partial<Record<PhaseName, PhaseTimes>>;
 }
 
-/** One saved test run, in `units/<n>/red.json` or `units/<n>/green.json`. The log is next to it. */
-export interface SavedTestRun {
-  time: string;
-  command: string;
-  exitCode: number;
-  commit: string;
-  testFile: string;
-}
-
 /** One accepted report, in `reports/<time>-<kind>.json`. */
 export interface SavedReport {
   kind: "done" | "needs-decision" | "failed" | "published" | "independent-review";

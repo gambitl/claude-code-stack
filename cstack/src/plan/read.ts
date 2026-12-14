@@ -1,4 +1,4 @@
-import { isTestFile } from "../unit-files.js";
+import { isTestFile } from "../test-files.js";
 
 export const PLAN_FORMAT = "cstack-plan/3";
 

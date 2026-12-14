@@ -104,14 +104,6 @@ describe("run", () => {
     expect(code).toBe(2);
   });
 
-  it("answers cstack unit collect with the usage of the unit group", async () => {
-    const { out, io } = collect();
-    const code = await run(["unit", "collect", "--cstack-unknown-flag"], io);
-    expect(code).toBe(2);
-    expect(out.stdout).toBe("");
-    expect(out.stderr).toBe("cstack: usage: cstack unit <order|commit|red|green|break>\n");
-  });
-
   it("answers cstack report check with the usage of the report group", async () => {
     const { out, io } = collect();
     const code = await run(["report", "check", "--cstack-unknown-flag"], io);
@@ -291,17 +283,6 @@ describe("run", () => {
       expect(out.stderr, entry.usage).toContain(entry.usage);
     }
   });
-
-  it("routes the unit group and lists its words when the second word is missing or unknown", async () => {
-    for (const args of [["unit"], ["unit", "nope", "1"]]) {
-      const { out, io } = collect();
-      expect(await run(args, io)).toBe(2);
-      expect(out.stderr).toContain("order");
-      expect(out.stderr).toContain("commit");
-      expect(out.stderr).toContain("red");
-      expect(out.stderr).toContain("green");
-    }
-  });
 });
 
 describe("the plan and report groups", () => {
@@ -340,5 +321,18 @@ describe("dispatchSubcommand", () => {
       expect(out.stderr).toContain("status");
       expect(out.stdout).toBe("");
     }
+  });
+});
+
+describe("the removed unit commands", () => {
+  it("answers cstack unit red and the four other unit commands as an unknown command, and still answers cstack plan status", async () => {
+    for (const word of ["red", "green", "break", "commit", "order"]) {
+      const { out, io } = collect();
+      expect(await run(["unit", word, "1"], io), word).toBe(2);
+      expect(out.stderr, word).toContain('unknown command "unit"');
+    }
+    const { out, io } = collect();
+    expect(await run(["plan", "status", "--cstack-unknown-flag"], io)).toBe(2);
+    expect(out.stderr).toContain("cstack plan status");
   });
 });

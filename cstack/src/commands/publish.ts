@@ -41,7 +41,7 @@ import { readSettings, SettingsError } from "../settings.js";
 import { reviewMarkersTakingLock } from "../temporary-patch.js";
 import { lastLines, runTests, testScript } from "../test-run.js";
 import { failWith } from "./errors.js";
-import { commitLockPath, DEFAULT_LOCK_WAIT_MS } from "./unit-commit.js";
+import { commitLockPath, DEFAULT_LOCK_WAIT_MS } from "../commit-lock.js";
 
 export const PUBLISH_USAGE =
   "Usage: cstack publish [--timeout <minutes>] [--poll <seconds>] [--grace <seconds>] [--checks-only] [--plan <file>]";

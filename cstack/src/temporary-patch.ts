@@ -1,13 +1,30 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { isRunning, withCommitLock } from "./commit-lock.js";
 import type { Io } from "./io.js";
 import { runFolder, RunStateError, writeFileAtomic } from "./run-state.js";
-import { runTests } from "./test-run.js";
+import { printTestOutput, runTests } from "./test-run.js";
 import type { TestRun } from "./test-run.js";
-import { printTestOutput } from "./unit-test-command.js";
-import { unitFileHashes } from "./unit-test-runs.js";
+
+/** Returns the hexadecimal SHA-256 of the content of a file of the work tree. */
+function fileSha256(root: string, file: string): string {
+  return createHash("sha256").update(readFileSync(join(root, file))).digest("hex");
+}
+
+const isRegularFile = (root: string, file: string) => {
+  try {
+    return statSync(join(root, file)).isFile();
+  } catch {
+    return false;
+  }
+};
+
+/** Returns the SHA-256 of each file of the unit, or null for a path that is not a regular file of the work tree. */
+export function unitFileHashes(root: string, files: string[]): Record<string, string | null> {
+  return Object.fromEntries(files.map((file) => [file, isRegularFile(root, file) ? fileSha256(root, file) : null]));
+}
 
 /** The lines of a list of files, each indented by two spaces. */
 export const fileList = (files: string[]): string => files.map((file) => `  ${file}\n`).join("");
@@ -171,25 +188,6 @@ function printReview(
 export function refuseForMarkers(io: Io, prefix: string, root: string, runDir: string, own?: string): number | undefined {
   const review = reviewMarkers(root, runDir, true);
   printReview(io, prefix, review, own);
-  return review.others.length > 0 ? 1 : undefined;
-}
-
-/** Like refuseForMarkers, but it removes a marker only under the commit lock. It refuses when the lock does not come. */
-export async function refuseForMarkersTakingLock(
-  io: Io,
-  prefix: string,
-  root: string,
-  runDir: string,
-  lock: { path: string; number: number; waitMs: number },
-): Promise<number | undefined> {
-  const review = await reviewMarkersTakingLock(root, runDir, lock);
-  printReview(io, prefix, review);
-  if (review.lockMessage !== undefined) {
-    io.stderr(
-      `${prefix}${review.lockMessage} cstack removes a leftover marker only while it holds this lock, so it removed nothing. Run this command again when that process ends.\n`,
-    );
-    return 1;
-  }
   return review.others.length > 0 ? 1 : undefined;
 }
 

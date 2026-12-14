@@ -26,7 +26,6 @@ const CASES = [
   "Write one `Test` line for each new case of a unit, with the case named exactly as the test report names it.",
   "A case that the plan does not name is not checked on its own, so a new case that passes before its code exists goes unseen.",
   "For each negative criterion, add a `- Negative criterion <k>:` line to the unit whose test proves it, with the case that proves it.",
-  "That unit also lists, on its `Files` line, the code file that holds the rule, because `cstack unit break` changes only the code files of the unit.",
 ];
 
 const FACTS = [
@@ -65,11 +64,6 @@ describe("plan guide: the three guards", () => {
   it("puts the Facts bullet right after the Test cases bullet", () => {
     const names = [...units().matchAll(/^- \*\*(.*?)\.\*\*/gm)].map((m) => m[1]);
     expect(names[names.indexOf("Test cases") + 1]).toBe("Facts");
-  });
-  it("Settings bullet ends with the sentence about the per-case report", () => {
-    expect(bullet(units(), "Settings").trimEnd()).toMatch(
-      /When a unit names a negative criterion and the settings declare no per-case report, tell the user before the gate too, because `cstack unit break` then exits with `3`\.$/,
-    );
   });
   it("the gate paragraph comes right before the path of the plan file", () => {
     const gate = section(guide(), "The approval gate");
@@ -121,13 +115,6 @@ describe("plan guide: the declared changes of existing tests", () => {
       "When a unit updates a snapshot on purpose, such as `test/__snapshots__/a.test.ts.snap`, it changes the cases of the test file that owns it, here `test/a.test.ts`. Declare those cases too, and put that test file on the `Files` line of the unit. Only the declarations of the approved plan count, so write them all before the gate.",
     );
   });
-  it("the Settings bullet warns before the gate that cstack publish needs a per-case report for the old tests", () => {
-    const settings = bullet(units(), "Settings");
-    const warning =
-      "When a unit changes or deletes an existing test file and the settings declare no per-case report, tell the user before the gate, because `cstack publish` then exits with `3`.";
-    expect(settings).toContain(" " + warning + " When a unit names a negative criterion");
-    expect(settings.trimEnd().endsWith("because `cstack unit break` then exits with `3`.")).toBe(true);
-  });
   it("the gate shows every declared change of an existing test", () => {
     const gate = section(guide(), "The approval gate");
     const path = gate.indexOf("Tell the user the path of the plan file");
@@ -153,5 +140,24 @@ describe("plan guide: the lines of the check of the old tests", () => {
     expect(paragraph).toContain(
       "Put the pull request link and the state of its checks in its body. Also put in its body the first line about the check of the old tests, which starts with `publish: old tests:`.",
     );
+  });
+});
+
+describe("plan guide: no unit command", () => {
+  const units = () => section(guide(), "Implementation units");
+  it("names no cstack unit command, and runs the units in the order of their numbers", () => {
+    expect(guide()).not.toMatch(/cstack unit (order|break|red|green|commit)/);
+    expect(bullet(units(), "Order")).toContain("Units run one after the other, in the order of their numbers.");
+    expect(bullet(units(), "Files")).toContain("Units may share a file, because they run one after the other.");
+  });
+  it("ends the Settings bullet with the warning that cstack publish needs a per-case report for the old tests", () => {
+    expect(bullet(units(), "Settings").trimEnd().endsWith(
+      "When a unit changes or deletes an existing test file and the settings declare no per-case report, tell the user before the gate, because `cstack publish` then exits with `3`.",
+    )).toBe(true);
+  });
+  it("asks in the published bullet to show the lines of the check of the new tests", () => {
+    expect(bullet(guide(), "published").trimEnd().endsWith(
+      "Show the lines about the check of the new tests in the same code block. They start with `publish: new test`.",
+    )).toBe(true);
   });
 });

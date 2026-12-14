@@ -7,9 +7,9 @@ import type { Io } from "../io.js";
 import { locatePlan } from "../plan/locate.js";
 import { runFolder } from "../run-state.js";
 import { differingFiles, fileList, filesUnder, markerState, markersOfRun, real, type MarkerState } from "../temporary-patch.js";
-import { unitFileHashes } from "../unit-test-runs.js";
+import { unitFileHashes } from "../temporary-patch.js";
 import { failWith } from "./errors.js";
-import { commitLockPath, DEFAULT_LOCK_WAIT_MS } from "./unit-commit.js";
+import { commitLockPath, DEFAULT_LOCK_WAIT_MS } from "../commit-lock.js";
 
 const USAGE = "Usage: cstack marker fix [--plan <file>]";
 const prefix = "cstack marker fix: ";

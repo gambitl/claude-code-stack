@@ -7,7 +7,6 @@ import { next } from "../src/commands/next.js";
 import { planSection } from "../src/commands/plan-section.js";
 import { planStatus } from "../src/commands/plan-status.js";
 import { reportSubmit } from "../src/commands/report-submit.js";
-import { unitOrder } from "../src/commands/unit-order.js";
 import { runFolder } from "../src/run-state.js";
 import { collect, commitPlan, makeRepo } from "./helpers/plan-repo.js";
 
@@ -81,22 +80,17 @@ describe("the marker warning", () => {
     await checkWarning("cstack plan section: ", (dir, io) => planSection(["--plan", PLAN, "Scope"], io, { cwd: dir }));
   });
 
-  it("cstack unit order prints the warning and goes on", async () => {
-    await checkWarning("cstack unit order: ", (dir, io) => unitOrder(["--plan", PLAN], io, dir));
-  });
-
   it("cstack report submit prints the warning and goes on", async () => {
     await checkWarning("cstack report submit: ", (dir, io) =>
       reportSubmit(["published", "--plan", PLAN], io, { cwd: dir, readInput: () => Buffer.from("not a real report\n") }),
     );
   });
 
-  it("cstack plan section and unit order still work for a plan file name that has no run folder", async () => {
+  it("cstack plan section still works for a plan file name that has no run folder", async () => {
     const dir = repo();
     commitPlan(dir, approved, "docs/plans/_draft.md");
     for (const command of [
       (io: ReturnType<typeof collect>["io"]) => planSection(["--plan", "docs/plans/_draft.md", "Ticket"], io, { cwd: dir }),
-      (io: ReturnType<typeof collect>["io"]) => unitOrder(["--plan", "docs/plans/_draft.md"], io, dir),
     ]) {
       const { out, io } = collect();
       const code = await command(io);

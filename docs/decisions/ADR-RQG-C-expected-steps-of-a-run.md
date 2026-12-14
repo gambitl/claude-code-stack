@@ -1,6 +1,6 @@
 # ADR-RQG-C: How the audit knows the expected steps
 
-Status: accepted, 2026-11-23.
+Status: accepted, 2026-11-23. Ticket #226 changed it in part on 2026-12-14.
 Ticket: https://github.com/gambitl/claude-code-stack/issues/86
 
 ## Context
@@ -175,3 +175,9 @@ When no call proves the line, the audit looks at the time of `units/<n>/break-<k
 A break call does not tie an implementer to its unit. The calls that tie a launch to its unit stay `cstack unit red`, `cstack unit green` and `cstack unit commit`.
 
 One limit of the early check of the plan phase is known. The plan guide asks the agent to run `cstack next --done plan` once before the approval gate. The `phase plan` line of the audit then shows the time of that first call. The audit takes the first matching call and does not know exit codes. So a second early call can prove the line after the gate.
+
+## How the audit ties an implementer to its unit since #226
+
+This section was added when ticket #226 removed the unit commands. A launch proves the implementer line of unit `<n>` only when its own transcript holds a `git commit` call whose text holds the line `Cstack-Unit: <n>`, and git holds a commit of the branch with that line.
+
+The sections "How the audit ties an implementer to its unit" and "How the audit proves a break step", and the section about the lines of the whole test file, describe code that is gone.

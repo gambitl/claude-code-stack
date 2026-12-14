@@ -40,6 +40,7 @@ describe("readCalls", () => {
     expect(result).toEqual({
       calls: [{ time: Date.parse("2026-11-23T10:00:00.000Z"), args: ["unit", "red", "2", "--plan", "p.md"], file: 0, helper: false }],
       launches: [],
+      commits: [],
       unreadableFiles: 0,
     });
   });
@@ -268,5 +269,35 @@ describe("readCalls launches", () => {
       expect("transcript" in launches[0]!).toBe(false);
       expect(unreadableFiles).toBe(0);
     });
+  });
+});
+
+describe("the git commit calls", () => {
+  const T = "2026-11-23T10:00:00.000Z";
+
+  it("readCalls gives each git commit call with the unit numbers of its Cstack-Unit lines, its time and its file", async () => {
+    const { readCalls } = await load();
+    const a = write("a.jsonl", [
+      bash("c2", 'git commit --trailer "Cstack-Unit: 3" --trailer "cstack-unit: 1" --trailer "Cstack-Unit: 3" -m "x" -- f', "2026-11-23T11:00:00.000Z"),
+    ]);
+    const b = write("b.jsonl", [bash("c1", 'git commit --trailer "Cstack-Unit: 2" -m "y" -- g', T)]);
+    const { commits } = await readCalls([{ path: a, helper: false }, { path: b, helper: true }]);
+    expect(commits).toEqual([
+      { time: Date.parse(T), file: 1, units: [2] },
+      { time: Date.parse("2026-11-23T11:00:00.000Z"), file: 0, units: [1, 3] },
+    ]);
+  });
+
+  it("readCalls leaves out a git commit call with no Cstack-Unit line and a Cstack-Unit line outside a git commit call, and finds a git commit call inside a chain", async () => {
+    const { readCalls } = await load();
+    const file = write("a.jsonl", [
+      bash("c1", 'git commit -m "no line"'),
+      bash("c2", 'echo "Cstack-Unit: 4"'),
+      bash("c3", 'git add -- f && git commit --trailer "Cstack-Unit: 5" -m "z" -- f && git log -1'),
+      bash("c4", 'git log --grep "Cstack-Unit: 6"'),
+      bash("c5", "git commit -F message.txt"),
+    ]);
+    const { commits } = await readCalls([{ path: file, helper: false }]);
+    expect(commits).toEqual([{ time: Date.parse(T), file: 0, units: [5] }]);
   });
 });

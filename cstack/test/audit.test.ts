@@ -88,7 +88,6 @@ function blockOf(name: string): string[] {
   return text.split("\n").slice(1, text.split("\n").indexOf("-->"));
 }
 const UNITS = [1, 2, 3];
-const WITH_TEST = [1, 2];
 // The command steps that the audit lists, with `<n>` replaced by a unit number in the order of the plan, and the other placeholders by a sample word.
 function stepTexts(name: string): { text: string; unit?: number }[] {
   const listed = blockOf(name)
@@ -103,7 +102,6 @@ function stepTexts(name: string): { text: string; unit?: number }[] {
   const flush = () => {
     for (const unit of UNITS) {
       for (const step of group) {
-        if (step.condition === "each-unit-with-test" && !WITH_TEST.includes(unit)) continue;
         out.push({ text: step.text.replace(/<n>/g, String(unit)), unit });
       }
     }
@@ -152,19 +150,19 @@ const buildAt = PHASES.findIndex((p) => p.name === "build");
 const retroAt = PHASES.findIndex((p) => p.name === "retro");
 const without = (calls: Call[], text: string): Call[] => calls.filter((c) => c.command !== text);
 
-// The k-th launch of an implementer builds unit k of the plan. Its calls `cstack unit red|green|commit <n>` move into its own transcript.
+// The k-th launch of an implementer builds unit k of the plan. Its own transcript holds the git commit call of that unit.
 // `id` gives the id of the launch from its place in `calls`, and the meta file of the transcript holds that id.
+const commitCommand = (unit: number): string => `git commit --trailer "Cstack-Unit: ${unit}" -m x -- u${unit}.txt`;
 function withImplementerTranscripts(calls: Call[], id: (index: number) => string, prefix: string): { calls: Call[]; files: { file: string; calls: Call[]; sidechain: boolean; toolUseId: string }[] } {
-  const count = calls.filter((call) => call.launch === "resolve-issue:implementer").length;
-  const own = (call: Call): number | undefined => {
-    const found = /^cstack unit (?:red|green|commit) (\d+)$/.exec(call.command);
-    return found && Number(found[1]) <= count ? Number(found[1]) : undefined;
-  };
-  const kept = calls.filter((call) => own(call) === undefined);
-  const launches = kept.flatMap((call, i) => (call.launch === "resolve-issue:implementer" ? [id(i)] : []));
+  const launches = calls.flatMap((call, i) => (call.launch === "resolve-issue:implementer" ? [id(i)] : []));
   return {
-    calls: kept,
-    files: launches.map((toolUseId, k) => ({ file: `${prefix}${k + 1}.jsonl`, calls: calls.filter((call) => own(call) === k + 1), sidechain: true, toolUseId })),
+    calls,
+    files: launches.map((toolUseId, k) => ({
+      file: `${prefix}${k + 1}.jsonl`,
+      calls: [{ time: at(buildAt, 9 + k), command: commitCommand(k + 1) }],
+      sidechain: true,
+      toolUseId,
+    })),
   };
 }
 
@@ -187,11 +185,23 @@ function setup(options: {
   files?: { file: string; calls: Call[]; sidechain?: boolean; toolUseId?: string }[];
   // The default run gives each implementer launch its own transcript. `false` keeps every call in the main session file.
   implementerTranscripts?: boolean;
+  // The units whose commit with the line Cstack-Unit the branch holds, from the plan file on. The default is the three units of the plan.
+  committed?: number[];
 } = {}): Setup {
   const repo = makeRepo();
   folders.push(repo);
   const text = options.plan ?? readFileSync(join(fixtures, "audit", "plan.md"), "utf8");
   const plan = join(repo, commitPlan(repo, text, "docs/plans/audit.md"));
+  const committed = options.committed ?? UNITS;
+  if (committed.length > 0) git(repo, "checkout", "-B", "feature");
+  for (const unit of committed) {
+    process.env.GIT_AUTHOR_DATE = at(buildAt, 40 + unit);
+    try {
+      commitFiles(repo, [`u${unit}.txt`], unit);
+    } finally {
+      delete process.env.GIT_AUTHOR_DATE;
+    }
+  }
   const common = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir");
   const stateFile = join(common, "cstack", "runs", "audit", "state.json");
   mkdirSync(dirname(stateFile), { recursive: true });
@@ -506,16 +516,16 @@ describe("cstack audit command steps", () => {
     const lines = stepLines(r.stdout);
     expect(lines.length).toBeGreaterThan(20);
     expect(lines.every((l) => / done \d{4}-\d\d-\d\dT[^ ]+ session$|: done /.test(l))).toBe(true);
-    expect(lines.some((l) => l.startsWith("build: cstack unit red 2: done "))).toBe(true);
+    expect(lines.some((l) => l.startsWith("build: cstack plan status --plan <plan file>: done "))).toBe(true);
     expect(lines.some((l) => l.startsWith("ticket: cstack tracker read '<key>' --tracker <name>: done "))).toBe(true);
   });
 
   it("prints a step with no call as skipped", async () => {
-    const s = setup({ calls: without(fullCalls(), "cstack unit red 2") });
+    const s = setup({ calls: without(fullCalls(), "cstack plan status --plan docs/plans/audit.md") });
     const r = await run(s);
     expect(r.code).toBe(1);
-    expect(r.stdout).toContain("build: cstack unit red 2: skipped\n");
-    expect(r.stdout).toContain("build: cstack unit red 1: done ");
+    expect(r.stdout).toContain("build: cstack plan status --plan <plan file>: skipped\n");
+    expect(r.stdout).toContain("build: cstack tracker move '<key>' --to \"in progress\" --tracker <name>: done ");
   });
 
   it("prints a planning step with no call as skipped", async () => {
@@ -525,30 +535,22 @@ describe("cstack audit command steps", () => {
     expect(r.stdout).toContain("ticket: cstack tracker read '<key>' --tracker <name>: skipped\n");
   });
 
-  it("prints a step out of order when green comes before red", async () => {
-    const calls = fullCalls().map((c) => (c.command === "cstack unit green 2" ? { ...c, time: at(buildAt, 1) } : c));
+  it("prints a step out of order when it comes before the step that precedes it", async () => {
+    const calls = fullCalls().map((c) => (c.command === "cstack plan status --plan docs/plans/audit.md" ? { ...c, time: at(buildAt, 1) } : c));
     const s = setup({ calls });
     const r = await run(s);
     expect(r.code).toBe(1);
-    expect(r.stdout).toContain(`build: cstack unit green 2: out of order ${localTime(new Date(at(buildAt, 1)))} session\n`);
-  });
-
-  it("gives unit 3, which has no test, a commit line and no red or green line", async () => {
-    const s = setup();
-    const r = await run(s);
-    expect(r.stdout).toContain("build: cstack unit commit 3: done ");
-    expect(r.stdout).not.toContain("cstack unit red 3");
-    expect(r.stdout).not.toContain("cstack unit green 3");
+    expect(r.stdout).toContain(`build: cstack plan status --plan <plan file>: out of order ${localTime(new Date(at(buildAt, 1)))} session\n`);
   });
 
   it("does not print action steps or steps whose condition is false", async () => {
     const s = setup();
     const r = await run(s);
-    expect(r.stdout).toContain("build: cstack unit order --plan <plan file>: done ");
+    expect(r.stdout).toContain("build: cstack plan status --plan <plan file>: done ");
     expect(r.stdout).toContain("build: resolve-issue:implementer for unit 1: done ");
     expect(r.stdout).not.toContain("implementer-escalation");
     expect(r.stdout).not.toContain("approval-gate");
-    expect(r.stdout).not.toContain("break-the-rule");
+    expect(r.stdout).not.toContain("check-the-user-interface");
     expect(r.stdout).not.toContain("tracker comment");
   });
 
@@ -588,129 +590,128 @@ describe("cstack audit command steps", () => {
     expect(r.stdout).toContain(`retro: cstack helper wait <helper id>: done ${localTime(new Date(at(publishAt + 1, 5)))} session\n`);
     expect(r.code).toBe(0);
   });
-
-  it("uses the saved failing run of a unit when no call shows it", async () => {
-    const s = setup({ calls: without(fullCalls(), "cstack unit red 1") });
-    const common = git(s.repo, "rev-parse", "--path-format=absolute", "--git-common-dir");
-    const folder = join(common, "cstack", "runs", "audit", "units", "1");
-    mkdirSync(folder, { recursive: true });
-    writeFileSync(join(folder, "red.json"), JSON.stringify({ time: at(buildAt, 11) }));
-    const r = await run(s);
-    expect(r.stdout).toContain(`build: cstack unit red 1: done ${localTime(new Date(at(buildAt, 11)))} run state\n`);
-  });
-
-  it("uses a commit with the Cstack-Unit trailer when no call shows it", async () => {
-    const s = setup({ calls: without(fullCalls(), "cstack unit commit 1") });
-    git(s.repo, "checkout", "-b", "feature");
-    process.env.GIT_AUTHOR_DATE = at(buildAt, 40);
-    try {
-      commitFiles(s.repo, ["a.txt"], 1);
-    } finally {
-      delete process.env.GIT_AUTHOR_DATE;
-    }
-    const r = await run(s);
-    expect(r.stdout).toContain(`build: cstack unit commit 1: done ${localTime(new Date(at(buildAt, 40)))} git\n`);
-  });
 });
 
+const IMPL = "resolve-issue:implementer";
+const ESCALATION = "resolve-issue:implementer-escalation";
+// `transcripts` says, for each of the three launches in the order of the run, the commands in its own transcript.
+// A launch with no entry has no transcript and no meta file.
+// `types` changes the type of a launch, `dropped` names the launches that the run never made, and `committed` names the units whose commit git holds.
+async function runImplementers(
+  transcripts: Record<number, string[]>,
+  options: { types?: Record<number, string>; dropped?: number[]; committed?: number[] } = {},
+) {
+  const { types = {}, dropped = [], committed } = options;
+  const given = fullCalls();
+  const launches = given.filter((call) => call.launch === IMPL);
+  const kept = given.filter((call) => !dropped.includes(launches.indexOf(call) + 1));
+  const calls = kept.map((call) => {
+    const k = launches.indexOf(call) + 1;
+    return k > 0 && types[k] !== undefined ? { ...call, launch: types[k]! } : call;
+  });
+  // The id of a launch in the main session file is `t` and its place in the list of calls.
+  const idOf = (k: number): string => `t${kept.indexOf(launches[k - 1]!)}`;
+  const files = Object.keys(transcripts)
+    .map(Number)
+    .map((k) => ({
+      file: `s/subagents/agent-impl${k}.jsonl`,
+      calls: transcripts[k]!.map((command) => ({ time: at(buildAt, 9 + k), command })),
+      sidechain: true,
+      toolUseId: idOf(k),
+    }));
+  const s = setup({ calls, files, implementerTranscripts: false, ...(committed === undefined ? {} : { committed }) });
+  return await audit([s.plan, "--home", s.home, "--guides", s.guides], s.pkg);
+}
+
 describe("cstack audit, the implementer line of each unit", () => {
-  const IMPL = "resolve-issue:implementer";
-  const ESCALATION = "resolve-issue:implementer-escalation";
-  const BUILT = /^cstack unit (?:red|green|commit) (\d+)$/;
-  // `transcripts` says, for each of the three launches in the order of the run, the units whose calls are in its own transcript.
-  // A launch with no entry has no transcript and no meta file, and the calls of its unit stay in the main session file.
-  // `dropped` names the launches that the run never made.
-  const run = async (transcripts: Record<number, number[]>, types: Record<number, string> = {}, dropped: number[] = []) => {
-    const given = fullCalls().map((call, i) => ({ call, id: `t${i}` }));
-    const launches = given.filter(({ call }) => call.launch === IMPL);
-    const owner = (command: string): number | undefined => {
-      const unit = BUILT.exec(command)?.[1];
-      if (unit === undefined) return undefined;
-      return Object.keys(transcripts).map(Number).find((k) => transcripts[k]!.includes(Number(unit)));
-    };
-    const calls = given
-      .map(({ call }) => call)
-      .filter((call) => owner(call.command) === undefined && !dropped.includes(launches.findIndex(({ call: l }) => l === call) + 1));
-    const typed = calls.map((call) => {
-      const k = launches.findIndex(({ call: l }) => l === call) + 1;
-      return k > 0 && types[k] !== undefined ? { ...call, launch: types[k]! } : call;
-    });
-    // The id of a launch in the main session file is `t` and its place in the list of calls.
-    const idOf = (k: number): string => `t${calls.indexOf(launches[k - 1]!.call)}`;
-    const files = Object.keys(transcripts)
-      .map(Number)
-      .map((k) => ({
-        file: `s/subagents/agent-impl${k}.jsonl`,
-        calls: given.map(({ call }) => call).filter((call) => owner(call.command) === k),
-        sidechain: true,
-        toolUseId: idOf(k),
-      }));
-    const s = setup({ calls: typed, files, implementerTranscripts: false });
-    return await audit([s.plan, "--home", s.home, "--guides", s.guides], s.pkg);
-  };
   const line = (n: number) => `build: ${IMPL} for unit ${n}: `;
 
-  it("prints the line of unit 2 as skipped when only the executor holds its calls, and the lines of units 1 and 3 as done", async () => {
-    const r = await run({ 1: [1], 3: [3] });
+  it("prints the line of unit 2 as skipped when its launch has no transcript, and the lines of units 1 and 3 as done", async () => {
+    const r = await runImplementers({ 1: [commitCommand(1)], 3: [commitCommand(3)] });
     expect(r.stdout).toContain(`${line(2)}skipped\n`);
     expect(r.stdout).toContain(`${line(1)}done `);
     expect(r.stdout).toContain(`${line(3)}done `);
     expect(r.code).toBe(1);
   });
 
-  it("prints the line of unit 2 as skipped when the executor holds its calls and no implementer was launched for it", async () => {
-    const r = await run({ 1: [1], 3: [3] }, {}, [2]);
+  it("prints the line of unit 2 as skipped when no implementer was launched for it", async () => {
+    const r = await runImplementers({ 1: [commitCommand(1)], 3: [commitCommand(3)] }, { dropped: [2] });
     expect(r.stdout).toContain(`${line(2)}skipped\n`);
     expect(r.stdout).toContain(`${line(1)}done `);
     expect(r.stdout).toContain(`${line(3)}done `);
     expect(r.code).toBe(1);
-  });
-
-  it("prints the line of unit 3, which has no test, as done from its commit call in the transcript", async () => {
-    const r = await run({ 1: [1], 2: [2], 3: [3] });
-    expect(r.stdout).toContain(`${line(3)}done `);
-    expect(r.stdout).not.toContain("cstack unit red 3");
   });
 
   it("does not let a launch whose transcript names only unit 1 prove the line of unit 2", async () => {
-    const r = await run({ 2: [1], 3: [3] });
+    const r = await runImplementers({ 2: [commitCommand(1)], 3: [commitCommand(3)] });
     expect(r.stdout).toContain(`${line(1)}done `);
     expect(r.stdout).toContain(`${line(2)}skipped\n`);
     expect(r.stdout).toContain(`${line(3)}done `);
   });
 
-  it("does not let a launch of general-purpose prove the line of unit 2, even with the calls of unit 2", async () => {
-    const r = await run({ 1: [1], 2: [2], 3: [3] }, { 2: "general-purpose" });
+  it("does not let a launch of general-purpose prove the line of unit 2, even with the commit of unit 2", async () => {
+    const r = await runImplementers({ 1: [commitCommand(1)], 2: [commitCommand(2)], 3: [commitCommand(3)] }, { types: { 2: "general-purpose" } });
     expect(r.stdout).toContain(`${line(2)}skipped\n`);
     expect(r.stdout).toContain(`${line(1)}done `);
     expect(r.stdout).toContain(`${line(3)}done `);
   });
 
-  it("does not let a launch with no transcript prove the line of its unit", async () => {
-    const r = await run({ 1: [1], 3: [3] });
-    expect(r.stdout).toContain(`${line(2)}skipped\n`);
-  });
-
-  it("lets one implementer whose transcript holds the calls of units 1 and 2 prove only one of the two lines", async () => {
-    const r = await run({ 1: [1, 2], 3: [3] });
+  it("lets one implementer whose transcript holds the commits of units 1 and 2 prove only one of the two lines", async () => {
+    const r = await runImplementers({ 1: [commitCommand(1), commitCommand(2)], 3: [commitCommand(3)] });
     expect(r.stdout).toContain(`${line(1)}done `);
     expect(r.stdout).toContain(`${line(2)}skipped\n`);
     expect(r.stdout).toContain(`${line(3)}done `);
   });
 
   it("lets a launch of the escalation implementer prove the line of the unit that its transcript names", async () => {
-    const r = await run({ 1: [1], 2: [2], 3: [3] }, { 2: ESCALATION });
+    const r = await runImplementers({ 1: [commitCommand(1)], 2: [commitCommand(2)], 3: [commitCommand(3)] }, { types: { 2: ESCALATION } });
     expect(r.stdout).toContain(`${line(2)}done `);
     expect(r.stdout).not.toContain("for unit 2: skipped");
   });
 
   it("prints the line of an implementer with only its fixed text, a verdict, a time and a record, never the meta file", async () => {
-    const r = await run({ 1: [1], 2: [2], 3: [3] });
+    const r = await runImplementers({ 1: [commitCommand(1)], 2: [commitCommand(2)], 3: [commitCommand(3)] });
     expect(r.stdout + r.stderr).not.toContain("SECRET_META_DESCRIPTION");
     expect(r.stdout + r.stderr).not.toContain("SECRET_META_TYPE");
     const lines = r.stdout.split("\n").filter((l) => l.startsWith(`build: ${IMPL} for unit `));
     expect(lines).toHaveLength(3);
     for (const l of lines) expect(l).toMatch(/^build: resolve-issue:implementer for unit \d: (done \S+ session|skipped|out of order \S+ session)$/);
+  });
+});
+
+describe("the tie of an implementer through its commit", () => {
+  const line = (n: number) => `build: ${IMPL} for unit ${n}: `;
+  const all = { 1: [commitCommand(1)], 2: [commitCommand(2)], 3: [commitCommand(3)] };
+
+  it("proves the implementer line of each unit through a git commit call of its own transcript that holds the line Cstack-Unit of that unit, when git holds the commit", async () => {
+    const r = await runImplementers(all);
+    for (const unit of [1, 2, 3]) expect(r.stdout).toMatch(new RegExp(`^${line(unit)}done \\S+ session$`, "m"));
+    expect(r.code).toBe(0);
+  });
+
+  it("shows as skipped the implementer line of a unit whose transcript holds only cstack unit calls or whose commit git does not hold, and as done the line of the unit that committed", async () => {
+    const r = await runImplementers({ 1: [commitCommand(1)], 2: ["cstack unit commit 2"], 3: [commitCommand(3)] }, { committed: [1, 2] });
+    expect(r.stdout).toMatch(new RegExp(`^${line(1)}done \\S+ session$`, "m"));
+    expect(r.stdout).toContain(`${line(2)}skipped\n`);
+    expect(r.stdout).toContain(`${line(3)}skipped\n`);
+    expect(r.code).toBe(1);
+  });
+
+  it("refuses with exit code 3 a guide whose block uses the condition each-unit-with-test or each-negative-criterion, and reads the same guide without it", async () => {
+    const block = (condition: string) => `<!-- mandatory steps\ncommand: cstack plan status --plan <plan file> | ${condition}\ncommand: cstack next --done build --plan <plan file>\n-->\n\n${MARKER}\n`;
+    for (const condition of ["each-unit-with-test", "each-negative-criterion"]) {
+      const s = setup();
+      writeGuides(s.guides, { build: block(condition) });
+      const r = await audit([s.plan, "--home", s.home, "--guides", s.guides], s.pkg);
+      expect(r.code).toBe(3);
+      expect(r.stderr).toContain(`the condition "${condition}" is unknown`);
+      expect(r.stdout).toBe("");
+    }
+    const s = setup();
+    writeGuides(s.guides, { build: block("each-unit") });
+    const r = await audit([s.plan, "--home", s.home, "--guides", s.guides], s.pkg);
+    expect(r.code).not.toBe(3);
+    expect(r.stdout).toContain("build: cstack plan status --plan <plan file>: ");
   });
 });
 
@@ -826,11 +827,7 @@ describe("cstack audit units built after the build phase", () => {
   const PLAN = "docs/plans/audit.md";
   const BUILD = [
     "command: cstack tracker move '<key>' --to \"in progress\" --tracker <name>",
-    "command: cstack unit order --plan <plan file>",
     "command: cstack helper start implementer --plan <plan file> --unit <n> | each-unit",
-    "command: cstack unit red <n> | each-unit-with-test",
-    "command: cstack unit green <n> | each-unit-with-test",
-    "command: cstack unit commit <n> | each-unit",
     "command: cstack helper wait <helper id> | each-unit",
     "command: cstack unit collect <n>... --plan <plan file>",
     "command: cstack plan status --plan <plan file>",
@@ -846,23 +843,19 @@ describe("cstack audit units built after the build phase", () => {
   const run = async (s: Setup) => await audit([s.plan, "--home", s.home, "--guides", s.guides], s.pkg);
   const done = (text: string, time: string, record = "session") => `${text}: done ${localTime(new Date(time))} ${record}\n`;
 
-  // The calls of one unit: its helper start, red, green, commit and wait, two seconds apart.
+  // The calls of one unit: its helper start and its wait, two seconds apart.
   function unitCalls(n: number, minute: number, second: number, skip: string[] = []): Call[] {
     const steps: [string, string][] = [
       ["start", `cstack helper start implementer --plan ${PLAN} --unit ${n}`],
-      ["red", `cstack unit red ${n}`],
-      ["green", `cstack unit green ${n}`],
-      ["commit", `cstack unit commit ${n}`],
       ["wait", WAIT],
     ];
     return steps
       .map(([kind, command], k) => ({ kind, call: { time: at(minute, second + 2 * k), command } }))
-      .filter(({ kind }) => !skip.includes(kind) && !(n === 3 && (kind === "red" || kind === "green")))
+      .filter(({ kind }) => !skip.includes(kind))
       .map(({ call }) => call);
   }
   const before = (): Call[] => [
     { time: at(buildAt, 1), command: "cstack tracker move 'x' --to \"in progress\" --tracker x" },
-    { time: at(buildAt, 2), command: `cstack unit order --plan ${PLAN}` },
   ];
   const after = (): Call[] => [
     { time: at(buildAt, 50), command: `cstack unit collect 1 2 3 --plan ${PLAN}` },
@@ -880,12 +873,13 @@ describe("cstack audit units built after the build phase", () => {
       .filter((_, i) => runsIn(tagged[i]!.phase) === "main conversation");
   }
   function build(executor: Call[]): Setup {
-    const s = setup({ calls: mainCalls(), files: [{ file: "s/subagents/agent-1.jsonl", calls: executor, sidechain: true }] });
+    const s = setup({ calls: mainCalls(), files: [{ file: "s/subagents/agent-1.jsonl", calls: executor, sidechain: true }], committed: [] });
     writeGuides(s.guides, { build: `<!-- mandatory steps\n${BUILD.join("\n")}\n-->\n\n${MARKER}\n` });
     return s;
   }
+  // The commit of a unit, which gives the time at which the unit was built.
   function commitOn(s: Setup, unit: number, time: string): void {
-    git(s.repo, "checkout", "-b", "feature");
+    git(s.repo, "checkout", "-B", "feature");
     process.env.GIT_AUTHOR_DATE = time;
     try {
       commitFiles(s.repo, [`u${unit}.txt`], unit);
@@ -898,35 +892,16 @@ describe("cstack audit units built after the build phase", () => {
 
   it("finds the steps of a unit built during after-build-questions, and keeps the steps after the group done", async () => {
     const s = build([...early(), ...unitCalls(3, abqAt, 10), ...after()]);
-    commitOn(s, 3, at(buildAt, 40));
+    commitOn(s, 3, at(abqAt, 16));
     const r = await run(s);
     expect(r.stdout).toContain(done(startText(3), at(abqAt, 10)));
-    expect(r.stdout).toContain(done("build: cstack unit commit 3", at(abqAt, 16)));
-    expect(r.stdout.split("\n").filter((l) => l.startsWith("build: cstack helper wait <helper id>: "))[2]! + "\n").toBe(done(WAIT_LINE, at(abqAt, 18)));
+    expect(waitLines(r.stdout)[2]! + "\n").toBe(done(WAIT_LINE, at(abqAt, 12)));
     expect(collectLines(r.stdout)).toHaveLength(3);
     for (const line of collectLines(r.stdout)) expect(line, line).toContain(": done ");
   });
 
-  it("finds the steps of a unit whose build time comes from its saved failing run", async () => {
-    const late = [
-      { time: at(buildAt + 1, 10), command: `cstack helper start implementer --plan ${PLAN} --unit 2` },
-      { time: at(buildAt + 1, 30), command: WAIT },
-    ];
-    const s = build([...before(), ...unitCalls(1, buildAt, 10), ...late, ...unitCalls(3, buildAt, 30), ...after()]);
-    const common = git(s.repo, "rev-parse", "--path-format=absolute", "--git-common-dir");
-    const folder = join(common, "cstack", "runs", "audit", "units", "2");
-    mkdirSync(folder, { recursive: true });
-    writeFileSync(join(folder, "red.json"), JSON.stringify({ time: at(buildAt + 1, 20) }));
-    commitOn(s, 2, at(buildAt, 45));
-    const r = await run(s);
-    expect(r.stdout).toContain(done(startText(2), at(buildAt + 1, 10)));
-    expect(r.stdout).toContain(done("build: cstack unit red 2", at(buildAt + 1, 20), "run state"));
-    expect(waitLines(r.stdout)[1]! + "\n").toBe(done(WAIT_LINE, at(buildAt + 1, 30)));
-    for (const line of collectLines(r.stdout)) expect(line, line).toContain(": done ");
-  });
-
   it("finds the steps of a unit whose build time comes from git, after the close of build", async () => {
-    const s = build([...early(), ...unitCalls(3, buildAt + 1, 20, ["commit"]), ...after()]);
+    const s = build([...early(), ...unitCalls(3, buildAt + 1, 20), ...after()]);
     commitOn(s, 3, at(buildAt + 1, 24));
     const r = await run(s);
     expect(r.stdout).toContain(done(startText(3), at(buildAt + 1, 20)));
@@ -936,18 +911,19 @@ describe("cstack audit units built after the build phase", () => {
 
   it("looks with no end for the steps of a unit built after the close of the last phase", async () => {
     const s = build([...early(), ...unitCalls(3, publishAt + 1, 10), ...after()]);
+    commitOn(s, 3, at(publishAt + 1, 16));
     const r = await run(s);
     expect(r.stdout).toContain(done(startText(3), at(publishAt + 1, 10)));
-    expect(r.stdout).toContain(done("build: cstack unit commit 3", at(publishAt + 1, 16)));
-    expect(waitLines(r.stdout)[2]! + "\n").toBe(done(WAIT_LINE, at(publishAt + 1, 18)));
+    expect(waitLines(r.stdout)[2]! + "\n").toBe(done(WAIT_LINE, at(publishAt + 1, 12)));
     for (const line of collectLines(r.stdout)) expect(line, line).toContain(": done ");
   });
 
   it("keeps the floor of the step before the group for the steps after it when every unit is late", async () => {
-    // A collect call before the order of the units must not count for the step after the group.
-    const early = { time: at(buildAt, 1), command: `cstack unit collect 1 2 3 --plan ${PLAN}` };
+    // A collect call before the first step of the build must not count for the step after the group.
+    const early = { time: at(buildAt, 0), command: `cstack unit collect 1 2 3 --plan ${PLAN}` };
     const late = [...unitCalls(1, abqAt, 10), ...unitCalls(2, abqAt, 20), ...unitCalls(3, abqAt, 30)];
     const s = build([early, ...before(), ...late, ...after()]);
+    for (const unit of [1, 2, 3]) commitOn(s, unit, at(abqAt, 10 * unit + 6));
     const r = await run(s);
     expect(r.stdout).toContain(done("build: cstack unit collect <n>... --plan <plan file>", at(buildAt, 50)));
     expect(r.stdout).toContain(done("build: cstack plan status --plan <plan file>", at(buildAt, 52)));
@@ -956,6 +932,7 @@ describe("cstack audit units built after the build phase", () => {
 
   it("never takes the wait of the main conversation for a unit whose wait was never run", async () => {
     const s = build([...early(), ...unitCalls(3, abqAt, 10, ["wait"]), ...after()]);
+    commitOn(s, 3, at(abqAt, 16));
     const r = await run(s);
     expect(waitLines(r.stdout)[2]).toBe(`${WAIT_LINE}: skipped`);
   });
@@ -1057,23 +1034,21 @@ describe("cstack audit conditional command steps", () => {
   it("prints a new-structural-decision step once when it follows a step with each-unit", async () => {
     const guides = {
       build: [
-        "command: cstack unit order --plan <plan file>",
-        "command: cstack unit commit <n> | each-unit",
+        "command: cstack helper start implementer --plan <plan file> --unit <n> | each-unit",
         "command: cstack plan status --plan <plan file> | new-structural-decision",
         "command: cstack next --done build --plan <plan file>",
       ],
     };
     const r = await run(basePlan(), guides);
-    expect(only(r.stdout, "build: cstack unit commit ")).toHaveLength(3);
+    expect(only(r.stdout, "build: cstack helper start implementer ")).toHaveLength(3);
     expect(only(r.stdout, "build: cstack plan status --plan <plan file>: ")).toHaveLength(1);
   });
 
-  it("lists only the dependent-ticket step among that step, a stuck-unit step and a negative-criterion step", async () => {
+  it("lists only the dependent-ticket step among that step and a stuck-unit step", async () => {
     const guides = {
       build: [
         `command: ${COMMENT} | each-dependent-ticket`,
         "command: cstack unit green <n> | each-stuck-unit",
-        "command: cstack unit red <n> | each-negative-criterion",
         "command: cstack next --done build --plan <plan file>",
       ],
     };
@@ -1088,73 +1063,6 @@ describe("cstack audit conditional command steps", () => {
     expect(lines.filter((l) => l.startsWith(`build: ${COMMENT}: `))).toHaveLength(1);
     expect(lines.filter((l) => l.includes("cstack unit green") || l.includes("cstack unit red"))).toHaveLength(0);
     expect(lines).toHaveLength(2);
-  });
-
-  describe("with negative criteria", () => {
-    const withCriteria = (text: string) =>
-      text
-        .replace("## Negative criteria\n\nnone", "## Negative criteria\n\n1. <first rule>\n2. <second rule>")
-        .replace(
-          "- Test: `test/u1.test.ts`: the case 1 fails\n",
-          "- Test: `test/u1.test.ts`: the case 1 fails\n- Test: `test/u1.test.ts`: the case 1b fails\n- Negative criterion 1: the case 1 fails\n- Negative criterion 2: the case 1b fails\n",
-        );
-    const BUILD = {
-      build: [
-        "command: cstack unit red <n> | each-unit-with-test",
-        "command: cstack unit green <n> | each-unit-with-test",
-        "command: cstack unit break <n> --criterion <k> --patch <file> | each-negative-criterion",
-        "command: cstack unit commit <n> | each-unit",
-        "command: cstack next --done build --plan <plan file>",
-      ],
-    };
-    const breakCall = (criterion: number): Call => ({
-      time: at(buildAt, 12 + criterion),
-      command: `cstack unit break 1 --criterion ${criterion} --patch p.diff`,
-    });
-    const BREAK = (criterion: number) => `build: cstack unit break 1 --criterion ${criterion} --patch <file>: `;
-    const breaks = (stdout: string) => only(stdout, "build: cstack unit break ");
-
-    it("lists the break line of each criterion between the green line and the commit line of its unit", async () => {
-      const r = await run(withCriteria(basePlan()), BUILD, [breakCall(1), breakCall(2)]);
-      const lines = only(r.stdout, "build: cstack unit ");
-      const at1 = (prefix: string) => lines.findIndex((l) => l.startsWith(prefix));
-      expect(lines[at1(BREAK(1))]).toContain(": done ");
-      expect(lines[at1(BREAK(2))]).toContain(": done ");
-      expect(at1("build: cstack unit green 1: ")).toBeLessThan(at1(BREAK(1)));
-      expect(at1(BREAK(1))).toBeLessThan(at1(BREAK(2)));
-      expect(at1(BREAK(2))).toBeLessThan(at1("build: cstack unit commit 1: "));
-      expect(breaks(r.stdout)).toHaveLength(2);
-    });
-
-    it("prints the break line of a criterion as skipped when the run skipped that break, and exits with 1", async () => {
-      const r = await run(withCriteria(basePlan()), BUILD, [breakCall(1)]);
-      const lines = breaks(r.stdout);
-      expect(lines).toHaveLength(2);
-      expect(lines[0]).toContain(": done ");
-      expect(lines[1]).toBe(`${BREAK(2)}skipped`);
-      expect(r.code).toBe(1);
-    });
-
-    it("does not let the break call of criterion 2 prove the line of criterion 1", async () => {
-      const r = await run(withCriteria(basePlan()), BUILD, [breakCall(2)]);
-      const lines = breaks(r.stdout);
-      expect(lines).toHaveLength(2);
-      expect(lines[0]).toBe(`${BREAK(1)}skipped`);
-      expect(lines[1]).toContain(": done ");
-    });
-
-    it("proves a break line from units/<n>/break-<k>.json when no call shows it", async () => {
-      const prepare = (s: Setup) => {
-        const common = git(s.repo, "rev-parse", "--path-format=absolute", "--git-common-dir");
-        const folder = join(common, "cstack", "runs", "audit", "units", "1");
-        mkdirSync(folder, { recursive: true });
-        writeFileSync(join(folder, "break-1.json"), JSON.stringify({ time: at(buildAt, 12) }));
-      };
-      const r = await run(withCriteria(basePlan()), BUILD, [breakCall(2)], prepare);
-      const lines = breaks(r.stdout);
-      expect(lines[0]).toBe(`${BREAK(1)}done ${localTime(new Date(at(buildAt, 12)))} run state`);
-      expect(lines[1]).toContain(": done ");
-    });
   });
 
   describe("with a big decision", () => {
@@ -1183,7 +1091,7 @@ describe("cstack audit conditional command steps", () => {
       }
     };
     const commits = (times: { record: string; why: string }) => (s: Setup) => {
-      git(s.repo, "checkout", "-b", "feature");
+      git(s.repo, "checkout", "-B", "feature");
       commitAtTime(s.repo, RECORD, "record\n", times.record);
       commitAtTime(s.repo, "src/a.ts", "// WHY: ADR-SAMPLE-A, the reason.\n", times.why);
     };
@@ -1574,107 +1482,6 @@ describe("cstack audit leaves out the phases that are not over", () => {
     expect(r.stderr).toBe(NOT_OVER("retro, publish"));
     noPath(r.stderr, s);
     noPath(r.stdout, s);
-  });
-});
-
-describe("cstack audit, the check of the whole test file", () => {
-  const run = async (s: Setup) => await audit([s.plan, "--home", s.home, "--guides", s.guides], s.pkg);
-  const saved = (s: Setup, unit: number, kind: "red" | "green", extra: Record<string, unknown>): void => {
-    const common = git(s.repo, "rev-parse", "--path-format=absolute", "--git-common-dir");
-    const folder = join(common, "cstack", "runs", "audit", "units", String(unit));
-    mkdirSync(folder, { recursive: true });
-    const run = { time: "t", command: "c", exitCode: 1, commit: "x", testFile: "f", testFileSha256: "h", ...extra };
-    writeFileSync(join(folder, `${kind}.json`), JSON.stringify(run));
-  };
-  const file = (reason: string) => ({ caseCheck: "file", fallback: reason });
-  const MISSING = "the test command wrote no report file";
-  const MALFORMED = "the report file is not a JUnit report that cstack can read";
-  const lines = (stdout: string): string[] => stdout.split("\n").filter((l) => l.includes("the whole test file was checked"));
-
-  it("prints a line for a unit whose red run checked the whole test file, and exits with 0", async () => {
-    const s = setup();
-    saved(s, 1, "red", file("missing"));
-    const r = await run(s);
-    expect(lines(r.stdout)).toEqual([`build: unit 1: the whole test file was checked in the red run, because ${MISSING}`]);
-    expect(r.code).toBe(0);
-  });
-
-  it("prints one line for both runs when they fell back for the same reason", async () => {
-    const s = setup();
-    saved(s, 2, "red", file("no-report"));
-    saved(s, 2, "green", file("no-report"));
-    const r = await run(s);
-    expect(lines(r.stdout)).toEqual([
-      "build: unit 2: the whole test file was checked in the red run and the green run, because the settings declare no per-case report",
-    ]);
-  });
-
-  it("prints both reasons when the red run and the green run fell back for different reasons", async () => {
-    const s = setup();
-    saved(s, 1, "red", file("missing"));
-    saved(s, 1, "green", file("malformed"));
-    const r = await run(s);
-    expect(lines(r.stdout)).toEqual([
-      `build: unit 1: the whole test file was checked in the red run, because ${MISSING}, and in the green run, because ${MALFORMED}`,
-    ]);
-  });
-
-  it("prints a line for one unit and none for a unit whose runs checked each case", async () => {
-    const s = setup();
-    saved(s, 1, "green", file("malformed"));
-    saved(s, 2, "red", { caseCheck: "cases", cases: [] });
-    saved(s, 2, "green", { caseCheck: "cases", cases: [] });
-    const r = await run(s);
-    expect(lines(r.stdout)).toEqual([`build: unit 1: the whole test file was checked in the green run, because ${MALFORMED}`]);
-  });
-
-  it("leaves the line out while the build phase is not over, and prints it once the build phase is closed", async () => {
-    const phases = fullPhases() as Record<string, { startedAt?: string; doneAt?: string }>;
-    delete phases.build!.doneAt;
-    const open = setup({ phases });
-    saved(open, 1, "red", file("missing"));
-    expect(lines((await run(open)).stdout)).toEqual([]);
-    const closed = setup();
-    saved(closed, 1, "red", file("missing"));
-    expect(lines((await run(closed)).stdout)).toHaveLength(1);
-  });
-});
-
-describe("cstack audit, a test that changed after the red run", () => {
-  const run = async (s: Setup) => await audit([s.plan, "--home", s.home, "--guides", s.guides], s.pkg);
-  const saved = (s: Setup, unit: number, kind: "red" | "green", extra: Record<string, unknown>): void => {
-    const common = git(s.repo, "rev-parse", "--path-format=absolute", "--git-common-dir");
-    const folder = join(common, "cstack", "runs", "audit", "units", String(unit));
-    mkdirSync(folder, { recursive: true });
-    const record = { time: "t", command: "c", exitCode: 1, commit: "x", testFile: "f", testFileSha256: "h", ...extra };
-    writeFileSync(join(folder, `${kind}.json`), JSON.stringify(record));
-  };
-  const cases = (...names: string[]) => names.map((name) => ({ name, outcome: "failed" }));
-  const change = (withoutCases?: string[]) => ({
-    testChange: {
-      redTestFileSha256: "a",
-      greenTestFileSha256: "b",
-      withoutCode: { exitCode: 1, caseCheck: withoutCases ? "cases" : "file", ...(withoutCases ? { cases: cases(...withoutCases) } : {}) },
-      redTestWithCode: { exitCode: 0, caseCheck: "file" },
-    },
-  });
-  const first = "build: unit 1: the test file changed after the red run, the changed test failed without the code, and the test of the red run passed with the code";
-  const lines = (stdout: string): string[] => stdout.split("\n").filter((l) => l.includes("the test file changed after the red run") || l.includes("no longer in the changed test"));
-
-  it("prints a line for a unit whose green.json records a changed test, and exits with 0", async () => {
-    const s = setup();
-    saved(s, 1, "green", { exitCode: 0, ...change() });
-    const r = await run(s);
-    expect(lines(r.stdout)).toEqual([first]);
-    expect(r.code).toBe(0);
-  });
-
-  it("names the cases of red.json that the changed test no longer has", async () => {
-    const s = setup();
-    saved(s, 1, "red", { caseCheck: "cases", cases: cases("a > one", "a > two", "a > three") });
-    saved(s, 1, "green", { exitCode: 0, ...change(["a > two"]) });
-    const r = await run(s);
-    expect(lines(r.stdout)).toEqual([first, "build: unit 1: these cases of the red run are no longer in the changed test: \"a > one\", \"a > three\""]);
   });
 });
 

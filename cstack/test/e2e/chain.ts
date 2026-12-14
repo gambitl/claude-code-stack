@@ -125,7 +125,6 @@ export async function createChain(options: { orca: boolean; orcaMode?: "old" | "
   /** The command as a guide writes it: placeholders stand for the plan path, the unit, the helper id, the ticket key and the tracker name. */
   const written = (args: string[]): string => {
     const words = args.map((w) => (w === PLAN ? "<plan file>" : w));
-    if (words[0] === "unit" && ["red", "green", "commit"].includes(words[1])) words[2] = "<n>";
     if (words[0] === "tracker") {
       words[2] = "'<key>'";
       words[words.indexOf("--tracker") + 1] = "<name>";

@@ -1,11 +1,7 @@
 <!-- mandatory steps
 command: cstack tracker move '<key>' --to "in progress" --tracker <name>
-command: cstack unit order --plan <plan file>
+command: cstack plan status --plan <plan file>
 helper: resolve-issue:implementer | each-unit
-command: cstack unit red <n> | each-unit-with-test
-command: cstack unit green <n> | each-unit-with-test
-action: break-the-rule | each-negative-criterion
-command: cstack unit commit <n> | each-unit
 helper: resolve-issue:implementer-escalation | each-stuck-unit
 action: check-the-user-interface | user-interface
 helper: resolve-issue:cto-review plan-delta | new-structural-decision

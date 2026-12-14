@@ -75,13 +75,6 @@ function written(args: string[]): string {
   const homeAt = words.indexOf("--home");
   if (words[0] === "audit" && homeAt >= 0) words.splice(homeAt, 2);
   words = words.map((w) => (w === PLAN ? "<plan file>" : w));
-  if (words[0] === "unit" && ["red", "green", "commit", "break"].includes(words[1])) words[2] = "<n>";
-  if (words[0] === "unit" && words[1] === "break") {
-    const criterion = words.indexOf("--criterion");
-    if (criterion >= 0) words[criterion + 1] = "<k>";
-    const patch = words.indexOf("--patch");
-    if (patch >= 0) words[patch + 1] = "<file>";
-  }
   if (words[0] === "plan" && words[1] === "section") words[2] = "<name>";
   return `cstack ${words.join(" ")}`;
 }
@@ -169,58 +162,37 @@ const UNIT_FILES: Record<number, string[]> = {
 };
 const UNIT_TEST: Record<number, string> = { 1: "test/multiply.test.js", 2: "test/divide.test.js" };
 const TRAILER = "Cstack-Unit: ";
-const ATTRIBUTION = "Assisted-by: cstack end-to-end test";
-
-/** The break of the negative criterion of unit 2, made as the implementer prompt says: a patch on a copy, never on the working tree. */
-function breakRule(): void {
-  const folder = mkdtempSync(join(temp, "break-"));
-  const copy = join(folder, "math.js");
-  cpSync(join(project, "src", "math.js"), copy);
-  const lines = readFileSync(copy, "utf8").split("\n");
-  expect(lines.some((l) => l.includes("RangeError"))).toBe(true);
-  writeFileSync(copy, lines.filter((l) => !l.includes("RangeError")).join("\n"));
-  const patch = join(folder, "break-1.patch");
-  const made = spawnSync("diff", ["-u", "--label", "a/src/math.js", "--label", "b/src/math.js", "src/math.js", copy], { cwd: project, encoding: "utf8" });
-  expect(made.status, "diff exits with 1 when the files differ").toBe(1);
-  writeFileSync(patch, made.stdout);
-  const broken = follow(IMPLEMENTER, ["unit", "break", "2", "--criterion", "1", "--patch", patch, "--timeout", "9", "--plan", PLAN]);
-  expect(broken.code, broken.stderr).toBe(0);
-  const saved = join(git("rev-parse", "--path-format=absolute", "--git-common-dir"), "cstack", "runs", "e2e-math", "units", "2", "break-1.json");
-  expect(existsSync(saved)).toBe(true);
-}
+const COMMIT_MESSAGE: Record<number, string> = {
+  1: "feat(math): add multiply to the math library",
+  2: "feat(math): add divide to the math library",
+  3: "docs: describe the four functions in the README",
+};
 
 /** What an implementer does for one unit, with the commands of its prompt. */
 function implement(unit: number): void {
   if (unit === 3) {
     copyFromUnit(3, "README.md");
   } else {
-    copyFromUnit(unit, UNIT_TEST[unit]);
-    if (unit === 1) {
-      // US-8: a passing run is refused before a failing run is saved.
-      const early = follow(IMPLEMENTER, ["unit", "green", "1", "--plan", PLAN]);
-      expect(early.code).toBe(1);
-      expect(early.stderr).toContain("no saved failing run");
-    }
-    const red = follow(IMPLEMENTER, ["unit", "red", String(unit), "--plan", PLAN]);
-    expect(red.code, red.stderr).toBe(0);
-    copyFromUnit(unit, "src/math.js");
-    const green = follow(IMPLEMENTER, ["unit", "green", String(unit), "--plan", PLAN]);
-    expect(green.code, green.stderr).toBe(0);
-    if (unit === 2) breakRule();
+    copyFromUnit(unit, UNIT_TEST[unit], "src/math.js");
   }
   if (unit === 3) {
     // US-7: the done report is refused while unit 3 has no commit, and the message names it.
     const early = follow(READY_GUIDE, ["report", "submit", "done", "--plan", PLAN], "A done report.\n");
     expect(early.code).toBe(1);
     expect(early.stderr).toContain("Unit 3 has no commit");
+    // US-9: cstack publish refuses while a unit has neither a commit nor a Blocked line.
+    const refused = run(["publish", "--grace", "0", "--plan", PLAN]);
+    expect(refused.code).toBe(1);
+    expect(refused.stderr).toContain("Unit 3 has no commit with its trailer and no Blocked line.");
   }
-  const commit = follow(IMPLEMENTER, ["unit", "commit", String(unit), "--plan", PLAN]);
-  expect(commit.code, commit.stderr).toBe(0);
+  expect(IMPLEMENTER).toContain('git commit --trailer "Cstack-Unit: <n>" -m "<message>" -- <files>');
+  git("add", "--", ...UNIT_FILES[unit]);
+  git("commit", "--trailer", `${TRAILER}${unit}`, "-m", COMMIT_MESSAGE[unit], "--", ...UNIT_FILES[unit]);
 
-  // US-9: the commit holds the files of its unit only, then the trailer, then the attribution line.
+  // US-9: the commit holds the files of its unit only, and its message ends with the line of its unit.
   expect(git("show", "--name-only", "--format=", "HEAD").split("\n").sort()).toEqual([...UNIT_FILES[unit]].sort());
   const message = git("log", "-1", "--format=%B").split("\n");
-  expect(message.slice(-2)).toEqual([`${TRAILER}${unit}`, ATTRIBUTION]);
+  expect(message.slice(-1)).toEqual([`${TRAILER}${unit}`]);
   expect(message.filter((l) => l.startsWith(TRAILER))).toHaveLength(1);
 
   // The implementer prompt ends with its report as the final message.
@@ -268,8 +240,7 @@ beforeAll(() => {
     "all": "node --test",
     "file": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination={report} {file}",
     "report": "junit"
-  },
-  "commitAttribution": ["Assisted-by: cstack end-to-end test"]
+  }
 }
 `,
   );
@@ -320,7 +291,6 @@ describe("the resolve-issue skill, end to end", { timeout: 120_000 }, () => {
     const result = follow(SKILL, ["next"]);
     expectGuide(result, "ticket");
     expect(result.stdout).toContain('- review: {"agent":"claude","model":"opus"} (default)');
-    expect(result.stdout).toContain('- commitAttribution: ["Assisted-by: cstack end-to-end test"]\n');
   });
 
   it("goes through the planning phases, one guide each, and hands over to the executor (US-6)", () => {
@@ -402,44 +372,29 @@ describe("the resolve-issue skill, end to end", { timeout: 120_000 }, () => {
     expect(readPlan(read(project, PLAN)).header["Approved at"]).not.toBe("not yet");
   });
 
-  it("builds every unit with the commands of the build guide and the implementer prompt (US-7, US-8, US-9)", () => {
+  it("builds every unit with implementers that commit their own work, and cstack publish refuses while a unit has neither a commit nor a Blocked line (US-7, US-9)", () => {
     expectGuide(follow(EXECUTOR, ["next", "--plan", PLAN]), "build");
 
     git("checkout", "-b", BRANCH);
     git("add", PLAN);
     git("commit", "-m", "docs: add the plan");
 
-    const order = follow(lastGuide, ["unit", "order", "--plan", PLAN]);
-    expect(order.code, order.stderr).toBe(0);
-    const batches = [...order.stdout.matchAll(/^Batch \d+: units? (.*)$/gm)].map((m) => m[1].split(", ").map(Number));
-    const batchOf = (n: number) => batches.findIndex((b) => b.includes(n));
-    // US-9: units 1 and 2 share src/math.js, so they run one after the other.
-    expect(batchOf(1)).toBeGreaterThanOrEqual(0);
-    expect(batchOf(2)).toBeGreaterThanOrEqual(0);
-    expect(batchOf(1)).not.toBe(batchOf(2));
-    expect(batches.flat().sort()).toEqual([1, 2, 3]);
+    expect(prose(BUILD_GUIDE, "the text that names the order")).toContain("Take the units in the order of their numbers.");
+    expect(read(project, PLAN)).toContain("### Unit 3:");
 
     // The build guide starts each implementer as a sub-agent. Claude does that, so the test checks only the prose.
     expect(prose(BUILD_GUIDE, "the text that names the sub-agent")).toContain("resolve-issue:implementer");
 
     const committed: number[] = [];
-    for (const batch of batches) {
-      for (const unit of batch) {
-        implement(unit);
-        committed.push(unit);
-      }
+    for (const unit of [1, 2, 3]) {
+      implement(unit);
+      committed.push(unit);
       const status = follow(lastGuide, ["plan", "status", "--plan", PLAN]);
       expect(status.code, status.stderr).toBe(0);
       for (const n of [1, 2, 3]) {
         expect(status.stdout).toMatch(new RegExp(`^Unit ${n}: .*: ${committed.includes(n) ? "done \\(" : "not done"}`, "m"));
       }
     }
-    // Unit 3 has no test, so it left no saved run. Its folder holds only the report of its helper.
-    const runs = join(git("rev-parse", "--path-format=absolute", "--git-common-dir"), "cstack", "runs", "e2e-math", "units");
-    expect(existsSync(join(runs, "3", "red.json"))).toBe(false);
-    expect(existsSync(join(runs, "3", "green.json"))).toBe(false);
-    expect(existsSync(join(runs, "1", "red.json"))).toBe(true);
-    expect(existsSync(join(runs, "2", "red.json"))).toBe(true);
     expect(git("status", "--porcelain", "--untracked-files=no", "--", "src", "test", "README.md")).toBe("");
   });
 
@@ -495,14 +450,10 @@ describe("the resolve-issue skill, end to end", { timeout: 120_000 }, () => {
     const printed = audited.stdout.split("\n").filter(Boolean);
     expect(printed.some((l) => l.startsWith("phase ticket: done "))).toBe(true);
     const LINE = /^(phase [a-z-]+( started)?|[a-z-]+: .+): (done|skipped|out of order)( .+)?$/;
-    // The lines about the check of the whole test file have no verdict, so they are not step lines.
-    const WHOLE_FILE = /^build: unit \d+: the whole test file was checked in the /;
-    for (const line of printed.filter((l) => !WHOLE_FILE.test(l))) {
+    for (const line of printed) {
       expect(line).toMatch(LINE);
       if (!/: skipped$/.test(line)) expect(line, "a line that is not skipped needs a time and a record").toMatch(/: (done|out of order) \S+ \S+/);
     }
-    // The break step of the negative criterion is listed, with the patch left as `<file>`.
-    expect(printed.some((l) => l.startsWith("build: cstack unit break 2 --criterion 1 --patch <file>: done "))).toBe(true);
     for (const line of printed) expect(line).not.toMatch(/^(phase retro|retro: |phase publish|publish: )/);
     const sentences = audited.stderr.split("\n").filter(Boolean);
     expect(sentences).toContain("cstack audit: these phases are not over yet, so their lines are left out: retro, publish.");
