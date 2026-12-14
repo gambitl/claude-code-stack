@@ -311,6 +311,38 @@ Independent review: none. The reviewer changed nothing and the whole test suite 
 
 ## Briefing
 
+### What you should know about what was built
+
+The branch does what the ticket asks. When git fails after the integration and end-to-end tests, `cstack publish` now exits with code 5 instead of 1 and pushes nothing, with `--checks-only` too. The review and update-branch guides now skip `testCommands.endToEnd`, and the README and the manifest say the same thing. I ran the four changed test files again (252 cases) and the type check, and everything passes. You have nothing more to decide before the pull request.
+
+**What to watch.**
+
+- In the pull request, the check of the old tests will show one old case that fails. It is the case "refuses when git cannot list the tracked files…", which the plan declares. Its version on `main` still expects a refusal. This is an information line, not a problem.
+- The two new guide sentences only reach real runs with the next release (the ticket that makes the release, #228). Until then, runs read the guides of the installed cstack 0.6.0, so they can still start the end-to-end tests during the review and the update of the branch.
+- One gap stays open, as planned. When git fails just before the check, the message still says that `HEAD` moved, with code 1. The follow-up ticket that you already accepted covers it.
+
+**What changed since the plan.**
+
+- After the review, the two stop paths in `publish()` became one, which returns 1 for a refusal and 5 for a failing git. The behaviour is the same as the plan.
+
+#### Details
+
+The build matches the approved plan in four units (29de4a2, 7a144fc, 211f8ca, 6b06d71), plus one review fix (ed75b66). `checkEndToEnd()` in `cstack/src/publish/end-to-end-tests.ts` now returns the kind `tool failed` when `git rev-parse --verify HEAD` or `git diff --name-only -z HEAD --` fails after the command passed. The message of the `rev-parse` failure is new, and the message of the `diff` failure keeps its words. Both end with the error output of git, passed through `redact()`. `publish()` in `cstack/src/commands/publish.ts` returns 5 for that kind, on a real push and with `--checks-only`, and still does not write the commit to `publish.json`. The manifest entry of `cstack publish` names "a git command after the integration and end-to-end tests" among the examples of code 5. Step 5 of `update-branch.md` and the test paragraph of `review.md` each gained the sentence "Skip `testCommands.endToEnd`, because `cstack publish` runs it before the push.", and the old sentences stayed, so `executor-bookkeeping.test.ts` stays green. On 2026-12-14 I ran `npx vitest run test/publish-end-to-end.test.ts test/publish.test.ts test/prompts.test.ts test/guides/executor-bookkeeping.test.ts` from `cstack/`: 4 files and 252 cases passed. `npm run typecheck` exited with 0. `origin/main` has not moved since the branch started, so no update of the branch is needed today.
+
+The check of the old tests in `cstack publish` runs the `main` version of `cstack/test/publish-end-to-end.test.ts` on the new code. Its case "checkEndToEnd > refuses when git cannot list the tracked files after testCommands.endToEnd, and runs it in the root" expects `refused` and will fail there. The approved plan declares this case with a `- Changes test:` line in Unit 1, so the failure is reported as information and does not stop the push. If the developer sees any other old case fail in that section, it is a real problem.
+
+Unit 1 also changed two type guards in existing cases of the same file, from `r.kind !== "refused"` to `r.kind === "none"` and `r.kind === "passed before"`. The new kind has no `line` field, so the type check needed the narrower guard. Vitest does not type-check, and the assertions did not change, so the `main` version of these cases still passes on the new code. They need no declaration.
+
+The guides that a run follows come from the installed `cstack`, as the decision about the installed 0.6.0 says. So the two new guide sentences only take effect when the release of milestone P2 ships, through the ticket that makes the release (#228). The dependent-ticket comment on #228 names the new exit code 5. It does not name the guide change, but the release notes will list the merged pull request anyway. If nobody acts, runs before that release may still run `testCommands.endToEnd` up to three times, which is the slowness this ticket removes.
+
+The read of `HEAD` at `cstack/src/commands/publish.ts` line 260, just before `checkEndToEnd()`, still keeps only the output of git. When it fails, `head` is empty and the slow tests still run. If git is still broken afterwards, `checkEndToEnd()` gives code 5. If git works again by then, it gives "HEAD moved from  to …" with code 1. The read after a failing full suite at line 249 has the same gap. Both stay for the follow-up that the user accepted on 2026-12-14, and they are already listed under "Non-blocking questions".
+
+The review fix ed75b66 merged the two branches of `refused` and `tool failed` in `publish()` into one, which prints the same output and returns `endToEnd.kind === "refused" ? 1 : 5`. Unit 2 had asked for a separate branch. The exit codes, the output and the tests are the same, so this is a change of shape only.
+
+Most questions of the question round are now resolved. Questions 1 to 3 were built as assumed. The result has the new kind `tool failed`. The `rev-parse` message has the shape of the `diff` message. The commit is not written to `publish.json`. Question 4 was built in the manifest, and question 5 in the README section "Integration and end-to-end tests at the push". The test of a failing `git rev-parse` uses `ref: refs/heads/missing` in `.git/HEAD`, as the user accepted, and the renamed case is declared under its old name. Questions 6 and 7, the two reads of `HEAD` in `publish()` and the sentence about code 5 in `cstack/guides/resolve-issue/publish.md` line 51, stay open and non-blocking, as follow-ups. The executor prompt (`cstack/skills/resolve-issue/agents/executor.md` line 45) tries once more after code 5, then returns a failed report, which fits a broken git. I found no new question after the build.
+
+I checked security, data model lock-in, scale, failure modes and rollback, user-facing edge cases, operations and cost, reversibility and hidden coupling. I found nothing in security, data model lock-in, scale, operations and cost, reversibility or hidden coupling: `checkEndToEnd()` has no other caller, and a revert undoes every change.
+
 ## Non-blocking questions
 
 - `publish()` reads `HEAD` twice without checking whether git failed: just before the end-to-end check, and after a failing full suite. A failing git there gives a wrong commit, not exit code 5. Should a follow-up ticket check both reads and exit with 5? For: the maintainer. Open, not needed for this ticket.
