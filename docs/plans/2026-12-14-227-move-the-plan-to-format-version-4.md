@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/plan-format-four
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-14T18:47:11+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-14T19:49:58+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -477,7 +477,39 @@ I checked security and authorization, data model lock-in, scale and performance,
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): move the plan to format version 4
+
+````markdown
+## What this changes
+
+The plan file moves to format version 4. A unit of the plan no longer declares its files, its tests, the old tests that it changes or its negative criteria. A run refuses a plan of version 3, and the message says that 0.6.0 is the last release that reads it. The commands `cstack audit` and `cstack measure` still read plans of versions 1, 2 and 3, and they ignore the removed unit lines.
+
+The approval gate no longer asks a question about changed tests. The checks of the plan close that used those lines are removed, and so are the endings "Built by Unit" and "Not a behaviour rule." of the `## Decisions` lines. The section `## Negative criteria` stays. The review guide now gives it to the reviewers of correctness and of security, and asks them to check each criterion.
+
+## Key decisions
+
+ADR-PTP-B, "Plan format version 4", records the format and what a unit keeps. It replaces ADR-RLC-A. `cstack/src/plan/approved.ts` stays, because `cstack publish` still uses it to see whether the approved plan held the line `No new behaviour`. The version in `cstack/package.json` stays 0.6.0, because #228 makes the release.
+
+## Files touched
+
+The reader and the checks are in `cstack/src/plan/` and `cstack/src/phases.ts`. The template, the plan, build, coordinator and review guides, the implementer prompt and the settled decisions of the skill follow version 4. The plan fixtures and the tests move to version 4. The new record is `docs/decisions/ADR-PTP-B-plan-format-version-4.md`, and four older records point to it. The README has one new sentence.
+
+## Judgment calls from the independent review
+
+- `isTestFile` in `cstack/src/test-files.ts` is now always called with an empty second argument, and its doc comment still mentions the unit's Test line. It stays, because its callers belong to #237.
+- `template.test.ts` keeps a cast that a plain annotation could replace. It is harmless.
+- `lineInApprovedPlan()` reads the approved plan without the older-format option. A run whose approved plan is version 3 gets a format error at publish, as the refusal of version 3 requires.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without these answers.
+
+- For the maintainer who coordinates the wave: "`isTestFile(path, testFile)` in `cstack/src/test-files.ts` now always gets an empty second argument, and its doc comment still mentions the unit's Test line. Should the ticket that changes the publish checks (#237), which owns its three callers in `publish/new-tests.ts` and `publish/old-tests.ts`, drop that argument and the comment?"
+
+The plan is `docs/plans/2026-12-14-227-move-the-plan-to-format-version-4.md`.
+
+Fixes #227
+````
 
 ## Documentation
 
@@ -497,7 +529,7 @@ I checked security and authorization, data model lock-in, scale and performance,
 
 ## Hand-off log
 
-- 2026-12-14: Moved the ticket to "in progress", committed the plan, and built units 1 to 8 one after the other with fresh implementers. Units 4 and 5 were escalated once each and then committed. Every unit has its commit.
+- 2026-12-14: Moved the ticket to "in progress", committed the plan, and built units 1 to 8 one after the other with fresh implementers. Units 4 and 5 were escalated once each and then committed. Every unit has its commit. Then it ran the reviews, rebased the branch onto main without a conflict, documented the ticket and drafted the pull request. It returned a done report.
 
 ## History
 
