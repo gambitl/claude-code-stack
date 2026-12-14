@@ -356,7 +356,12 @@ none
 
 ## Executor notes
 
+- Unit 1 left a type error (TS2345, `env` may be undefined) in `publish.ts` that its implementer did not catch because it ran no typecheck. Unit 2's implementer found it through `no-orca.test.ts`. I fixed it in a separate commit.
+- Unit 1 left two separate imports from `node:child_process` in `publish.test.ts`. I left them to avoid a new red and break cycle.
+
 ## Hand-off log
+
+- 2026-12-14: executor build phase. Moved #236 to "in progress" with `cstack tracker move`. Built units 1 and 2 with fresh implementers. Full `npm test` (2586 cases) and `npm run typecheck` pass.
 
 ## History
 
