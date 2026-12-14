@@ -471,7 +471,7 @@ I checked security and authorization, data model lock-in, scale and performance,
 
 ## Non-blocking questions
 
-none
+- For the maintainer who coordinates the wave: "`isTestFile(path, testFile)` in `cstack/src/test-files.ts` now always gets an empty second argument, and its doc comment still mentions the unit's Test line. Should the ticket that changes the publish checks (#237), which owns its three callers in `publish/new-tests.ts` and `publish/old-tests.ts`, drop that argument and the comment?"
 
 ## Pull request
 
