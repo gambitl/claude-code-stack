@@ -254,6 +254,7 @@ The first case is the existing case with its new title. It keeps the command `to
 - Depends on: 1
 
 Put the three cases in a new `describe` block named "cstack publish exits with 5 when git fails after the integration and end-to-end tests", at the end of `cstack/test/publish.test.ts`, so that the change of ticket #226 merges cleanly. Give the block its own small helper, built like the helper `settings` of the block "cstack publish runs the integration and end-to-end tests": it commits `src/feature.txt`, `test/proves.test.ts` and a `.cstack/settings.json` that holds `{ ...env.runner.commands, all: "true", endToEnd: <the command> }`. The first case sets the scenario `{ "gh pr create": { stdout: "https://github.com/o/r/pull/7\n" } }` and the command `touch e2e-ran && echo broken > .git/index`, then runs `["--grace", "0"]`. It checks that the code is 5, that `e2e-ran` exists, that the error output contains "cstack publish: git could not list the tracked files that the integration and end-to-end tests changed, so nothing was pushed.", that no push reached `refs/heads/gambitl/units`, and that `gh pr create` was never called. The second case uses the command `echo 'ref: refs/heads/missing' > .git/HEAD` and runs `["--checks-only"]`. It checks that the code is 5, that the error output contains "cstack publish: git could not read HEAD after the integration and end-to-end tests, so nothing was pushed.", that the output does not contain "the checks are done", that no push happened, and that neither `gh` nor `glab` was called. The third case imports `COMMANDS` from `../src/manifest.js` with a dynamic `import()`, finds the entry whose usage starts with "cstack publish", and checks that its meaning of code 5 contains "a git command after the integration and end-to-end tests" and still contains "A tool that cstack ran failed". Before `cstack unit red`, check each expected text against the code that Unit 1 and this unit write.
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack publish input errors > gives 2 for --timeout 0", "cstack publish input errors > gives 2 for --poll abc", "cstack publish input errors > gives 2 for --poll 0", "cstack publish input errors > gives 2 for --grace -1", "cstack publish input errors > gives 2 for --timeout 1.5", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with rebase, names the file and leaves the branch as it was", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with merge, names the file and leaves the branch as it was".
 
 ### Unit 3: Skip testCommands.endToEnd in the review and the update of the branch
 - Files: `cstack/guides/resolve-issue/update-branch.md`, `cstack/guides/resolve-issue/review.md`, `cstack/test/prompts.test.ts`
@@ -317,7 +318,11 @@ none
 
 ## Executor notes
 
+- Nothing this time. All four units were built by one implementer each, with no escalation.
+
 ## Hand-off log
+
+- 2026-12-14, executor, build phase: moved #233 to in progress, built units 1 to 4 (29de4a2, 7a144fc, 211f8ca, 6b06d71).
 
 ## History
 
