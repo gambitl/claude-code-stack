@@ -329,9 +329,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       if (found === undefined) {
         record.pullRequest = create(
           forge,
-          { branch: plan.header.Branch, target: plan.header["Target branch"], title: plan.pullRequest!.title, body: [plan.pullRequest!.body, section, endToEnd.pullRequestLine].filter((part) => part !== "").join("
-
-") },
+          { branch: plan.header.Branch, target: plan.header["Target branch"], title: plan.pullRequest!.title, body: [plan.pullRequest!.body, section, endToEnd.pullRequestLine].filter((part) => part !== "").join("\n\n") },
           options,
         );
       } else {
