@@ -234,7 +234,7 @@ export type MentionMatch =
   | { ok: false; reason: string };
 
 /**
- * Match what follows `cstack ` in a mention, for example `unit red 3 --timeout 5`.
+ * Match what follows `cstack ` in a mention, for example `report submit done --plan x`.
  * The words are the tokens before the first token that starts with `-`.
  * The flags are the tokens that start with `-`, cut at the first `=`.
  */

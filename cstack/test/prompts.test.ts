@@ -39,6 +39,7 @@ describe("the implementer prompt without the unit commands", () => {
     expect(text).toContain('git commit --trailer "Cstack-Unit: <n>" -m "<message>" -- <files>');
     expect(has("Write the number of your unit in the command, such as `Cstack-Unit: 3`", "`$n`")).toBe(true);
     expect(has("Never put the message in a file.")).toBe(true);
+    expect(has("Put the message between single quotes in place of the double quotes", "write each single quote inside it as")).toBe(true);
   });
 
   it("stages each file of the unit by name and never the plan file", () => {

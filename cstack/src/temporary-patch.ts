@@ -9,7 +9,7 @@ import { printTestOutput, runTests } from "./test-run.js";
 import type { TestRun } from "./test-run.js";
 
 /** Returns the hexadecimal SHA-256 of the content of a file of the work tree. */
-export function fileSha256(root: string, file: string): string {
+function fileSha256(root: string, file: string): string {
   return createHash("sha256").update(readFileSync(join(root, file))).digest("hex");
 }
 

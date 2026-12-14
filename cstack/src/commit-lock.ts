@@ -130,13 +130,13 @@ export async function withCommitLock<T>(
 // The run folder sits in the common git folder and is shared by every worktree,
 // but the index that this lock protects belongs to one worktree. A lock in the
 // run folder would make commits in two different worktrees wait for each other for no reason.
-// `cstack unit break` holds the same lock.
+// `cstack publish` and `cstack marker fix` take the same lock.
 const LOCK_FILE = "unit-commit.lock";
 export const DEFAULT_LOCK_WAIT_MS = 120_000;
 
 // WHY: this module imports no local file. cstack/test/commit-lock.test.ts runs it as a plain .ts file in
 // child processes, where Node cannot resolve a local ".js" import. So git runs here and not through gitFolders().
-/** The path of the unit-commit lock of the worktree at `root`. */
+/** The path of the commit lock of the worktree at `root`. */
 export function commitLockPath(root: string): string {
   const result = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-dir"], { cwd: root, encoding: "utf8" });
   const gitDir = result.stdout?.trim();
