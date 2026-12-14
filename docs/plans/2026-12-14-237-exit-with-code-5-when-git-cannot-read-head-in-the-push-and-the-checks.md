@@ -371,7 +371,11 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Phase review. Impact notes: `readHead` moved from `commands/publish.ts` to `publish/branch.ts` and is exported. Its only callers are `publish.ts`, `branch.ts`, `new-tests.ts` and `old-tests.ts`. The four functions that now throw a `PublishFailure` with code 5 are called only inside the inner `try` of `publish()`, which returns the code. The wording of `manifest.ts` (line 175) and of `publish.md` (line 51) already covers these reads, so neither needs an edit.
+
+Findings of the four reviewers. Correctness: none. Security: none. Conventions: none. Simplicity: one helper next to `readHead` could replace five repeated blocks and save about 20 lines. I declined it. Each block has its own message, and the plan fixed those words. A helper would hide the throw at each site and would need a new run of the tests for no change in behaviour. A low-confidence note says `end-to-end-tests.ts` still reads `HEAD` inline. It already handles a failure itself and is outside the ticket scope, so it is a possible follow-up.
+
+Tests: `npm run typecheck` and `npm test` pass from `cstack/` (122 files, 2304 tests).
 
 ## Briefing
 
