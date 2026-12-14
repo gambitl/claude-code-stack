@@ -342,6 +342,15 @@ none
 
 ## Review log
 
+Impact notes. `readHead()` is new and is used only in `cstack/src/commands/publish.ts`, at the three reads of HEAD. The tests that exercise it are `cstack/test/publish.test.ts`, `cstack/test/manifest-implemented.test.ts` and `cstack/test/cli.test.ts`. The code 5 text in the manifest keeps the phrase that the case of #233 checks. The guide and the manifest share the same three sentences, and `cstack/test/guides/publish-guards.test.ts` compares them. The six reads of HEAD outside `publish()` stay as they are, as the user decided. No `WHY:` or `DECISION:` comment conflicts with the change.
+
+Reviewer findings. The correctness, security, conventions and simplicity reviewers found nothing at confidence 80 or above. Three small notes were kept as follow-ups, with no fix in this branch:
+- The two imports from `node:child_process` in `cstack/test/publish.test.ts` could be one. This is cosmetic. Merging them would force a new red and break cycle.
+- The manifest and the guide name "a git command that reads HEAD" as a cause of code 5, which is not yet true for the six reads outside `publish()`. The user left this to a follow-up ticket.
+- The fake git folder of the `--checks-only` test is never removed. This leaves one small temporary folder.
+
+Fixes made during the build. One commit fixed a type error (TS2345) of unit 1. The full `npm test` and `npm run typecheck` pass after it.
+
 ## Briefing
 
 ## Non-blocking questions
