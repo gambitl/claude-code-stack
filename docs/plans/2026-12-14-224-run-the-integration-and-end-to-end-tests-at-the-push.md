@@ -422,7 +422,11 @@ Independent review: two fixes and three judgment calls.
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- README: new section "Integration and end-to-end tests at the push" in `README.md`, written by Unit 5 and extended by the independent review.
+- Ticket comment on #224: https://github.com/gambitl/claude-code-stack/issues/224. It is saved as a waiting comment, and `cstack publish` posts it once the checks are green, with the pull request link.
+- Dependent ticket comment on #228: https://github.com/gambitl/claude-code-stack/issues/228. It says that the release notes must name the two keys and that an older `cstack` refuses them.
+- Comment on #223: https://github.com/gambitl/claude-code-stack/issues/223. It says how the option that runs the checks without pushing can call `checkEndToEnd()`.
+- Decision record, settings template and specification page: none apply, as the "Documentation duties" say.
 
 ## Executor notes
 
