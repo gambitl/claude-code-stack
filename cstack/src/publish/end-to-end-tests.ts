@@ -50,6 +50,13 @@ export async function checkEndToEnd(o: {
   if (run.exitCode !== 0) {
     return { kind: "refused", message: `The integration and end-to-end tests failed, so nothing was pushed. Fix them, commit, and run cstack publish again.\n${tail}` };
   }
+  const after = runProgram("git", ["rev-parse", "--verify", "HEAD"], { cwd: o.root }).stdout.trim();
+  if (after !== o.head) {
+    return {
+      kind: "refused",
+      message: `HEAD moved from ${short} to ${after.slice(0, 7)} while the integration and end-to-end tests ran, so the check does not cover the commit to push. Run cstack publish again. Nothing was pushed.`,
+    };
+  }
   const diff = runProgram("git", ["diff", "--name-only", "-z", "HEAD", "--"], { cwd: o.root });
   const files = diff.stdout.split("\0").filter((f) => f !== "");
   if (files.length > 0) {

@@ -72,6 +72,17 @@ describe("checkEndToEnd", () => {
     }
   });
 
+  it("refuses when HEAD moves while testCommands.endToEnd runs", async () => {
+    const checkEndToEnd = await load();
+    const { root, head } = repo();
+    const r = await checkEndToEnd({ root, commands: { all: "true", endToEnd: "git commit --allow-empty -qm moved" }, head, passedOn: undefined });
+    expect(r.kind).toBe("refused");
+    if (r.kind === "refused") {
+      expect(r.message).toContain(`HEAD moved from ${head.slice(0, 7)} to `);
+      expect(r.message).toContain("Nothing was pushed.");
+    }
+  });
+
   it("does not run testCommands.endToEnd again on the commit where it already passed, and says so", async () => {
     const checkEndToEnd = await load();
     const { root, head } = repo();
