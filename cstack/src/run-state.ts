@@ -69,7 +69,7 @@ export interface OldTestsRecord {
   time: string;
   /** `HEAD` when the check ran. */
   commit: string;
-  result: "nothing to check" | "passed" | "blocked" | "stopped";
+  result: "nothing to check" | "passed" | "failed" | "blocked" | "stopped";
   /** Why the check stopped. Only for the result `stopped`. */
   reason?: string;
   /** One entry per old test file that ran. */
