@@ -396,6 +396,7 @@ Note of cstack unit red: these cases are not named in this unit, and they passed
 - Refactor: none.
 - Commit message: feat(cli): write the section of the checks into the pull request at every push
 - Depends on: 8, 9
+- Escalated: the first implementer was stuck, because five existing cases of `cstack/test/publish.test.ts` that read the body of a pull request held wrong expectations at red. The escalation implementer saved a fresh red outside the worktree and committed the unit with no departure in behaviour or files. It only fixed one missing space in the return type of `checkOldTests()`.
 
 ### Unit 11: Add the option that runs the checks without pushing
 
