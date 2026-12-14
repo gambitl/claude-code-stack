@@ -369,6 +369,7 @@ Note of cstack unit red: these cases are not named in this unit, and they passed
 - Refactor: none.
 - Commit message: feat(cli): skip the check of the new tests for a ticket with no new behaviour
 - Depends on: 3, 5, 7
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack publish input errors > gives 2 for --timeout 0", "cstack publish input errors > gives 2 for --poll abc", "cstack publish input errors > gives 2 for --poll 0", "cstack publish input errors > gives 2 for --grace -1", "cstack publish input errors > gives 2 for --timeout 1.5", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with rebase, names the file and leaves the branch as it was", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with merge, names the file and leaves the branch as it was".
 
 ### Unit 9: Write the section of the checks for the pull request
 
