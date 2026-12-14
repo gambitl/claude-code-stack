@@ -1752,7 +1752,15 @@ describe("cstack publish runs the integration and end-to-end tests", () => {
   const scenario = { "gh pr create": { stdout: `${LINK}\n` } };
   const all = (o: { stdout: string; stderr: string }) => o.stdout + o.stderr;
   const head = (env: PublishEnv) => git(env.repo, "rev-parse", "HEAD");
-  const settings = (env: PublishEnv, value: object) => commitPlan(env.repo, JSON.stringify({ version: 1, ...value }), ".cstack/settings.json");
+  // The branch adds a new test that fails on the old code, so that the check of the new tests lets the push go. The settings keep the per-case runner and set the commands of the case.
+  const settings = (env: PublishEnv, value: { testCommands: object }) => {
+    mkdirSync(join(env.repo, "test"), { recursive: true });
+    writeFileSync(join(env.repo, "src/feature.txt"), "x\n");
+    writeFileSync(join(env.repo, "test/proves.test.ts"), "needs feature: src/feature.txt\n");
+    git(env.repo, "add", "src/feature.txt", "test/proves.test.ts");
+    git(env.repo, "commit", "-m", "chore: change");
+    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: { ...env.runner.commands, ...value.testCommands } }), ".cstack/settings.json");
+  };
   const record = (env: PublishEnv) => JSON.parse(readFileSync(join(runFolder(env.repo, PLAN_PATH), "publish.json"), "utf8"));
   const branchPushes = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith(branchRef));
 
@@ -2047,7 +2055,8 @@ describe("cstack publish updates the section of the checks at every push", () =>
     const plan = readPlan(readFileSync(join(env.repo, PLAN_PATH), "utf8"));
     const body = env.bodies()[0];
     expect(body.startsWith(`${plan.pullRequest!.body}\n\n${START}\n## Checks at the push\n`)).toBe(true);
-    expect(body.endsWith(END)).toBe(true);
+    // The line about the integration and end-to-end tests comes after the section.
+    expect(body.endsWith(`${END}\n\n${NO_E2E_LINE}`)).toBe(true);
     expect(count(body, START)).toBe(1);
   });
 
