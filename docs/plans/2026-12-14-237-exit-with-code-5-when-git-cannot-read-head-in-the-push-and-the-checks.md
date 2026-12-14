@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/head-reads-in-checks
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-14T18:52:53+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-14T19:44:02+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -417,7 +417,51 @@ I checked security and the leak of data through messages, the data model, scale,
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: fix(cli): exit with code 5 when git cannot read HEAD in the push and the checks
+
+````markdown
+## What this changes
+
+`cstack publish` now stops with exit code 5 when git cannot read `HEAD` in six more places. These are the push, the two reads in the update of the branch, and the start and the end of the check of the new tests and of the check of the old tests. Before, each read kept git's output without checking that git had succeeded, so a failure gave an empty commit and the run went on.
+
+The worst case is gone. A failing read in `pushBranch()` could look like a branch on origin with a commit that the local branch lacks, and the run ended with a false refusal and exit code 1. Now it ends with code 5 and says that git could not read `HEAD`. A branch that really lacks a commit is still refused with code 1.
+
+This follows #236, which did the same for the three reads in `publish()` itself.
+
+## Key decisions
+
+The function `readHead()` moved from `cstack/src/commands/publish.ts` to `cstack/src/publish/branch.ts` and is exported, so all reads use one function. The two checks call it without an `env`, so they keep the environment of the process, as before.
+
+A check that throws writes no record, like every other failing git command of a check. A failing end read never gives the refusal with code 1 that says `HEAD` moved.
+
+When the update has a conflict and git then cannot read `HEAD` after the abort, the exit code is 5, not 8. Cstack cannot say whether the branch is back where it was, and the guide sends code 5 to a failed report. The message still names the conflicting files.
+
+The manifest entry and the publish guide already named these causes of code 5, so they did not change. `README.md` did not change either.
+
+## Files
+
+The code is in `cstack/src/publish/branch.ts`, `new-tests.ts` and `old-tests.ts`, and in `cstack/src/commands/publish.ts`, which only lost its private copy of `readHead()`. The tests are new `describe` blocks in `cstack/test/publish.test.ts`, `new-tests.test.ts` and `old-tests.test.ts`. The plan is `docs/plans/2026-12-14-237-exit-with-code-5-when-git-cannot-read-head-in-the-push-and-the-checks.md`.
+
+## Tests
+
+`npm run typecheck` and `npm test` pass from `cstack/`. Each new case failed first, and each negative criterion was proved with `cstack unit break`.
+
+## Judgment calls from the independent review
+
+The reviewer changed nothing. It raised three points.
+
+1. The push test breaks `HEAD` at the second read that goes through the environment of `cstack publish`. A later extra read before the push would make the test point at the wrong read. Its message check would still catch it.
+2. When a check throws, `publish.json` keeps the results of the previous push. A normal stop deletes the old-tests result. Each result carries its commit.
+3. A conflict followed by a failing read exits with 5, not 8, as explained above.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without these answers.
+
+- Should `cstack publish` tell "not an ancestor" (exit code 1 of `git merge-base --is-ancestor`) from a failing git (exit code 128) in `pushBranch()` and `updateBranch()`, in a follow-up ticket? For: the maintainer.
+
+Fixes #237
+````
 
 ## Documentation
 
