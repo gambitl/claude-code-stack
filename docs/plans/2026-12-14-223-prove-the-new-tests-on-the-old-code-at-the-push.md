@@ -587,7 +587,41 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): prove the new tests on the old code at the push
+
+````markdown
+## What this does
+
+At every push, `cstack publish` now runs the new and changed test files of the branch on the old code, which is the code at the merge base. It refuses the push with exit code 1 when none of their cases fails there, because then the tests prove no change. A case that fails because its module does not exist yet counts as a failure, and the output lists it apart from the cases that fail on an assertion.
+
+A plan can hold the line `No new behaviour: <reason>` above its first unit. Then the check does not run, and the summary and the pull request give the reason.
+
+An old test that fails on the new code is now an information line. It never blocks the push, and nothing asks the maintainer about it. Both checks run at every push, and one section of the pull request holds their results. The line of the integration and end-to-end tests of #224 sits inside that section. A later push rewrites the section in an existing GitHub pull request or GitLab merge request. The new option `cstack publish --checks-only` runs both checks and stops before it looks for the forge.
+
+## Key decisions
+
+The decisions are in ADR-PTP-A (`docs/decisions/ADR-PTP-A-what-proves-a-ticket-at-the-push.md`). It will replace ADR-PVL-A and amend ADR-PVL-C once #226 removes the checks of each unit. The `declared` field and the "declared case(s)" count of the audit line are already gone, because nothing fills them. The line `No new behaviour:` counts wherever the plan holds it, and the summary says when it was added after the approval.
+
+## What changed
+
+The new check is in `cstack/src/publish/new-tests.ts`, and the section of the pull request is in `cstack/src/publish/section.ts`. The rest is in `cstack/src/commands/publish.ts`, `cstack/src/publish/forge.ts`, `cstack/src/publish/old-tests.ts`, `cstack/src/publish/old-test-verdict.ts`, `cstack/src/junit-report.ts`, `cstack/src/plan/read.ts`, `cstack/src/plan/approved.ts`, `cstack/src/manifest.ts` and the shared helpers in `cstack/src/test-files.ts`. The publish guide and the README paragraph of `cstack publish` are updated. The full plan is `docs/plans/2026-12-14-223-prove-the-new-tests-on-the-old-code-at-the-push.md`.
+
+## Tests
+
+`npm run typecheck` and `npm test` pass in `cstack/`, with 129 files and 2569 tests. The reviews found three real problems, which are fixed. The check deleted the plan file while it ran. A case name could ping a user in the pull request body. A stopped check left a stale old-tests result in `publish.json`.
+
+## Judgment calls from the independent review
+
+1. A changed snapshot does not prove a change on its own. The check of the new tests runs the `.snap` file, which gives no case. A branch whose only proof is a snapshot is refused, and the agent must add a test or the `No new behaviour:` line.
+2. `cstack/guides/resolve-issue/plan.md` still shows only the `publish: old test` lines in its "published" step, and still talks about declarations of changed tests. This pull request changes only `publish.md`, so #226 should fix it with the unit commands.
+3. With `--checks-only`, the full test suite does not run. So runs 7 and 8 do not prove the full suite.
+
+## Follow-ups
+
+The two re-exports in `cstack/src/unit-files.ts` and `cstack/src/unit-test-command.ts` stay until #226 deletes those files. Each push takes longer now, because each new or changed test file runs once on the old code. Runs 7 and 8 should measure it. A new test that fails on the old code for an unrelated reason, such as an unstable test, counts as proof, so the reviewers stay the safety net there.
+
+Fixes #223
+````
 
 ## Documentation
 
@@ -603,6 +637,7 @@ none
 - No guide says how to correct a wrong test after red. The way out (set the code aside, run red again) came from the escalation agents.
 - `cstack unit red` rewrites the plan file with a note, so the plan showed as modified after each unit, and once it added a duplicate note under unit 10.
 - The first implementer of unit 11 changed two unrelated existing cases by accident, and the escalation put them back.
+- After the answers to questions 4 and 5, unit 14 was added to the plan late, and Unit 4 gained two `- Changes test:` lines. The first test run after its commit was slow (several minutes), so I ran it in the background.
 - The rebase onto origin/main had conflicts around the end-to-end tests of #224. A replacement turned `\n` into a real newline in `publish.ts`, which broke commit 37cc8bb until the fix commit 87362c6.
 - Implementers and escalation agents reported "waiting on its own background work" before their real report. The harness forced me to hand back interim reports four times, while a helper still ran.
 
@@ -611,6 +646,7 @@ none
 - 2026-12-14: executor run started the build. Moved #223 to "in progress" with cstack tracker move.
 - 2026-12-14: the build resumed after four interim hand-backs. Units 1 to 13 are built and committed. Units 4, 7, 9, 10 and 11 were escalated. Next phase after build is the one `cstack next` prints.
 - 2026-12-14: review, independent review, update of the branch (rebased onto origin/main), documentation and briefing are done. Returned a needs-decision report with blocking questions 4 and 5.
+- 2026-12-14: after the answers to questions 4 and 5, built unit 14 (the line of the integration tests inside the section), reviewed it, drafted the pull request and closed the phase ready. Returned a done report.
 
 ## History
 
