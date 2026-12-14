@@ -523,6 +523,8 @@ Conventions reviewer: nothing at confidence 80 or more.
 
 Simplicity reviewer: six suggestions. Fixed: removal of `judgeFailures` and its types (e20341b), and of the `blocked` result and the `declared` field (131d17e, with README fix a2898d3). Declined as not worth the churn: the two re-exports in `unit-files.ts` and `unit-test-command.ts` (they keep old imports working until #226 removes those files), the `lineInApproved` callback, the one-line wrappers in `forge.ts`, and the `refusal` string of `checkNewTests`.
 
+Review after the answers to questions 4 and 5 (Unit 14, commit 6602b8a): a correctness reviewer found nothing at confidence 80 or more. Its notes: no test updates an existing GitLab merge request that holds the line of the integration tests, and the code is shared with GitHub. A body from an unreleased build of main with the line after the closing marker keeps that stale line, but no release produces that shape. Tests after unit 14: `npm run typecheck && npm test` in `cstack/` passed with 129 files and 2569 tests.
+
 Follow-up for #226: the audit line no longer prints declared cases, so the paragraph of this plan that says it keeps them is out of date.
 
 Tests: after the fixes, `npm run typecheck && npm test` in `cstack/` passed with 128 files and 2540 tests.
@@ -539,14 +541,11 @@ Independent review: one change, commit 9a58535. The reviewer added checks on the
 
 ### What you should know about what was built
 
-A question comes right after this message, and the pull request cannot open until you answer it.
-
-The branch does what the ticket asks. At the push, `cstack publish` runs the new and changed tests on the old code, and it refuses the push when none of their cases fails. A failing old test becomes an information line. The section of the pull request is rewritten at every push, and `--checks-only` runs the checks without pushing. I ran the type check and the full suite on the last commit of the branch (a5c1b3f), and all 2566 tests pass.
+The branch does what the ticket asks. At the push, `cstack publish` runs the new and changed tests on the old code, and it refuses the push when none of their cases fails. A failing old test becomes an information line. The section of the pull request is rewritten at every push, and `--checks-only` runs the checks without pushing. I ran the type check and the full suite on the last commit of the branch, and all 2569 tests pass.
 
 **What you need to do**
 
-- **Answer "Yes" to the question about two cases of `cstack/test/audit.test.ts`.** During the review, the audit line of the old tests lost its count of "declared case(s)". I ran the old version of that file on the new code, as the installed `cstack publish` 0.6.0 will do at the push. Two cases fail, and the approved plan does not declare them, so the push is refused without your "Yes". I recommend "Yes", because that count was always 0 and nothing fills it any more. I will declare both cases in the plan before the push, so we skip one refused push.
-- **Tell me "ok" to fix the line of the integration tests before the pull request opens.** The ticket that runs the integration tests at the push (#224) adds one line to the body. That line sits after the section, outside its two markers. At a second push the section is updated, but that line keeps naming the older commit. The CTO review of this ticket said that line belongs to the section. I recommend moving it inside: one more parameter and one more test.
+Nothing is open. You answered both questions after the build. The two audit cases are declared in the plan, and the line of the integration tests now sits inside the section of the pull request, so every push rewrites it. Unit 14 built that change, and I ran the type check and the full suite after it: all 2569 tests pass.
 
 **What to watch**
 
@@ -556,7 +555,7 @@ The branch does what the ticket asks. At the push, `cstack publish` runs the new
 
 **What changed since the plan**
 
-- The plan kept the `declared` field and the "declared case(s)" count until #226. The review removed them, which causes the question above.
+- The plan kept the `declared` field and the "declared case(s)" count until #226. The review removed them, and you accepted that, so the plan now declares the two audit cases that change.
 - The check of the new tests now leaves the plan file on the disk. Before that fix, `cstack marker fix` could not repair a stop in the middle.
 - Case names sit in code spans in the pull request, so a name cannot mention anyone.
 
