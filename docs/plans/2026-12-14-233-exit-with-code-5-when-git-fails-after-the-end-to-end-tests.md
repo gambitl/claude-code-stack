@@ -303,6 +303,10 @@ none
 
 ## Review log
 
+Impact notes. `checkEndToEnd` and `EndToEndResult` are used only in `cstack/src/publish/end-to-end-tests.ts`, `cstack/src/commands/publish.ts` and `cstack/test/publish-end-to-end.test.ts`, all in the diff. No other caller or fixture depends on the result kinds. The manifest meaning of code 5 is checked only for non-empty text. The guides are read by the guide tests, which the unit 3 run covered. No `WHY:` or `DECISION:` comment conflicts with the change.
+
+Reviewers. Correctness, security and conventions found nothing at confidence 80 or above. Simplicity found one cut: the two branches of `tool failed` and `refused` in `publish()` repeated the same output. It was fixed by merging them, with the same exit codes. Two older reads of `HEAD` without a check stay as a follow-up (see the non-blocking questions).
+
 ## Briefing
 
 ## Non-blocking questions
