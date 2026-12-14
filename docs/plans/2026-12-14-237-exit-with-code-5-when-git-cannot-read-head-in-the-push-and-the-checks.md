@@ -377,7 +377,7 @@ Removing the second argument of `isTestFile()` changes an existing case, `cstack
 ### Question 2: Four old cases of publish.test.ts from before the merge of main
 The commit that removes the second argument of `isTestFile()` changes one line of `cstack/test/publish.test.ts`. So the installed `cstack publish` 0.6.0 also runs the version of that file from unit 1 (commit eae8b77) on the new code. That version is older than the merge of `main`. Four of its cases build a sample plan whose units hold `Files` and `Test` lines. The code of plan format 4 from #227 rejects that plan with exit code 3, so the cases expect 1 and get 3. #227 changed the same cases on `main` in commit 2d1723d, and their version on `main` passes on the new code. The four cases are `cstack/test/publish.test.ts`: "cstack publish refuses while a unit is not done > refuses a unit with no commit and no Blocked line, and names it", `cstack/test/publish.test.ts`: "cstack publish refuses while a unit is not done > names every such unit, in the order of the plan", `cstack/test/publish.test.ts`: "cstack publish refuses while a unit is not done > never names a blocked unit" and `cstack/test/publish.test.ts`: "cstack publish refuses while a unit is not done > lists the unit rule after the Status rule and before the uncommitted files rule". Do you accept that these four cases change? Answer "Yes" to let the push go. Answer "No" to take the removal of the second argument of `isTestFile()` out of this pull request, before any push, and to do it in a ticket of its own after this pull request merges.
 - For: the user
-- Answer: open
+- Answer: Yes. The user picked « Oui, j'accepte ces quatre cas (recommandé) », through the coordinator, on 2026-12-14.
 
 ## Changes to what the ticket fixes
 
@@ -504,6 +504,8 @@ Fixes #237
 2026-12-14, after #227 merged: the merge commit e62db36 brought `main` into the branch with no conflict. Commit ca06d0b removed the second argument of `isTestFile()`. The type check and the full suite pass, with 123 files and 2256 cases. Next, `cstack publish` runs again for pull request #240.
 
 2026-12-14, second publish: `cstack publish` refused and pushed nothing. Four old cases of `cstack/test/publish.test.ts`, in the version of unit 1, fail on the new code with exit code 3. #227 changed the same cases on `main`, for plan format 4. Unit 1 now declares them, and blocking question 2 waits for the user.
+
+2026-12-14, after blocking question 2: the user answered yes, so `cstack publish` runs again.
 
 ## History
 
