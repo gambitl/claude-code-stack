@@ -261,7 +261,10 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Ticket #225: a comment is saved as a waiting comment. `cstack publish` posts it once the checks are green, with the link of the pull request.
+- Ticket #226: comment posted. It says that the sentences end step 2 of `implementer.md` and that the new test block fails if a rewrite drops them.
+- Ticket #229: comment posted. It says that the code map guide is one of many guides that the main conversation reads, so the measure should look at the code map phase on its own.
+- Decision record, `README.md` and the specification page: not needed, as the plan says.
 
 ## Executor notes
 
