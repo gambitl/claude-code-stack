@@ -28,7 +28,7 @@ The first command installs the `cstack` command. The second command copies the s
 
 To update, run the same two commands with the link of the newer release. Do not use `npm update -g`. It cannot update `cstack`, and it stops with a 404 error.
 
-Before you update, finish every run of `resolve-issue` that is in progress. A newer `cstack` can refuse the plan file of a run that an older version started. For example, `cstack` 0.4.0 reads only version 2 of the plan format, so it refuses the plan of a run that 0.3.2 started. In the same way, the first release after 0.5.0 reads only version 3, so it refuses the plan of a run that 0.5.0 started. Since #227, the first release after 0.6.0 reads only version 4, so it refuses the plan of a run that 0.6.0 started. When a run stops on that refusal, its message names the release that can read the plan. Install that release, run `cstack skills install` again, and finish the run.
+Before you update, finish every run of `resolve-issue` that is in progress. A newer `cstack` can refuse the plan file of a run that an older version started. For example, `cstack` 0.4.0 reads only version 2 of the plan format, so it refuses the plan of a run that 0.3.2 started. In the same way, the first release after 0.5.0 reads only version 3, so it refuses the plan of a run that 0.5.0 started. `cstack` 0.7.0 reads only version 4, so it refuses the plan of a run that 0.6.0 started. When a run stops on that refusal, its message names the release that can read the plan. Install that release, run `cstack skills install` again, and finish the run.
 
 To go back to an older release, first finish every run that the newer release started, because an older `cstack` refuses its plan file. An older `cstack` also refuses a settings key that it does not know. So remove such a key from `.cstack/settings.json` first. For example, remove the key `report` and the placeholder `{report}` from `testCommands` when you go back to 0.3.2. Then install the older release the same way, and run `cstack skills install` again.
 
@@ -157,7 +157,7 @@ The `resolve-issue` skill runs this command only through `cstack publish`. Its r
 
 `cstack` refuses the settings file in these cases. The `endToEnd` command is empty or holds a line break. It holds `{file}` or `{report}`. Its first word is in `forbiddenTools`. The key `endToEndTimeoutMinutes` is not a whole number from 1 to 1440, or it appears without `endToEnd`.
 
-The first release after 0.6.0 is the first that ships these keys. An older `cstack` refuses a settings file that holds them.
+Version 0.7.0 is the first release that ships these keys. An older `cstack` refuses a settings file that holds them.
 
 ## Check the commit subjects
 
