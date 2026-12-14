@@ -254,7 +254,7 @@ export function evaluateSteps(input: StepInput): Line[] {
       const builtTime = node.unit === undefined ? undefined : builtAt.get(node.unit);
       const end = builtTime === undefined ? later : closes.find((time) => time !== undefined && time >= builtTime);
       if (node.helper !== undefined) {
-        // WHY: ADR-RQG-C, section "How the audit ties an implementer to its unit".
+        // WHY: ADR-RQG-C, section "How the audit ties an implementer to its unit since #226".
         // A helper line of a unit takes only a launch whose own transcript holds a git commit call with the line Cstack-Unit of that unit, and only when git holds a commit of that unit, so one implementer never proves the line of another unit.
         const builtBy = (launch: Launch): boolean =>
           node.unit === undefined ||
