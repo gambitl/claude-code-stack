@@ -33,7 +33,7 @@ Each answer that you give makes the model read your whole context again, so neve
 
 If the run line says that the phase runs in the main conversation, do not follow that guide. Submit a failed report that names that phase, because the main conversation must do it first. One case differs: if that phase is `retro` and the plan file says `ready for review`, then `ready` is already closed, so commit the plan file if it has a change and submit your done report.
 
-To resume after an interruption, run `git status` to see what an earlier executor left, then run `cstack next --plan <plan file>` again. It already knows the next phase. `cstack plan status --plan <plan file>` shows which units are done.
+To resume after an interruption, run `git status` to see what an earlier executor left, then run `cstack next --plan <plan file>` again. It already knows the next phase. `cstack plan status --plan <plan file>` shows which units have a commit with their line `Cstack-Unit: <n>`.
 
 You cannot talk to the user. Never guess an answer that belongs to them. Return a needs-decision report instead.
 
