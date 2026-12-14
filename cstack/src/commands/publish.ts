@@ -181,7 +181,7 @@ function describeOutcome(outcome: ChecksOutcome, pushed: string, kind: ForgeKind
 }
 
 /** Reads HEAD. It gives the commit, or the error output of git when git fails. */
-function readHead(options: { cwd: string; env: NodeJS.ProcessEnv }): { commit: string } | { error: string } {
+function readHead(options: { cwd: string; env: NodeJS.ProcessEnv | undefined }): { commit: string } | { error: string } {
   const r = runProgram("git", ["rev-parse", "--verify", "HEAD"], options);
   return r.ok ? { commit: r.stdout.trim() } : { error: redact(r.stderr).trim() };
 }
