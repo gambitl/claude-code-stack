@@ -85,3 +85,31 @@ describe("publish guide: the new tests", () => {
     expect(part).toContain("When it fails again, submit the `published` report, and say that the section is out of date.");
   });
 });
+
+describe("publish guide: every cause of code 5", () => {
+  const SENTENCE_1 =
+    "It can be a push, a forge call, a git command that reads `HEAD` or updates the branch, a git command of a check, or a git command after the integration and end-to-end tests.";
+  const SENTENCE_2 = "It can also be a test file that could not run in a check, or test files that are not back after a check.";
+  const SENTENCE_3 = "After a push, it can also be a section of the checks in the pull request that could not be updated, or a waiting comment that could not be posted.";
+
+  it("the part on exit codes 4 and 5 lists the same causes of code 5 as the manifest", async () => {
+    const part = section(guide(), "Exit codes 4 and 5");
+    expect(part).toContain(`Exit code \`5\` means that a tool that \`cstack publish\` ran failed. ${SENTENCE_1}`);
+    expect(part).toContain(SENTENCE_2);
+    expect(part).toContain(SENTENCE_3);
+    const { COMMANDS } = await import("../../src/manifest.js");
+    const entry = (COMMANDS as { usage: string; exitCodes: Record<number, string> }[]).find((c) => c.usage.startsWith("cstack publish "));
+    expect(entry, "no entry for cstack publish").toBeDefined();
+    const text = entry!.exitCodes[5];
+    expect(text).toContain(SENTENCE_1);
+    expect(text).toContain(SENTENCE_2);
+    expect(text).toContain(SENTENCE_3);
+  });
+
+  it("the part on exit codes 4 and 5 says to run cstack publish once more when git could not read HEAD after the push", () => {
+    const part = section(guide(), "Exit codes 4 and 5");
+    expect(part).toContain(
+      "When the reason says that git could not read `HEAD` after the push, the push is done and the pull request is open. Run `cstack publish --plan <plan file>` once more. When it fails again, submit a failed report that names the problem.",
+    );
+  });
+});

@@ -48,8 +48,10 @@ A reason can say that a unit has no commit with its trailer and no Blocked line.
 
 ## Exit codes 4 and 5
 
-Exit code `4` means that the forge client is missing. Exit code `5` means that a push or a forge call failed. Submit a failed report that names the problem with `cstack report submit failed --plan <plan file>`. When the reason says that test files are not back, name the marker folder and those files in the failed report.
+Exit code `4` means that the forge client is missing. Exit code `5` means that a tool that `cstack publish` ran failed. It can be a push, a forge call, a git command that reads `HEAD` or updates the branch, a git command of a check, or a git command after the integration and end-to-end tests. It can also be a test file that could not run in a check, or test files that are not back after a check. After a push, it can also be a section of the checks in the pull request that could not be updated, or a waiting comment that could not be posted. Submit a failed report that names the problem with `cstack report submit failed --plan <plan file>`. When the reason says that test files are not back, name the marker folder and those files in the failed report.
 
 When the reason says that the section of the checks in the pull request is out of date, the push is done and the pull request is open. Run `cstack publish --plan <plan file>` once more. When it fails again, submit the `published` report, and say that the section is out of date.
+
+When the reason says that git could not read `HEAD` after the push, the push is done and the pull request is open. Run `cstack publish --plan <plan file>` once more. When it fails again, submit a failed report that names the problem.
 
 When `cstack publish` exits with `0`, finish with `cstack next --done publish --plan <plan file>` and the `published` report.
