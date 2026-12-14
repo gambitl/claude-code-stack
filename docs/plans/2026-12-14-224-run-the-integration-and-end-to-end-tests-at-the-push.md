@@ -408,11 +408,49 @@ Independent review: two fixes and three judgment calls.
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+`.cstack/settings.json` now accepts `testCommands.endToEnd` and its time limit `testCommands.endToEndTimeoutMinutes`. `cstack publish` runs that command right after the full suite and refuses the push with exit code 1 when it fails, times out, changes a tracked file, or when `HEAD` moves during the run. It does what the ticket asks, except the criterion about the option of #223 that runs the checks without pushing, because #223 is still open. I ran the three changed test files again: 121 cases pass, and the branch merges cleanly into `main`.
+
+**What you need to do.**
+
+- Keep one acceptance criterion open after this merge. The option of the ticket that proves the new tests on the old code (#223) must call `checkEndToEnd()`, and nothing tests it yet. A comment on #223 already says how. When you review the pull request of #223, check that its option calls it. If #223 merges first, ask for an update of this branch before you merge it.
+
+**What to watch.**
+
+- The stop of leftover processes only reaches the process group of the command. A test that starts a server with `setsid`, or a container with `docker compose up -d`, escapes it. The next push may then fail on a port in use.
+- When `testCommands.all` leaves a tracked file changed, the refusal blames the integration and end-to-end tests. The push is still refused, but the message points at the wrong command.
+- An older `cstack` refuses a settings file that holds the new keys. Set them in a repository only once every machine has the release after 0.6.0 (#228).
+
+**What changed since the plan.**
+
+- The reviews added two refusals: when `HEAD` moves while the command runs, and when git cannot list the changed files. The README says both.
+
+#### Details
+
+The build follows the approved plan in its five units (7abd9ee, b5a794b, 07a2b20, f03d231, 5822f47), plus two fixes from the reviews (59232ef and 2775ffd) and one README change (8bab3ec). I checked the change of `publish()` against the plan. `checkEndToEnd()` is called once, right after the block of the full suite (`cstack/src/commands/publish.ts`, line 252), the passed commit is kept in `publish.json` (line 258), and the line joins the body of a new pull request after the section of the old tests (line 303). I ran `npx vitest run test/publish-end-to-end.test.ts test/test-run.test.ts test/settings.test.ts` in `cstack/` on 2026-12-14: 3 files and 121 cases passed. `git log HEAD..origin/main` is empty and `git merge-tree --write-tree HEAD origin/main` succeeds, so the branch is up to date with `main`.
+
+The acceptance criterion "Once #223 has merged, the option that runs the checks without pushing also runs this command" is not met by this pull request. `gh issue view 223` shows the ticket open on 2026-12-14, so the option does not exist on `main` yet. The plan chose this split on purpose, and a comment on #223 says how its option can call `checkEndToEnd()`. The risk is that the criterion lives only in that comment once this pull request closes #224. The safe path is to check it in the review of the pull request of #223. If #223 merges first, the "Decisions" line about the `update-branch` phase applies, and this branch must call the function in the option before its merge. By default, nobody checks it, and the option of #223 would skip the integration and end-to-end tests without any test failing.
+
+The stop of leftover processes works as planned, and I verified one trap of Node. A child process that keeps a pipe open usually delays the `close` event until the child ends. `runTests()` writes both streams to a file instead of a pipe (`cstack/src/test-run.ts`, line 134), so `close` fires when the shell ends, and the kill at line 173 reaches the background `sleep` of the test. The kill sends SIGKILL to the process group only. A process that starts its own session with `setsid`, a daemon, or a container started through the Docker daemon is not in that group and survives. The security reviewer raised the session case and declined it as a follow-up. Nothing changes by default. A repository that hits this should stop its server inside its own command.
+
+The changed-files check runs `git diff --name-only -z HEAD --` after the command (`cstack/src/publish/end-to-end-tests.ts`, line 62 for the failure branch). The rule against uncommitted changes runs before the full suite (`cstack/src/commands/publish.ts`, line 101), so a tracked file that `testCommands.all` changes is only seen by this later check, and the message names the integration and end-to-end tests. This is judgment call 2 of the independent review. The push is still refused, so the behaviour is safe and only the message misleads. A later fix could compare the working copy before and after the command. Nothing changes by default.
+
+The new keys follow the version rule of ADR-SIC-D, so the settings format stays at version 1, and an older `cstack` refuses them (README line 33). This repository leaves them unset, as the plan decided, and the template stays unchanged. The comment on #228 asks the release notes to say this.
+
+Two refusals came from the reviews and were not in the plan. The first refuses when `HEAD` moved during the run (`cstack/src/publish/end-to-end-tests.ts`, line 54), so a commit made during a long run cannot be pushed untested. The second refuses when `git diff` itself fails (line 62), because a failing git prints no file and would let the push through. Both use exit code 1.
+
+That second refusal raises one new question. It is non-blocking, because the push is refused either way and only the exit code differs. Here it is, word for word, for the maintainer: "When `git diff` fails after the integration and end-to-end tests, `cstack publish` refuses with exit code 1. The manifest describes exit code 5 as 'A tool that cstack ran failed', and exit code 1 as 'Refused before any push'. Should this case use exit code 5 instead?" The source is `cstack/src/manifest.ts`, lines 240 and 244.
+
+All the questions of the question round are resolved. The name is `endToEnd` (blocking question 1). The template stays unchanged (blocking question 2). The time limit is the key `testCommands.endToEndTimeoutMinutes`, with 10 as the default and 1440 as the upper bound (blocking question 3). The skip on a commit that already passed, the check of tracked files, the stop of leftover processes and the line of the pull request were built as the user accepted them. The question about the two guides that run every command of `testCommands` stays open and non-blocking, as "Non-blocking questions" says.
+
+I checked security, data model lock-in, scale, failure modes, user-facing edge cases, operations cost, reversibility and hidden coupling. I found nothing more in scale, operations cost and data model lock-in.
 
 ## Non-blocking questions
 
 - Two guides of the skill run every command of `testCommands`: step 5 of `update-branch.md` and the tests of `review.md`. Once a repository sets `testCommands.endToEnd`, the executor and the reviewers also run its integration and end-to-end tests there, so runs get longer. Should a later ticket make those guides skip the `endToEnd` command, or keep running it? For: the maintainer. Open, not needed for this ticket.
+
+- When `git diff` fails after the integration and end-to-end tests, `cstack publish` refuses with exit code 1. The manifest describes exit code 5 as "A tool that cstack ran failed", and exit code 1 as "Refused before any push". Should this case use exit code 5 instead? For: the maintainer. Source: `cstack/src/manifest.ts`, lines 240 and 244. Open, not needed for this ticket.
 
 ## Pull request
 
