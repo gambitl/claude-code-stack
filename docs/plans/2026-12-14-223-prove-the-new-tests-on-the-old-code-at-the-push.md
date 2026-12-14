@@ -499,6 +499,12 @@ Follow-up for #226: the audit line no longer prints declared cases, so the parag
 
 Tests: after the fixes, `npm run typecheck && npm test` in `cstack/` passed with 128 files and 2540 tests.
 
+Independent review: one change, commit d2b028e. The reviewer added checks on the pull request body to the two `cstack publish` cases of the line `No new behaviour:`, because only a unit test of `checksSection()` checked that the pull request gives the reason. It found no bug, no security problem and no broken convention, and each acceptance criterion has a test. Judgment calls for the pull request:
+1. A changed snapshot does not prove a change on its own. The check of the new tests runs the `.snap` file, which gives zero cases, so a branch whose only proof is an updated snapshot is refused. The agent must add a test or the `No new behaviour:` line.
+2. `cstack/guides/resolve-issue/plan.md` still shows the user only the `publish: old test` lines in its "published" step, and the `worker_done` message carries only the first old-tests line. The new-tests lines reach the report, but not these two places.
+3. `plan.md` still says that only the declarations of the approved plan count, and the approval gate still asks about each `- Changes test:` line. The publish check no longer reads them, so #226 should remove this wording together with the unit commands.
+4. With `--checks-only` the full test suite does not run, as decided, so runs 7 and 8 do not prove the full suite.
+
 <phase review findings and fixes; phase independent-review: fixes and judgment calls>
 
 ## Briefing
