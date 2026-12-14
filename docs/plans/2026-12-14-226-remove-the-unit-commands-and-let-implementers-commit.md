@@ -663,7 +663,7 @@ I checked security and authorization, the data model, scale and performance, fai
 
 ## Non-blocking questions
 
-<phase plan: the non-blocking questions of the question round that stay open. Phase after-build-questions: the questions raised by the reviews or the briefing that do not stop the pull request. Each one word for word, with who it is for, or "none". They go into the pull request body under "Open questions, not needed for this pull request", after the user has seen them.>
+- For the maintainer: After the upgrade, a settings file that still holds `commitAttribution` makes every `cstack` command fail with exit code 3, `cstack next` included, and the old settings template held that key. Ticket #228 (the release) says that a run of 0.6.0 must end before the upgrade, but it does not mention this key. Should the release notes of #228 tell users to remove `commitAttribution` from their settings file, in the part "Before you upgrade"? I recommend yes.
 
 ## Pull request
 
