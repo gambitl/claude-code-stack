@@ -416,7 +416,14 @@ Once the check of the declared test files goes, nothing reads `fileOnTarget` of 
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes: the removed symbols (declarationProblems, uncoveredCriteria, behaviourRuleProblems, fileOnTarget, TestDeclaration, PlanDecision, readDecisions) have no user left in cstack/src or cstack/test. Old project pages under docs/projects still name some of them as history, which is fine. cstack audit and cstack measure still read plans of versions 1 to 3 through dropRemovedUnitLines. approved.ts stays, as decided. cstack/test/plan/approval.test.ts still mentions fileOnTarget in an object cast as never, which is harmless.
+
+Review findings and fixes:
+- Correctness reviewer: no finding. All three negative criteria have code and a test.
+- Security reviewer: no finding. All three negative criteria have code and a test.
+- Conventions reviewer: ADR-PTP-B did not name the Files line and the Changes test lines as removed, nor the gate change. Fixed in a docs commit.
+- Simplicity reviewer: UNIT_FIELDS as a flat list and a redundant `if (slot < 3)` wrapper. Fixed in a fix(cli) commit. The third point (inline LAST_VERSION_3_READER) was declined, because it follows the pattern of the other readers.
+- Not run by the implementers of units 6 and 7: check-wording.ts and e2e/chain.ts on the new guide and prompt sentences. The full test suite covers the wording tests.
 
 ## Briefing
 
