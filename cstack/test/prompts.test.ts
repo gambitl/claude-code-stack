@@ -358,3 +358,20 @@ describe("the independent reviewer prompt", () => {
     expect(sentences.some((s) => s.includes("Fix the cause, commit the fix, and submit the report again."))).toBe(true);
   });
 });
+
+describe("the sentences about reading in batches", () => {
+  const batches =
+    "Read in batches. Whenever you need several files or line ranges that do not depend on each other, ask for all of them in the same answer, as several tool calls at once.";
+
+  it("are in the implementer prompt, ending with the unit", () => {
+    expect(read("../skills/resolve-issue/agents/implementer.md")).toContain(`${batches} Keep reading this way until the unit is done.`);
+  });
+
+  it("are in the escalation prompt, ending with the unit", () => {
+    expect(read("../skills/resolve-issue/agents/implementer-escalation.md")).toContain(`${batches} Keep reading this way until the unit is done.`);
+  });
+
+  it("are in the code map guide, ending with the map", () => {
+    expect(read("../guides/resolve-issue/code-map.md")).toContain(`${batches} Keep reading this way until the map is done.`);
+  });
+});
