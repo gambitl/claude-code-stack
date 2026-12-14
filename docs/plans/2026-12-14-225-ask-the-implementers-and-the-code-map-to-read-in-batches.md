@@ -259,7 +259,7 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- `cstack/node_modules` was missing in the worktree, so the implementer ran `npm ci` once. It changed no tracked file.
 
 ## Hand-off log
 
@@ -331,3 +331,4 @@ The user answered on 2026-12-14, through the coordinator, and picked the recomme
 ### Architecture options
 
 No real choice remained after the question round, so no blueprint was drawn.
+- 2026-12-14, executor run 1: built unit 1 with one implementer (commit a422fb3), no escalation. Failing and passing runs are saved.
