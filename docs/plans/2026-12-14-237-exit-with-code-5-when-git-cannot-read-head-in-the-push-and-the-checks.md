@@ -249,6 +249,9 @@ clear
 - The manifest entry of `cstack publish` and the section "Exit codes 4 and 5" of `cstack/guides/resolve-issue/publish.md` do not change, because they already name "a git command that reads `HEAD` or updates the branch" and "a git command of a check" among the causes of code 5. (2026-12-14, an assumption not asked) Not a behaviour rule.
 - A fake `git` of a test comes first in the `PATH` of `deps.env`, and it calls the real git by the full path that the test finds before it changes `PATH`. To show the false refusal of `pushBranch()`, the fake really writes `ref: refs/heads/missing` into `.git/HEAD`, because the check of ancestry must fail too. A test of a check breaks `.git/HEAD` before a direct call for the start read, or from its test command for the end read. (2026-12-14, an assumption not asked) Not a behaviour rule.
 - The user approved the plan, with its three units and no declared change of an existing test. (2026-12-14, the user, through the coordinator) Not a behaviour rule.
+- This ticket also removes the second argument of `isTestFile()` in `cstack/src/test-files.ts`, and updates its doc comment, which still names the Test line of a unit. Every caller in `cstack/src/publish/new-tests.ts` and `cstack/src/publish/old-tests.ts` passes an empty string, so these calls and the call at line 1202 of `cstack/test/publish.test.ts` lose that argument. The worker of #227 asked it, and the user decided it after the approval of this plan. (2026-12-14, the user, through the coordinator) Not a behaviour rule.
+- Make the change of `isTestFile()` only after #227 merges, because #227 removes its fourth caller, at line 544 of `cstack/src/plan/read.ts`. First bring `main` into this branch, then make the change in one commit, then run `cstack publish` again for pull request #240. Never change `cstack/src/plan/read.ts` in this branch. (2026-12-14, the user, through the coordinator) Not a behaviour rule.
+- The case "shared test helpers > isTestFile tells a test file from a code file" of `cstack/test/test-files.test.ts` changes on purpose. Its first check becomes `isTestFile("Src/Odd.TEST.ts")`, which is true. A new check says that `isTestFile("Src/Odd.ts")` is false. The other checks only lose their second argument, and the name of the case stays. (2026-12-14, the user, through the coordinator) Not a behaviour rule.
 
 ## Architecture
 
@@ -325,10 +328,11 @@ The second case builds the same repository, with `HEAD` intact. Only a test file
 For `cstack unit break`, the patch weakens the start read in `cstack/src/publish/new-tests.ts` only: when git fails, the check goes on with an empty commit.
 
 ### Unit 3: Exit with code 5 when git cannot read HEAD in the check of the old tests
-- Files: `cstack/src/publish/old-tests.ts`, `cstack/test/old-tests.test.ts`
+- Files: `cstack/src/publish/old-tests.ts`, `cstack/test/old-tests.test.ts`, `cstack/test/test-files.test.ts`
 - Test: `cstack/test/old-tests.test.ts`: checkOldTests stops with code 5 when git cannot read HEAD > throws a failure with code 5 that names HEAD when git cannot read HEAD at the start
 - Test: `cstack/test/old-tests.test.ts`: checkOldTests stops with code 5 when git cannot read HEAD > throws a failure with code 5 when git cannot read HEAD at the end, and does not say that HEAD moved
 - Negative criterion 3: checkOldTests stops with code 5 when git cannot read HEAD > throws a failure with code 5 when git cannot read HEAD at the end, and does not say that HEAD moved
+- Changes test: `cstack/test/test-files.test.ts`: shared test helpers > isTestFile tells a test file from a code file — the second argument of `isTestFile()` goes away, so the first check of the case, which was true only through that argument, becomes a check of a test file name in upper and lower case. The user accepted this change after the approval of the plan, in blocking question 1.
 - Minimum code: In `checkOldTests()` of `cstack/src/publish/old-tests.ts`, import `readHead` from `./branch.js`, next to `PublishFailure`. Replace the read of line 149 with `readHead({ cwd: root })`, as the first git command of the check. With no `env`, git gets the environment of the process, as today. When git fails, throw `new PublishFailure(<message>, 5)` with this message: `git could not read HEAD at the start of the check of the old tests, so nothing was pushed. Check the repository, then run cstack publish again.\n<error output>`. Replace the read of line 228 with `readHead({ cwd: root })`. When git fails, throw `new PublishFailure(<message>, 5)` with this message: `git could not read HEAD at the end of the check of the old tests, so cstack cannot say whether HEAD moved. Every file is back. Nothing was pushed. Check the repository, then run cstack publish again.\n<error output>`. Otherwise compare the commit with the start commit, and keep today's refusal with code 1 when it differs. Change nothing else in the file.
 - Refactor: none.
 - Commit message: fix(cli): exit with code 5 when git cannot read HEAD in the check of the old tests
@@ -361,13 +365,16 @@ For `cstack unit break`, the patch weakens the end read in `cstack/src/publish/o
 - Answer: <the answer, its source and its date in the form YYYY-MM-DD>
 Write "- Answer: open" until someone answers. Number the questions from 1 with no gap. -->
 
-none
+### Question 1: The changed case of isTestFile
+Removing the second argument of `isTestFile()` changes an existing case, `cstack/test/test-files.test.ts`: "shared test helpers > isTestFile tells a test file from a code file". Its first check, `isTestFile("Src/Odd.ts", "src/odd.TS")`, is true only because the path equals the second argument. The proposed change makes it `isTestFile("Src/Odd.TEST.ts")`, which is true, adds a check that `isTestFile("Src/Odd.ts")` is false, and removes the second argument of the other checks. Do you accept this change of the case?
+- For: the user
+- Answer: Yes. The user picked « J'accepte ce changement du cas (recommandé) », through the coordinator, on 2026-12-14.
 
 ## Changes to what the ticket fixes
 
 <!-- Phase questions and phase plan fill this section. Write one line for each change to what the ticket fixes, such as a function signature or a message: "- <the change> Blocking question: <n>". The number <n> is the blocking question where the user decided the change. Write the single word "none" when nothing changes. Do not write "none" next to a change. -->
 
-none
+- `isTestFile(path, testFile)` in `cstack/src/test-files.ts` becomes `isTestFile(path)`, by a decision of the user after the approval of this plan, and its existing case changes. Blocking question: 1
 
 ## Review log
 
@@ -478,6 +485,10 @@ Fixes #237
 2026-12-14, executor run 1: moved the ticket to "in progress" and committed the plan file. Building the units next.
 
 2026-12-14, executor run 1 (continued): built the three units, ran the four reviews and the independent review (no change), found the branch up to date with main, documented the ticket and #228, and got the briefing. Report to return: done.
+
+2026-12-14, executor run 2: ran `cstack publish`, which pushed the branch once and opened pull request #240. Its checks are green, and the old tests passed with no declared case. Report: published.
+
+2026-12-14, after the publish: the user added the removal of the second argument of `isTestFile()` to this ticket, to be done after #227 merges, as `## Decisions` says.
 
 ## History
 
