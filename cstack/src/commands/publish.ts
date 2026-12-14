@@ -279,6 +279,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         root: located.root,
         runDir: folder,
         targetBranch: plan.header["Target branch"],
+        planFile: located.relative,
         commands: settings.testCommands,
         io: checkIo,
         home: deps.env ? deps.env.HOME : homedir(),

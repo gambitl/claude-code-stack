@@ -1936,6 +1936,35 @@ describe("cstack publish runs the new tests on the old code before the push", ()
     expect(record(env).newTests.result).toBe("stopped");
   });
 
+  it("keeps the plan file on the disk during the check, so cstack marker fix still finds the plan", async () => {
+    const env = envWith();
+    change(env, { "src/value.txt": "bad\n", [NEW]: "case value changed: src/value.txt holds bad\n" });
+    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: { ...env.runner.commands, file: `echo changed >> src/value.txt && ${env.runner.commands.file}` } }), ".cstack/settings.json");
+    const { code } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(5);
+    expect(existsSync(join(env.repo, PLAN_PATH))).toBe(true);
+    const { markerFix } = await import("../src/commands/marker-fix.js");
+    const { out, io } = collect();
+    expect(await markerFix(["--plan", PLAN_PATH], io, env.repo, 200)).toBe(0);
+    expect(out.stderr).toBe("");
+    expect(existsSync(marker(env))).toBe(false);
+    expect(readFileSync(join(env.repo, "src/value.txt"), "utf8")).toBe("bad\n");
+    expect(existsSync(join(env.repo, PLAN_PATH))).toBe(true);
+    expect(git(env.repo, "status", "--porcelain", "--untracked-files=no").trim()).toBe("");
+  });
+
+  it("runs the test files without a patch when the branch changes only test files and the plan file", async () => {
+    const env = envWith();
+    change(env, { [NEW]: "case value changed: src/value.txt holds good\n" });
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(env.runner.log()).toContain(NEW);
+    expect(out.stderr).not.toContain("git cannot put back the old code");
+    expect(existsSync(join(env.repo, PLAN_PATH))).toBe(true);
+    expect(existsSync(marker(env))).toBe(false);
+    expect(record(env).newTests.result).toBe("nothing fails");
+    expect(code).toBe(1);
+  });
+
   const LINE = "No new behaviour: the change only moves code";
   const withLine = (text: string) => text.replace(/^(## Implementation units\n)/m, `$1\n${LINE}\n`);
 
