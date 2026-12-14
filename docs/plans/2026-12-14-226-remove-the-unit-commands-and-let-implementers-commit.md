@@ -631,11 +631,16 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Unit 1: the first implementer got stuck, because `commit-lock.test.ts` runs `commit-lock.ts` as plain .ts in child processes, and the planned move added a local import. The escalation fixed it.
+- Unit 8: the first implementer fixed two wrong expected values after its red run, so `cstack unit green` refused the changed test. The escalation made a new red run from a saved patch.
+- Unit 11 and unit 12: the installed 0.6.0 hook refused `git add` and `git commit` for the implementers. I committed both units myself with the line `Cstack-Unit: <n>`.
+- The plan file is 43k tokens, too large for one Read, so I read it in parts.
+- Twice I handed back while an escalation helper still ran, and the coordinator had to relay its report.
+- The README audit paragraph still held stale unit-command sentences after unit 12, so I removed them in a README fix commit.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-14: moved #226 to in progress, built units 1 to 12 (units 1 and 8 escalated, units 11 and 12 committed by the executor), ran the full suite (122 files, 2277 cases) and typecheck, all passing. Returned interim failed reports while helpers ran, then continued on the coordinator's request.
 
 ## History
 
