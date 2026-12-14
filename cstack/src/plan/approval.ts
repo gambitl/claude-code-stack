@@ -1,6 +1,5 @@
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import type { TargetFile } from "./commits.js";
 import { realDate, type PlanFact, type PlanRead } from "./read.js";
 
 /** One message for each change to what the ticket fixes whose blocking question is missing or unanswered. */
@@ -13,36 +12,6 @@ export function changeProblems(plan: PlanRead): string[] {
     else if (question.open || question.answer.trim() === "") problems.push(`${where} has no answer yet.`);
   }
   return problems;
-}
-
-/** One message for each declared test file that the target branch lacks or that cstack cannot check. It asks once for each `- Changes test:` line. */
-export function declarationProblems(plan: PlanRead, fileOnTarget: (path: string) => TargetFile): string[] {
-  const problems: string[] = [];
-  for (const unit of plan.units) {
-    for (const declaration of unit.changesTests ?? []) {
-      const target = fileOnTarget(declaration.file);
-      const where = `The declared test file \`${declaration.file}\` at line ${declaration.line} of the plan`;
-      if (target.state === "missing") {
-        problems.push(
-          `${where} does not exist on \`${target.ref}\`. A \`- Changes test:\` line names a test that exists before the change. If the file is new on the target branch, fetch it and run \`cstack next --done plan\` again.`,
-        );
-      } else if (target.state === "unreadable") {
-        problems.push(
-          `${where} cannot be checked, because cstack cannot read the target branch \`${target.ref}\`. Check the \`Target branch\` line, fetch the branch and run \`cstack next --done plan\` again.`,
-        );
-      }
-    }
-  }
-  return problems;
-}
-
-/** One message for each negative criterion that no unit names on a `- Negative criterion <k>:` line. */
-export function uncoveredCriteria(plan: PlanRead): string[] {
-  const covered = new Set(plan.units.flatMap((unit) => unit.negativeCriteria.map((c) => c.criterion)));
-  return plan.negativeCriteria
-    .map((_, index) => index + 1)
-    .filter((k) => !covered.has(k))
-    .map((k) => `Negative criterion ${k} is covered by no unit. Add a \`- Negative criterion ${k}:\` line to the unit whose test proves it.`);
 }
 
 // WHY: in the runs of #86, #89, #100, #112 and #118 a behaviour rule of `## Decisions` had no test case. In the runs of #66 and #108 a unit built the rule of a later unit.

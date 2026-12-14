@@ -33,25 +33,6 @@ export function targetRef(repoDir: string, targetBranch: string): string {
   return upstream.status === 0 && upstream.stdout.trim() ? upstream.stdout.trim() : targetBranch;
 }
 
-/** Whether a file exists on the target branch. `unreadable` means the branch itself cannot be read. */
-export interface TargetFile {
-  ref: string;
-  state: "exists" | "missing" | "unreadable";
-}
-
-/** Says whether a path exists on the target branch, read from the same ref as `listUnitCommits()`. */
-export function fileOnTarget(repoDir: string, targetBranch: string, path: string): TargetFile {
-  let ref: string;
-  try {
-    ref = targetRef(repoDir, targetBranch);
-  } catch (error) {
-    if (error instanceof PlanFormatError) return { ref: targetBranch, state: "unreadable" };
-    throw error;
-  }
-  const found = git(repoDir, ["cat-file", "-e", `${ref}:${path}`]);
-  return { ref, state: found.status === 0 ? "exists" : "missing" };
-}
-
 /** Whether a word of the plan names a commit that HEAD or the target ref holds. */
 export interface CommitOnBranch {
   /** The target ref that was asked, or the target branch name when it was not read. */
