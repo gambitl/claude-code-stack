@@ -389,7 +389,15 @@ The user wants a limit of ten minutes for the command of the integration and end
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+**Impact notes.** `TestCommands` is read by `test-run.ts`, `changed-test.ts`, `unit-test-command.ts` and `publish/old-tests.ts`. None of them iterates its keys, so the new keys reach no other step. `checkEndToEnd()` has one caller, `publish()`. `PublishRecord` gains one optional field. The body of a new pull request now ends with the end-to-end line, which two existing cases check, and unit 4 changed them as the plan declared. The README paragraph of `cstack publish` is untouched.
+
+**Correctness reviewer.** One important finding: `checkEndToEnd()` did not notice that `HEAD` moved while the command ran, so a commit made during the run could be pushed untested. Fixed in e0261a6, which re-reads `HEAD` after the run and refuses, with a new case. The security reviewer reported the same gap at lower confidence.
+
+**Security reviewer.** Nothing at the confidence bar. Declined as follow-ups: the changed-files check passes if `git diff` itself fails, a leftover process that starts its own session escapes the kill, and `redact()` hides only the credentials of a URL, as for the full suite.
+
+**Conventions reviewer.** Nothing at the confidence bar. Two minor notes, declined: `git rev-parse HEAD` runs twice in `publish()`, and the `git diff` call takes no `env`.
+
+**Simplicity reviewer.** Three small shrink ideas (drop the "passed before" kind, build the pull request line once, drop `minuteMs`). Declined, because the approved plan fixes those shapes and the gain is about five lines.
 
 ## Briefing
 
