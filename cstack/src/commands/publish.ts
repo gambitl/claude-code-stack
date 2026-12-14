@@ -180,6 +180,12 @@ function describeOutcome(outcome: ChecksOutcome, pushed: string, kind: ForgeKind
   }
 }
 
+/** Reads HEAD. It gives the commit, or the error output of git when git fails. */
+function readHead(options: { cwd: string; env: NodeJS.ProcessEnv | undefined }): { commit: string } | { error: string } {
+  const r = runProgram("git", ["rev-parse", "--verify", "HEAD"], options);
+  return r.ok ? { commit: r.stdout.trim() } : { error: redact(r.stderr).trim() };
+}
+
 export async function publish(args: string[], io: Io, deps: PublishDeps = defaultPublishDeps()): Promise<number> {
   let parsed;
   let timeoutMinutes: number;
@@ -246,9 +252,15 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         } else {
           const tests = await runTests(located.root, testScript(settings.testCommands), undefined);
           if (tests.exitCode !== 0) {
-            const commit = runProgram("git", ["rev-parse", "--verify", "HEAD"], options).stdout.trim();
-            writeTestMarker(folder, { commit, time: new Date(deps.now()).toISOString() });
+            const read = readHead(options);
+            writeTestMarker(folder, { commit: "commit" in read ? read.commit : "", time: new Date(deps.now()).toISOString() });
             const why = tests.timedOut ? "The tests timed out." : "The tests failed.";
+            if ("error" in read) {
+              throw new PublishFailure(
+                `${why} Then git could not read HEAD, so nothing was pushed. The branch now holds the update, and the next run will test again. Check the repository, then run cstack publish again.\n${redact(lastLines(tests.output))}\n${read.error}`,
+                5,
+              );
+            }
             io.stderr(
               `cstack publish: ${why} Nothing was pushed. The branch now holds the update, and the next run will test again.\n${redact(lastLines(tests.output))}\n${summary(record, madeNow)}`,
             );
@@ -257,7 +269,14 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
           removeTestMarker(folder);
         }
       }
-      const head = runProgram("git", ["rev-parse", "--verify", "HEAD"], options).stdout.trim();
+      const headRead = readHead(options);
+      if ("error" in headRead) {
+        throw new PublishFailure(
+          `git could not read HEAD before the integration and end-to-end tests, so nothing was pushed. Check the repository, then run cstack publish again.\n${headRead.error}`,
+          5,
+        );
+      }
+      const head = headRead.commit;
       const endToEnd = await checkEndToEnd({ root: located.root, commands: settings.testCommands, head, passedOn: record.endToEndPassed });
       if (endToEnd.kind === "refused" || endToEnd.kind === "tool failed") {
         io.stderr(`cstack publish: ${endToEnd.message}\n${summary(record, madeNow)}`);
@@ -348,7 +367,14 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       }
       writePublishRecord(folder, record);
 
-      const pushedCommit = runProgram("git", ["rev-parse", "--verify", "HEAD"], options).stdout.trim();
+      const pushedRead = readHead(options);
+      if ("error" in pushedRead) {
+        throw new PublishFailure(
+          `git could not read HEAD after the push, so cstack publish did not wait for the checks. The push is done and the pull request is open. Run cstack publish again to wait for the checks.\n${pushedRead.error}`,
+          5,
+        );
+      }
+      const pushedCommit = pushedRead.commit;
       const url = record.pullRequest;
       // On GitLab the pipeline carries its own commit, so the checks are empty until it shows the pushed one.
       const iid = github ? "" : gitlabIid(url);

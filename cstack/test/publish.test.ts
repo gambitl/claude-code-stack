@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -2250,5 +2251,94 @@ describe("cstack publish exits with 5 when git fails after the integration and e
     const entry = COMMANDS.find((c) => c.usage.startsWith("cstack publish"))!;
     expect(entry.exitCodes[5]).toContain("a git command after the integration and end-to-end tests");
     expect(entry.exitCodes[5]).toContain("A tool that cstack ran failed");
+  });
+});
+
+describe("cstack publish exits with 5 when git cannot read HEAD", () => {
+  const LINK = "https://github.com/o/r/pull/7";
+  const branchRef = "refs/heads/gambitl/units";
+  const scenario = { "gh pr create": { stdout: `${LINK}\n` } };
+  const all = (o: { stdout: string; stderr: string }) => o.stdout + o.stderr;
+  const settings = (env: PublishEnv, value: object) => commitPlan(env.repo, JSON.stringify({ version: 1, ...value }), ".cstack/settings.json");
+  const moveMain = (env: PublishEnv) => {
+    git(env.repo, "checkout", "-q", "main");
+    commitFiles(env.repo, ["main.txt"]);
+    git(env.repo, "push", "-q", "origin", "main");
+    git(env.repo, "checkout", "-q", "gambitl/units");
+  };
+  const branchPushes = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith(branchRef));
+  const BREAK = "echo 'ref: refs/heads/missing' > .git/HEAD";
+
+  it("exits with 5 when git cannot read HEAD before the integration and end-to-end tests, and pushes nothing", async () => {
+    const env = makePublishEnv();
+    env.scenario(scenario);
+    settings(env, { testCommands: { ...env.runner.commands, all: `touch all-ran && ${BREAK}`, endToEnd: "touch e2e-ran" } });
+    moveMain(env);
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(5);
+    expect(existsSync(join(env.repo, "all-ran"))).toBe(true);
+    expect(existsSync(join(env.repo, "e2e-ran"))).toBe(false);
+    expect(out.stderr).toContain("cstack publish: git could not read HEAD before the integration and end-to-end tests, so nothing was pushed.");
+    expect(branchPushes(env)).toEqual([]);
+    expect(env.calls().filter((c) => c.program === "gh" && c.args.slice(0, 2).join(" ") === "pr create")).toEqual([]);
+  });
+
+  it("exits with 5 with --checks-only when git cannot read HEAD before the integration and end-to-end tests, and runs neither check", async () => {
+    const env = makePublishEnv();
+    const real = execFileSync("sh", ["-c", "command -v git"], { env: process.env, encoding: "utf8" }).trim();
+    const fakes = mkdtempSync(join(tmpdir(), "cstack-fake-git-"));
+    writeFileSync(
+      join(fakes, "git"),
+      `#!/bin/sh\nif [ "$#" = 3 ] && [ "$1" = rev-parse ] && [ "$2" = --verify ] && [ "$3" = HEAD ]; then\n  echo "fatal: the fake git cannot read HEAD" >&2\n  exit 128\nfi\nexec '${real}' "$@"\n`,
+    );
+    chmodSync(join(fakes, "git"), 0o755);
+    env.deps.env.PATH = `${fakes}:${env.deps.env.PATH ?? ""}`;
+    settings(env, { testCommands: { ...env.runner.commands, all: "true", endToEnd: "touch e2e-ran" } });
+    const { code, out } = await run(env, ["--checks-only"]);
+    expect(code).toBe(5);
+    expect(out.stderr).toContain("cstack publish: git could not read HEAD before the integration and end-to-end tests, so nothing was pushed.");
+    expect(existsSync(join(env.repo, "e2e-ran"))).toBe(false);
+    expect(env.runner.log()).toEqual([]);
+    expect(all(out)).not.toContain("the checks are done");
+    expect(env.pushes()).toEqual([]);
+    expect(env.calls().filter((c) => c.program === "gh" || c.program === "glab")).toEqual([]);
+  });
+
+  it("exits with 5 when git cannot read HEAD after the push, says that the push is done, and does not wait for the checks", async () => {
+    const env = makePublishEnv();
+    env.scenario(scenario);
+    appendFileSync(join(env.bare, "hooks", "post-receive"), `printf 'ref: refs/heads/missing\\n' > '${join(env.repo, ".git", "HEAD")}'\n`);
+    const { code, out } = await run(env, ["--grace", "0", "--timeout", "1", "--poll", "30"]);
+    expect(code).toBe(5);
+    expect(branchPushes(env)).toHaveLength(1);
+    expect(out.stderr).toContain("cstack publish: git could not read HEAD after the push, so cstack publish did not wait for the checks. The push is done and the pull request is open.");
+    expect(env.calls().filter((c) => c.program === "gh" && ["pr checks", "pr view"].includes(c.args.slice(0, 2).join(" ")))).toEqual([]);
+  });
+
+  it("exits with 1 when the tests fail with a working git, then with 5 when git cannot read HEAD after them, names both problems and keeps the test marker", async () => {
+    const env = makePublishEnv();
+    env.scenario(scenario);
+    settings(env, { testCommands: { all: `echo boom-line; test -f break-head && ${BREAK}; exit 1` } });
+    moveMain(env);
+    const first = await run(env, ["--grace", "0"]);
+    expect(first.code).toBe(1);
+    expect(first.out.stderr).toContain("The tests failed. Nothing was pushed.");
+    expect(first.out.stderr).toContain("boom-line");
+    writeFileSync(join(env.repo, "break-head"), "x\n");
+    const second = await run(env, ["--grace", "0"]);
+    expect(second.code).toBe(5);
+    expect(second.out.stderr).toContain("cstack publish: The tests failed. Then git could not read HEAD, so nothing was pushed.");
+    expect(second.out.stderr).toContain("boom-line");
+    const file = join(runFolder(env.repo, PLAN_PATH), "publish-tests.json");
+    expect(existsSync(file)).toBe(true);
+    expect(JSON.parse(readFileSync(file, "utf8")).commit).toBe("");
+    expect(branchPushes(env)).toEqual([]);
+  });
+
+  it("names a git command that reads HEAD and a waiting comment among the causes of code 5 in the manifest", async () => {
+    const { COMMANDS } = await import("../src/manifest.js");
+    const entry = COMMANDS.find((c) => c.usage.startsWith("cstack publish"))!;
+    expect(entry.exitCodes[5]).toContain("It can be a push, a forge call, a git command that reads `HEAD` or updates the branch, a git command of a check, or a git command after the integration and end-to-end tests.");
+    expect(entry.exitCodes[5]).toContain("After a push, it can also be a section of the checks in the pull request that could not be updated, or a waiting comment that could not be posted.");
   });
 });
