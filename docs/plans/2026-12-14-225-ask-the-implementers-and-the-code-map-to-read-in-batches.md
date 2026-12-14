@@ -243,6 +243,8 @@ Reviewers. The correctness, security, conventions and simplicity reviewers found
 
 Tests. `npm run typecheck` and the full `npm test` pass in `cstack/`: 125 files, 2515 tests.
 
+Independent review: none. The reviewer changed nothing. It raised two judgment calls. First, the new bullet of `implementer-escalation.md` repeats step 2 of `implementer.md`, which that prompt already tells the helper to follow. The ticket asks for the bullet, so it stays. Second, step 6 of `code-map.md` says that the code-explorer helpers follow the same steps, so they may also pick up the batch reading. The measure of #229 may want to split its result by family of agents.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
