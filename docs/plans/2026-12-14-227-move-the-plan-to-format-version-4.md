@@ -432,7 +432,42 @@ Independent review: one fix, commit 936b00c "docs: drop the two removed checks o
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The branch moves the plan to format version 4, as the ticket asked, in eight units. A run now refuses a plan of version 3, and the message names 0.6.0 as the release that reads it. `cstack audit` and `cstack measure` still read versions 1 to 3. The approval gate asks nothing about changed tests, and the reviewers of correctness and of security now get the negative criteria. I ran the type check and the 39 test files that the change touches again, and everything passes. The only gap from the ticket is `approved.ts`, which you chose to keep.
+
+**What you need to do**
+
+- **Do not install the `cstack` of `main` on your machine until every run of the P2 wave is finished.** Those runs, such as the one that fixes the reads of `HEAD` (#236), have a plan in version 3. A `cstack` that reads version 4 refuses their plan in the middle of the run. The comment for the release ticket (#228) says the same.
+
+**What to watch**
+
+- I tried the merge of this branch with the branch of #236, which runs in parallel. It merges with no conflict, the type check passes, and the 181 tests of `cstack publish` pass. The ticket that changes the publish checks (#237) has not started yet. If it adds a test that writes `- Files:`, `- Test:` or `Format: cstack-plan/3`, that test fails once its branch takes this one.
+- The reviewers are now the only safety net for the negative criteria. In the next runs, check that the review log names, for each criterion, the code and the test. In this run, both reviewers did it.
+
+**What changed since the plan**
+
+- Three test cases of the guides got new names, because their old names described the gate question that is gone.
+- The independent review removed two sentences of the README that described the checks this ticket removes.
+- Units 4, 5 and 6 had to redo their step where the tests must fail first, because their code was written too early. The end result is what the plan described.
+
+#### Details
+
+The ticket is met. `cstack/src/plan/read.ts` line 1 now sets `PLAN_FORMAT` to `cstack-plan/4`, and `LAST_VERSION_3_READER` is `0.6.0` (line 10). `stopOnFormat` lets versions 1, 2 and 3 through only under `acceptOlderFormats` (line 263), and `dropRemovedUnitLines` blanks the old unit lines of those plans without moving the other line numbers. The four new cases of `cstack/test/plan/read.test.ts`, the close of the plan without endings, the template, the gate guide and `review.md` are all covered by tests. I ran `npm run typecheck` and `vitest run` on `test/e2e`, `test/guides`, `test/prompts.test.ts`, `test/plan` and `test/template.test.ts` on 29aad1c: 39 files and 513 cases pass. `cstack/src/plan/approved.ts` and `cstack/src/commands/publish.ts` are unchanged against `origin/main`, as blocking question 1 decided. No file of `cstack/src` or `cstack/test` still names `fileOnTarget`, as blocking question 4 decided. The review log said a cast in `approval.test.ts` still named it, but that mention is gone too.
+
+The action for the person comes from the format refusal itself. `cstack/src/plan/read.ts` refuses version 3 for every command except the audit and the measure. The pre-tool hook reads only the run file, not the plan (`cstack/src/commands/hook-pre-tool-use.ts`, lines 45-55), so the hook does not block a run in progress. But the next `cstack next`, `cstack plan section`, `cstack plan status`, `cstack report` or `cstack publish` of that run exits with 3. The other run of the wave in the worktree `head-reads-in-checks` (#236) uses a plan of version 3. #228 makes the release after milestone P2, so the safe order is: finish every run of P2, then install. If nobody follows this order, a run stops on the refusal. The message already says how to recover: install 0.6.0 and run `cstack skills install` again. So the cost is a lost session, not lost data.
+
+The point about the parallel branches comes from a check I ran. `git merge-tree --write-tree HEAD gambitl/head-reads-in-checks` gave a clean tree. I exported that tree outside the worktree, ran `tsc --noEmit` and `vitest run test/publish.test.ts test/new-tests.test.ts test/old-tests.test.ts`: the type check passed, and 3 files with 181 cases passed. The branch of #236 adds no test text with the removed unit lines or the old Format line. #237 has no branch yet. This branch deleted the helpers `TEST_LINE`, `DECLARATION` and `declare` of `cstack/test/publish.test.ts` and removed the `- Files:` and `- Test:` lines of `unitText` (line 146). A test of #237 that relies on them, or that writes a plan text of version 3, fails after its update of the branch. The update phase of that run catches it, so it is a cost, not a silent break.
+
+The point about the reviewers follows the upstream decision of 2026-12-11, item 3: nothing proves any more that each negative test guards its rule. The new paragraph of `cstack/guides/resolve-issue/review.md` (after line 31) makes a criterion without code or without a test a finding whatever its confidence score. In this run, the review log says that both reviewers found the code and a test for each of the three criteria. A small side effect: `cstack plan section "Negative criteria"` prints the whole section, including its template comment, so the reviewers also get that comment. It is noise, not a fault.
+
+Since the plan, Unit 5 renamed two cases of `cstack/test/guides/question-tool.test.ts` and one of `cstack/test/guides/orca-worker.test.ts`, and renamed the Facts case of `plan-guards.test.ts` after the Tests bullet (plan file, Unit 5, Escalated line). Units 4 and 5 were escalated once each, and Unit 6 moved its early edit aside by hand (Executor notes). The review fixes (3759f4f, 9922165, 936b00c) changed no test file, so the declarations of changed tests of the approved plan still cover every test file the branch changes. `check-wording.ts` and `e2e/chain.ts` were not run by the implementers of units 6 and 7, but the full suite holds the same wording checks and passes.
+
+The four earlier blocking questions are resolved as answered: `approved.ts` is kept, `- Minimum code:` and `- Refactor:` stay (`UNIT_FIELDS` in `cstack/src/plan/read.ts`), the implementer prompt and the build guide no longer name the removed lines, and `fileOnTarget` is gone. The earlier non-blocking points are done too: `docs/decisions/ADR-PTP-B-plan-format-version-4.md` has its section "Going back" about a version 5, `cstack/skills/resolve-issue/settled-decisions.md` got its two sentences, and the status lines of ADR-RLC-A, ADR-RQG-B, ADR-PVL-C and ADR-RQG-C point to ADR-PTP-B.
+
+One new question, non-blocking, for the maintainer who coordinates the wave: "`isTestFile(path, testFile)` in `cstack/src/test-files.ts` now always gets an empty second argument, and its doc comment still mentions the unit's Test line. Should the ticket that changes the publish checks (#237), which owns its three callers in `publish/new-tests.ts` and `publish/old-tests.ts`, drop that argument and the comment?" The work of this ticket is complete whatever the answer.
+
+I checked security and authorization, data model lock-in, scale and performance, operations and cost, and user-facing edge cases, and found nothing new in them since the plan.
 
 ## Non-blocking questions
 
