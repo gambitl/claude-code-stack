@@ -39,7 +39,6 @@ export type SettingValues = {
   integration: "merge" | "rebase";
   recordsLanguage: string;
   forbiddenTools: string[];
-  commitAttribution: string[];
   testCommands: TestCommands | undefined;
   review: Review;
   commitSubjectPattern: string | undefined;
@@ -58,7 +57,6 @@ export const DEFAULTS: SettingValues = {
   integration: "rebase",
   recordsLanguage: "English",
   forbiddenTools: [],
-  commitAttribution: [],
   testCommands: undefined,
   // "opus" copies the header of skills/resolve-issue/agents/pr-reviewer.md (line 4).
   // The ticket that launches the review (#22) passes a model only when the source of `review` is "file".
@@ -259,20 +257,6 @@ export function readSettings(root: string): Settings {
       return true;
     });
     if (list) set("forbiddenTools", list);
-  }
-  if (Object.hasOwn(data, "commitAttribution")) {
-    const list = checkStringList(data.commitAttribution, "commitAttribution", problems, (item, path) => {
-      if (!/^[A-Za-z0-9][A-Za-z0-9-]*: [^ \p{Cc}][^\p{Cc}]*$/u.test(item)) {
-        problems.push({ path, text: `must be one git trailer line of the form "Key: value", with no control character or line break, not ${quote(item)}` });
-        return false;
-      }
-      if (item.slice(0, item.indexOf(":")).toLowerCase() === "cstack-unit") {
-        problems.push({ path, text: `must not use the key Cstack-Unit, because that key belongs to cstack, not ${quote(item)}` });
-        return false;
-      }
-      return true;
-    });
-    if (list) set("commitAttribution", list);
   }
   if (Object.hasOwn(data, "testCommands")) {
     const o = checkObjectKeys(data.testCommands, "testCommands", TEST_KEYS, ["all"], problems);

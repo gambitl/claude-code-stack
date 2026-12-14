@@ -33,7 +33,7 @@ describe("cstack next and the settings", () => {
 
   it("prints the run line, then the settings block, then the guide", async () => {
     const dir = makeRepo();
-    writeSettings(dir, { testCommands: { all: "npm test" }, commitAttribution: ["Co-Authored-By: A <a@example.com>"] });
+    writeSettings(dir, { testCommands: { all: "npm test" } });
     const { stdout, code } = await run(dir);
     expect(code).toBe(0);
     const run1 = stdout.indexOf("Run: none yet.");
@@ -43,14 +43,12 @@ describe("cstack next and the settings", () => {
     expect(block).toBeGreaterThan(run1);
     expect(guide).toBeGreaterThan(block);
     expect(stdout).toContain('- testCommands: {"all":"npm test"}\n');
-    expect(stdout).toContain('- commitAttribution: ["Co-Authored-By: A <a@example.com>"]\n');
     expect(stdout).toContain('- integration: "rebase" (default)\n');
     const keys = [...stdout.matchAll(/^- (\w+):/gm)].map((m) => m[1]);
     expect(keys).toEqual([
       "integration",
       "recordsLanguage",
       "forbiddenTools",
-      "commitAttribution",
       "testCommands",
       "review",
       "commitSubjectPattern",

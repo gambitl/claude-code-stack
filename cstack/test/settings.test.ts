@@ -61,7 +61,6 @@ describe("readSettings results", () => {
       integration: "rebase",
       recordsLanguage: "English",
       forbiddenTools: [],
-      commitAttribution: [],
       testCommands: undefined,
       review: { agent: "claude", model: "opus" },
     });
@@ -73,7 +72,6 @@ describe("readSettings results", () => {
       integration: "merge",
       recordsLanguage: "French",
       forbiddenTools: ["yarn"],
-      commitAttribution: ["Co-Authored-By: Claude <noreply@anthropic.com>"],
       testCommands: { all: "npm test", file: "npm test -- {file}" },
       review: { agent: "codex", model: "gpt-5" },
       commitSubjectPattern: "^x",
@@ -234,11 +232,6 @@ describe("readSettings value rules", () => {
   it("refuses a forbidden name with a space", () => {
     expect(problemPaths(repo({ version: 1, forbiddenTools: ["ok", "a b"] }))).toEqual(["forbiddenTools[1]"]);
   });
-  it("refuses trailer lines that are not Key: value or hold a line break", () => {
-    expect(problemPaths(repo({ version: 1, commitAttribution: ["Co-Authored-By: A <a@b.c>", "no colon"] }))).toEqual(["commitAttribution[1]"]);
-    expect(problemPaths(repo({ version: 1, commitAttribution: ["Key: a\nKey2: b"] }))).toEqual(["commitAttribution[0]"]);
-    expect(problemPaths(repo({ version: 1, commitAttribution: ["Key:  spaced", "Key: "] }))).toEqual(["commitAttribution[0]", "commitAttribution[1]"]);
-  });
   it.each(["", "a".repeat(41), "French2"])("refuses recordsLanguage %j", (v) => {
     expect(problemPaths(repo({ version: 1, recordsLanguage: v }))).toEqual(["recordsLanguage"]);
   });
@@ -352,14 +345,13 @@ describe("settings file that is not a regular file", () => {
   });
 });
 
-describe("attribution line with the Cstack-Unit key", () => {
-  it("refuses the key in any case", () => {
-    for (const line of ["cstack-unit: 2", "CSTACK-UNIT: 2", "Cstack-Unit: 2"]) {
-      const e = refusal(repo({ version: 1, commitAttribution: ["Co-Authored-By: A <a@b.c>", line] }));
-      expect(e.problems.map((p) => p.path)).toEqual(["commitAttribution[1]"]);
-      expect(e.message).toContain("Cstack-Unit");
-      expect(e.message).toContain("belongs to cstack");
-    }
+describe("the key commitAttribution", () => {
+  it("refuses commitAttribution with the usual message of an unknown key, and accepts the same file without it", () => {
+    const e = refusal(repo({ version: 1, commitAttribution: [] }));
+    expect(e.problems).toHaveLength(1);
+    expect(e.problems[0].path).toBe("commitAttribution");
+    expect(e.problems[0].text.startsWith("unknown key. Allowed keys here:")).toBe(true);
+    expect(() => readSettings(repo({ version: 1 }))).not.toThrow();
   });
 });
 
