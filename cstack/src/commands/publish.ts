@@ -7,6 +7,7 @@ import { commitOnBranch, listUnitCommits } from "../plan/commits.js";
 import { PlanFormatError, readPlan, type PlanRead } from "../plan/read.js";
 import { buildDone, noGoneCommit } from "../phases.js";
 import { checkEndToEnd } from "../publish/end-to-end-tests.js";
+import { checkNewTests, newTestLines } from "../publish/new-tests.js";
 import { checkOldTests, oldFailureLines } from "../publish/old-tests.js";
 import { oldTestLines } from "../audit/old-tests.js";
 import { pushBranch, PublishFailure, remoteBranchHead, updateBranch } from "../publish/branch.js";
@@ -266,7 +267,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         io.stderr(`cstack publish: nothing was pushed, because ${gone.length} rule(s) are broken.\n${gone.map((p) => `- ${p}\n`).join("")}${summary(record, madeNow)}`);
         return 1;
       }
-      const old = await checkOldTests({
+      const checkOptions = {
         root: located.root,
         runDir: folder,
         targetBranch: plan.header["Target branch"],
@@ -275,14 +276,26 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         home: deps.env ? deps.env.HOME : homedir(),
         lock: { path: commitLockPath(located.root), waitMs: DEFAULT_LOCK_WAIT_MS },
         now: deps.now,
-      });
+      };
+      const fresh = await checkNewTests(checkOptions);
+      record.newTests = fresh.record;
+      if (fresh.refusal === "" && fresh.exitCode !== 0) {
+        writePublishRecord(folder, record);
+        io.stderr(summary(record, madeNow));
+        return fresh.exitCode;
+      }
+      const old = await checkOldTests(checkOptions);
       record.oldTests = old.record;
       writePublishRecord(folder, record);
       if (old.exitCode !== 0) {
         io.stderr(summary(record, madeNow));
         return old.exitCode;
       }
-      for (const line of [...oldTestLines(folder, true), ...oldFailureLines(old.record)]) checkIo.stdout(`${line}\n`);
+      for (const line of [...newTestLines(fresh.record), ...oldTestLines(folder, true), ...oldFailureLines(old.record)]) checkIo.stdout(`${line}\n`);
+      if (fresh.refusal !== "") {
+        io.stderr(`${redact(fresh.refusal)}${summary(record, madeNow)}`);
+        return fresh.exitCode;
+      }
       const pushed = pushBranch(plan.header.Branch, options);
       if (pushed !== undefined) {
         record.pushes.push({ commit: pushed, time: new Date(deps.now()).toISOString() });
