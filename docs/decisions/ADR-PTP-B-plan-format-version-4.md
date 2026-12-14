@@ -12,7 +12,9 @@ This record replaces [ADR-RLC-A](ADR-RLC-A-plan-format-version-3.md). A plan fil
 
 ## What version 4 removes from a unit
 
-Version 4 removes the unit lines that described the per-unit proof. These are the `Test` line, the `No test` line and the `Negative criterion` lines. The plan no longer needs them, because the push checks the tests of the whole ticket.
+Version 4 removes the unit lines that described the per-unit proof. These are the `Files` line, the `Test` line, the `No test` line, the `Negative criterion` lines and the optional `Changes test` lines. The plan no longer needs them, because the push checks the tests of the whole ticket.
+
+The approval gate also stops asking a question about each changed test. A changed old test becomes an information line in the summary and in the pull request.
 
 ## What a unit keeps
 
