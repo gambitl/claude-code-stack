@@ -395,7 +395,9 @@ Independent review: none. The reviewer changed nothing. Judgment calls for the p
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Ticket comment on #237: saved as a waiting comment (https://github.com/gambitl/claude-code-stack/issues/237). `cstack publish` posts it with the pull request link once the checks are green.
+- Dependent ticket comment on #228, the release ticket: posted (https://github.com/gambitl/claude-code-stack/issues/228). It asks that the release notes name the new causes of exit code 5.
+- No decision record, manifest, guide, README or specification page changed, as "Documentation duties" says.
 
 ## Executor notes
 
