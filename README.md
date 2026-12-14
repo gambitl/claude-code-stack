@@ -155,11 +155,13 @@ To turn this on, write the command that runs these tests in the key `endToEnd` o
 }
 ```
 
-`cstack publish` runs this command from the root of the repository before each push. When `cstack publish` also runs `testCommands.all`, it runs this command after it. When the command fails, `cstack publish` refuses the push with exit code 1 and prints the end of its output. It also refuses the push when the command changes a file that git tracks, and it names each such file. It refuses the push too when `HEAD` moves while the command runs, or when git cannot list the changed files. When the command passes, `cstack publish` remembers the commit. It does not run the command again on that same commit, for example when you run `cstack publish` again to wait for the checks.
+`cstack publish` runs this command from the root of the repository before each push. When `cstack publish` also runs `testCommands.all`, it runs this command after it. When the command fails, `cstack publish` refuses the push with exit code 1 and prints the end of its output. It also refuses the push when the command changes a file that git tracks, and it names each such file. It refuses the push too when `HEAD` moves while the command runs. When git fails after the command, for example when it cannot read `HEAD` or list the changed files, `cstack publish` exits with code 5 and pushes nothing. When the command passes, `cstack publish` remembers the commit. It does not run the command again on that same commit, for example when you run `cstack publish` again to wait for the checks.
 
 The command gets ten minutes by default. To give it more time, write a whole number of minutes from 1 to 1440 in the key `endToEndTimeoutMinutes` of `testCommands`. When the command reaches its limit, `cstack publish` stops it and refuses the push. When the command ends, `cstack publish` also stops every process that it left running, such as a server that a test started.
 
 At every push, the section of the checks in the body of the pull request says whether these tests passed. Without the key `endToEnd`, the body and the output of `cstack publish` say that the repository has no integration or end-to-end test. The example settings file of the skill does not show these keys, because a sample command would fail in a repository that has no such tests.
+
+The `resolve-issue` skill runs this command only through `cstack publish`. Its review and its update of the branch skip `endToEnd` when they run the commands of `testCommands`.
 
 `cstack` refuses the settings file in these cases. The `endToEnd` command is empty or holds a line break. It holds `{file}` or `{report}`. Its first word is in `forbiddenTools`. The key `endToEndTimeoutMinutes` is not a whole number from 1 to 1440, or it appears without `endToEnd`.
 
