@@ -13,6 +13,9 @@ import { runFolder } from "./run-state.js";
 import { refuseForMarkersTakingLock } from "./temporary-patch.js";
 import { readSettings, SettingsError, type TestCommands } from "./settings.js";
 import { DEFAULT_TEST_TIMEOUT_MS, lastLines } from "./test-run.js";
+import { caseName, caseTitle } from "./test-files.js";
+
+export { caseName };
 
 /** What `cstack unit red` and `cstack unit green` know once the shared checks pass. */
 export interface UnitTestContext {
@@ -143,11 +146,6 @@ export async function prepareUnitTest(
   }
 }
 
-/** Writes a case name for a message: JSON-escaped, C1 control characters escaped, never cut. */
-export function caseName(name: string): string {
-  return JSON.stringify(name).replace(/[\u007f-\u009f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
-}
-
 /** A named case that does not have the outcome the run needs. */
 export interface CaseProblem {
   name: string;
@@ -213,6 +211,6 @@ export function headTestFile(root: string, testFile: string): string | undefined
 export function unnamedPassingCases(named: string[], cases: TestCase[], headText: string | undefined): string[] {
   return cases
     .filter((c) => c.outcome === "passed" && !named.includes(c.name))
-    .filter((c) => headText === undefined || !headText.includes(c.name.slice(c.name.lastIndexOf(" > ") === -1 ? 0 : c.name.lastIndexOf(" > ") + 3)))
+    .filter((c) => headText === undefined || !headText.includes(caseTitle(c.name)))
     .map((c) => c.name);
 }

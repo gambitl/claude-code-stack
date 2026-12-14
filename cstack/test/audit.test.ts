@@ -1787,12 +1787,11 @@ describe("cstack audit: the check of the old tests", () => {
           { file: "test/a.test.ts", version: "the target branch", cases: 3, rerun: false, failedTwice: [], unstable: [] },
           { file: "test/b.test.ts", version: "unit 2", cases: 4, rerun: true, failedTwice: [], unstable: ["x"] },
         ],
-        declared: [{ file: "test/b.test.ts", version: "unit 2", reason: "r" }],
       },
     });
     const r = await run(s);
     expect(oldLines(r.stdout)).toEqual([
-      "publish: old tests: passed on commit 0123456, 2 file run(s), 1 declared case(s), 1 unstable case(s)",
+      "publish: old tests: passed on commit 0123456, 2 file run(s), 1 unstable case(s)",
       'publish: old test "test/a.test.ts" in the target branch: 3 case(s)',
       'publish: old test "test/b.test.ts" in unit 2: 4 case(s), run twice',
     ]);
@@ -1814,7 +1813,6 @@ describe("cstack audit: the check of the old tests", () => {
           { file: "test/a.test.ts", version: "the target branch", snapshot: "test/__snapshots__/a.test.ts.snap", cases: 2, rerun: true, failedTwice: [], unstable: [] },
           { file: "test/b.test.ts", version: "unit 2", cases: 4, rerun: false, failedTwice: [], unstable: [] },
         ],
-        declared: [],
       },
     });
     expect(oldLines((await run(s)).stdout).slice(1)).toEqual([
@@ -1825,12 +1823,12 @@ describe("cstack audit: the check of the old tests", () => {
 
   it("prints the nothing-to-check line and the stopped reason", async () => {
     const s = setup();
-    writeRecord(s, { oldTests: { time: "t", commit: hash, result: "nothing to check", runs: [], declared: [] } });
+    writeRecord(s, { oldTests: { time: "t", commit: hash, result: "nothing to check", runs: [] } });
     expect(oldLines((await run(s)).stdout)).toEqual(["publish: old tests: nothing to check on commit 0123456"]);
     const t = setup();
-    writeRecord(t, { oldTests: { time: "t", commit: hash, result: "stopped", reason: "the report is missing", runs: [], declared: [] } });
+    writeRecord(t, { oldTests: { time: "t", commit: hash, result: "stopped", reason: "the report is missing", runs: [] } });
     expect(oldLines((await run(t)).stdout)).toEqual([
-      "publish: old tests: stopped on commit 0123456, 0 file run(s), 0 declared case(s), 0 unstable case(s), because the report is missing",
+      "publish: old tests: stopped on commit 0123456, 0 file run(s), 0 unstable case(s), because the report is missing",
     ]);
   });
 

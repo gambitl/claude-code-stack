@@ -100,6 +100,18 @@ describe("readJUnitReport", () => {
     expect(readJUnitReport(wrap('<testcase name="a" file="x/y.py"/>'))[0].file).toBe("x/y.py");
   });
 
+  it("keeps the type of a failure on its case", async () => {
+    const { readJUnitReport } = await load();
+    const xml = wrap(
+      '<testcase name="a"><failure type="TypeError" message="x"/></testcase>',
+      '<testcase name="b"><failure message="x"/></testcase>',
+    );
+    expect(readJUnitReport(xml)).toEqual([
+      { name: "a", outcome: "failed", failureType: "TypeError" },
+      { name: "b", outcome: "failed" },
+    ]);
+  });
+
   it("returns an empty list for a report with no case", async () => {
     const { readJUnitReport } = await load();
     expect(readJUnitReport('<testsuites name="empty"></testsuites>')).toEqual([]);
@@ -167,5 +179,25 @@ describe("readJUnitReport refusals", () => {
     const ctl = await refusal("<testsuites></a\u0085b>");
     expect(ctl).not.toContain("\u0085");
     expect(ctl).toContain("\\u0085");
+  });
+});
+
+describe("failsWithError", () => {
+  async function verdict(inner: string): Promise<boolean> {
+    const { readJUnitReport, failsWithError } = await load();
+    return failsWithError(readJUnitReport(wrap(`<testcase name="a">${inner}</testcase>`))[0]);
+  }
+
+  it("counts a case with an error element, or a failure whose type ends with Error and names no assertion, as a failure with an error", async () => {
+    expect(await verdict('<error message="y"/>')).toBe(true);
+    expect(await verdict('<failure type="Error"/>')).toBe(true);
+    expect(await verdict('<failure type="TypeError"/>')).toBe(true);
+  });
+
+  it("counts a failure with no type, an AssertionError or a runner label such as testCodeFailure as an assertion failure", async () => {
+    expect(await verdict("<failure/>")).toBe(false);
+    expect(await verdict('<failure type="AssertionError"/>')).toBe(false);
+    expect(await verdict('<failure type="testCodeFailure"/>')).toBe(false);
+    expect(await verdict("")).toBe(false);
   });
 });

@@ -35,20 +35,64 @@ function parseJson(text: string): unknown {
   }
 }
 
-/** Runs a client that creates a request with a body file in a fresh temporary folder, and gives the last link it prints. */
-function createRequest(client: Client, what: string, args: (bodyFile: string) => string[], body: string, options: ProgramOptions): string {
+/** Writes a body into a file in a fresh temporary folder, runs `use` with its path, and removes the folder. */
+function withBodyFile<T>(body: string, use: (bodyFile: string) => T): T {
   const folder = mkdtempSync(join(tmpdir(), "cstack-request-"));
   try {
     const bodyFile = join(folder, "body.md");
     writeFileSync(bodyFile, body);
+    return use(bodyFile);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+/** Runs a client that creates a request with a body file in a fresh temporary folder, and gives the last link it prints. */
+function createRequest(client: Client, what: string, args: (bodyFile: string) => string[], body: string, options: ProgramOptions): string {
+  return withBodyFile(body, (bodyFile) => {
     const r = runProgram(client, args(bodyFile), options);
     if (!r.ok) throw new PublishFailure(`${client} ${what} failed: ${redact(r.stderr.trim())}`, 5);
     const link = r.stdout.split("\n").map((l) => l.trim()).filter((l) => l.startsWith("http")).pop();
     if (!link) throw new PublishFailure(`${client} ${what} gave no link.`, 5);
     return link;
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
+  });
+}
+
+/** Runs a client that reads a request and gives the text of one string field of its JSON. */
+function readField(client: Client, what: string, args: string[], field: string, options: ProgramOptions): string {
+  const r = runProgram(client, args, options);
+  if (!r.ok) throw new PublishFailure(`${client} ${what} failed: ${redact(r.stderr.trim())}`, 5);
+  const value = (parseJson(r.stdout) as Record<string, unknown> | undefined)?.[field];
+  if (typeof value !== "string") throw new PublishFailure(`${client} ${what} did not give the field ${field}.`, 5);
+  return value;
+}
+
+/** Runs a client that changes the body of a request, with the new body in a file. */
+function editBody(client: Client, what: string, args: (bodyFile: string) => string[], body: string, options: ProgramOptions): void {
+  withBodyFile(body, (bodyFile) => {
+    const r = runProgram(client, args(bodyFile), options);
+    if (!r.ok) throw new PublishFailure(`${client} ${what} failed: ${redact(r.stderr.trim())}`, 5);
+  });
+}
+
+/** The body of the pull request. */
+export function readGithubBody(forge: { repoArg: string }, url: string, options: ProgramOptions): string {
+  return readField("gh", "pr view", ["pr", "view", url, "--repo", forge.repoArg, "--json", "body"], "body", options);
+}
+
+/** Replaces the body of the pull request. */
+export function editGithubBody(forge: { repoArg: string }, url: string, body: string, options: ProgramOptions): void {
+  editBody("gh", "pr edit", (file) => ["pr", "edit", url, "--repo", forge.repoArg, "--body-file", file], body, options);
+}
+
+/** The description of the merge request. */
+export function readGitlabBody(forge: { repoArg: string }, iid: string, options: ProgramOptions): string {
+  return readField("glab", "mr view", ["mr", "view", iid, "-R", forge.repoArg, "--output", "json"], "description", options);
+}
+
+/** Replaces the description of the merge request. */
+export function editGitlabBody(forge: { repoArg: string }, iid: string, body: string, options: ProgramOptions): void {
+  editBody("glab", "mr update", (file) => ["mr", "update", iid, "-R", forge.repoArg, "--description-file", file, "--yes"], body, options);
 }
 
 /** Finds the forge of `origin` and a client that is logged in for its host. */

@@ -7,7 +7,9 @@ import { commitOnBranch, listUnitCommits } from "../plan/commits.js";
 import { PlanFormatError, readPlan, type PlanRead } from "../plan/read.js";
 import { buildDone, noGoneCommit } from "../phases.js";
 import { checkEndToEnd } from "../publish/end-to-end-tests.js";
-import { checkOldTests } from "../publish/old-tests.js";
+import { lineInApprovedPlan } from "../plan/approved.js";
+import { checkNewTests, newTestLines } from "../publish/new-tests.js";
+import { checkOldTests, oldFailureLines } from "../publish/old-tests.js";
 import { oldTestLines } from "../audit/old-tests.js";
 import { pushBranch, PublishFailure, remoteBranchHead, updateBranch } from "../publish/branch.js";
 import { waitForChecks, type ChecksOutcome } from "../publish/checks.js";
@@ -15,16 +17,21 @@ import {
   createGithubPullRequest,
   createGitlabMergeRequest,
   detectForge,
+  editGithubBody,
+  editGitlabBody,
   type ForgeKind,
   findGithubPullRequest,
   findGitlabMergeRequest,
   gitlabIid,
+  readGithubBody,
   readGithubChecks,
   readGithubHead,
+  readGitlabBody,
   readGitlabChecks,
 } from "../publish/forge.js";
 import { readPublishRecord, readTestMarker, removeTestMarker, writePublishRecord, writeTestMarker } from "../publish/record.js";
 import { postWaitingComments, waitingLine } from "../publish/comments.js";
+import { checksSection, withSection } from "../publish/section.js";
 import { commitSubjectProblems } from "../publish/commit-subjects.js";
 import { homeFolderProblems } from "../publish/home-folder.js";
 import { runProgram } from "../publish/program.js";
@@ -37,7 +44,7 @@ import { failWith } from "./errors.js";
 import { commitLockPath, DEFAULT_LOCK_WAIT_MS } from "./unit-commit.js";
 
 export const PUBLISH_USAGE =
-  "Usage: cstack publish [--timeout <minutes>] [--poll <seconds>] [--grace <seconds>] [--plan <file>]";
+  "Usage: cstack publish [--timeout <minutes>] [--poll <seconds>] [--grace <seconds>] [--checks-only] [--plan <file>]";
 
 /** What `publish` needs from the outside. Tests give a fake `PATH`, a fake clock and a sleep that moves it. */
 export interface PublishDeps {
@@ -185,6 +192,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         timeout: { type: "string" },
         poll: { type: "string" },
         grace: { type: "string" },
+        "checks-only": { type: "boolean" },
         plan: { type: "string" },
       },
       strict: true,
@@ -218,9 +226,10 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       io.stderr(`cstack publish: nothing was pushed, because ${problems.length} rule(s) are broken.\n${problems.map((p) => `- ${p}\n`).join("")}`);
       return 1;
     }
-    const forge = detectForge(located.root, deps.env);
-    if (!forge.ok) {
-      io.stderr(`cstack publish: nothing was pushed.\n${forge.reasons.map((r) => `- ${r}\n`).join("")}`);
+    const checksOnly = parsed.values["checks-only"] === true;
+    const detected = checksOnly ? undefined : detectForge(located.root, deps.env);
+    if (detected !== undefined && !detected.ok) {
+      io.stderr(`cstack publish: nothing was pushed.\n${detected.reasons.map((r) => `- ${r}\n`).join("")}`);
       return 4;
     }
     const options = { cwd: located.root, env: deps.env };
@@ -229,8 +238,8 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
     let madeNow = 0;
     try {
       const branch = plan.header.Branch;
-      const updated = remoteBranchHead(branch, options) === undefined && updateBranch(plan.header["Target branch"], settings.integration, options);
-      if (updated || readTestMarker(folder) !== undefined) {
+      const updated = !checksOnly && remoteBranchHead(branch, options) === undefined && updateBranch(plan.header["Target branch"], settings.integration, options);
+      if (!checksOnly && (updated || readTestMarker(folder) !== undefined)) {
         if (settings.testCommands === undefined) {
           io.stdout("The tests did not run because .cstack/settings.json has no testCommands.\n");
           removeTestMarker(folder);
@@ -266,25 +275,44 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         io.stderr(`cstack publish: nothing was pushed, because ${gone.length} rule(s) are broken.\n${gone.map((p) => `- ${p}\n`).join("")}${summary(record, madeNow)}`);
         return 1;
       }
-      const old = await checkOldTests({
+      const checkOptions = {
         root: located.root,
         runDir: folder,
         targetBranch: plan.header["Target branch"],
-        plan,
         planFile: located.relative,
         commands: settings.testCommands,
         io: checkIo,
         home: deps.env ? deps.env.HOME : homedir(),
         lock: { path: commitLockPath(located.root), waitMs: DEFAULT_LOCK_WAIT_MS },
         now: deps.now,
-      });
+        ...(plan.noNewBehaviour ? { noNewBehaviour: { reason: plan.noNewBehaviour.reason }, lineInApproved: () => lineInApprovedPlan(located.root, located.relative) } : {}),
+      };
+      const fresh = await checkNewTests(checkOptions);
+      record.newTests = fresh.record;
+      if (fresh.refusal === "" && fresh.exitCode !== 0) {
+        // The old-tests result belongs to an earlier push, so it must not stay next to this one.
+        delete record.oldTests;
+        writePublishRecord(folder, record);
+        io.stderr(summary(record, madeNow));
+        return fresh.exitCode;
+      }
+      const old = await checkOldTests(checkOptions);
       record.oldTests = old.record;
       writePublishRecord(folder, record);
       if (old.exitCode !== 0) {
         io.stderr(summary(record, madeNow));
         return old.exitCode;
       }
-      for (const line of oldTestLines(folder, true)) checkIo.stdout(`${line}\n`);
+      for (const line of [...newTestLines(fresh.record), ...oldTestLines(folder, true), ...oldFailureLines(old.record)]) checkIo.stdout(`${line}\n`);
+      if (fresh.refusal !== "") {
+        io.stderr(`${redact(fresh.refusal)}${summary(record, madeNow)}`);
+        return fresh.exitCode;
+      }
+      if (checksOnly || detected === undefined) {
+        io.stdout("cstack publish: the checks are done. Nothing was pushed, because of --checks-only.\n");
+        return 0;
+      }
+      const forge = detected;
       const pushed = pushBranch(plan.header.Branch, options);
       if (pushed !== undefined) {
         record.pushes.push({ commit: pushed, time: new Date(deps.now()).toISOString() });
@@ -296,13 +324,28 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       const github = forge.kind === "github";
       const found = github ? findGithubPullRequest(forge, plan.header.Branch, options) : findGitlabMergeRequest(forge, plan.header.Branch, options);
       const create = github ? createGithubPullRequest : createGitlabMergeRequest;
-      record.pullRequest =
-        found ??
-        create(
+      const section = checksSection(fresh.record, old.record, endToEnd.pullRequestLine);
+      let sectionFailure: string | undefined;
+      if (found === undefined) {
+        record.pullRequest = create(
           forge,
-          { branch: plan.header.Branch, target: plan.header["Target branch"], title: plan.pullRequest!.title, body: [plan.pullRequest!.body, old.section, endToEnd.pullRequestLine].filter((part) => part !== "").join("\n\n") },
+          { branch: plan.header.Branch, target: plan.header["Target branch"], title: plan.pullRequest!.title, body: [plan.pullRequest!.body, section].filter((part) => part !== "").join("\n\n") },
           options,
         );
+      } else {
+        record.pullRequest = found;
+        try {
+          if (github) editGithubBody(forge, found, withSection(readGithubBody(forge, found, options), section), options);
+          else {
+            const iid = gitlabIid(found);
+            editGitlabBody(forge, iid, withSection(readGitlabBody(forge, iid, options), section), options);
+          }
+        } catch (error) {
+          if (!(error instanceof PublishFailure)) throw error;
+          sectionFailure = error.message;
+          io.stderr(`cstack publish: the section of the checks in the pull request is out of date, because ${sectionFailure}. The next cstack publish updates it.\n`);
+        }
+      }
       writePublishRecord(folder, record);
 
       const pushedCommit = runProgram("git", ["rev-parse", "--verify", "HEAD"], options).stdout.trim();
@@ -338,7 +381,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         return 5;
       }
       io.stdout(`${record.pullRequest}\n${verdict.message}\n${pushesLine(record, madeNow)}`);
-      return 0;
+      return sectionFailure === undefined ? 0 : 5;
     } catch (error) {
       if (!(error instanceof PublishFailure)) throw error;
       io.stderr(`cstack publish: ${error.message}\n${summary(record, madeNow)}`);

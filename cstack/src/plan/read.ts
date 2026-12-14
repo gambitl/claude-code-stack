@@ -184,6 +184,7 @@ export interface PlanRead {
   ticketChanges: TicketChange[];
   decisions: PlanDecision[];
   units: PlanUnit[];
+  noNewBehaviour?: { line: number; reason: string };
   blockingQuestions: BlockingQuestion[];
   pullRequest?: PlanPullRequest;
 }
@@ -577,6 +578,30 @@ function readUnit(region: Region, number: number, heading: PlanHeading, last: nu
   return unit;
 }
 
+// The line `No new behaviour: <reason>` above the first unit. It says the ticket adds no new behaviour.
+function readNoNewBehaviour(region: Region, section: PlanSection | undefined) {
+  if (!section) return undefined;
+  const firstUnit = region.headings.find(
+    (heading) => heading.level === 3 && heading.line > section.first && heading.line <= section.last,
+  );
+  const end = firstUnit ? firstUnit.line - 1 : section.last;
+  let found: { line: number; reason: string } | undefined;
+  for (const { line, text } of contentLines(region, section.first + 1, end)) {
+    const parsed = /^No new behaviour:(.*)$/.exec(text);
+    if (!parsed) continue;
+    const reason = parsed[1].trim();
+    if (found) {
+      region.problems.push({ line, rule: "The line `No new behaviour:` comes once in the plan." });
+    } else {
+      found = { line, reason };
+      if (reason === "") {
+        region.problems.push({ line, rule: "The line `No new behaviour:` needs a reason after the colon." });
+      }
+    }
+  }
+  return found;
+}
+
 function readUnits(region: Region, section: PlanSection | undefined, criteriaCount: number): PlanUnit[] {
   if (!section) return [];
   const { problems } = region;
@@ -909,6 +934,7 @@ export function readPlan(text: string, options: { acceptOlderFormats?: boolean }
   const ticketChanges = readTicketChanges(region, section("Changes to what the ticket fixes"));
   const decisions = readDecisions(region, section("Decisions"));
   const units = readUnits(region, section("Implementation units"), negativeCriteria.length);
+  const noNewBehaviour = readNoNewBehaviour(region, section("Implementation units"));
   const blockingQuestions = readQuestions(region, section("Blocking questions"));
   const pullRequest = readPullRequest(region, section("Pull request"));
 
@@ -919,5 +945,5 @@ export function readPlan(text: string, options: { acceptOlderFormats?: boolean }
       problems,
     );
   }
-  return { header, headings, sections, negativeCriteria, facts, ticketChanges, decisions, units, blockingQuestions, pullRequest };
+  return { header, headings, sections, negativeCriteria, facts, ticketChanges, decisions, units, ...(noNewBehaviour ? { noNewBehaviour } : {}), blockingQuestions, pullRequest };
 }

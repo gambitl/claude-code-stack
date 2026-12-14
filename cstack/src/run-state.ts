@@ -69,12 +69,25 @@ export interface OldTestsRecord {
   time: string;
   /** `HEAD` when the check ran. */
   commit: string;
-  result: "nothing to check" | "passed" | "blocked" | "stopped";
+  result: "nothing to check" | "passed" | "failed" | "stopped";
   /** Why the check stopped. Only for the result `stopped`. */
   reason?: string;
   /** One entry per old test file that ran. */
   runs: { file: string; version: string; snapshot?: string; cases: number; rerun: boolean; failedTwice: string[]; unstable: string[] }[];
-  declared: { file: string; case?: string; version: string; snapshot?: string; reason: string; question?: number }[];
+}
+
+/** The result of the run of the new and changed tests on the old code before a push. */
+export interface NewTestsRecord {
+  time: string;
+  /** `HEAD` when the check ran. */
+  commit: string;
+  result: "proved" | "nothing fails" | "no test file" | "no new behaviour" | "not run" | "stopped";
+  /** Why the check stopped, or the reason of the line for a ticket with no new behaviour. */
+  reason?: string;
+  /** True when that line was added after the approval of the plan. */
+  late?: boolean;
+  /** One entry per test file that ran. */
+  runs: { file: string; changed: boolean; assertion: string[]; error: string[]; passing: string[]; otherPassing: number }[];
 }
 
 /** `publish.json`. */
@@ -87,6 +100,8 @@ export interface PublishRecord {
   oldTests?: OldTestsRecord;
   /** The full hash of the commit on which testCommands.endToEnd last passed. */
   endToEndPassed?: string;
+  /** The result of the run of the new tests on the old code before the last push. */
+  newTests?: NewTestsRecord;
   /** The waiting comments that `cstack publish` posted. */
   comments?: { key: string; time: string }[];
 }

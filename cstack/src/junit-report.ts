@@ -11,6 +11,13 @@ export interface TestCase {
   classname?: string;
   file?: string;
   outcome: CaseOutcome;
+  failureType?: string;
+}
+
+// A case "fails with an error" when its code broke, not when an assertion said no.
+export function failsWithError(c: TestCase): boolean {
+  if (c.outcome === "error") return true;
+  return c.outcome === "failed" && c.failureType !== undefined && /Error$/.test(c.failureType) && !/assert/i.test(c.failureType);
 }
 
 export class ReportError extends Error {
@@ -31,7 +38,7 @@ function allowed(cp: number): boolean {
 interface Open {
   name: string;
   line: number;
-  test?: { name: string; classname?: string; file?: string; failure: boolean; error: boolean; skipped: boolean };
+  test?: { name: string; classname?: string; file?: string; failure: boolean; failureType?: string; error: boolean; skipped: boolean };
 }
 
 export function readJUnitReport(xml: string): TestCase[] {
@@ -88,7 +95,11 @@ export function readJUnitReport(xml: string): TestCase[] {
       if (n === undefined) fail(p, "A <testcase> has no name attribute");
       el.test = { name: n as string, classname: attrs.get("classname"), file: attrs.get("file"), failure: false, error: false, skipped: false };
     } else if (parent?.test) {
-      if (name === "failure") parent.test.failure = true;
+      if (name === "failure") {
+        parent.test.failure = true;
+        const type = attrs.get("type");
+        if (type !== undefined) parent.test.failureType = type;
+      }
       else if (name === "error") parent.test.error = true;
       else if (name === "skipped") parent.test.skipped = true;
     }
@@ -101,6 +112,7 @@ export function readJUnitReport(xml: string): TestCase[] {
     const c: TestCase = { name: t.name, outcome: t.error ? "error" : t.failure ? "failed" : t.skipped ? "skipped" : "passed" };
     if (t.classname !== undefined) c.classname = t.classname;
     if (t.file !== undefined) c.file = t.file;
+    if (t.failureType !== undefined) c.failureType = t.failureType;
     cases.push(c);
   };
 

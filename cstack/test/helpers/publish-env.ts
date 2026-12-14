@@ -46,7 +46,7 @@ export interface PublishEnv {
 }
 
 // The runner reads three kinds of lines from the test file it gets: `case <name>: <path> holds <text>`, `flaky <name>`
-// and `snapshot <name>: <path>`. The last one compares the text of <path> with the line `<name> = <text>` of the snapshot
+// and `snapshot <name>: <path>` and `needs <name>: <path>`. The case of `needs` passes when the file at <path> exists, and fails with an error when it does not. The `snapshot` one compares the text of <path> with the line `<name> = <text>` of the snapshot
 // file next to the test file. A missing line is written and passes when `CI` is empty, as vitest does, and fails otherwise.
 const RUNNER = String.raw`const fs = require("node:fs");
 const path = require("node:path");
@@ -63,6 +63,8 @@ for (const line of fs.readFileSync(file, "utf8").split("\n")) {
     const counter = path.join(__dirname, "flaky-" + Buffer.from(file + m[1]).toString("hex"));
     cases.push([m[1], fs.existsSync(counter)]);
     fs.writeFileSync(counter, "x");
+  } else if ((m = /^needs (.+?): (\S+)$/.exec(line))) {
+    cases.push([m[1], fs.existsSync(m[2]), "needs"]);
   } else if ((m = /^snapshot (.+?): (\S+)$/.exec(line))) {
     const want = fs.readFileSync(m[2], "utf8").replace(/\n$/, "");
     const snap = path.join(path.dirname(file), "__snapshots__", path.basename(file) + ".snap");
@@ -80,7 +82,7 @@ for (const line of fs.readFileSync(file, "utf8").split("\n")) {
   }
 }
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
-const body = cases.map(([n, ok]) => '<testcase name="' + esc(n) + '">' + (ok ? "" : "<failure/>") + "</testcase>").join("");
+const body = cases.map(([n, ok, kind]) => '<testcase name="' + esc(n) + '">' + (ok ? "" : kind === "needs" ? '<failure type="Error" message="Cannot find module"/>' : "<failure/>") + "</testcase>").join("");
 fs.writeFileSync(report, "<testsuites><testsuite>" + body + "</testsuite></testsuites>");
 process.exit(cases.some(([, ok]) => !ok) ? 1 : 0);
 `;

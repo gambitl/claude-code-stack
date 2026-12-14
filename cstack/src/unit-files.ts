@@ -3,17 +3,7 @@ import { spawnSync } from "node:child_process";
 export type UnitFileState = "changed" | "new" | "deleted";
 export type UnitFileEntry = { path: string; state: UnitFileState };
 
-const TEST_FOLDERS = new Set(["test", "tests", "__tests__", "fixtures", "spec", "specs", "__mocks__", "__snapshots__", "testdata"]);
-const TEST_NAME = /(\.(test|spec)|_(test|spec))\.[^.]+$|^test_/;
-
-/** True when the path is the file of the unit's Test line, is under a test folder, or has a test file name. */
-export function isTestFile(path: string, testFile: string): boolean {
-  const lower = path.toLowerCase();
-  if (lower === testFile.toLowerCase()) return true;
-  const parts = lower.split("/");
-  const name = parts.pop() ?? "";
-  return parts.some((p) => TEST_FOLDERS.has(p)) || TEST_NAME.test(name);
-}
+export { isTestFile } from "./test-files.js";
 
 /**
  * Reads the git status of the files of a unit. The git command is the same as the one in

@@ -7,13 +7,12 @@ import { DEFAULT_TEST_TIMEOUT_MS, testScript, usesReport } from "../test-run.js"
 import { join } from "node:path";
 import { listCommitFiles, listUnitCommits, targetRef } from "../plan/commits.js";
 import { isTestFile } from "../unit-files.js";
+import { caseName } from "../test-files.js";
 import { PublishFailure } from "./branch.js";
 import { homeForms, hideHome } from "./home-folder.js";
 import { redact } from "./remote.js";
-import { approvedDeclarations } from "../plan/approved.js";
-import type { PlanRead } from "../plan/read.js";
 import type { TestCase } from "../junit-report.js";
-import { compareRuns, judgeFailures, pullRequestSection, refusalText, type FileRun } from "./old-test-verdict.js";
+import { compareRuns } from "./old-test-verdict.js";
 
 /** One test file in the version that an old run puts back. */
 export interface OldTestFile {
@@ -128,10 +127,6 @@ export interface CheckOldTestsOptions {
   /** The run folder, which `runFolder()` gives. */
   runDir: string;
   targetBranch: string;
-  /** The plan as it is now, for the declarations that came after the approval. */
-  plan: Pick<PlanRead, "units" | "blockingQuestions">;
-  /** The path of the plan file, relative to the root. */
-  planFile: string;
   commands: TestCommands | undefined;
   /** Every printed text passes through the redaction of the caller. */
   io: Io;
@@ -147,20 +142,18 @@ const notBack = (marker: string, files: string[]) =>
   `These test files do not match the branch after cstack removed the old versions:\n${fileList(files)}Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Until then, \`cstack publish\` refuses to run. Nothing was pushed.\n`;
 
 /**
- * Runs the old version of each test file that the branch changed or deleted, on the new code, and judges the result.
- * WHY: ADR-PVL-C. Only the declarations of the approved plan count, because a declaration that the run wrote
- * after the approval could hide the very change that the old test exists to catch. A late declaration needs
- * the answer "Yes" of the user in a blocking question.
+ * Runs the old version of each test file that the branch changed or deleted, on the new code.
+ * A case that fails twice is information for the pull request. It never blocks the push.
  */
-export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode: number; record: OldTestsRecord; section: string }> {
+export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode: number; record: OldTestsRecord }> {
   const { root, io } = o;
   const head = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
-  const base = { time: new Date(o.now()).toISOString(), commit: head, declared: [] };
+  const base = { time: new Date(o.now()).toISOString(), commit: head };
   const listed = listOldTests(root, o.targetBranch);
   const files = [...listed.target, ...listed.units];
   if (files.length === 0) {
     io.stdout(`${PREFIX}no old test changed, so there was nothing to check.\n`);
-    return { exitCode: 0, record: { ...base, result: "nothing to check", runs: [] }, section: "" };
+    return { exitCode: 0, record: { ...base, result: "nothing to check", runs: [] } };
   }
   const commands = o.commands;
   const record: OldTestsRecord = { ...base, result: "passed", runs: [] };
@@ -168,7 +161,7 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     io.stderr(text);
     record.result = "stopped";
     record.reason = reason;
-    return { exitCode, record, section: "" };
+    return { exitCode, record };
   };
   if (commands === undefined || !usesReport(commands, files[0].file)) {
     return stopHere(
@@ -178,7 +171,6 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     );
   }
   const marker = join(o.runDir, "publish-pending");
-  const failures: FileRun[] = [];
   // The second pass puts back the versions of the unit commits, with a patch of its own.
   let ran = 0;
   for (const { group, file } of [listed.target, listed.units].flatMap((group) => oldTestRuns(group).map((file) => ({ group, file })))) {
@@ -233,7 +225,6 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     const hidden = (names: string[]) => names.map((n) => (forms.length === 0 ? n : hideHome(forms, n)));
     const snap = file.snapshot === undefined ? {} : { snapshot: file.snapshot };
     record.runs.push({ file: file.file, version: file.version, ...snap, cases: reports[0].length, rerun: reports.length > 1, failedTwice: hidden(failedTwice), unstable: hidden(unstable) });
-    failures.push({ file: file.file, version: file.version, ...snap, failedTwice: hidden(failedTwice), unstable: hidden(unstable) });
   }
   const after = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
   if (after !== head) {
@@ -243,18 +234,17 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
       `${PREFIX}HEAD moved from ${head.slice(0, 7)} to ${after.slice(0, 7)} while the old tests ran, so the check does not cover the commit to push. Run cstack publish again. Nothing was pushed.\n`,
     );
   }
-  const verdict = judgeFailures(
-    failures,
-    o.plan,
-    failures.some((f) => f.failedTwice.length > 0) ? approvedDeclarations(root, o.planFile) : { approved: false },
-  );
-  record.declared = verdict.declared;
-  const section = pullRequestSection(verdict);
-  if (verdict.blocking.length > 0) {
-    record.result = "blocked";
-    io.stderr(refusalText(verdict));
-    return { exitCode: 1, record, section };
-  }
+  if (record.runs.some((r) => r.failedTwice.length > 0)) record.result = "failed";
   io.stdout(`${PREFIX}the old tests ran on ${ran} file(s), and none of them blocks the push.\n`);
-  return { exitCode: 0, record, section };
+  return { exitCode: 0, record };
+}
+
+/** One line for each case that failed twice, for the summary of `cstack publish`. */
+export function oldFailureLines(record: OldTestsRecord): string[] {
+  return record.runs.flatMap((run) =>
+    run.failedTwice.map((name) => {
+      const snapshot = run.snapshot === undefined ? "" : ` with its snapshot ${caseName(run.snapshot)}`;
+      return `publish: old test ${caseName(run.file)}${snapshot}: ${caseName(name)} fails on the new code, in ${run.version}`;
+    }),
+  );
 }
