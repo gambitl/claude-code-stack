@@ -1,6 +1,6 @@
 # ADR-RLC-A: Version 3 of the plan format
 
-Status: accepted, 2026-12-11.
+Status: replaced by [ADR-PTP-B](ADR-PTP-B-plan-format-version-4.md) on 2026-12-14. It was accepted on 2026-12-11.
 Ticket: https://github.com/gambitl/claude-code-stack/issues/169
 Epic: https://github.com/gambitl/claude-code-stack/issues/160
 

@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { closeSync, linkSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { buildDone, noOpenQuestion, ticketCopied, type PhaseContext } from "../phases.js";
-import { commitOnBranch, fileOnTarget, listUnitCommits } from "../plan/commits.js";
+import { commitOnBranch, listUnitCommits } from "../plan/commits.js";
 import { DONE_REPORT_SECTIONS, readPlan, type PlanRead } from "../plan/read.js";
 import { RunStateError, runFolder, type PublishRecord, type SavedReport } from "../run-state.js";
 
@@ -80,7 +80,6 @@ function checkExecutor(report: Report, where: Where, plan: PlanRead): string[] {
       plan,
       commits: listUnitCommits(where.root, plan.header["Target branch"]),
       doneAt: {},
-      fileOnTarget: (path) => fileOnTarget(where.root, plan.header["Target branch"], path),
       commitOnBranch: (word) => commitOnBranch(where.root, plan.header["Target branch"], word),
       planFile: where.planFile,
       reviewerReport: () => newestReviewerReport(where),

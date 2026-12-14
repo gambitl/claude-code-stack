@@ -54,14 +54,13 @@ describe("the plan template", () => {
     // A fresh template holds only placeholders and the heading of the upstream decisions,
     // so the ticket phase must not count it as a copied ticket.
     const ticket = PHASES.find((phase) => phase.name === "ticket")!;
-    const context: PhaseContext = {
+    const context = {
       plan: readPlan(filled),
       commits: { units: {}, invalid: [] },
       doneAt: {},
-      fileOnTarget: () => ({ ref: "main", state: "exists" }),
       commitOnBranch: () => ({ ref: "main", state: "kept" }),
       reviewerReport: () => undefined,
-    };
+    } as PhaseContext;
     expect(ticket.done!(context)).toEqual(["Ticket is not filled."]);
   });
 
@@ -79,18 +78,21 @@ describe("the plan template", () => {
     const negative = section("Negative criteria");
     expect(negative).toContain("<k>. <the criterion, word for word>");
     expect(negative).toContain("none");
-    const units = section("Implementation units");
-    expect(units).toContain("- Test: `<test file>`: <the case>");
-    expect(units).toContain("- Negative criterion <k>: <the case that proves it>");
-    expect(units).toContain("as the JUnit report names it");
   });
 
-  it("describes the Changes test line in its unit comment", () => {
+  it("lists the lines of a unit of version 4, and its unit comment declares no files and no tests", () => {
     const start = template.indexOf("## Implementation units\n");
     const units = template.slice(start, template.indexOf("\n## ", start + 1));
-    expect(units).toContain("- Changes test: `<test file>`: <the case> — <the reason>");
-    expect(units).toContain("- Changes test: `<test file>` — <the reason>");
-    expect(units).toContain("as the test report names it on the target branch");
+    expect(units).toContain("- Minimum code: what the unit builds, and what its tests check");
+    expect(units).toContain("- Refactor:");
+    expect(units).toContain("- Commit message: on one line only");
+    expect(units).toContain('- Depends on: unit numbers separated by ", ", or the word none');
+    expect(units).toContain(
+      "A unit declares no files and no tests. Its implementer writes the code and the tests in the order it wants, and it may change files that the unit does not name.",
+    );
+    for (const gone of ["- Files:", "- Test:", "- No test:", "- Negative criterion", "- Changes test:"]) {
+      expect(units).not.toContain(gone);
+    }
   });
 
   it("names the form YYYY-MM-DD of the date in the answer line of its Blocking questions comment", () => {
@@ -103,14 +105,11 @@ describe("the plan template", () => {
     );
   });
 
-  it("gives the two endings of a line of Decisions", () => {
+  it("ends a line of Decisions with its date and its source, and asks for no ending about a unit", () => {
     const start = template.indexOf("## Decisions\n");
     const section = template.slice(start, template.indexOf("\n## ", start + 1));
-    expect(section).toContain(
-      "the user's answer, an assumption not asked, a tested answer, or the answer of someone else. " +
-        "Then end the line with `Built by Unit <n>: <the case>` when it says how the code behaves, or with `Not a behaviour rule.` otherwise. " +
-        "Write the case exactly as a `- Test:` line of that unit names it. " +
-        "`cstack next --done plan` refuses a line that has neither ending.",
-    );
+    expect(section).toContain("End each line with its date and its source");
+    expect(section).not.toContain("Built by Unit");
+    expect(section).not.toContain("Not a behaviour rule.");
   });
 });

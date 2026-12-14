@@ -319,7 +319,10 @@ describe("the resolve-issue skill, end to end", { timeout: 120_000 }, () => {
     // A plan file of another format is refused, and the current run stays as it was.
     const current = join(git("rev-parse", "--path-format=absolute", "--git-dir"), "cstack", "current-run");
     const before = readFileSync(current, "utf8");
-    writeFileSync(join(project, "docs", "plans", "format2.md"), read(FIXTURES, "plan.md").replace("Format: cstack-plan/3", "Format: cstack-plan/2"));
+    const fixture = read(FIXTURES, "plan.md");
+    const format2 = fixture.replace(/^Format: cstack-plan\/\d+$/m, "Format: cstack-plan/2");
+    expect(format2).not.toBe(fixture);
+    writeFileSync(join(project, "docs", "plans", "format2.md"), format2);
     const other = run(["next", "--plan", "docs/plans/format2.md"]);
     rmSync(join(project, "docs", "plans", "format2.md"));
     expect(other.code).toBe(3);
@@ -331,8 +334,6 @@ describe("the resolve-issue skill, end to end", { timeout: 120_000 }, () => {
     fill("Code mapping", "code-mapping.md");
     expectGuide(follow(lastGuide, ["next", "--done", "code-map"]), "questions");
     fill("Negative criteria", "negative-criteria.md");
-    // WHY: the reader of the plan refuses a unit that names a criterion before the section holds it, so the unit names it only now.
-    editPlan("- Test: `test/divide.test.js`: divide refuses zero\n", "- Test: `test/divide.test.js`: divide refuses zero\n- Negative criterion 1: divide refuses zero\n");
     fill("Blocking questions", "blocking-questions.md");
     expectGuide(follow(lastGuide, ["next", "--done", "questions"]), "plan");
 
@@ -354,16 +355,8 @@ describe("the resolve-issue skill, end to end", { timeout: 120_000 }, () => {
     expect(unapproved.code).toBe(1);
     expect(unapproved.stderr).toContain("Status is not `approved`.");
     expect(unapproved.stderr).not.toContain("does not hold");
-    // The rule about divide names no unit and no case yet, so the refusal names its line.
-    const RULE = "- The function divide throws a RangeError when the divisor is zero.";
-    const ruleLine = read(project, PLAN).split("\n").findIndex((l) => l === RULE) + 1;
-    expect(ruleLine).toBeGreaterThan(0);
-    expect(unapproved.stderr).toContain(`The decision at line ${ruleLine} of the plan says neither which unit builds it nor that it is not a behaviour rule.`);
-    editPlan(RULE + "\n", RULE + " Built by Unit 2: divide refuses zero\n");
-    const named = follow(lastGuide, ["next", "--done", "plan"]);
-    expect(named.code).toBe(1);
-    expect(named.stderr).toContain("Status is not `approved`.");
-    expect(named.stderr).not.toContain("The decision at line");
+    // A line of Decisions needs no ending, so the refusal holds only the missing approval.
+    expect(unapproved.stderr).not.toContain("The decision at line");
 
     editPlan("Status: draft", "Status: approved");
     const approved = follow(lastGuide, ["next", "--done", "plan"]);
@@ -401,7 +394,7 @@ describe("the resolve-issue skill, end to end", { timeout: 120_000 }, () => {
   it("prints one section of the plan and nothing else (US-7)", () => {
     const result = follow(IMPLEMENTER, ["plan", "section", "Decisions", "--plan", PLAN]);
     expect(result.code, result.stderr).toBe(0);
-    expect(result.stdout).toBe("## Decisions\n\n- The function divide throws a RangeError when the divisor is zero. Built by Unit 2: divide refuses zero\n");
+    expect(result.stdout).toBe("## Decisions\n\n- The function divide throws a RangeError when the divisor is zero.\n");
   });
 
   it("goes through the executor phases to ready, then accepts the done report (US-6, US-7, US-9)", () => {

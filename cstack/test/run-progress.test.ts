@@ -1,5 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { PhaseContext, PhaseName } from "../src/phases.js";
@@ -73,7 +72,6 @@ describe("missingToStart", () => {
     plan,
     commits: { units: {}, invalid: [] },
     doneAt: {},
-    fileOnTarget: () => ({ ref: "main", state: "exists" }),
     commitOnBranch: () => ({ ref: "main", state: "kept" }),
     reviewerReport: () => undefined,
   };
@@ -138,25 +136,6 @@ describe("the target branch check of the phase context", () => {
     return { repo, plan, planFile, s: createRun(repo, planFile, plan) };
   };
 
-  it("says that a file of the target branch exists and that a file only on HEAD is missing", () => {
-    const { repo, plan, planFile, s } = setup();
-    const context = phaseContext(repo, planFile, plan, s);
-    expect(context.fileOnTarget("README.md")).toEqual({ ref: "main", state: "exists" });
-    expect(context.fileOnTarget(planFile)).toEqual({ ref: "main", state: "missing" });
-  });
-
-  it("reads the upstream of the target branch when it has one", () => {
-    const { repo, plan, planFile, s } = setup();
-    const remote = mkdtempSync(join(tmpdir(), "cstack-remote-"));
-    git(remote, "init", "--bare", "-b", "main");
-    git(repo, "remote", "add", "origin", remote);
-    git(repo, "push", "-u", "origin", "main");
-    git(repo, "push", "origin", "work:main");
-    git(repo, "fetch", "origin");
-    const context = phaseContext(repo, planFile, plan, s);
-    expect(context.fileOnTarget(planFile)).toEqual({ ref: "origin/main", state: "exists" });
-  });
-
   it("says through the phase context whether a word names a commit that the branch or its target holds", () => {
     const { repo, plan, planFile, s } = setup();
     writeFileSync(join(repo, "extra.txt"), "x\n");
@@ -168,10 +147,4 @@ describe("the target branch check of the phase context", () => {
     expect(context.commitOnBranch("ffaa0099")).toEqual({ ref: "main", state: "not-a-commit" });
   });
 
-  it("says that it cannot read a target branch that does not exist", () => {
-    const { repo, plan, planFile, s } = setup();
-    const lost = { ...plan, header: { ...plan.header, "Target branch": "no-such-branch" } };
-    const context = phaseContext(repo, planFile, lost, s);
-    expect(context.fileOnTarget("README.md")).toEqual({ ref: "no-such-branch", state: "unreadable" });
-  });
 });

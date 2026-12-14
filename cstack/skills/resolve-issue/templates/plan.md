@@ -1,6 +1,6 @@
 # Plan: <ticket id> — <ticket title>
 
-Format: cstack-plan/3
+Format: cstack-plan/4
 Written by: not yet
 Date: <YYYY-MM-DD>
 Ticket: <link>
@@ -47,7 +47,7 @@ Ready for review at: not yet
 
 ## Decisions
 
-<The one place where every helper learns what was decided for this ticket. Write one line per decision, as a rule that someone can apply without reading anything else in this file. Include the changes of scope from the ticket comments and the upstream decisions this ticket must respect, because implementers do not read those parts. Never write "as in question 3", "A2" or "Part 2, point 2". End each line with its date and its source: the user's answer, an assumption not asked, a tested answer, or the answer of someone else. Then end the line with `Built by Unit <n>: <the case>` when it says how the code behaves, or with `Not a behaviour rule.` otherwise. Write the case exactly as a `- Test:` line of that unit names it. `cstack next --done plan` refuses a line that has neither ending. When a later answer changes a decision, rewrite its line in place with the new date, and do not keep the old wording here. What happened during a run is not a decision; it goes in the Hand-off log.>
+<The one place where every helper learns what was decided for this ticket. Write one line per decision, as a rule that someone can apply without reading anything else in this file. Include the changes of scope from the ticket comments and the upstream decisions this ticket must respect, because implementers do not read those parts. Never write "as in question 3", "A2" or "Part 2, point 2". End each line with its date and its source: the user's answer, an assumption not asked, a tested answer, or the answer of someone else. When a later answer changes a decision, rewrite its line in place with the new date, and do not keep the old wording here. What happened during a run is not a decision; it goes in the Hand-off log.>
 
 ## Architecture
 
@@ -56,15 +56,7 @@ Ready for review at: not yet
 ## Implementation units
 
 <!-- Phase plan writes the units here. Until then this section holds no unit. Every unit has the heading "### Unit <n>: <name>", numbered 1, 2, 3 with no gap. The heading carries no status, because the status comes from git. The lines of a unit come in this order:
-- Files: one or more paths in backticks, separated by ", ". A path is relative to the repository root.
-- Test: `<test file>`: <the case>   or   - No test: <reason>
-  Write one Test line for each new case, one after the other. All the Test lines of a unit name the same test file, and that file also appears in Files. Never name the same case twice in a unit. A line that starts with two spaces after a Test line continues the case of that line.
-  Write a case exactly as the JUnit report names it. For vitest, that is the titles of the describe blocks and the title of the test, joined by " > ".
-- Negative criterion <k>: <the case that proves it>
-  Write one line for each negative criterion that the unit covers, right after the Test lines. <k> is the number of the criterion in "Negative criteria". The case is one of the cases of the Test lines of this unit. A unit with a No test line has none of these lines.
-- Changes test: `<test file>`: <the case> — <the reason>   or   - Changes test: `<test file>` — <the reason>
-  Optional. Write one line for each case of an existing test that the unit changes on purpose, because the unit changes the behaviour that the case checks. Write the case as the test report names it on the target branch, before the change. Name the test file alone, without a case, when the unit deletes or rewrites the whole file. These lines come right after the Test and Negative criterion lines. The test file exists on the target branch, and it also appears in Files. The reason is never empty, and a line that starts with two spaces continues it. Only the lines of the approved plan count. A line added after the approval never counts.
-- Minimum code:
+- Minimum code: what the unit builds, and what its tests check
 - Refactor:
 - Commit message: on one line only
 - Depends on: unit numbers separated by ", ", or the word none
@@ -72,6 +64,7 @@ Ready for review at: not yet
 - Blocked: <reason>, optional, written by the executor
 - Worktree: <path, with ~/ in place of the home folder>, optional, written by older versions of cstack when a unit ran in a child worktree, never by a person
 Free notes come after these lines.
+A unit declares no files and no tests. Its implementer writes the code and the tests in the order it wants, and it may change files that the unit does not name.
 Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph of its message, together with any other trailer such as Co-Authored-By. git does not read a trailer outside the final paragraph. A commit with two Cstack-Unit lines counts for both units. -->
 
 ## Documentation duties

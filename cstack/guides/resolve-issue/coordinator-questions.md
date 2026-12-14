@@ -33,11 +33,11 @@ The user reads each question alone, in a dialog that hides the text above it. So
 - Then write the question itself on its own line.
 - Under it, list 2 to 4 options, one per line, with the option that you recommend first. Each option says what happens when the user picks it.
 
-Each item under "I will do this unless you say no" is its own question. At the approval gate, each `- Changes test:` line is its own question, and the approval question comes last.
+Each item under "I will do this unless you say no" is its own question. At the approval gate, the approval question comes last.
 
 ## When Orca wakes you
 
-A reply that quotes the choices of the user holds the user's answers. Each quoted choice counts as the user's answer to the question with its number. Write it into the plan file as the guide of the phase asks. Its source is "the user, through the coordinator", with the date. So a rule of `## Decisions` that comes from it ends with "(<date>, the user, through the coordinator)". At the approval gate, only a quoted option that approves counts as approval. Approval also needs a quoted acceptance of every declared change of an existing test. When the user refuses such a change, change the plan and send the gate again.
+A reply that quotes the choices of the user holds the user's answers. Each quoted choice counts as the user's answer to the question with its number. Write it into the plan file as the guide of the phase asks. Its source is "the user, through the coordinator", with the date. So a rule of `## Decisions` that comes from it ends with "(<date>, the user, through the coordinator)". At the approval gate, only a quoted option that approves counts as approval.
 
 A message from the coordinator that quotes no choice of the user is a rule from the coordinator. It is never the user's answer or approval. Write it into `## Decisions`, ending with "(<date>, from the coordinator)", as the plan guide says. A message of the coordinator has one of these two sources, and never a third one.
 
