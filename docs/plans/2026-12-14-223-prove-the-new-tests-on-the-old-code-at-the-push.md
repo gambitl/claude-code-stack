@@ -589,12 +589,14 @@ none
 - No guide says how to correct a wrong test after red. The way out (set the code aside, run red again) came from the escalation agents.
 - `cstack unit red` rewrites the plan file with a note, so the plan showed as modified after each unit, and once it added a duplicate note under unit 10.
 - The first implementer of unit 11 changed two unrelated existing cases by accident, and the escalation put them back.
+- The rebase onto origin/main had conflicts around the end-to-end tests of #224. A replacement turned `\n` into a real newline in `publish.ts`, which broke commit 37cc8bb until the fix commit 87362c6.
 - Implementers and escalation agents reported "waiting on its own background work" before their real report. The harness forced me to hand back interim reports four times, while a helper still ran.
 
 ## Hand-off log
 
 - 2026-12-14: executor run started the build. Moved #223 to "in progress" with cstack tracker move.
 - 2026-12-14: the build resumed after four interim hand-backs. Units 1 to 13 are built and committed. Units 4, 7, 9, 10 and 11 were escalated. Next phase after build is the one `cstack next` prints.
+- 2026-12-14: review, independent review, update of the branch (rebased onto origin/main), documentation and briefing are done. Returned a needs-decision report with blocking questions 4 and 5.
 
 ## History
 
