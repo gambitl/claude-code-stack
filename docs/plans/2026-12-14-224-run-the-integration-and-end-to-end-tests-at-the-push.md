@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/integration-tests-at-push
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-14T10:05:40+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-14T10:47:35+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -456,7 +456,44 @@ I checked security, data model lock-in, scale, failure modes, user-facing edge c
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): run the integration and end-to-end tests in cstack publish
+
+````markdown
+## What this does
+
+`cstack publish` can now run the integration and end-to-end tests of a repository before it pushes. A repository turns this on by writing the command of those tests in a new key of `.cstack/settings.json`, `testCommands.endToEnd`. A second optional key, `testCommands.endToEndTimeoutMinutes`, sets the time limit. It is a whole number of minutes from 1 to 1440, and the default is 10.
+
+The command runs from the repository root, right after the full suite and before the check of gone commits and the old tests. `cstack publish` refuses the push with exit code 1 in five cases. The command fails. It reaches its time limit. It changes a file that git tracks. `HEAD` moves while it runs. Git cannot list the changed files. After a pass, `publish.json` keeps the commit, so the next call on the same commit does not run the command again. When the command ends, `cstack` stops every process that it left in its process group.
+
+The body of a new pull request now ends with one line. It says that the tests passed on a commit, or that the repository has none. The output of `cstack publish` says the same. The README has a new section about the keys.
+
+## Key decisions
+
+The maintainer chose the name `endToEnd`, because the setting `integration` already chooses between a merge and a rebase. The maintainer also chose that the settings template stays unchanged, because a sample command would make every push fail in a repository without such tests. The `.cstack/settings.json` of this repository does not set the key.
+
+All the logic lives in one function, `checkEndToEnd()` in `cstack/src/publish/end-to-end-tests.ts`. `publish()` calls it in one place, so the change to `cstack/src/commands/publish.ts` is small and the option of #223 that runs the checks without pushing can call the same function.
+
+## Files touched
+
+`cstack/src/settings.ts`, `cstack/src/test-run.ts`, `cstack/src/run-state.ts`, `cstack/src/commands/publish.ts`, the new `cstack/src/publish/end-to-end-tests.ts`, their tests, and `README.md`. Two existing cases of `cstack/test/publish.test.ts` changed on purpose, because the body of a new pull request now ends with the new line.
+
+## Review
+
+Four reviewers and an independent reviewer read the branch. They found two real gaps, and both are fixed. A commit made while the command ran could be pushed untested. A failing `git diff` let the push through. The independent reviewer left three judgment calls. The paragraph of `cstack publish` in the README list of commands still says only "runs the tests", because ticket #223 owns it. When `testCommands.all` leaves a tracked file changed, the message blames the end-to-end command. An existing pull request does not get the new line, because #223 owns the update of the body. Declined follow-ups are in the plan file: a leftover process that starts its own session escapes the stop, and `redact()` hides only the credentials of a URL, as for the full suite.
+
+The criterion that the option of #223 also runs this command cannot be checked yet, because #223 is not on `main`. Keep it open after the merge.
+
+The plan is `docs/plans/2026-12-14-224-run-the-integration-and-end-to-end-tests-at-the-push.md`.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+- Two guides of the skill run every command of `testCommands`: step 5 of `update-branch.md` and the tests of `review.md`. Once a repository sets `testCommands.endToEnd`, the executor and the reviewers also run its integration and end-to-end tests there, so runs get longer. Should a later ticket make those guides skip the `endToEnd` command, or keep running it? For: the maintainer.
+- When `git diff` fails after the integration and end-to-end tests, `cstack publish` refuses with exit code 1. The manifest describes exit code 5 as "A tool that cstack ran failed", and exit code 1 as "Refused before any push". Should this case use exit code 5 instead? For: the maintainer.
+
+Fixes #224
+````
 
 ## Documentation
 
@@ -468,11 +505,15 @@ I checked security, data model lock-in, scale, failure modes, user-facing edge c
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- The first `cstack next --done independent-review` was refused, because I wrote the line as `**Independent review:**`. The line must start with the words themselves. I fixed it and closed the phase.
+- A shell call that named the folder of the run records was refused by the hook, when I tried to read the saved report of the independent reviewer. I used the report that the reviewer sent instead.
+- The first implementer of unit 1 had to restore `settings.ts` and run `cstack unit red` again, because its test read the wrong field and `cstack unit green` refused.
+- Full `npm test` runs take about 200 seconds, so the shell moved them to the background each time.
+- The harness twice told me to hand back while the independent reviewer still ran. I sent an early interim report once, and the coordinator asked me to finish the run.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+2026-12-14: moved the ticket to "in progress" and built units 1 to 5 with fresh implementers. Ran four reviewers (one fix, in 59232ef) and the independent review (fixes in 2775ffd and 8bab3ec). Rebased on main, ran the full suite, documented the ticket and its dependents, and drafted the pull request. Returned the done report.
 
 ## History
 
