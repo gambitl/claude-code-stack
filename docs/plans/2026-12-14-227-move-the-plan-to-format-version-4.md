@@ -446,7 +446,11 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Ticket #227: a comment is waiting, and `cstack publish` posts it once the checks are green. https://github.com/gambitl/claude-code-stack/issues/227
+- Dependent ticket #228: a comment is waiting for the same moment. https://github.com/gambitl/claude-code-stack/issues/228
+- ADR-PTP-B, "Plan format version 4": `docs/decisions/ADR-PTP-B-plan-format-version-4.md`, written by Unit 8 and named in a comment of `stopOnFormat` in `cstack/src/plan/read.ts`.
+- ADR-RLC-A, ADR-RQG-B, ADR-PVL-C and ADR-RQG-C in `docs/decisions/`, each with a sentence that points to ADR-PTP-B.
+- `README.md` and `cstack/skills/resolve-issue/settled-decisions.md`, changed by Units 8 and 5.
 
 ## Executor notes
 
