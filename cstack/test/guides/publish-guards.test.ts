@@ -12,32 +12,7 @@ function section(text: string, heading: string): string {
   return next < 0 ? rest : rest.slice(0, next + 3);
 }
 
-const LATE_CASE = [
-  "A reason can say that an old test case fails on the new code.",
-  "When the plan declares the case only after its approval, the reason says that this is a blocking question for the user.",
-  "Add the question under `## Blocking questions`, as `after-build-questions.md` says, and copy into it the words of the case that the reason prints.",
-  'Offer "Yes" as the first answer, because the case counts only when the answer starts with that word.',
-  "Commit the plan file, then return a needs-decision report that gives the question word for word.",
-  "When the user answers no, remove the late `- Changes test:` line, and change the code or the test until the old test passes.",
-];
-
-const UNDECLARED_CASE = [
-  "When the plan does not declare the case at all, decide whether the change of behaviour is on purpose.",
-  "When it is, add a `- Changes test:` line for the case to its unit, put the test file on the `- Files:` line of that unit, and add the blocking question as above.",
-  "When it is not, change the code or the test in a fix commit until the old test passes.",
-];
-
 describe("publish guide: the old tests", () => {
-  it("the part Exit code 1 says how to turn a case declared after the approval into a blocking question", () => {
-    const part = section(guide(), "Exit code 1");
-    for (const sentence of LATE_CASE) expect(part).toContain(sentence);
-  });
-
-  it("the part Exit code 1 says what to do with a failing case that the plan does not declare", () => {
-    const part = section(guide(), "Exit code 1");
-    for (const sentence of UNDECLARED_CASE) expect(part).toContain(sentence);
-  });
-
   it("the part on exit codes 4 and 5 says to name the marker and the files that are not back", () => {
     const part = section(guide(), "Exit codes 4 and 5");
     expect(part).toContain("When the reason says that test files are not back, name the marker folder and those files in the failed report.");
@@ -65,5 +40,48 @@ describe("publish guide: the commit subjects", () => {
     expect(part).toContain(
       "A blocking question that is still open leads to a needs-decision report that lists it. A reason about commit subjects",
     );
+  });
+});
+
+describe("publish guide: the new tests", () => {
+  it("the part Exit code 1 says what to do when the new and changed tests prove no change", () => {
+    const part = section(guide(), "Exit code 1");
+    for (const sentence of [
+      "A reason can say that the new and changed tests prove no change, because none of their cases fails on the old code or because the branch adds or changes no test file.",
+      "Write or fix a test that fails without the code of the branch, in a fix commit, and run `cstack publish --plan <plan file>` again.",
+      "When the ticket adds no new behaviour, such as a refactoring or a change of documentation, add the line `No new behaviour: <the reason>` to `## Implementation units` instead, above the first unit, in a fix commit.",
+      "The summary and the pull request show this line and its reason, and they say when the approved plan did not hold it.",
+    ])
+      expect(part).toContain(sentence);
+  });
+
+  it("the part Exit code 1 no longer asks for a late Changes test line or a blocking question about an old test, and still sends a refused commit subject to a needs-decision report", () => {
+    const part = section(guide(), "Exit code 1");
+    expect(part).not.toContain("an old test case fails on the new code");
+    expect(part).not.toContain("When the plan does not declare the case at all");
+    expect(part).not.toContain("- Changes test:");
+    expect(part).toContain(
+      "A reason about commit subjects that do not match `commitSubjectPattern` leads to a needs-decision report that lists those commits, because only the user may rewrite them.",
+    );
+  });
+
+  it("step 4 of Exit code 0 also asks to copy the lines of the check of the new tests", () => {
+    const step = section(guide(), "Exit code 0")
+      .split("\n")
+      .find((line) => line.startsWith("4. Submit the report"));
+    expect(step, "no step 4 in Exit code 0").toBeDefined();
+    expect(step).toContain("These lines start with `publish: old test`.");
+    expect(step).toContain(
+      "It also gives the lines about the check of the new tests in the same code block. These lines start with `publish: new test`.",
+    );
+  });
+
+  it("the part on exit codes 4 and 5 says what to do when the section of the checks is out of date", () => {
+    const part = section(guide(), "Exit codes 4 and 5");
+    expect(part).toContain(
+      "When the reason says that the section of the checks in the pull request is out of date, the push is done and the pull request is open.",
+    );
+    expect(part).toContain("Run `cstack publish --plan <plan file>` once more.");
+    expect(part).toContain("When it fails again, submit the `published` report, and say that the section is out of date.");
   });
 });
