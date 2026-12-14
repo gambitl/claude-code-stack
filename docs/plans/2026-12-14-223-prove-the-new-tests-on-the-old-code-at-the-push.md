@@ -501,7 +501,7 @@ Ticket #224 adds one line to the body of the pull request. It says that the inte
 ### Question 6: An old case of judgeFailures in the version of unit 10
 The installed `cstack publish` 0.6.0 also runs the version of each changed test file from every unit commit of the branch, on the final code. The version of `cstack/test/old-test-verdict.test.ts` in unit 10 (commit 37cc8bb) still has a case of `judgeFailures()`, and the simplicity review removed that function in e20341b, so the case fails on the final code. The case is `cstack/test/old-test-verdict.test.ts`: "judgeFailures > lists every case that failed twice as failing, and every case that passed the second run as unstable, whatever the plan says". The approved plan declares the whole file as changed on purpose, but 0.6.0 counts that declaration only for the version on the target branch, so a case of a unit version needs its own answer. Do you accept that this case changes? Answer "Yes" to keep the removal of `judgeFailures()` and let the push go. Answer "No" to put `judgeFailures()` back until the old case passes.
 - For: the user
-- Answer: open
+- Answer: Yes. The user picked « Yes, garder la suppression de `judgeFailures()` et laisser passer le push (recommandé). », through the coordinator, on 2026-12-14.
 
 ## Changes to what the ticket fixes
 
