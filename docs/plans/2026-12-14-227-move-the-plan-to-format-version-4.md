@@ -321,6 +321,8 @@ Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph o
 - Refactor: None.
 - Commit message: feat(cli): move the plan to format version 4
 - Depends on: 3
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "isBranchName > accepts main", "isBranchName > accepts gambitl/plan-format", "isBranchName > accepts release/1.2+x", "isBranchName > accepts a_b", "isBranchName > refuses \"\"", "isBranchName > refuses \"-x\"", "isBranchName > refuses \"/x\"", "isBranchName > refuses \".x\"", "isBranchName > refuses \"x/\"", "isBranchName > refuses \"x.\"", and 6 more.
+- Escalated: the first implementer saved the failing run before it corrected seven line numbers in `read.test.ts`, so `cstack unit green 4` refused. The second attempt restored the three code files, ran red again on the final test file, re-applied the same code, and ran green and the break. No departure from the unit as written.
 
 ### Unit 5: Ask for no declaration of a unit in the guides
 - Files: `cstack/guides/resolve-issue/plan.md`, `cstack/guides/resolve-issue/coordinator-questions.md`, `cstack/guides/resolve-issue/build.md`, `cstack/skills/resolve-issue/settled-decisions.md`, `cstack/test/guides/plan-guards.test.ts`, `cstack/test/guides/question-tool.test.ts`, `cstack/test/guides/orca-worker.test.ts`, `cstack/test/guides/every-unit-in-an-implementer.test.ts`, `cstack/test/guides/build-helpers.test.ts`
