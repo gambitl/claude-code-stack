@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { git, makeRepo } from "./helpers/plan-repo.js";
+import { collect, git, makeRepo } from "./helpers/plan-repo.js";
 import type { TestCase } from "../src/junit-report.js";
 
 async function load() {
@@ -132,5 +132,46 @@ describe("newTestLines", () => {
     expect(newTestLines({ ...base, result: "stopped", runs: [], reason: "HEAD moved" })).toEqual([
       "publish: new tests: stopped on commit abcdef1, because HEAD moved",
     ]);
+  });
+});
+
+describe("checkNewTests stops with code 5 when git cannot read HEAD", () => {
+  const options = (dir: string, io: ReturnType<typeof collect>["io"], commands: import("../src/settings.js").TestCommands | undefined) => ({
+    root: dir,
+    runDir: mkdtempSync(join(tmpdir(), "cstack-run-")),
+    targetBranch: "main",
+    commands,
+    io,
+    home: undefined,
+    lock: { path: join(mkdtempSync(join(tmpdir(), "cstack-lock-")), "commit.lock"), waitMs: 0 },
+    now: () => 0,
+  });
+  const breakHead = (dir: string) => writeFileSync(join(dir, ".git", "HEAD"), "ref: refs/heads/missing\n");
+
+  it("throws a failure with code 5 when git cannot read HEAD at the start, even with no testCommands", async () => {
+    const { checkNewTests } = await load();
+    const { dir } = repoWith({ "src/code.ts": "c0\n" });
+    commit(dir, { "test/new.test.ts": "n\n" });
+    breakHead(dir);
+    const { io } = collect();
+    const error = await checkNewTests(options(dir, io, undefined)).then(() => undefined, (e) => e);
+    expect(error).toMatchObject({ exitCode: 5 });
+    expect(error?.message).toContain("git could not read HEAD at the start of the check of the new tests, so nothing was pushed.");
+  });
+
+  it("throws a failure with code 5 when git cannot read HEAD at the end, and does not say that HEAD moved", async () => {
+    const { checkNewTests } = await load();
+    const { dir } = repoWith({ "src/code.ts": "c0\n" });
+    commit(dir, { "test/new.test.ts": "n\n" });
+    const { io, out } = collect();
+    const commands = {
+      all: "true",
+      file: "printf '<testsuites><testsuite><testcase name=\"t\"></testcase></testsuite></testsuites>' > {report}; echo 'ref: refs/heads/missing' > .git/HEAD",
+      report: "junit" as const,
+    };
+    const error = await checkNewTests(options(dir, io, commands)).then(() => undefined, (e) => e);
+    expect(error).toMatchObject({ exitCode: 5 });
+    expect(error?.message).toContain("git could not read HEAD at the end of the check of the new tests, so cstack cannot say whether HEAD moved.");
+    expect(out.stderr).not.toContain("HEAD moved");
   });
 });

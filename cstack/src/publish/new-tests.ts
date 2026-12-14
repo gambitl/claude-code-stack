@@ -8,7 +8,7 @@ import { DEFAULT_TEST_TIMEOUT_MS, runTests, testScript, usesReport } from "../te
 import { failsWithError, type TestCase } from "../junit-report.js";
 import type { NewTestsRecord } from "../run-state.js";
 import { caseName, caseTitle, isTestFile } from "../test-files.js";
-import { PublishFailure } from "./branch.js";
+import { PublishFailure, readHead } from "./branch.js";
 import { homeForms, hideHome } from "./home-folder.js";
 import { redact } from "./remote.js";
 
@@ -155,8 +155,14 @@ const WAYS_OUT =
  */
 export async function checkNewTests(o: CheckNewTestsOptions): Promise<{ exitCode: number; record: NewTestsRecord; refusal: string }> {
   const { root, io } = o;
-  const head = () => spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
-  const start = head();
+  const first = readHead({ cwd: root });
+  if ("error" in first) {
+    throw new PublishFailure(
+      `git could not read HEAD at the start of the check of the new tests, so nothing was pushed. Check the repository, then run cstack publish again.\n${first.error}`,
+      5,
+    );
+  }
+  const start = first.commit;
   const record: NewTestsRecord = { time: new Date(o.now()).toISOString(), commit: start, result: "proved", runs: [] };
   const stopHere = (reason: string, exitCode: number, text: string) => {
     io.stderr(text);
@@ -229,7 +235,14 @@ export async function checkNewTests(o: CheckNewTestsOptions): Promise<{ exitCode
     }
     reports.push({ ...f, cases: run.report.cases });
   }
-  const after = head();
+  const last = readHead({ cwd: root });
+  if ("error" in last) {
+    throw new PublishFailure(
+      `git could not read HEAD at the end of the check of the new tests, so cstack cannot say whether HEAD moved. Every file is back. Nothing was pushed. Check the repository, then run cstack publish again.\n${last.error}`,
+      5,
+    );
+  }
+  const after = last.commit;
   if (after !== start) {
     return stopHere(
       "HEAD moved",
