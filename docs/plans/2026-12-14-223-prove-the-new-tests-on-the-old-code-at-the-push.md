@@ -314,6 +314,8 @@ Note of cstack unit red: these cases are not named in this unit, and they passed
 - Refactor: remove the parameters of `checkOldTests()` that nothing reads any more.
 - Commit message: feat(cli): turn each failure of the old tests into an information line in cstack publish
 - Depends on: 1
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "cstack publish input errors > gives 2 for --timeout 0", "cstack publish input errors > gives 2 for --poll abc", "cstack publish input errors > gives 2 for --poll 0", "cstack publish input errors > gives 2 for --grace -1", "cstack publish input errors > gives 2 for --timeout 1.5", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with rebase, names the file and leaves the branch as it was", "cstack publish brings the branch up to date and runs the tests > gives 8 on a conflict with merge, names the file and leaves the branch as it was".
+- Escalated: the first implementer was stuck, because a wrong expectation in the helper `checkTwo` was saved at red. The escalation implementer saved a fresh red outside the worktree and fixed `checkTwo` so that each case passes its own owner words. It also made `old-test-verdict.ts` import `caseName` from `cstack/src/test-files.ts`, to avoid a dependency on files that #226 removes.
 
 ### Unit 5: Read only the line No new behaviour from the approved plan
 
