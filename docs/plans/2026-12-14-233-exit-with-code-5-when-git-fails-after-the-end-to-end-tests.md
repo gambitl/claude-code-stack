@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/exit-code-five
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-14T14:57:22+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-14T15:33:00+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -352,6 +352,34 @@ I checked security, data model lock-in, scale, failure modes and rollback, user-
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
+Title: fix(cli): exit with code 5 when git fails after the integration and end-to-end tests
+
+````markdown
+## What this changes
+
+`cstack publish` now exits with code 5, not 1, when git fails after the integration and end-to-end tests. This covers a failing `git rev-parse` of `HEAD` and a failing `git diff`. Nothing is pushed in that case. Code 1 stays for real refusals, such as a failing end-to-end command, a time limit, a moved `HEAD` or a changed tracked file.
+
+To tell the two cases apart, `checkEndToEnd()` has a new kind of result named `tool failed`. It works the same way with `--checks-only`. The manifest entry of `cstack publish` and the README now name this case among the examples of code 5.
+
+The review and the update of the branch of the `resolve-issue` skill no longer run `testCommands.endToEnd`. The guides `update-branch.md` and `review.md` each get one sentence that says to skip it, because `cstack publish` runs it before the push.
+
+## Things to know
+
+- The check of the old tests will show one old case as failing: "checkEndToEnd > refuses when git cannot list the tracked files after testCommands.endToEnd, and runs it in the root". Its version on `main` expects a refusal. The plan declares this change on purpose. It is information, not a problem.
+- The two new guide sentences reach real runs only with the next release. Until then, runs read the guides of the installed `cstack`.
+- After the review, the two stop branches in `publish()` became one. It returns 1 for a refusal and 5 for a failing tool.
+- The plan file is `docs/plans/2026-12-14-233-exit-with-code-5-when-git-fails-after-the-end-to-end-tests.md`.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+- `publish()` reads `HEAD` twice without checking whether git failed: just before the end-to-end check, and after a failing full suite. A failing git there gives a wrong commit, not exit code 5. Should a follow-up ticket check both reads and exit with 5? For: the maintainer.
+- The publish guide `cstack/guides/resolve-issue/publish.md` says that exit code 5 means that a push or a forge call failed. Should a follow-up ticket list the other causes of code 5, including this one? For: the maintainer.
+
+Fixes #233
+````
+
 ## Documentation
 
 - README: section "Integration and end-to-end tests at the push" of `README.md` (Unit 4).
@@ -362,11 +390,12 @@ I checked security, data model lock-in, scale, failure modes and rollback, user-
 
 ## Executor notes
 
-- Nothing this time. All four units were built by one implementer each, with no escalation.
+- The results of the independent reviewer and of the CTO advisor reached the coordinator instead of this executor, and the executor had to hand back an interim report each time before they were relayed.
 
 ## Hand-off log
 
 - 2026-12-14, executor, build phase: moved #233 to in progress, built units 1 to 4 (29de4a2, 7a144fc, 211f8ca, 6b06d71).
+- 2026-12-14, executor, ready phase: reviews, independent review, documentation and briefing done, pull request drafted. Executor notes: the coordinator relayed the results of the independent reviewer and the CTO advisor twice, because their reports did not reach this executor, and the plan file change of the advisor was committed by the executor.
 
 ## History
 
