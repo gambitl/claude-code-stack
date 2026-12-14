@@ -619,6 +619,8 @@ Findings of the four reviewers, and what was done.
 - Declined: test strings that still say `cstack unit green:` in four audit tests. They are plain text and break nothing.
 - Declined, below the bar: the audit reads `Cstack-Unit: <n>` with a colon only and anywhere in the command text. The hook accepts abbreviated `--amen`; this existed on main.
 
+Independent review: it changed one thing, commit 557186e "docs: remove a double space in the README paragraph of cstack audit". It found no bug, security problem or broken convention. Judgment calls for the pull request: (1) the README says that the audit of a 0.6.0 run shows its implementer lines as skipped, but `cstack audit --guides` with the 0.6.0 guides exits with 3, because those guides use the removed conditions `each-unit-with-test` and `each-negative-criterion`. A Decisions line chose this, and the README could say so. (2) Implementers commit with plain git, outside the commit lock. This is safe while the units run one at a time. (3) The audit finds `Cstack-Unit: <n>` anywhere in the text of the commit command, and git must hold the commit too.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
