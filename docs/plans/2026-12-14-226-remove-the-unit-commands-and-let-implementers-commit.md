@@ -604,6 +604,11 @@ Today `cstack audit` proves that an implementer built unit <n> when the implemen
 - For: the user
 - Answer: through the line `Cstack-Unit: <n>` written in the `git commit` call, and confirmed by git. The implementer writes the line in the command itself, never in a message file. The user, through the coordinator, 2026-12-14.
 
+### Question 4: May the case about \r\n line ends in guide-steps.test.ts change
+The case `cstack/test/guide-steps.test.ts`: "readSteps > gives the same steps when the line ends are \\r\\n" expects 13 steps. This ticket removes the steps of the unit commands from the fixture guide, so the case now expects 9 steps. The plan declared the two neighbouring cases of that file but not this one, so `cstack publish` refused the push. The behaviour of the line ends does not change, only the number of steps. Do you accept that this case changes? Yes means that the case counts as changed on purpose, and the push goes on.
+- For: the user
+- Answer: Yes. The user accepts that this case changes on purpose, so the push goes on. The user, through the coordinator, 2026-12-14.
+
 ## Changes to what the ticket fixes
 
 <!-- Phase questions and phase plan fill this section. Write one line for each change to what the ticket fixes, such as a function signature or a message: "- <the change> Blocking question: <n>". The number <n> is the blocking question where the user decided the change. Write the single word "none" when nothing changes. Do not write "none" next to a change. -->
@@ -663,11 +668,6 @@ The earlier questions were resolved as the user answered them. The setting `comm
 No new question needs an answer before the pull request. The two actions above are for the maintainer, who is the developer here.
 
 I checked security and authorization, the data model, scale and performance, failure modes and rollback, user experience, operating cost, reversibility and hidden coupling. I found nothing more than the points above. One revert still undoes the whole ticket, as its CTO review asks.
-
-### Question 4: May the case about \r\n line ends in guide-steps.test.ts change
-The case `cstack/test/guide-steps.test.ts`: "readSteps > gives the same steps when the line ends are \\r\\n" expects 13 steps. This ticket removes the steps of the unit commands from the fixture guide, so the case now expects 9 steps. The plan declared the two neighbouring cases of that file but not this one, so `cstack publish` refused the push. The behaviour of the line ends does not change, only the number of steps. Do you accept that this case changes? Yes means that the case counts as changed on purpose, and the push goes on.
-- For: the user
-- Answer: Yes. The user accepts that this case changes on purpose, so the push goes on. The user, through the coordinator, 2026-12-14.
 
 ## Non-blocking questions
 
@@ -738,6 +738,7 @@ Fixes #226
 - Twice I handed back while an escalation helper still ran, and the coordinator had to relay its report.
 - The README audit paragraph still held stale unit-command sentences after unit 12, so I removed them in a README fix commit.
 - Every helper that ran a long test suite stopped with background work still running, so the harness forced me to hand back interim reports five times. The coordinator relayed the late reports.
+- Publish: blocking question 4 stood under `## Briefing` and not under `## Blocking questions`, so `cstack publish` did not read it and still refused the late case. I moved it and ran publish again.
 
 ## Hand-off log
 
