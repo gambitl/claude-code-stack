@@ -425,6 +425,11 @@ Review findings and fixes:
 - Simplicity reviewer: UNIT_FIELDS as a flat list and a redundant `if (slot < 3)` wrapper. Fixed in a fix(cli) commit. The third point (inline LAST_VERSION_3_READER) was declined, because it follows the pattern of the other readers.
 - Not run by the implementers of units 6 and 7: check-wording.ts and e2e/chain.ts on the new guide and prompt sentences. The full test suite covers the wording tests.
 
+Independent review: one fix, commit c5b5b62 "docs: drop the two removed checks of the plan close from the README", which removes two README sentences about checks that this ticket removes. Judgment calls for the pull request body:
+1. `isTestFile(path, testFile)` in `cstack/src/test-files.ts` is now always called with an empty second argument, and its doc comment still mentions the unit's Test line. It is left as it is, because its callers in `publish/new-tests.ts` and `publish/old-tests.ts` belong to #237.
+2. `template.test.ts` builds its phase context with `as PhaseContext`, which a plain annotation could replace now that `fileOnTarget` is gone. It is left as it is, because it is harmless.
+3. `lineInApprovedPlan()` reads the approved plan without the older-format option, so a run whose approved plan is version 3 gets a format error at publish. That matches the refusal of version 3 for a run.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
