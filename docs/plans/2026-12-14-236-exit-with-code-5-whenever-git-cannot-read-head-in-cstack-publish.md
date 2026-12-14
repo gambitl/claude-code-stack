@@ -355,6 +355,41 @@ Independent review: none. The reviewer changed nothing and found no bug, no miss
 
 ## Briefing
 
+### What you should know about what was built
+
+The branch does what the ticket asked. The three reads of `HEAD` in `publish()` now stop `cstack publish` with code 5 when git fails. The manifest and the publish guide list the same causes of code 5, and a test compares them. I ran the seven new cases and the case of #233 again, and they pass. The full test run and the type check passed after the build.
+
+**What you need to do**
+
+- Merge this pull request before anyone starts the follow-up for the six other reads of `HEAD` (#237). That ticket reuses the function and the texts of this one.
+
+**What to watch**
+
+- Until #237 is done, the manifest and the guide promise a little more than the code does. They say that a git command that reads `HEAD` gives code 5. But a failing read inside the push itself can still give a false refusal with code 1. The pull request names #237 for that reason.
+- The test marker can now hold an empty commit. Nothing reads that field today. A later change that starts to read it must treat an empty commit as "unknown".
+
+**What changed since the plan**
+
+- The first commit left a type error in the new function that reads `HEAD`. A separate commit fixed it, with no change of behaviour.
+
+#### Details
+
+The build matches the approved plan. `readHead()` is new in `cstack/src/commands/publish.ts` (lines 183 to 187) and is used only at the three reads of the ticket. After a failing full test run, it writes the test marker first and then throws a `PublishFailure` with code 5 (lines 255 to 263). Before the end-to-end check, it throws with code 5 and "nothing was pushed" (lines 272 to 279). After the push, it throws with code 5 and says that the push is done and the pull request is open (lines 370 to 377). The manifest text of code 5 is at line 175 of `cstack/src/manifest.ts` and keeps the phrase that the case of #233 checks. The guide has the same three sentences in the section "Exit codes 4 and 5" of `cstack/guides/resolve-issue/publish.md`, plus the advice to run `cstack publish` once more after a failing read after the push. I ran `npx vitest run test/publish.test.ts test/guides/publish-guards.test.ts` with a filter on these cases at 18:10 on 2026-12-14, and 9 cases passed. The hand-off log records a green `npm test` (2586 cases) and `npm run typecheck` after the fix commit. The branch already contains `origin/main` at `0c1bd0d`, which is the merge of #238, the pull request of #226. So the work of #226 that ran at the same time is already in, and no conflict is left.
+
+The order of the merges matters. The follow-up #237 exists, and its body says to follow the pattern of #236 and to extend the text of code 5 if needed. If #237 starts from `main` before this pull request merges, it will not find `readHead()` nor the new texts, and it will write them a second time. Nobody needs to decide anything here, only to merge this one first.
+
+The manifest and the guide now name "a git command that reads `HEAD`" among the causes of code 5. This is true for the three reads in `publish()`, but not yet for the six reads that #237 covers. The worst of those is `pushBranch()` in `cstack/src/publish/branch.ts`. Its read at line 26 keeps an empty output when git fails. The check of ancestry at line 32 then refuses with code 1, and its message about a commit on origin is false. I considered asking to soften the text now, but I rejected it. The user chose that the guide lists every cause, and #237 makes the text true, so softening it now would change the same sentences twice. The reviewers and the independent review flagged the same point, and the plan's `## Documentation` section says the pull request names #237. If nobody acts, the gap lasts until #237 merges. The window is small, because the read in `publish()` just before the push is now checked.
+
+The test marker can hold `commit: ""` when git fails after failing tests (`cstack/src/commands/publish.ts`, line 256). `TestMarker` keeps its `commit` field (`cstack/src/publish/record.ts`, line 8), and the only reader is the check of presence at line 248 of `publish.ts`. This is safe today, and it was the user's choice in blocking question 3. It is a silent coupling for later: code that starts to compare that commit must treat an empty string as unknown.
+
+One path of the new guide advice is weaker than it looks. After a failing read after the push, the guide says to run `cstack publish` once more, and to submit a failed report when it fails again. If `HEAD` stays broken, the second call does not reach that read. The rules run first and fail on `git symbolic-ref` (`cstack/src/commands/publish.ts`, line 124), so the second call refuses with code 1 and a message about the checked-out branch or a detached `HEAD`. The run then follows the advice for code 1. That message is still true and leads a person to the repository, so I do not raise it as a question. A real failure at that point is most likely transient, because the read just before the push succeeded.
+
+The first unit left a type error TS2345 in `readHead()`, because the `env` of the options may be undefined. The implementer of that unit did not run the type check. Commit `32b733f` widened the type of the options, with no change of behaviour. The two separate imports from `node:child_process` in `cstack/test/publish.test.ts` and the temporary folder that the `--checks-only` case leaves behind are cosmetic, and they stay as follow-ups of the review log.
+
+The earlier questions are all resolved. Blocking question 1 was answered with code 5, and the fourth case of Unit 1 proves it, with the marker kept. Blocking question 2 was answered with a follow-up ticket, which exists as #237 and names the false refusal of `pushBranch()`. Blocking question 3 was answered with a marker that holds an empty commit, and the same case checks `commit: ""`. The two points that I would do unless the user said no were built: the marker is written before the stop, and the message after the push says that the push is done. The README did not change, as the user accepted. I found no new question.
+
+I checked security, the data model, scale, failure and rollback, operations and cost, reversibility and hidden coupling, and found nothing beyond the points above. Every change is a local check or text, and a later commit can undo it.
+
 ## Non-blocking questions
 
 none
