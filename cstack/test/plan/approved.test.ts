@@ -8,61 +8,51 @@ import { commitPlan, makeRepo } from "../helpers/plan-repo.js";
 const base = readFileSync(new URL("../fixtures/plans/version-2.md", import.meta.url), "utf8");
 const APPROVED = "Approved at: 2026-11-18T14:32:05+01:00";
 const draft = base.replace(APPROVED, "Approved at: not yet").replace("Status: approved", "Status: draft");
-const MARK = "- Minimum code: Write a1.";
+// Puts the line No new behaviour in the section Implementation units, above the first unit.
+const withLine = (text: string) => text.replace(/^(## Implementation units\n)/m, "$1\nNo new behaviour: the change only moves code\n");
 
-// Adds Changes test lines to unit 1, right before its Minimum code line.
-const withDeclarations = (text: string, cases: string[]) =>
-  text.replace(MARK, `${cases.map((c) => `- Changes test: \`test/a1.test.ts\`: ${c} — a reason`).join("\n")}\n${MARK}`);
-
-describe("approvedDeclarations", () => {
-  it("returns the declarations of the first commit in which Approved at holds a time", async () => {
-    const { approvedDeclarations } = await import("../../src/plan/approved.js");
+describe("lineInApprovedPlan", () => {
+  it("says yes when the first commit whose Approved at holds a time has the line No new behaviour", async () => {
+    const { lineInApprovedPlan } = await import("../../src/plan/approved.js");
     const repo = makeRepo();
-    const file = commitPlan(repo, withDeclarations(draft, ["draft case"]));
-    const hash = (await import("../helpers/plan-repo.js")).git(repo, "rev-parse", "HEAD");
-    expect(approvedDeclarations(repo, file)).toEqual({ approved: false });
-    commitPlan(repo, withDeclarations(base, ["case one", "case two"]));
-    const approvedHash = (await import("../helpers/plan-repo.js")).git(repo, "rev-parse", "HEAD");
-    expect(approvedHash).not.toBe(hash);
-    expect(approvedDeclarations(repo, file)).toEqual({
-      approved: true,
-      commit: approvedHash,
-      declarations: [
-        { unit: 1, file: "test/a1.test.ts", case: "case one", reason: "a reason" },
-        { unit: 1, file: "test/a1.test.ts", case: "case two", reason: "a reason" },
-      ],
-    });
+    const file = commitPlan(repo, draft);
+    expect(lineInApprovedPlan(repo, file)).toBe(false);
+    expect(withLine(base)).not.toBe(base);
+    commitPlan(repo, withLine(base));
+    expect(lineInApprovedPlan(repo, file)).toBe(true);
   });
 
-  it("ignores a declaration that a later commit adds", async () => {
-    const { approvedDeclarations } = await import("../../src/plan/approved.js");
+  it("says no when only a commit after the approved one adds the line, while HEAD holds it", async () => {
+    const { lineInApprovedPlan } = await import("../../src/plan/approved.js");
     const repo = makeRepo();
-    const file = commitPlan(repo, withDeclarations(base, ["case one"]));
-    commitPlan(repo, withDeclarations(base, ["case one", "late case"]));
-    const result = approvedDeclarations(repo, file);
-    expect(result.approved).toBe(true);
-    if (result.approved) expect(result.declarations.map((d) => d.case)).toEqual(["case one"]);
+    const file = commitPlan(repo, base);
+    commitPlan(repo, withLine(base));
+    expect(readFileSync(join(repo, file), "utf8")).toContain("No new behaviour:");
+    expect(lineInApprovedPlan(repo, file)).toBe(false);
+    const early = commitPlan(repo, withLine(base), "docs/plans/early.md");
+    expect(lineInApprovedPlan(repo, early)).toBe(true);
   });
 
-  it("says that no approved commit exists yet", async () => {
-    const { approvedDeclarations } = await import("../../src/plan/approved.js");
+  it("says no when no commit of the plan holds a time in Approved at, even when HEAD holds the line", async () => {
+    const { lineInApprovedPlan } = await import("../../src/plan/approved.js");
     const repo = makeRepo();
-    const file = commitPlan(repo, withDeclarations(draft, ["case one"]));
-    expect(approvedDeclarations(repo, file)).toEqual({ approved: false });
-    expect(approvedDeclarations(repo, "docs/plans/never.md")).toEqual({ approved: false });
+    const file = commitPlan(repo, withLine(draft));
+    expect(withLine(draft)).toContain("No new behaviour:");
+    expect(lineInApprovedPlan(repo, file)).toBe(false);
+    expect(lineInApprovedPlan(repo, "docs/plans/never.md")).toBe(false);
   });
 
   it("throws a PlanFormatError when the approved version cannot be read", async () => {
-    const { approvedDeclarations } = await import("../../src/plan/approved.js");
+    const { lineInApprovedPlan } = await import("../../src/plan/approved.js");
     const repo = makeRepo();
     const file = commitPlan(repo, base.replace("Format: cstack-plan/3", "Format: cstack-plan/9"));
-    expect(() => approvedDeclarations(repo, file)).toThrow(PlanFormatError);
+    expect(() => lineInApprovedPlan(repo, file)).toThrow(PlanFormatError);
   });
 
   it("throws a PlanFormatError when git cannot list the commits of the plan file", async () => {
-    const { approvedDeclarations } = await import("../../src/plan/approved.js");
+    const { lineInApprovedPlan } = await import("../../src/plan/approved.js");
     const dir = mkdtempSync(join(tmpdir(), "cstack-notrepo-"));
-    expect(() => approvedDeclarations(dir, "docs/plans/full.md")).toThrow(/^git log failed: /);
-    expect(() => approvedDeclarations(dir, "docs/plans/full.md")).toThrow(PlanFormatError);
+    expect(() => lineInApprovedPlan(dir, "docs/plans/full.md")).toThrow(/^git log failed: /);
+    expect(() => lineInApprovedPlan(dir, "docs/plans/full.md")).toThrow(PlanFormatError);
   });
 });
