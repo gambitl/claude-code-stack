@@ -30,6 +30,8 @@ Launch four fresh reviewers. Give each one the conventions file path, the whole 
 - `resolve-issue:code-reviewer`, with the focus conventions and abstractions.
 - `resolve-issue:code-reviewer-simplicity`, which looks for code the change did not need. Give it the plan file path too, so it knows what the ticket asks for.
 
+Give the reviewer of correctness and the reviewer of security the negative criteria of the ticket too. Read them with `cstack plan section "Negative criteria" --plan <plan file>`, and paste the lines of the section, word for word, into the brief of each of them. Ask each of them to find, for each criterion, the code that enforces it and a test that fails without that code. A criterion that lacks one of them is a finding, whatever its confidence score. When the section holds the word `none`, tell them that the ticket has no negative criterion.
+
 Write their findings into the plan file's "Review log".
 
 ## Fix
