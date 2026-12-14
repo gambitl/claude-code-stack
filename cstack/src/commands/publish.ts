@@ -324,12 +324,12 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       const github = forge.kind === "github";
       const found = github ? findGithubPullRequest(forge, plan.header.Branch, options) : findGitlabMergeRequest(forge, plan.header.Branch, options);
       const create = github ? createGithubPullRequest : createGitlabMergeRequest;
-      const section = checksSection(fresh.record, old.record);
+      const section = checksSection(fresh.record, old.record, endToEnd.pullRequestLine);
       let sectionFailure: string | undefined;
       if (found === undefined) {
         record.pullRequest = create(
           forge,
-          { branch: plan.header.Branch, target: plan.header["Target branch"], title: plan.pullRequest!.title, body: [plan.pullRequest!.body, section, endToEnd.pullRequestLine].filter((part) => part !== "").join("\n\n") },
+          { branch: plan.header.Branch, target: plan.header["Target branch"], title: plan.pullRequest!.title, body: [plan.pullRequest!.body, section].filter((part) => part !== "").join("\n\n") },
           options,
         );
       } else {

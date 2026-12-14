@@ -22,6 +22,7 @@ async function run(env: PublishEnv, args: string[] = []) {
   return { code, out };
 }
 
+const END_MARK = "<!-- cstack: end of the checks at the push -->";
 const NO_E2E_LINE = "This repository has no integration or end-to-end test, because `.cstack/settings.json` has no `testCommands.endToEnd`.";
 
 const refused = (env: PublishEnv) => {
@@ -1788,7 +1789,7 @@ describe("cstack publish runs the integration and end-to-end tests", () => {
     expect(branchPushes(env)).toEqual([`${branchRef} ${head(env)}`]);
     expect(all(out)).toContain(`publish: integration and end-to-end tests: passed on commit ${short}`);
     expect(env.bodies()).toHaveLength(1);
-    expect(env.bodies()[0].endsWith(`\n\n${line}`)).toBe(true);
+    expect(env.bodies()[0].endsWith(`\n\n${line}\n${END_MARK}`)).toBe(true);
   });
 
   it("says in the output and in the body of the new pull request that the repository has no integration or end-to-end test", async () => {
@@ -1799,7 +1800,7 @@ describe("cstack publish runs the integration and end-to-end tests", () => {
     expect(code).toBe(0);
     expect(branchPushes(env)).toHaveLength(1);
     expect(all(out)).toContain("publish: integration and end-to-end tests: none, because .cstack/settings.json has no testCommands.endToEnd");
-    expect(env.bodies()[0].endsWith(`\n\n${NO_E2E_LINE}`)).toBe(true);
+    expect(env.bodies()[0].endsWith(`\n\n${NO_E2E_LINE}\n${END_MARK}`)).toBe(true);
   });
 
   it("keeps the commit where testCommands.endToEnd passed in publish.json, and does not run it again on the next call", async () => {
@@ -2055,8 +2056,8 @@ describe("cstack publish updates the section of the checks at every push", () =>
     const plan = readPlan(readFileSync(join(env.repo, PLAN_PATH), "utf8"));
     const body = env.bodies()[0];
     expect(body.startsWith(`${plan.pullRequest!.body}\n\n${START}\n## Checks at the push\n`)).toBe(true);
-    // The line about the integration and end-to-end tests comes after the section.
-    expect(body.endsWith(`${END}\n\n${NO_E2E_LINE}`)).toBe(true);
+    // The line about the integration and end-to-end tests is inside the section, before its closing marker.
+    expect(body.endsWith(`\n\n${NO_E2E_LINE}\n${END}`)).toBe(true);
     expect(count(body, START)).toBe(1);
   });
 
@@ -2100,6 +2101,28 @@ describe("cstack publish updates the section of the checks at every push", () =>
     expect(body).toContain("## Checks at the push");
     expect(body).not.toContain("stale text");
     expect(count(body, START)).toBe(1);
+  });
+
+  it("rewrites the line of the integration tests with the section when the pull request already exists", async () => {
+    const env = makePublishEnv();
+    env.scenario({
+      "gh pr list": { stdout: JSON.stringify([{ url: LINK, headRefOid: "x", isCrossRepository: false }]) },
+      [`gh pr view ${LINK} --repo github.com/o/r --json body`]: { stdout: JSON.stringify({ body: `Intro.\n\n${START}\nstale text\nThe old integration line.\n${END}\n\nFooter.\n` }) },
+      "gh pr edit": { stdout: `${LINK}\n` },
+    });
+    mkdirSync(join(env.repo, "test"), { recursive: true });
+    writeFileSync(join(env.repo, "src/feature.txt"), "x\n");
+    writeFileSync(join(env.repo, "test/proves.test.ts"), "needs feature: src/feature.txt\n");
+    git(env.repo, "add", "src/feature.txt", "test/proves.test.ts");
+    git(env.repo, "commit", "-m", "chore: change");
+    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: { ...env.runner.commands, all: "true", endToEnd: "true" } }), ".cstack/settings.json");
+    const { code } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    const body = env.bodies()[0];
+    const short = git(env.repo, "rev-parse", "HEAD").slice(0, 7);
+    expect(body).toContain(`passed on commit \`${short}\` before the push.\n${END}\n\nFooter.`);
+    expect(body).not.toContain("The old integration line.");
+    expect(count(body, "The integration and end-to-end tests of")).toBe(1);
   });
 
   it("keeps the push and exits with 5 when the edit of the body fails, and says that the section is out of date", async () => {

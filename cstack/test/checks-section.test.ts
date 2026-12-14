@@ -47,6 +47,27 @@ describe("checksSection", () => {
     expect(text).toContain("These cases failed once and then passed, so they look unstable:\n- `test/old.test.ts`: `\"old > y\"`, in HEAD.");
   });
 
+  it("writes the line of the integration tests inside the markers", async () => {
+    const { checksSection, SECTION_START, SECTION_END } = await load();
+    const line = "The integration and end-to-end tests passed on commit `abcdef1` before the push.";
+    const text = checksSection(newRecord({}), oldRecord({}), line);
+    const lines = text.split("\n");
+    expect(lines[0]).toBe(SECTION_START);
+    expect(lines[lines.length - 1]).toBe(SECTION_END);
+    expect(lines).toContain(line);
+    expect(text.indexOf(line)).toBeLessThan(text.indexOf(SECTION_END));
+    expect(checksSection(newRecord({}), oldRecord({}), "")).not.toContain("integration");
+    expect(checksSection(newRecord({}), oldRecord({}))).toBe(checksSection(newRecord({}), oldRecord({}), ""));
+  });
+
+  it("puts the line of the integration tests after the old tests and before the closing marker", async () => {
+    const { checksSection, SECTION_END } = await load();
+    const line = "The integration line.";
+    const text = checksSection(newRecord({}), oldRecord({}), line);
+    expect(text.endsWith(`\n\n${line}\n${SECTION_END}`)).toBe(true);
+    expect(text.indexOf("### Old tests on the new code")).toBeLessThan(text.indexOf(line));
+  });
+
   it("writes each case name in a code span, so that a name cannot ping a user, link an issue or open a comment", async () => {
     const { checksSection } = await load();
     const evil = "@types/node #12 <!-- ``tick`` --> > x";

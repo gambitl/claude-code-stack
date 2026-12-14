@@ -53,8 +53,8 @@ function oldTestsPart(record: OldTestsRecord): string {
   return parts.join("\n\n");
 }
 
-/** The section of the pull request that tells the result of the two checks of the push. */
-export function checksSection(newTests: NewTestsRecord, oldTests: OldTestsRecord): string {
+/** The section of the pull request that tells the result of the checks of the push, with the line of the integration and end-to-end tests when there is one. */
+export function checksSection(newTests: NewTestsRecord, oldTests: OldTestsRecord, endToEndLine = ""): string {
   return [
     SECTION_START,
     "## Checks at the push",
@@ -68,6 +68,7 @@ export function checksSection(newTests: NewTestsRecord, oldTests: OldTestsRecord
     "### Old tests on the new code",
     "",
     oldTestsPart(oldTests),
+    ...(endToEndLine === "" ? [] : ["", endToEndLine]),
     SECTION_END,
   ].join("\n");
 }

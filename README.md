@@ -159,7 +159,7 @@ To turn this on, write the command that runs these tests in the key `endToEnd` o
 
 The command gets ten minutes by default. To give it more time, write a whole number of minutes from 1 to 1440 in the key `endToEndTimeoutMinutes` of `testCommands`. When the command reaches its limit, `cstack publish` stops it and refuses the push. When the command ends, `cstack publish` also stops every process that it left running, such as a server that a test started.
 
-When `cstack publish` creates the pull request, its body says whether these tests passed. Without the key `endToEnd`, the body and the output of `cstack publish` say that the repository has no integration or end-to-end test. The example settings file of the skill does not show these keys, because a sample command would fail in a repository that has no such tests.
+At every push, the section of the checks in the body of the pull request says whether these tests passed. Without the key `endToEnd`, the body and the output of `cstack publish` say that the repository has no integration or end-to-end test. The example settings file of the skill does not show these keys, because a sample command would fail in a repository that has no such tests.
 
 `cstack` refuses the settings file in these cases. The `endToEnd` command is empty or holds a line break. It holds `{file}` or `{report}`. Its first word is in `forbiddenTools`. The key `endToEndTimeoutMinutes` is not a whole number from 1 to 1440, or it appears without `endToEnd`.
 
