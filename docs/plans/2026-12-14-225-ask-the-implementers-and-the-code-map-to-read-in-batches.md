@@ -247,7 +247,37 @@ Independent review: none. The reviewer changed nothing. It raised two judgment c
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The three sentences about reading in batches are now in place. They end step 2 of the implementer prompt, they form a new bullet of the escalation implementer prompt, and they end step 5 of the code map guide. A new test block checks all three sentences in each file, with the ending of each place ("the unit" or "the map"). This is what the ticket asked for, and the full test suite passes.
+
+**What you need to do**
+
+Merge the pull request yourself once its checks are green. Nothing else waits on you.
+
+**What to watch**
+
+- The sentences change nothing until a version of `cstack` that holds them is installed. This run used 0.6.0, so only runs 7 and 8, in the ticket that measures the new version (#229), will show an effect.
+- Step 6 of the code map guide says that the code explorer helpers "follow the same steps". Their own prompt does not hold the sentences, but the brief that the main conversation writes for them may repeat them. If the measure shows grouped reads in the explorers, this is the likely reason, not a leak in the prompts.
+- When one search of a batch finds nothing, `grep` exits with 1, and Claude Code can cancel the other calls of the same batch. If runs 7 and 8 show many cancelled calls, they probably come from there.
+
+### Details
+
+The build followed the plan. Commit a422fb3 appends the three sentences to step 2 of `cstack/skills/resolve-issue/agents/implementer.md` (line 24), adds them as a new bullet on line 16 of `cstack/skills/resolve-issue/agents/implementer-escalation.md`, and appends them to step 5 of `cstack/guides/resolve-issue/code-map.md` (line 23). The words match the plan exactly, with "until the unit is done" in both implementer prompts and "until the map is done" in the guide. No numbered step moved, so "as step 7 says" on line 55 of `implementer.md` still points to the right step. The block of mandatory steps on lines 1 to 4 of `code-map.md` is untouched. The new block "the sentences about reading in batches" at the end of `cstack/test/prompts.test.ts` holds the two shared sentences in one constant and checks the full three-sentence string in each file with `toContain`. The review log records that `npm run typecheck` and the full `npm test` pass, with 125 files and 2515 tests.
+
+The only action left for the user is the merge, because the decisions of the plan forbid the run to merge. There is no special merge method to pick: the branch holds one feature commit and plan commits, and no merge of another branch.
+
+The sentences reach no agent before a release. The run uses the installed `cstack` 0.6.0 and its skills, and the escalation implementer reads the installed copy of `implementer.md` under the user's skills folder (`implementer-escalation.md`, line 12). No ticket of this wave changes the version. So this branch has no effect on the runs of the wave itself, and the first runs that read the sentences are runs 7 and 8 of the measuring ticket (#229). This matters only if someone looks for an effect earlier.
+
+The code explorer helpers may pick up the sentences indirectly. Step 6 of `code-map.md` (line 24) says that they "follow the same steps". Their prompt, `cstack/skills/resolve-issue/agents/code-explorer.md`, line 9, describes the search and the reads but does not hold the sentences, so AC2 of US-3 holds at the level of the files. But the main conversation writes the brief of each explorer after it has read the guide, and it may copy the new instruction into that brief. The independent reviewer raised the same point. The comment already posted on #229 asks to measure the code map phase on its own, but it does not mention the explorers. This leads to one new question, below.
+
+The risk of cancelled batches is a behaviour of Claude Code, not of this repository. When a shell call in a group of parallel calls exits with an error, the other calls of the group can return a cancellation instead of their output. A `grep` with no match exits with 1. The sentences talk about "files or line ranges", so file reads are the main target, but an agent may batch its searches too. This was raised at the question round as a fact worth knowing. It becomes a thing to watch now that the sentences exist, because a low share of grouped calls in runs 7 and 8 could come from cancellations and not from the sentences being ignored.
+
+Earlier questions. Blocking question 1, whether the test checks the third sentence too, was answered yes on 2026-12-14, and the test checks all three sentences with the ending of each place. The places of the sentences, the single unit, and the choice not to test the absence of the sentences elsewhere were all accepted and built as recommended. The wording check of the question round still holds, because the built lines are the drafted lines.
+
+New question, non-blocking, for the maintainer, to be answered in the measuring ticket (#229): "The code map guide now tells the main conversation to read in batches, and its step 6 says that the code explorer helpers follow the same steps. The main conversation may copy the instruction into the brief of each explorer, even though the explorer prompt does not hold it. Should the measure of runs 7 and 8 count the code explorers as their own family of agents, so that any grouped reads there are not mistaken for an effect of the implementer prompts?" The work of this ticket is complete and correct whatever the answer, because the question is only about how #229 reads its numbers. No test can answer it, since it is a choice about the measure.
+
+I checked security and authorization, data model lock-in, scale and performance, failure modes and rollback, user-facing edge cases, operations and cost, reversibility and hidden coupling, and found nothing beyond the points above. The change adds prose to two prompts and one guide, plus three test cases, and a revert removes it.
 
 ## Non-blocking questions
 
