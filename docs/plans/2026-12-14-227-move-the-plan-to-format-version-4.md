@@ -337,6 +337,8 @@ Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph o
 - Refactor: None.
 - Commit message: docs(skill): ask for no declaration of a unit in the plan and build guides
 - Depends on: none
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "plan guide: the three guards > Facts bullet says: Every fact about the code or about production that", "plan guide: the three guards > Facts bullet says: Nothing may follow the source.", "plan guide: the three guards > Facts bullet says: A fact that no file shows becomes a blocking quest", "plan guide: the three guards > Facts bullet says: A change to something that the ticket fixes goes u".
+- Escalated: the first implementer edited the guides before `cstack unit red 5`, so the second attempt restored the guides, ran red, and re-applied the same wording. Departures: two cases of `question-tool.test.ts` and one of `orca-worker.test.ts` got new names, because their old names described the removed gate question. The case about the Facts bullet in `plan-guards.test.ts` is now named after the Tests bullet.
 
 ### Unit 6: Name no removed unit line in the implementer prompt
 - Files: `cstack/skills/resolve-issue/agents/implementer.md`, `cstack/test/prompts.test.ts`
