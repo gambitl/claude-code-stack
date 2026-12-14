@@ -445,9 +445,11 @@ When the update has a conflict and git then cannot read `HEAD` after the abort, 
 
 The manifest entry and the publish guide already named these causes of code 5, so they did not change. `README.md` did not change either.
 
+This pull request also removes the second argument of `isTestFile()` in `cstack/src/test-files.ts`. Plan format 4, from #227, has no Test line in a unit, so every caller passed an empty string. The maintainer asked for this removal after the plan was approved. It changes one existing case on purpose, "isTestFile tells a test file from a code file". Its first check now uses a test file name with capital letters, and a new check shows that a plain code file is not a test file. The maintainer accepted this change of the case.
+
 ## Files
 
-The code is in `cstack/src/publish/branch.ts`, `new-tests.ts` and `old-tests.ts`, and in `cstack/src/commands/publish.ts`, which only lost its private copy of `readHead()`. The tests are new `describe` blocks in `cstack/test/publish.test.ts`, `new-tests.test.ts` and `old-tests.test.ts`. The plan is `docs/plans/2026-12-14-237-exit-with-code-5-when-git-cannot-read-head-in-the-push-and-the-checks.md`.
+The code is in `cstack/src/publish/branch.ts`, `new-tests.ts` and `old-tests.ts`, and in `cstack/src/commands/publish.ts`, which only lost its private copy of `readHead()`. The tests are new `describe` blocks in `cstack/test/publish.test.ts`, `new-tests.test.ts` and `old-tests.test.ts`. The removal of the second argument of `isTestFile()` changes `cstack/src/test-files.ts`, its callers and `cstack/test/test-files.test.ts`. The plan is `docs/plans/2026-12-14-237-exit-with-code-5-when-git-cannot-read-head-in-the-push-and-the-checks.md`.
 
 ## Tests
 
@@ -489,6 +491,8 @@ Fixes #237
 2026-12-14, executor run 2: ran `cstack publish`, which pushed the branch once and opened pull request #240. Its checks are green, and the old tests passed with no declared case. Report: published.
 
 2026-12-14, after the publish: the user added the removal of the second argument of `isTestFile()` to this ticket, to be done after #227 merges, as `## Decisions` says.
+
+2026-12-14, after #227 merged: the merge commit e62db36 brought `main` into the branch with no conflict. Commit ca06d0b removed the second argument of `isTestFile()`. The type check and the full suite pass, with 123 files and 2256 cases. Next, `cstack publish` runs again for pull request #240.
 
 ## History
 
