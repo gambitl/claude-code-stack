@@ -287,7 +287,37 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(skill): ask the implementers and the code map to read in batches
+
+````markdown
+## What this does
+
+It tells the implementers and the agent that maps the code to read in batches. Reading in batches means asking for all the files you need in the same answer, as several tool calls at once. At each call the model reads the whole conversation again, so fewer calls mean fewer tokens read.
+
+The three sentences come word for word from the study that the conclusion of #210 describes. Only the last sentence changes: it ends with "the unit is done" in the two implementer prompts and with "the map is done" in the code map guide.
+
+## Where the sentences went
+
+- `cstack/skills/resolve-issue/agents/implementer.md`: at the end of step 2, on the same line. I added no numbered step, because the prompt and its test point to step 7 by number.
+- `cstack/skills/resolve-issue/agents/implementer-escalation.md`: a new bullet after the bullet that starts "Start from the stuck report".
+- `cstack/guides/resolve-issue/code-map.md`: at the end of step 5. The block of mandatory steps at the top is untouched.
+- `cstack/test/prompts.test.ts`: a new block, "the sentences about reading in batches". It checks all three sentences in each of the three files, so a later rewrite of the steps (#226) cannot drop them without a failing test. This goes beyond the ticket, which asked for the first two sentences only.
+
+No other prompt or guide gets the sentences, as AC2 of US-3 asks.
+
+## Checks
+
+`npm run typecheck` and the full `npm test` pass in `cstack/`. The new cases failed first, while the files lacked the sentences. The independent reviewer put the three files back to their version on `main` and saw the same failures.
+
+## Judgment calls from the independent review
+
+- The new bullet of the escalation prompt repeats step 2 of `implementer.md`, which that prompt already tells the helper to follow. The ticket asks for the bullet, so it stays.
+- Step 6 of `code-map.md` says that the code-explorer helpers follow the same steps, so they may also read in batches through this guide. The measure of #229 may want to split its result by family of agents.
+
+The plan file is `docs/plans/2026-12-14-225-ask-the-implementers-and-the-code-map-to-read-in-batches.md`.
+
+Fixes #225
+````
 
 ## Documentation
 
@@ -301,8 +331,6 @@ none
 - `cstack/node_modules` was missing in the worktree, so the implementer ran `npm ci` once. It changed no tracked file.
 
 ## Hand-off log
-
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
 - 2026-12-14, executor run 1: moved ticket #225 to "in progress" with `cstack tracker move`. Started the build on branch `gambitl/read-in-batches`.
 
@@ -371,3 +399,4 @@ The user answered on 2026-12-14, through the coordinator, and picked the recomme
 
 No real choice remained after the question round, so no blueprint was drawn.
 - 2026-12-14, executor run 1: built unit 1 with one implementer (commit a422fb3), no escalation. Failing and passing runs are saved.
+- 2026-12-14, executor run 1, later: reviewed, documented, wrote the briefing and drafted the pull request. Returned a done report.
