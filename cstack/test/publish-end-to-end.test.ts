@@ -72,6 +72,17 @@ describe("checkEndToEnd", () => {
     }
   });
 
+  it("refuses when git cannot list the tracked files after testCommands.endToEnd, and runs it in the root", async () => {
+    const checkEndToEnd = await load();
+    const { root, head } = repo();
+    const r = await checkEndToEnd({ root, commands: { all: "true", endToEnd: "touch ran-here && echo broken > .git/index" }, head, passedOn: undefined });
+    expect(existsSync(join(root, "ran-here"))).toBe(true);
+    expect(r.kind).toBe("refused");
+    if (r.kind === "refused") {
+      expect(r.message).toContain("git could not list the tracked files that the integration and end-to-end tests changed, so nothing was pushed.");
+    }
+  });
+
   it("refuses when HEAD moves while testCommands.endToEnd runs", async () => {
     const checkEndToEnd = await load();
     const { root, head } = repo();

@@ -58,6 +58,13 @@ export async function checkEndToEnd(o: {
     };
   }
   const diff = runProgram("git", ["diff", "--name-only", "-z", "HEAD", "--"], { cwd: o.root });
+  // WHY: a git that fails prints no file, so without this refusal a broken check would let the push through.
+  if (!diff.ok) {
+    return {
+      kind: "refused",
+      message: `git could not list the tracked files that the integration and end-to-end tests changed, so nothing was pushed. Check the repository, then run cstack publish again.\n${redact(diff.stderr.trim())}`,
+    };
+  }
   const files = diff.stdout.split("\0").filter((f) => f !== "");
   if (files.length > 0) {
     return {
