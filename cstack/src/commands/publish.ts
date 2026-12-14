@@ -259,9 +259,13 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       }
       const head = runProgram("git", ["rev-parse", "--verify", "HEAD"], options).stdout.trim();
       const endToEnd = await checkEndToEnd({ root: located.root, commands: settings.testCommands, head, passedOn: record.endToEndPassed });
-      if (endToEnd.kind === "refused" || endToEnd.kind === "tool failed") {
+      if (endToEnd.kind === "refused") {
         io.stderr(`cstack publish: ${endToEnd.message}\n${summary(record, madeNow)}`);
         return 1;
+      }
+      if (endToEnd.kind === "tool failed") {
+        io.stderr(`cstack publish: ${endToEnd.message}\n${summary(record, madeNow)}`);
+        return 5;
       }
       if (endToEnd.kind === "passed") {
         record.endToEndPassed = endToEnd.commit;
