@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { git, makeRepo } from "./helpers/plan-repo.js";
+import { collect, git, makeRepo } from "./helpers/plan-repo.js";
 
 async function load() {
   return await import("../src/publish/old-tests.js");
@@ -236,5 +236,47 @@ describe("oldTestRuns", () => {
     ]);
     const ci = Object.fromEntries(runs.map((r) => [r.file, r.ci]));
     expect(ci).toMatchObject({ "test/a.test.ts": true, "test/b.test.ts": true, "test/gone.test.ts": true, "test/plain.test.ts": false, "test/__snapshots__/gone.test.ts.snap": false });
+  });
+});
+
+describe("checkOldTests stops with code 5 when git cannot read HEAD", () => {
+  const options = (dir: string, io: ReturnType<typeof collect>["io"], commands: import("../src/settings.js").TestCommands | undefined) => ({
+    root: dir,
+    runDir: mkdtempSync(join(tmpdir(), "cstack-run-")),
+    targetBranch: "main",
+    commands,
+    io,
+    home: undefined,
+    lock: { path: join(mkdtempSync(join(tmpdir(), "cstack-lock-")), "commit.lock"), waitMs: 0 },
+    now: () => 0,
+  });
+
+  it("throws a failure with code 5 that names HEAD when git cannot read HEAD at the start", async () => {
+    const { checkOldTests } = await load();
+    const { dir } = repoWith({ "test/a.test.ts": "a0\n" });
+    commit(dir, { "test/a.test.ts": "a1\n" });
+    writeFileSync(join(dir, ".git", "HEAD"), "ref: refs/heads/missing\n");
+    const { io } = collect();
+    const error = await checkOldTests(options(dir, io, undefined)).then(() => undefined, (e) => e);
+    expect(error).toMatchObject({ exitCode: 5 });
+    expect(error?.message).toContain("git could not read HEAD at the start of the check of the old tests, so nothing was pushed.");
+    expect(error?.message).not.toContain("git merge-base failed");
+  });
+
+  it("throws a failure with code 5 when git cannot read HEAD at the end, and does not say that HEAD moved", async () => {
+    const { checkOldTests } = await load();
+    const { dir } = repoWith({ "test/a.test.ts": "a0\n" });
+    commit(dir, { "test/a.test.ts": "a1\n" });
+    const { io, out } = collect();
+    const commands = {
+      all: "true",
+      file: "printf '<testsuites><testsuite><testcase name=\"t\"></testcase></testsuite></testsuites>' > {report}; echo 'ref: refs/heads/missing' > .git/HEAD",
+      report: "junit" as const,
+    };
+    const error = await checkOldTests(options(dir, io, commands)).then(() => undefined, (e) => e);
+    expect(error).toMatchObject({ exitCode: 5 });
+    expect(error?.message).toContain("git could not read HEAD at the end of the check of the old tests, so cstack cannot say whether HEAD moved.");
+    expect(out.stderr).not.toContain("HEAD moved");
+    expect(readFileSync(join(dir, "test/a.test.ts"), "utf8")).toBe("a1\n");
   });
 });
