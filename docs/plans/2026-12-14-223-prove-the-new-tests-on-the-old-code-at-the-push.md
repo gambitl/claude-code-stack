@@ -476,12 +476,12 @@ To replace only the section of the checks, `cstack publish` must read the body o
 ### Question 4: Two audit cases that change after the review
 The installed `cstack publish` 0.6.0 runs the old version of each test file that this branch changed, on the new code. Two old cases fail there, because the review removed the count of declared cases from the audit line of the old tests. Nothing fills that count any more, and it was always 0. The approved plan said that `cstack audit` does not change and that the `declared` field stays empty until #226, so removing it departs from that decision. The two cases are `cstack/test/audit.test.ts`: "cstack audit: the check of the old tests > prints the result and the file runs of the check from publish.json" and `cstack/test/audit.test.ts`: "cstack audit: the check of the old tests > prints the nothing-to-check line and the stopped reason". Do you accept that these two cases change? Answer "Yes" to keep the removal and let the push go. Answer "No" to put the field and the count back in the audit line until #226 removes them, as the plan said. In that case the comment already posted on #226 needs a correction.
 - For: the user
-- Answer: open
+- Answer: Yes. The user picked « Yes, garder la suppression et déclarer les deux cas dans le plan (recommandé). », through the coordinator, on 2026-12-14. The removal stays, and Unit 4 declares the two cases of `cstack/test/audit.test.ts`.
 
 ### Question 5: Where the line of the integration tests goes in the pull request body
 Ticket #224 adds one line to the body of the pull request. It says that the integration and end-to-end tests passed on a commit. This branch writes that line after the section of the checks, outside its two markers, in `cstack/src/commands/publish.ts` at line 332. At a later push, only the text between the markers is rewritten, so the line keeps naming the older commit while the section names the new one. The CTO review of this ticket said that the line belongs to the section. I recommend that `checksSection()` takes the line and writes it inside the markers. That costs one parameter and one test in each of `cstack/test/checks-section.test.ts` and `cstack/test/publish.test.ts`. It also changes one sentence of the README text of #224, which says that the body gives the result only when the pull request is created. The other choice leaves the line outside the section, and it stays stale after every push but the first. Do you want the line inside the section?
 - For: the user
-- Answer: open
+- Answer: Yes, the line goes inside the section. The user picked « Oui, la mettre dans la section, qui la met à jour à chaque push (recommandé). », through the coordinator, on 2026-12-14.
 
 ## Changes to what the ticket fixes
 
