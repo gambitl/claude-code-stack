@@ -472,6 +472,7 @@ I checked security and authorization, data model lock-in, scale and performance,
 ## Non-blocking questions
 
 - For the maintainer who coordinates the wave: "`isTestFile(path, testFile)` in `cstack/src/test-files.ts` now always gets an empty second argument, and its doc comment still mentions the unit's Test line. Should the ticket that changes the publish checks (#237), which owns its three callers in `publish/new-tests.ts` and `publish/old-tests.ts`, drop that argument and the comment?"
+  Answer: yes, #237 drops that argument and the comment. Source: the user, through the coordinator, 2026-12-14.
 
 ## Pull request
 
@@ -500,11 +501,10 @@ The reader and the checks are in `cstack/src/plan/` and `cstack/src/phases.ts`. 
 - `template.test.ts` keeps a cast that a plain annotation could replace. It is harmless.
 - `lineInApprovedPlan()` reads the approved plan without the older-format option. A run whose approved plan is version 3 gets a format error at publish, as the refusal of version 3 requires.
 
-## Open questions, not needed for this pull request
-
-This pull request can be merged without these answers.
+## Answered questions, not needed for this pull request
 
 - For the maintainer who coordinates the wave: "`isTestFile(path, testFile)` in `cstack/src/test-files.ts` now always gets an empty second argument, and its doc comment still mentions the unit's Test line. Should the ticket that changes the publish checks (#237), which owns its three callers in `publish/new-tests.ts` and `publish/old-tests.ts`, drop that argument and the comment?"
+  Answer: yes, #237 drops that argument and the comment. Source: the user, through the coordinator, 2026-12-14.
 
 The plan is `docs/plans/2026-12-14-227-move-the-plan-to-format-version-4.md`.
 
