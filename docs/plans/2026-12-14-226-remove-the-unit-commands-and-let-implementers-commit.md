@@ -609,7 +609,15 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes. The removed names (the five unit commands, `commitAttribution`, `changed-test`, `saved-runs`, `unit-files`, `unit-test-runs`, `unit-test-command`) appear only in old `docs/plans/` and `docs/releases/` files, which are history. The moved names (`commitLockPath`, `DEFAULT_LOCK_WAIT_MS`, `printTestOutput`, `unitFileHashes`, `caseName`, `isTestFile`, `FALLBACK_REASONS`) have updated importers, and publish and marker fix tests pass. No `WHY:` comment or decision record conflicts with the branch.
+
+Findings of the four reviewers, and what was done.
+- Security: the implementer passed the commit message in double quotes, where the shell runs a backtick or a `$`. Fixed in `implementer.md` with a sentence that asks for single quotes, and a test case in `prompts.test.ts`. The wording check passed.
+- Correctness, conventions and simplicity: the comment in `commit-lock.ts` named the removed `cstack unit break`. Fixed. The doc comment in `manifest.ts` used `unit red`. Fixed. `fileSha256` was exported and used only in its own file. Not exported any more. README line 86 still named the removed condition `each-unit-with-test`, and line 53 named `green.json`. Both fixed.
+- Declined: the `units/<n>/break-pending` marker branch in `temporary-patch.ts`. It only serves markers that older runs left behind, and the CTO note asks that one revert undoes this ticket, so it stays. Follow-up for #227 or later.
+- Declined: the message wording "unit commit" in `commit-lock.ts` and the name `unit-commit.lock`. The tests and Decisions fix the file name.
+- Declined: test strings that still say `cstack unit green:` in four audit tests. They are plain text and break nothing.
+- Declined, below the bar: the audit reads `Cstack-Unit: <n>` with a colon only and anywhere in the command text. The hook accepts abbreviated `--amen`; this existed on main.
 
 ## Briefing
 
