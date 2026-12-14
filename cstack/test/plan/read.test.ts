@@ -815,3 +815,42 @@ describe("the lines of Decisions", () => {
     ]);
   });
 });
+
+describe("the line for a ticket with no new behaviour", () => {
+  const base = fixture("approved");
+  const withLines = (body: string) => {
+    const text = base.replace("## Implementation units\n\n", `## Implementation units\n\n${body}\n\n`);
+    expect(text).not.toBe(base);
+    return text;
+  };
+  const lineOf = (text: string, needle: string) => text.split("\n").findIndex((row) => row.includes(needle)) + 1;
+
+  it("reads the line No new behaviour above the first unit, with its reason", () => {
+    const text = withLines("No new behaviour:  the change only moves code  ");
+    expect(readPlan(text).noNewBehaviour).toEqual({
+      line: lineOf(text, "No new behaviour:"),
+      reason: "the change only moves code",
+    });
+  });
+
+  it("gives no line when the units section has none, and still reads the units", () => {
+    const plan = readPlan(base);
+    expect("noNewBehaviour" in plan).toBe(false);
+    expect(plan.units.length).toBeGreaterThan(0);
+    const above = readPlan(withLines("No new behaviour: above"));
+    expect(above.noNewBehaviour?.reason).toBe("above");
+    expect(above.units.map((unit) => unit.number)).toEqual(plan.units.map((unit) => unit.number));
+  });
+
+  it("refuses a second line No new behaviour and a line with no reason", () => {
+    const twice = withLines("No new behaviour: one\nNo new behaviour: two");
+    const second = failureOf(twice);
+    expect(second.problems).toEqual([
+      { line: twice.split("\n").lastIndexOf("No new behaviour: two") + 1, rule: "The line `No new behaviour:` comes once in the plan." },
+    ]);
+    const empty = withLines("No new behaviour:   ");
+    expect(failureOf(empty).problems).toEqual([
+      { line: lineOf(empty, "No new behaviour:"), rule: "The line `No new behaviour:` needs a reason after the colon." },
+    ]);
+  });
+});
