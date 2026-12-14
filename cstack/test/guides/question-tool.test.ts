@@ -120,19 +120,16 @@ describe("the question tool in plan.md", () => {
     expect(s).not.toContain("Ask for approval with the harness's question tool, or in plain chat.");
   });
 
-  it("gives each declared change of an existing test its own question before the approval question", () => {
+  it("puts the approval question last, with no question about a declared change of an existing test", () => {
     const s = gate();
-    expect(s).toContain(
-      "Give each `- Changes test:` line its own question before the approval question, with the option that accepts the change first.",
-    );
     expect(s).toContain("Put the approval question last, with the option that approves first.");
+    expect(s).not.toContain("Changes test");
   });
 
-  it("counts only the option that approves, with every declared change accepted", () => {
+  it("counts only the option that approves", () => {
     const s = gate();
     for (const t of [
-      "Only that option counts as approval, and only when the user also accepts every declared change of an existing test.",
-      "When the user refuses a change, change the plan, then ask the gate again.",
+      "Only that option counts as approval.",
       "When the user gives their own answer, answer it, then ask the gate again.",
     ]) expect(s).toContain(t);
   });

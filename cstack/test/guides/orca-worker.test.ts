@@ -238,10 +238,10 @@ describe("the guide coordinator-questions", () => {
     expect(t).toContain("list 2 to 4 options, one per line, with the option that you recommend first.");
   });
 
-  it("asks each item that it will do unless the user says no and each declared change of an existing test as a question of its own", () => {
+  it("asks each item that it will do unless the user says no as a question of its own, and the approval question last", () => {
     const t = text();
     expect(t).toContain(
-      'Each item under "I will do this unless you say no" is its own question. At the approval gate, each `- Changes test:` line is its own question, and the approval question comes last.',
+      'Each item under "I will do this unless you say no" is its own question. At the approval gate, the approval question comes last.',
     );
   });
 

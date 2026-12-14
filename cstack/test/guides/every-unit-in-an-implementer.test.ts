@@ -10,7 +10,7 @@ describe("every unit is built by an implementer", () => {
   it("ends step 3 of the build guide with the rule for a unit with no test and for a check", () => {
     expect(step3).toContain("Never build a unit yourself");
     expect(step3.endsWith(
-      "An implementer also builds a unit with a `No test` line, which has no test to fail first. When a unit asks for a check, such as a run on real data, its implementer runs the check before the commit of the unit and gives the result in its report.",
+      "An implementer also builds a unit that needs no test. When a unit asks for a check, such as a run on real data, its implementer runs the check before the commit of the unit and gives the result in its report.",
     )).toBe(true);
   });
 

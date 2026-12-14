@@ -22,12 +22,6 @@ function bullet(text: string, name: string): string {
   return next < 0 ? rest : rest.slice(0, next + 2);
 }
 
-const CASES = [
-  "Write one `Test` line for each new case of a unit, with the case named exactly as the test report names it.",
-  "A case that the plan does not name is not checked on its own, so a new case that passes before its code exists goes unseen.",
-  "For each negative criterion, add a `- Negative criterion <k>:` line to the unit whose test proves it, with the case that proves it.",
-];
-
 const FACTS = [
   "Every fact about the code or about production that the plan relies on goes under `## Facts`, on one line, with its source, as the template comment says.",
   "Nothing may follow the source.",
@@ -36,34 +30,18 @@ const FACTS = [
 ];
 
 const GATE =
-  "Before you show the gate, run `cstack next --done plan` once. It checks the facts, the changes and the negative criteria of the plan. While the Status is not `approved`, it always refuses with \"Status is not `approved`.\", and that refusal is expected. Fix every other problem that it lists before you show the gate. Never set the Status to `approved` to make it pass.";
+  "Before you show the gate, run `cstack next --done plan` once. It checks the facts and the changes of the plan. While the Status is not `approved`, it always refuses with \"Status is not `approved`.\", and that refusal is expected. Fix every other problem that it lists before you show the gate. Never set the Status to `approved` to make it pass.";
 
 describe("plan guide: the three guards", () => {
   const units = () => section(guide(), "Implementation units");
-  for (const sentence of CASES) {
-    it(`Test cases bullet says: ${sentence.slice(0, 50)}`, () => {
-      expect(bullet(units(), "Test cases")).toContain(sentence);
-    });
-  }
-  it("the Test cases bullet gives the two endings of a line of Decisions and no longer asks the rule to name its unit", () => {
-    const text = bullet(units(), "Test cases");
-    expect(text).toContain(
-      "End each line of `## Decisions` with `Built by Unit <n>: <the case>` when it says how the code behaves, and with `Not a behaviour rule.` otherwise.",
-    );
-    expect(text).not.toContain("Give each behaviour rule of `## Decisions` its own named case, and write in the rule which unit builds it.");
-  });
-  it("puts the Test cases bullet right after the Tests bullet", () => {
-    const names = [...units().matchAll(/^- \*\*(.*?)\.\*\*/gm)].map((m) => m[1]);
-    expect(names[names.indexOf("Tests") + 1]).toBe("Test cases");
-  });
   for (const sentence of FACTS) {
     it(`Facts bullet says: ${sentence.slice(0, 50)}`, () => {
       expect(bullet(units(), "Facts")).toContain(sentence);
     });
   }
-  it("puts the Facts bullet right after the Test cases bullet", () => {
+  it("puts the Facts bullet right after the Tests bullet", () => {
     const names = [...units().matchAll(/^- \*\*(.*?)\.\*\*/gm)].map((m) => m[1]);
-    expect(names[names.indexOf("Test cases") + 1]).toBe("Facts");
+    expect(names[names.indexOf("Tests") + 1]).toBe("Facts");
   });
   it("the gate paragraph comes right before the path of the plan file", () => {
     const gate = section(guide(), "The approval gate");
@@ -90,38 +68,6 @@ describe("plan guide: the three guards", () => {
       "command: cstack next --done plan",
       "helper: resolve-issue:executor",
     ]);
-  });
-});
-
-const EXISTING =
-  "- **Existing tests.** When a unit changes a behaviour that an existing test checks, the plan declares each case of that test that changes on purpose. Write one `- Changes test:` line for each such case in that unit, with its reason, as the template comment says. Name the case as the test report names it on the target branch, before the change. When the unit deletes or rewrites a whole test file, name the file without a case. When a unit renames or removes something that an existing test file imports, the old version of that file can no longer load, so declare that file without a case. When a unit updates a snapshot on purpose, such as `test/__snapshots__/a.test.ts.snap`, it changes the cases of the test file that owns it, here `test/a.test.ts`. Declare those cases too, and put that test file on the `Files` line of the unit. Only the declarations of the approved plan count, so write them all before the gate.";
-
-const SHOW =
-  "Show every `- Changes test:` line of the plan to the user, with its unit, its test and its reason. These are the existing tests that the plan changes on purpose, and the user approves them with the plan. When the plan has none, say so in one sentence.";
-
-describe("plan guide: the declared changes of existing tests", () => {
-  const units = () => section(guide(), "Implementation units");
-  it("puts the Existing tests bullet right after the Facts bullet", () => {
-    const names = [...units().matchAll(/^- \*\*(.*?)\.\*\*/gm)].map((m) => m[1]);
-    expect(names.indexOf("Facts")).toBeGreaterThanOrEqual(0);
-    expect(names[names.indexOf("Facts") + 1]).toBe("Existing tests");
-    expect(names[names.indexOf("Existing tests") + 1]).toBe("Settings");
-  });
-  it("the Existing tests bullet asks for a Changes test line with the case name of the target branch", () => {
-    expect(bullet(units(), "Existing tests").trimEnd()).toBe(EXISTING);
-  });
-  it("the Existing tests bullet asks to declare the cases of the test file that owns an updated snapshot", () => {
-    expect(bullet(units(), "Existing tests")).toContain(
-      "When a unit updates a snapshot on purpose, such as `test/__snapshots__/a.test.ts.snap`, it changes the cases of the test file that owns it, here `test/a.test.ts`. Declare those cases too, and put that test file on the `Files` line of the unit. Only the declarations of the approved plan count, so write them all before the gate.",
-    );
-  });
-  it("the gate shows every declared change of an existing test", () => {
-    const gate = section(guide(), "The approval gate");
-    const path = gate.indexOf("Tell the user the path of the plan file");
-    expect(path).toBeGreaterThanOrEqual(0);
-    const paragraphEnd = gate.indexOf("\n\n", path);
-    expect(gate.slice(paragraphEnd + 2).startsWith(SHOW + "\n\n")).toBe(true);
-    expect(gate).toContain("Before you show the gate, run");
   });
 });
 
@@ -159,5 +105,21 @@ describe("plan guide: no unit command", () => {
     expect(bullet(guide(), "published").trimEnd().endsWith(
       "Show the lines about the check of the new tests in the same code block. They start with `publish: new test`.",
     )).toBe(true);
+  });
+});
+
+describe("plan guide: version 4 of the plan", () => {
+  it("the gate asks no question about changed tests, and still puts the approval question last", () => {
+    const gate = section(guide(), "The approval gate");
+    expect(gate).toContain("Put the approval question last, with the option that approves first.");
+    expect(gate).not.toContain("Changes test");
+    expect(gate).not.toContain("declared change");
+  });
+  it("asks for no line that declares the files or the tests of a unit, and still lets units share a file", () => {
+    const units = section(guide(), "Implementation units");
+    expect(units).toContain("Units may share a file, because they run one after the other.");
+    for (const text of ["`Files` line", "`Test` line", "`No test`", "`- Changes test:`", "Negative criterion", "Built by Unit"]) {
+      expect(units).not.toContain(text);
+    }
   });
 });
