@@ -172,7 +172,7 @@ export const COMMANDS: CommandEntry[] = [
       2: USAGE,
       3: "Invalid input: the plan file, the settings file or the run state cannot be used, or a test needs checking and the settings declare no per-case report.",
       4: NO_TOOL,
-      5: "A tool that cstack ran failed, such as a push, a forge call or a git command after the integration and end-to-end tests, or a test file could not run in a check. When the files are not back after a check, the marker stays, and you put the files back with `cstack marker fix` before anything else. After a push, it can also mean that the section of the checks in the pull request could not be updated.",
+      5: "A tool that cstack ran failed. It can be a push, a forge call, a git command that reads `HEAD` or updates the branch, a git command of a check, or a git command after the integration and end-to-end tests. It can also be a test file that could not run in a check, or test files that are not back after a check. When the files are not back after a check, the marker stays, and you put the files back with `cstack marker fix` before anything else. After a push, it can also be a section of the checks in the pull request that could not be updated, or a waiting comment that could not be posted.",
       6: "A check failed on the pushed commit.",
       7: "Checks still run at the timeout.",
       8: "The update onto the target branch conflicts. The branch was put back as it was.",
