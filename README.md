@@ -140,6 +140,31 @@ For each run, `cstack` replaces `{report}` with a path in a temporary folder of 
 
 The first release that ships this option is 0.4.0. A repository can use it only when every computer that works on it runs 0.4.0 or later. An older `cstack` refuses the key `testCommands.report`, because it does not know that key.
 
+## Integration and end-to-end tests at the push
+
+An integration test checks that several parts of your product work together. An end-to-end test runs the product the way a user does. When your repository has such tests, `cstack publish` can run them before each push.
+
+To turn this on, write the command that runs these tests in the key `endToEnd` of `testCommands` in `.cstack/settings.json`. The command may run integration tests too, even though the key only says end-to-end. Here is an example.
+
+```json
+{
+  "testCommands": {
+    "all": "npx vitest run",
+    "endToEnd": "npx playwright test"
+  }
+}
+```
+
+`cstack publish` runs this command from the root of the repository before each push. When `cstack publish` also runs `testCommands.all`, it runs this command after it. When the command fails, `cstack publish` refuses the push with exit code 1 and prints the end of its output. It also refuses the push when the command changes a file that git tracks, and it names each such file. When the command passes, `cstack publish` remembers the commit. It does not run the command again on that same commit, for example when you run `cstack publish` again to wait for the checks.
+
+The command gets ten minutes by default. To give it more time, write a whole number of minutes from 1 to 1440 in the key `endToEndTimeoutMinutes` of `testCommands`. When the command reaches its limit, `cstack publish` stops it and refuses the push. When the command ends, `cstack publish` also stops every process that it left running, such as a server that a test started.
+
+When `cstack publish` creates the pull request, its body says whether these tests passed. Without the key `endToEnd`, the body and the output of `cstack publish` say that the repository has no integration or end-to-end test. The example settings file of the skill does not show these keys, because a sample command would fail in a repository that has no such tests.
+
+`cstack` refuses the settings file in these cases. The `endToEnd` command is empty or holds a line break. It holds `{file}` or `{report}`. Its first word is in `forbiddenTools`. The key `endToEndTimeoutMinutes` is not a whole number from 1 to 1440, or it appears without `endToEnd`.
+
+The first release after 0.6.0 is the first that ships these keys. An older `cstack` refuses a settings file that holds them.
+
 ## Check the commit subjects
 
 The subject of a commit is the first line of its message, such as `fix(cli): read the saved break time`. You can ask `cstack publish` to check the subject of every commit of the branch before it pushes. To turn the check on, write a regular expression in the key `commitSubjectPattern` of `.cstack/settings.json`. Without this key, `cstack publish` checks no subject.
