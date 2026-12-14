@@ -7,7 +7,7 @@ import { DEFAULT_TEST_TIMEOUT_MS, testScript, usesReport } from "../test-run.js"
 import { join } from "node:path";
 import { listCommitFiles, listUnitCommits, targetRef } from "../plan/commits.js";
 import { caseName, isTestFile } from "../test-files.js";
-import { PublishFailure } from "./branch.js";
+import { PublishFailure, readHead } from "./branch.js";
 import { homeForms, hideHome } from "./home-folder.js";
 import { redact } from "./remote.js";
 import type { TestCase } from "../junit-report.js";
@@ -90,11 +90,11 @@ export function listOldTests(root: string, targetBranch: string): OldTests {
   const result: OldTests = { target: [], units: [] };
   const ownerOf = (file: string) => {
     const owner = snapshotOwner(file);
-    return owner !== undefined && isTestFile(owner, "") && atHead(owner) ? { owner } : {};
+    return owner !== undefined && isTestFile(owner) && atHead(owner) ? { owner } : {};
   };
 
   const changed = names(root, ["diff-tree", "-r", "-z", "--name-only", "--no-renames", "--diff-filter=MDT", base, "HEAD"]);
-  for (const file of changed.filter((f) => isTestFile(f, "") && has(root, `${base}:${f}`))) {
+  for (const file of changed.filter((f) => isTestFile(f) && has(root, `${base}:${f}`))) {
     const patch = patchOf(root, base, file);
     if (patch.length > 0) result.target.push({ file, version: "the version on the target branch", from: base, units: [], atHead: atHead(file), patch, ...ownerOf(file) });
   }
@@ -107,7 +107,7 @@ export function listOldTests(root: string, targetBranch: string): OldTests {
   const files = listCommitFiles(root, order);
   const seen = new Set<string>();
   for (const hash of order) {
-    for (const file of files[hash].filter((f) => isTestFile(f, "") && !seen.has(f))) {
+    for (const file of files[hash].filter((f) => isTestFile(f) && !seen.has(f))) {
       seen.add(file);
       if (!has(root, `${hash}:${file}`)) continue;
       if (text(root, ["rev-list", "--no-merges", "HEAD", `^${hash}`, `^${ref}`, "--", file]) === "") continue;
@@ -146,7 +146,14 @@ const notBack = (marker: string, files: string[]) =>
  */
 export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode: number; record: OldTestsRecord }> {
   const { root, io } = o;
-  const head = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
+  const start = readHead({ cwd: root });
+  if ("error" in start) {
+    throw new PublishFailure(
+      `git could not read HEAD at the start of the check of the old tests, so nothing was pushed. Check the repository, then run cstack publish again.\n${start.error}`,
+      5,
+    );
+  }
+  const head = start.commit;
   const base = { time: new Date(o.now()).toISOString(), commit: head };
   const listed = listOldTests(root, o.targetBranch);
   const files = [...listed.target, ...listed.units];
@@ -225,7 +232,14 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     const snap = file.snapshot === undefined ? {} : { snapshot: file.snapshot };
     record.runs.push({ file: file.file, version: file.version, ...snap, cases: reports[0].length, rerun: reports.length > 1, failedTwice: hidden(failedTwice), unstable: hidden(unstable) });
   }
-  const after = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
+  const end = readHead({ cwd: root });
+  if ("error" in end) {
+    throw new PublishFailure(
+      `git could not read HEAD at the end of the check of the old tests, so cstack cannot say whether HEAD moved. Every file is back. Nothing was pushed. Check the repository, then run cstack publish again.\n${end.error}`,
+      5,
+    );
+  }
+  const after = end.commit;
   if (after !== head) {
     return stopHere(
       "HEAD moved",
