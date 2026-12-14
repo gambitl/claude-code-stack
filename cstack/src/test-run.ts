@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { closeSync, fstatSync, lstatSync, mkdtempSync, openSync, readFileSync, readSync, rmSync } from "node:fs";
 import { constants, tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Io } from "./io.js";
 import type { TestCase } from "./junit-report.js";
 import type { TestCommands } from "./settings.js";
 
@@ -60,6 +61,12 @@ export function lastLines(output: string, count = 40): string {
   const lines = body.split("\n");
   if (lines.length <= count) return output;
   return lines.slice(-count).join("\n") + (output.endsWith("\n") ? "\n" : "");
+}
+
+/** Prints the last lines of a test output, and ends them with a line break so the verdict starts its own line. */
+export function printTestOutput(io: Io, output: string): void {
+  const tail = lastLines(output);
+  io.stdout(tail === "" || tail.endsWith("\n") ? tail : `${tail}\n`);
 }
 
 /** Kills a whole process group. The pid must be a whole number above 1. */

@@ -110,7 +110,7 @@ describe("cstack marker fix", () => {
   it("changes nothing and exits with 1 while another process holds the commit lock", async () => {
     const dir = repo();
     const marker = leaveMarker(dir, { apply: true });
-    const { commitLockPath } = await import("../src/commands/unit-commit.js");
+    const { commitLockPath } = await import("../src/commit-lock.js");
     const locked = await withCommitLock(commitLockPath(dir), 3, 1000, () => fix(dir, ["--plan", PLAN], 50));
     if (!locked.ok) throw new Error("the test could not take the lock");
     const r = locked.value;

@@ -1,12 +1,15 @@
-import { readFileSync, rmSync, statSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import type { Io } from "./io.js";
 import { join } from "node:path";
 import type { CaseOutcome } from "./junit-report.js";
-import { caseName, fileSha256 } from "./unit-test-command.js";
+import { caseName } from "./unit-test-command.js";
+import { unitFileHashes } from "./temporary-patch.js";
 import { withCommitLock } from "./commit-lock.js";
 import { readPlan } from "./plan/read.js";
 import { gitFolders, writeFileAtomic, type SavedTestRun } from "./run-state.js";
 import type { ReportResult } from "./test-run.js";
+
+export { unitFileHashes };
 
 /** Why a run checked the whole test file instead of each case. The messages and notes use these words only. */
 export const FALLBACK_REASONS = {
@@ -45,19 +48,6 @@ export interface SavedUnitRun extends SavedTestRun {
   unitFiles?: Record<string, string | null>;
   /** Present only when the test file changed after the failing run and both extra runs succeeded. */
   testChange?: TestChange;
-}
-
-const isRegularFile = (root: string, file: string) => {
-  try {
-    return statSync(join(root, file)).isFile();
-  } catch {
-    return false;
-  }
-};
-
-/** Returns the SHA-256 of each file of the unit, or null for a path that is not a regular file of the work tree. */
-export function unitFileHashes(root: string, files: string[]): Record<string, string | null> {
-  return Object.fromEntries(files.map((file) => [file, isRegularFile(root, file) ? fileSha256(root, file) : null]));
 }
 
 /** A failing run. startedAt is the moment `cstack unit red` read the status of the unit's files, as an ISO 8601 time. */

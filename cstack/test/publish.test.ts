@@ -9,7 +9,7 @@ import { runFolder } from "../src/run-state.js";
 import { detectForge } from "../src/publish/forge.js";
 import { publish } from "../src/commands/publish.js";
 import { isTestFile } from "../src/test-files.js";
-import { commitLockPath } from "../src/commands/unit-commit.js";
+import { commitLockPath } from "../src/commit-lock.js";
 import { PLAN_PATH, makePublishEnv, type Answer, type PublishEnv } from "./helpers/publish-env.js";
 import { collect, commitFiles, commitPlan, git } from "./helpers/plan-repo.js";
 

@@ -1,21 +1,20 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { join, relative, isAbsolute, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { failWith } from "./commands/errors.js";
-import { commitLockPath, DEFAULT_LOCK_WAIT_MS } from "./commands/unit-commit.js";
+import { commitLockPath, DEFAULT_LOCK_WAIT_MS } from "./commit-lock.js";
 import type { Io } from "./io.js";
 import type { TestCase } from "./junit-report.js";
 import { locatePlan } from "./plan/locate.js";
 import { readPlan, type PlanUnit } from "./plan/read.js";
 import { runFolder } from "./run-state.js";
-import { refuseForMarkersTakingLock } from "./temporary-patch.js";
+import { fileSha256, refuseForMarkersTakingLock } from "./temporary-patch.js";
 import { readSettings, SettingsError, type TestCommands } from "./settings.js";
-import { DEFAULT_TEST_TIMEOUT_MS, lastLines } from "./test-run.js";
+import { DEFAULT_TEST_TIMEOUT_MS, printTestOutput } from "./test-run.js";
 import { caseName, caseTitle } from "./test-files.js";
 
-export { caseName };
+export { caseName, fileSha256, printTestOutput };
 
 /** What `cstack unit red` and `cstack unit green` know once the shared checks pass. */
 export interface UnitTestContext {
@@ -185,17 +184,6 @@ export function setupErrorCases(named: string[], cases: TestCase[]): string[] {
 export function headCommit(root: string): string | undefined {
   const result = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" });
   return result.status === 0 ? result.stdout.trim() : undefined;
-}
-
-/** Returns the hexadecimal SHA-256 of the content of a file of the work tree. */
-export function fileSha256(root: string, file: string): string {
-  return createHash("sha256").update(readFileSync(join(root, file))).digest("hex");
-}
-
-/** Prints the last lines of a test output, and ends them with a line break so the verdict starts its own line. */
-export function printTestOutput(io: Io, output: string): void {
-  const tail = lastLines(output);
-  io.stdout(tail === "" || tail.endsWith("\n") ? tail : `${tail}\n`);
 }
 
 /** Returns the test file as HEAD has it, or undefined when git cannot give it. Git runs without a shell. */

@@ -3,29 +3,20 @@ import { lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { withCommitLock } from "../commit-lock.js";
+import { commitLockPath, DEFAULT_LOCK_WAIT_MS, withCommitLock } from "../commit-lock.js";
 import type { Io } from "../io.js";
 import { locatePlan, PlanLocationError } from "../plan/locate.js";
 import { listUnitCommits } from "../plan/commits.js";
 import { PlanFormatError, readPlan, type PlanRead, type PlanUnit } from "../plan/read.js";
-import { gitFolders, runFolder, RunStateError } from "../run-state.js";
+import { runFolder, RunStateError } from "../run-state.js";
 import { readSavedBreak, readSavedRun } from "../saved-runs.js";
 import { differingFiles, fileList, refuseForMarkers } from "../temporary-patch.js";
 import type { SavedUnitRun } from "../unit-test-runs.js";
 import { readSettings, SettingsError } from "../settings.js";
 
+export { commitLockPath, DEFAULT_LOCK_WAIT_MS };
+
 export const UNIT_COMMIT_USAGE = "Usage: cstack unit commit <n> [--message <subject>] [--plan <file>]";
-
-// WHY: the lock lives in the git folder of this worktree, not in the run folder.
-// The run folder sits in the common git folder and is shared by every worktree,
-// but the index that this lock protects belongs to one worktree. A lock in the
-// run folder would make commits in two different worktrees wait for each other for no reason.
-// `cstack unit break` holds the same lock.
-const LOCK_FILE = "unit-commit.lock";
-export const DEFAULT_LOCK_WAIT_MS = 120_000;
-
-/** The path of the unit-commit lock of the worktree at `root`. */
-export const commitLockPath = (root: string): string => join(gitFolders(root).gitDir, "cstack", LOCK_FILE);
 
 function git(cwd: string, args: string[]) {
   const r = spawnSync("git", args, { cwd, encoding: "utf8" });
