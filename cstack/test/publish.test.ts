@@ -1984,6 +1984,8 @@ describe("cstack publish runs the new tests on the old code before the push", ()
     expect(pushedUnits(env)).toHaveLength(1);
     expect(record(env).newTests.result).toBe("no new behaviour");
     expect(record(env).newTests.late).toBe(false);
+    expect(env.bodies()[0]).toContain("This check did not run, because the plan says that this ticket adds no new behaviour: the change only moves code");
+    expect(env.bodies()[0]).not.toContain("was added after the approval of the plan");
   });
 
   it("says that the line was added after the approval of the plan when the approved plan did not hold it", async () => {
@@ -1997,6 +1999,8 @@ describe("cstack publish runs the new tests on the old code before the push", ()
     expect(out.stdout).toContain("publish: new tests: the line No new behaviour was added after the approval of the plan");
     expect(pushedUnits(env)).toHaveLength(1);
     expect(record(env).newTests.late).toBe(true);
+    expect(env.bodies()[0]).toContain("adds no new behaviour: the change only moves code");
+    expect(env.bodies()[0]).toContain("The line `No new behaviour:` was added after the approval of the plan.");
   });
 
   it("does not run the check when the settings have no testCommands, says so, and pushes", async () => {
