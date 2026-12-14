@@ -1219,7 +1219,7 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(out.stderr).not.toContain("nothing was pushed");
     expect(pushedUnits(env)).toHaveLength(1);
     expect(env.bodies()[0]).toContain("These old cases fail on the new code. They report a change of behaviour, and they do not block the push:");
-    expect(env.bodies()[0]).toContain(`- \`${OLD}\`: "keeps working", in the version on the target branch.`);
+    expect(env.bodies()[0]).toContain(`- \`${OLD}\`: \`"keeps working"\`, in the version on the target branch.`);
     expect(record(env).oldTests.result).toBe("failed");
     expect(record(env).oldTests.declared).toEqual([]);
   });
@@ -1421,7 +1421,7 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(ran(env)).toEqual([OLD, OLD]);
     expect(pushedUnits(env)).toHaveLength(1);
     expect(out.stdout).toContain(`publish: old test "${OLD}": "keeps working" fails on the new code, in the version on the target branch`);
-    expect(env.bodies()[0]).toContain(`- \`${OLD}\`: "keeps working", in the version on the target branch.`);
+    expect(env.bodies()[0]).toContain(`- \`${OLD}\`: \`"keeps working"\`, in the version on the target branch.`);
     expect(env.bodies()[0]).not.toContain("the rule moves on purpose");
     expect(record(env).oldTests.result).toBe("failed");
     expect(record(env).oldTests.declared).toEqual([]);
@@ -1449,7 +1449,7 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(out.stdout).toContain(`publish: old test "${SNAP}" with its snapshot "${SNAP_FILE}": "prints the value" fails on the new code, in the version on the target branch`);
     expect(record(env).oldTests.runs[0].snapshot).toBe(SNAP_FILE);
     expect(pushedUnits(env)).toHaveLength(1);
-    expect(env.bodies()[0]).toContain(`- \`${SNAP}\`: "prints the value", ${SNAP_WORDS}.`);
+    expect(env.bodies()[0]).toContain(`- \`${SNAP}\`: \`"prints the value"\`, ${SNAP_WORDS}.`);
   });
 
   it("puts a changed snapshot back with the same fingerprint after the run of the test file that owns it", async () => {
@@ -1537,7 +1537,7 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(pushedUnits(env)).toHaveLength(1);
     const body = env.bodies()[0];
     expect(body).toContain("These cases failed once and then passed, so they look unstable:");
-    expect(body).toContain(`- \`${OLD}\`: "wobbles", in the version on the target branch.`);
+    expect(body).toContain(`- \`${OLD}\`: \`"wobbles"\`, in the version on the target branch.`);
     const runs = record(env).oldTests.runs;
     expect(runs).toHaveLength(1);
     expect(runs[0]).toMatchObject({ file: OLD, rerun: true, failedTwice: [], unstable: ["wobbles"] });

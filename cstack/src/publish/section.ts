@@ -1,8 +1,25 @@
 import type { NewTestsRecord, OldTestsRecord } from "../run-state.js";
-import { caseWords, inVersion } from "./old-test-verdict.js";
+import { caseName } from "../test-files.js";
 
 export const SECTION_START = "<!-- cstack: checks at the push -->";
 export const SECTION_END = "<!-- cstack: end of the checks at the push -->";
+
+/**
+ * Writes text as a Markdown code span, so that `@user`, `#12` and `<!--` in a case name do not ping, link or hide anything.
+ * The fence of backticks is longer than any run of backticks inside the text.
+ */
+export function codeSpan(text: string): string {
+  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(longest + 1);
+  const pad = text.startsWith("`") || text.endsWith("`") ? " " : "";
+  return `${fence}${pad}${text}${pad}${fence}`;
+}
+
+/** The words of a case in the text of the pull request. */
+const caseWords = (file: string, name: string): string => `${codeSpan(file)}: ${codeSpan(caseName(name))}`;
+
+/** `in <version>`, or the same with the snapshot that made the test file run. */
+const inVersion = (c: { version: string; snapshot?: string }) => (c.snapshot === undefined ? `in ${c.version}` : `with its snapshot ${codeSpan(c.snapshot)} in ${c.version}`);
 
 function newTestsPart(record: NewTestsRecord): string {
   if (record.result === "no new behaviour") {
@@ -15,7 +32,7 @@ function newTestsPart(record: NewTestsRecord): string {
   if (record.result === "stopped") return `This check stopped, because ${record.reason ?? "of an error"}.`;
   const list = (intro: string, lines: string[]) => (lines.length === 0 ? [] : [`${intro}\n${lines.join("\n")}`]);
   const each = (pick: (r: NewTestsRecord["runs"][number]) => string[]) => record.runs.flatMap((r) => pick(r).map((c) => `- ${caseWords(r.file, c)}.`));
-  const others = record.runs.filter((r) => r.otherPassing > 0).map((r) => `- \`${r.file}\`: ${r.otherPassing} other cases of this changed file.`);
+  const others = record.runs.filter((r) => r.otherPassing > 0).map((r) => `- ${codeSpan(r.file)}: ${r.otherPassing} other cases of this changed file.`);
   const parts = [
     ...list("These cases fail on the old code on an assertion, so they prove the change:", each((r) => r.assertion)),
     ...list("These cases fail on the old code with an error, for example because the code they need does not exist yet:", each((r) => r.error)),

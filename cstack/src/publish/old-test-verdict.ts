@@ -1,5 +1,4 @@
 import type { TestCase } from "../junit-report.js";
-import { caseName } from "../test-files.js";
 
 /** The cases of one old test file that ran twice, with the version that ran. */
 export interface FileRun {
@@ -46,11 +45,6 @@ export function compareRuns(first: TestCase[], second: TestCase[]): { failedTwic
   return { failedTwice, unstable };
 }
 
-/** The words of a case in a message. */
-export function caseWords(file: string, name: string): string {
-  return `\`${file}\`: ${caseName(name)}`;
-}
-
 /** Lists each case that failed twice as failing, and each case that passed the second run as unstable. */
 export function judgeFailures(runs: FileRun[]): Verdict {
   const verdict: Verdict = { failing: [], unstable: [] };
@@ -61,6 +55,3 @@ export function judgeFailures(runs: FileRun[]): Verdict {
   }
   return verdict;
 }
-
-/** `in <version>`, or the same with the snapshot that made the test file run. */
-export const inVersion = (c: { version: string; snapshot?: string }) => (c.snapshot === undefined ? `in ${c.version}` : `with its snapshot \`${c.snapshot}\` in ${c.version}`);

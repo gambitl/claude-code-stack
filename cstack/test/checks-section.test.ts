@@ -40,11 +40,24 @@ describe("checksSection", () => {
       "### New and changed tests on the old code",
     ]);
     expect(text).toContain("### Old tests on the new code");
-    expect(text).toContain("These cases fail on the old code on an assertion, so they prove the change:\n- `test/a.test.ts`: \"a > one\".");
-    expect(text).toContain("These cases fail on the old code with an error, for example because the code they need does not exist yet:\n- `test/a.test.ts`: \"a > two\".");
-    expect(text).toContain("These new or changed cases pass on the old code, so they prove no change:\n- `test/a.test.ts`: \"a > three\".\n- `test/a.test.ts`: 4 other cases of this changed file.");
-    expect(text).toContain("These old cases fail on the new code. They report a change of behaviour, and they do not block the push:\n- `test/old.test.ts`: \"old > x\", in HEAD.");
-    expect(text).toContain("These cases failed once and then passed, so they look unstable:\n- `test/old.test.ts`: \"old > y\", in HEAD.");
+    expect(text).toContain("These cases fail on the old code on an assertion, so they prove the change:\n- `test/a.test.ts`: `\"a > one\"`.");
+    expect(text).toContain("These cases fail on the old code with an error, for example because the code they need does not exist yet:\n- `test/a.test.ts`: `\"a > two\"`.");
+    expect(text).toContain("These new or changed cases pass on the old code, so they prove no change:\n- `test/a.test.ts`: `\"a > three\"`.\n- `test/a.test.ts`: 4 other cases of this changed file.");
+    expect(text).toContain("These old cases fail on the new code. They report a change of behaviour, and they do not block the push:\n- `test/old.test.ts`: `\"old > x\"`, in HEAD.");
+    expect(text).toContain("These cases failed once and then passed, so they look unstable:\n- `test/old.test.ts`: `\"old > y\"`, in HEAD.");
+  });
+
+  it("writes each case name in a code span, so that a name cannot ping a user, link an issue or open a comment", async () => {
+    const { checksSection } = await load();
+    const evil = "@types/node #12 <!-- ``tick`` --> > x";
+    const text = checksSection(
+      newRecord({ runs: [{ file: "test/`odd`.test.ts", changed: false, assertion: [evil], error: [], passing: [], otherPassing: 0 }] }),
+      oldRecord({ result: "failed", runs: [{ file: "test/old.test.ts", version: "HEAD", snapshot: "s/@a.snap", cases: 1, rerun: true, failedTwice: [evil], unstable: [] }] }),
+    );
+    const span = '```"@types/node #12 <!-- ``tick`` --> > x"```';
+    expect(text).toContain("- ``test/`odd`.test.ts``: " + span + ".");
+    expect(text).toContain(`- \`test/old.test.ts\`: ${span}, with its snapshot \`s/@a.snap\` in HEAD.`);
+    expect(text).not.toContain(`: "@types`);
   });
 
   it("gives the reason of the line No new behaviour, and says when the line was added after the approval of the plan", async () => {
