@@ -12,7 +12,7 @@ import { PublishFailure } from "./branch.js";
 import { homeForms, hideHome } from "./home-folder.js";
 import { redact } from "./remote.js";
 import type { TestCase } from "../junit-report.js";
-import { compareRuns, judgeFailures, type FileRun } from "./old-test-verdict.js";
+import { compareRuns } from "./old-test-verdict.js";
 
 /** One test file in the version that an old run puts back. */
 export interface OldTestFile {
@@ -171,7 +171,6 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     );
   }
   const marker = join(o.runDir, "publish-pending");
-  const failures: FileRun[] = [];
   // The second pass puts back the versions of the unit commits, with a patch of its own.
   let ran = 0;
   for (const { group, file } of [listed.target, listed.units].flatMap((group) => oldTestRuns(group).map((file) => ({ group, file })))) {
@@ -226,7 +225,6 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     const hidden = (names: string[]) => names.map((n) => (forms.length === 0 ? n : hideHome(forms, n)));
     const snap = file.snapshot === undefined ? {} : { snapshot: file.snapshot };
     record.runs.push({ file: file.file, version: file.version, ...snap, cases: reports[0].length, rerun: reports.length > 1, failedTwice: hidden(failedTwice), unstable: hidden(unstable) });
-    failures.push({ file: file.file, version: file.version, ...snap, failedTwice: hidden(failedTwice), unstable: hidden(unstable) });
   }
   const after = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
   if (after !== head) {
@@ -236,8 +234,7 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
       `${PREFIX}HEAD moved from ${head.slice(0, 7)} to ${after.slice(0, 7)} while the old tests ran, so the check does not cover the commit to push. Run cstack publish again. Nothing was pushed.\n`,
     );
   }
-  const verdict = judgeFailures(failures);
-  if (verdict.failing.length > 0) record.result = "failed";
+  if (record.runs.some((r) => r.failedTwice.length > 0)) record.result = "failed";
   io.stdout(`${PREFIX}the old tests ran on ${ran} file(s), and none of them blocks the push.\n`);
   return { exitCode: 0, record };
 }

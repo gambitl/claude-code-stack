@@ -6,10 +6,6 @@ async function load() {
 }
 
 const c = (name: string, outcome: TestCase["outcome"]): TestCase => ({ name, outcome });
-const TARGET = "the version on the target branch";
-const UNIT = "the version of unit 2 (commit abcdef1)";
-
-const run = (file: string, version: string, failedTwice: string[], unstable: string[] = []) => ({ file, version, failedTwice, unstable });
 
 describe("compareRuns", () => {
   it("a case that fails and then passes is unstable", async () => {
@@ -26,24 +22,5 @@ describe("compareRuns", () => {
     const result = compareRuns(first, second);
     expect(result.failedTwice).toEqual(["f", "e", "s", "m"]);
     expect(result.unstable).toEqual(["fine"]);
-  });
-});
-
-const SNAP = "test/__snapshots__/a.test.ts.snap";
-
-describe("judgeFailures", () => {
-  it("lists every case that failed twice as failing, and every case that passed the second run as unstable, whatever the plan says", async () => {
-    const { judgeFailures } = await load();
-    const verdict = judgeFailures([
-      run("test/a.test.ts", TARGET, ["one", "two"], ["wobbly"]),
-      { ...run("test/b.test.ts", UNIT, ["three"]), snapshot: SNAP },
-    ]);
-    expect(verdict.failing).toEqual([
-      { file: "test/a.test.ts", case: "one", version: TARGET },
-      { file: "test/a.test.ts", case: "two", version: TARGET },
-      { file: "test/b.test.ts", case: "three", version: UNIT, snapshot: SNAP },
-    ]);
-    expect(verdict.unstable).toEqual([{ file: "test/a.test.ts", case: "wobbly", version: TARGET }]);
-    expect("snapshot" in verdict.failing[0]).toBe(false);
   });
 });
