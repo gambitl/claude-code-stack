@@ -307,6 +307,8 @@ Impact notes. `checkEndToEnd` and `EndToEndResult` are used only in `cstack/src/
 
 Reviewers. Correctness, security and conventions found nothing at confidence 80 or above. Simplicity found one cut: the two branches of `tool failed` and `refused` in `publish()` repeated the same output. It was fixed by merging them, with the same exit codes. Two older reads of `HEAD` without a check stay as a follow-up (see the non-blocking questions).
 
+Independent review: none. The reviewer changed nothing and the whole test suite passed. It raised two judgment calls for the pull request body, both already follow-ups of this plan. First, `cstack/guides/resolve-issue/publish.md` still says that exit code 5 means that a push or a forge call failed, and it should also name a failing git after the end-to-end tests. Second, `publish()` reads `HEAD` before the end-to-end check without checking that git succeeded, so a failing read gives a "HEAD moved" message and exit code 1 instead of 5.
+
 ## Briefing
 
 ## Non-blocking questions
