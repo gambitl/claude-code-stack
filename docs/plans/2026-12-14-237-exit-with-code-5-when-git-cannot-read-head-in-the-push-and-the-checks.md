@@ -381,7 +381,33 @@ Independent review: none. The reviewer changed nothing. Judgment calls for the p
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+The six reads of `HEAD` in the push, the update of the branch and the two test checks now stop `cstack publish` with exit code 5. Each message says that git could not read `HEAD`, where it happened, and what this stops. The false refusal with code 1 before the push is gone, and a test proves that the true refusal with code 1 still works. With this branch, every read of `HEAD` in `cstack/src` checks that git succeeded, because the two other reads already did. The build followed the plan.
+
+**What you need to do.** Merge the pull request yourself once its checks are green. Nothing else waits on you. The comment on #237 posts itself with the link of the pull request, and the comment on the release ticket (#228) is already posted.
+
+**What to watch.**
+
+- When a check stops because git cannot read `HEAD`, `publish.json` keeps the check results of the previous push. This was already true for every other git failure inside a check, and each result carries its commit. Any future code that reads that file must compare the commit before it trusts a result.
+- The push test breaks `HEAD` at the second read of `HEAD` that goes through the environment of `cstack publish`. If someone later adds a read of `HEAD` before the push, this test fails with the wrong message. It will not pass silently, but whoever adds the read must also update the fake git of that test.
+- After a conflict during the update, a failing read of `HEAD` now gives 5, not 8. This is on purpose. The guide answers 5 with a failure report, instead of sending the run to resolve a conflict in a broken repository.
+
+### Details
+
+The build matches the approved plan and the ticket. `readHead()` now lives in `cstack/src/publish/branch.ts`, line 14, and is exported. `publish.ts` lost its private copy and imports it at line 14. `pushBranch()` reads `HEAD` through it at line 32, `updateBranch()` at line 69 before the rebase or the merge, and at line 85 after the abort. `checkNewTests()` reads at `cstack/src/publish/new-tests.ts`, line 158, before the test of `No new behaviour:` at line 177, and again at line 238. `checkOldTests()` reads at `cstack/src/publish/old-tests.ts`, lines 149 and 235. Both checks call `readHead()` with no `env`, so git keeps the environment of the process, as before. Each failure throws a `PublishFailure` with code 5 and the words that the plan fixed, followed by the error output of git passed through `redact()`. The review log records green `npm run typecheck` and `npm test` (122 files, 2304 tests). All commits of the branch carry the no-reply address as author and committer.
+
+I also looked for any read of `HEAD` left unchecked in `cstack/src`. Two remain outside the scope of the ticket, and both already check git. `cstack/src/publish/end-to-end-tests.ts`, line 55, returns "tool failed" when the read fails. `cstack/src/commands/report-submit.ts`, line 93, throws a `RunStateError`. So the low-confidence note of the simplicity reviewer about `end-to-end-tests.ts` needs no follow-up ticket.
+
+The first point to watch comes from the independent review. When a check throws, `publish()` catches the failure at `cstack/src/commands/publish.ts`, line 411, and returns before `writePublishRecord()` at line 314. The file `publish.json` then keeps the `newTests` and `oldTests` results of the previous push. A normal stop of the check of the new tests deletes the old-tests result at line 307 for that reason. The user chose this behaviour in the question round (question 3), because it matches every other failing git command of a check. It is safe today, because both checks run at every push (decision 6 of 2026-12-13) and nothing skips a check on the strength of an old record. It becomes a trap only if some later code, such as the report page of the roadmap, reads those results without comparing their `commit` with the pushed commit. Nobody needs to decide anything now.
+
+The second point is the shape of the push test, in the block at `cstack/test/publish.test.ts`, line 2346. Its fake `git` counts the reads of `HEAD` that go through the `PATH` of `deps.env` and breaks `.git/HEAD` at the second one. The first read is the one of `publish()` before the end-to-end tests, and the second is the one of `pushBranch()`. A new read of `HEAD` through that environment, between those two, would move the break to the new read. That read would then have to be checked too, and its message would differ, so the test would fail on its message assertion and not pass silently. The cost is maintenance only.
+
+The third point is the change from 8 to 5 after a conflict followed by a failing read after the abort, at `cstack/src/publish/branch.ts`, line 92. The user chose it in the question round (question 1). The message still names the conflicting files. A conflict with a working git still gives 8, and the two existing cases of the conflict, with rebase and with merge, passed before and after the change, as the note of `cstack unit red` in Unit 1 shows.
+
+The earlier questions are all resolved as the user answered them. Question 1 (code 5 after a conflict and a failing read) is built at `branch.ts`, line 92. Question 2 (`readHead()` moved into `branch.ts`) is built, and `publish.ts` changed only in its import and the removed function. Questions 3 and 4 (a check throws with code 5, saves no record, and reads `HEAD` before any early return) are built, and the case with no `testCommands` covers the early return. Question 5 (the words of the messages) is built with the exact words of the plan. Questions 6 and 7 (manifest, publish guide and README unchanged) hold: `cstack/src/manifest.ts`, line 175, and `cstack/guides/resolve-issue/publish.md`, line 51, already name these causes of code 5, and `README.md`, line 97, stays true. Question 8, whether the check of ancestry with `git merge-base --is-ancestor` should tell "not an ancestor" from a failing git, stays open and non-blocking, under "Non-blocking questions" for the maintainer. Question 9 (how the tests break `HEAD` at one read only) is built as planned. My own point from the question round, that each case of a failing start read checks the new message and not only code 5, is built: the old-tests case also checks that the message does not contain "git merge-base failed".
+
+No new question came up after the build. Ticket #227, which moves the plan to format version 4, is still open. It changes cases of `cstack/test/publish.test.ts` around lines 144 to 177 and 1413, and the new cases of this ticket sit in their own block at the end of the file, so a merge conflict is unlikely.
+
+I checked security and the leak of data through messages, the data model, scale, operations and cost, user experience and reversibility, and found nothing beyond the points above.
 
 ## Non-blocking questions
 
@@ -401,11 +427,13 @@ Independent review: none. The reviewer changed nothing. Judgment calls for the p
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- The first close of `independent-review` was refused: the reviewer ran only seven test files, and my own full-suite run started at the same time as the reviewer's. The newest report then showed one timeout in `test/e2e/no-orca.test.ts` (5000 ms), a load effect. I submitted the report again with no other run going, and it passed.
 
 ## Hand-off log
 
 2026-12-14, executor run 1: moved the ticket to "in progress" and committed the plan file. Building the units next.
+
+2026-12-14, executor run 1 (continued): built the three units, ran the four reviews and the independent review (no change), found the branch up to date with main, documented the ticket and #228, and got the briefing. Report to return: done.
 
 ## History
 
