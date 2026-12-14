@@ -85,6 +85,8 @@ export interface PublishRecord {
   checks?: string;
   /** The result of the run of the old tests before the last push. */
   oldTests?: OldTestsRecord;
+  /** The full hash of the commit on which testCommands.endToEnd last passed. */
+  endToEndPassed?: string;
   /** The waiting comments that `cstack publish` posted. */
   comments?: { key: string; time: string }[];
 }

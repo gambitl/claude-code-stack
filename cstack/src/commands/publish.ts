@@ -6,6 +6,7 @@ import { locatePlan } from "../plan/locate.js";
 import { commitOnBranch, listUnitCommits } from "../plan/commits.js";
 import { PlanFormatError, readPlan, type PlanRead } from "../plan/read.js";
 import { buildDone, noGoneCommit } from "../phases.js";
+import { checkEndToEnd } from "../publish/end-to-end-tests.js";
 import { checkOldTests } from "../publish/old-tests.js";
 import { oldTestLines } from "../audit/old-tests.js";
 import { pushBranch, PublishFailure, remoteBranchHead, updateBranch } from "../publish/branch.js";
@@ -247,6 +248,17 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
           removeTestMarker(folder);
         }
       }
+      const head = runProgram("git", ["rev-parse", "--verify", "HEAD"], options).stdout.trim();
+      const endToEnd = await checkEndToEnd({ root: located.root, commands: settings.testCommands, head, passedOn: record.endToEndPassed });
+      if (endToEnd.kind === "refused") {
+        io.stderr(`cstack publish: ${endToEnd.message}\n${summary(record, madeNow)}`);
+        return 1;
+      }
+      if (endToEnd.kind === "passed") {
+        record.endToEndPassed = endToEnd.commit;
+        writePublishRecord(folder, record);
+      }
+      io.stdout(`${endToEnd.line}\n`);
       const checkIo: Io = { stdout: (t) => io.stdout(redact(t)), stderr: (t) => io.stderr(redact(t)) };
       // WHY: this check comes after the tests of the update. A refusal before them would leave no test marker, so the next run would push the rebased code untested (plan of ticket #165).
       const gone = noGoneCommit({ plan, commitOnBranch: (word) => commitOnBranch(located.root, plan.header["Target branch"], word) });
@@ -288,7 +300,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         found ??
         create(
           forge,
-          { branch: plan.header.Branch, target: plan.header["Target branch"], title: plan.pullRequest!.title, body: old.section === "" ? plan.pullRequest!.body : `${plan.pullRequest!.body}\n\n${old.section}` },
+          { branch: plan.header.Branch, target: plan.header["Target branch"], title: plan.pullRequest!.title, body: [plan.pullRequest!.body, old.section, endToEnd.pullRequestLine].filter((part) => part !== "").join("\n\n") },
           options,
         );
       writePublishRecord(folder, record);

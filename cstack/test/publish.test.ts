@@ -21,6 +21,8 @@ async function run(env: PublishEnv, args: string[] = []) {
   return { code, out };
 }
 
+const NO_E2E_LINE = "This repository has no integration or end-to-end test, because `.cstack/settings.json` has no `testCommands.endToEnd`.";
+
 const refused = (env: PublishEnv) => {
   expect(env.pushes()).toEqual([]);
   expect(env.calls().filter((c) => c.program !== "ssh")).toEqual([]);
@@ -344,7 +346,7 @@ describe("cstack publish pushes once and opens the pull request on GitHub", () =
     expect(creates(env)).toHaveLength(1);
     const args = creates(env)[0].args;
     expect(args).toEqual(expect.arrayContaining(["--base", "main", "--head", "gambitl/units", `--title=${plan.pullRequest!.title}`]));
-    expect(env.bodies()).toEqual([plan.pullRequest!.body]);
+    expect(env.bodies()).toEqual([`${plan.pullRequest!.body}\n\n${NO_E2E_LINE}`]);
     for (const c of env.calls().filter((c) => c.program === "gh" && c.args[0] === "pr")) {
       expect(c.args.join(" ")).toContain("--repo github.com/o/r");
     }
@@ -733,7 +735,7 @@ describe("cstack publish on GitLab", () => {
     expect(create[0].args).toEqual(
       expect.arrayContaining(["--source-branch", "gambitl/units", "--target-branch", "main", `--title=${plan.pullRequest!.title}`, "--yes"]),
     );
-    expect(env.bodies()).toEqual([plan.pullRequest!.body]);
+    expect(env.bodies()).toEqual([`${plan.pullRequest!.body}\n\n${NO_E2E_LINE}`]);
     expect(record(env)).toMatchObject({ pullRequest: LINK });
     expect(env.calls().filter((c) => c.program === "gh" && c.args[0] !== "auth")).toEqual([]);
   });
@@ -1748,5 +1750,81 @@ describe("cstack publish posts the waiting comments", () => {
     expect(second.code).toBe(0);
     expect(posts(env)).toHaveLength(2);
     expect(record(env).comments).toEqual([{ key: "#12", time: expect.any(String) }]);
+  });
+});
+
+describe("cstack publish runs the integration and end-to-end tests", () => {
+  const LINK = "https://github.com/o/r/pull/7";
+  const branchRef = "refs/heads/gambitl/units";
+  const scenario = { "gh pr create": { stdout: `${LINK}\n` } };
+  const all = (o: { stdout: string; stderr: string }) => o.stdout + o.stderr;
+  const head = (env: PublishEnv) => git(env.repo, "rev-parse", "HEAD");
+  const settings = (env: PublishEnv, value: object) => commitPlan(env.repo, JSON.stringify({ version: 1, ...value }), ".cstack/settings.json");
+  const record = (env: PublishEnv) => JSON.parse(readFileSync(join(runFolder(env.repo, PLAN_PATH), "publish.json"), "utf8"));
+  const branchPushes = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith(branchRef));
+
+  it("refuses the push with 1 when testCommands.endToEnd fails, and pushes nothing", async () => {
+    const env = makePublishEnv();
+    env.scenario(scenario);
+    settings(env, { testCommands: { all: "true", endToEnd: "echo e2e-boom; exit 1" } });
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(all(out)).toContain("e2e-boom");
+    expect(all(out)).toContain("nothing was pushed");
+    expect(branchPushes(env)).toEqual([]);
+    expect(env.calls().filter((c) => c.program === "gh" && c.args.slice(0, 2).join(" ") === "pr create")).toEqual([]);
+  });
+
+  it("pushes once when testCommands.endToEnd passes, and says so in the output and in the body of the new pull request", async () => {
+    const env = makePublishEnv();
+    env.scenario(scenario);
+    settings(env, { testCommands: { all: "true", endToEnd: "touch e2e-ran" } });
+    const { code, out } = await run(env, ["--grace", "0"]);
+    const short = head(env).slice(0, 7);
+    const line = `The integration and end-to-end tests of \`testCommands.endToEnd\` passed on commit \`${short}\` before the push.`;
+    expect(code).toBe(0);
+    expect(existsSync(join(env.repo, "e2e-ran"))).toBe(true);
+    expect(branchPushes(env)).toEqual([`${branchRef} ${head(env)}`]);
+    expect(all(out)).toContain(`publish: integration and end-to-end tests: passed on commit ${short}`);
+    expect(env.bodies()).toHaveLength(1);
+    expect(env.bodies()[0].endsWith(`\n\n${line}`)).toBe(true);
+  });
+
+  it("says in the output and in the body of the new pull request that the repository has no integration or end-to-end test", async () => {
+    const env = makePublishEnv();
+    env.scenario(scenario);
+    settings(env, { testCommands: { all: "true" } });
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(branchPushes(env)).toHaveLength(1);
+    expect(all(out)).toContain("publish: integration and end-to-end tests: none, because .cstack/settings.json has no testCommands.endToEnd");
+    expect(env.bodies()[0].endsWith(`\n\n${NO_E2E_LINE}`)).toBe(true);
+  });
+
+  it("keeps the commit where testCommands.endToEnd passed in publish.json, and does not run it again on the next call", async () => {
+    const env = makePublishEnv();
+    env.scenario(scenario);
+    settings(env, { testCommands: { all: "true", endToEnd: "echo run >> e2e-count" } });
+    const first = await run(env, ["--grace", "0"]);
+    expect(first.code).toBe(0);
+    expect(record(env).endToEndPassed).toBe(head(env));
+    const second = await run(env, ["--grace", "0"]);
+    expect(second.code).toBe(0);
+    expect(readFileSync(join(env.repo, "e2e-count"), "utf8").trim().split("\n")).toHaveLength(1);
+    expect(all(second.out)).toContain("passed on commit");
+    expect(all(second.out)).toContain("in an earlier run");
+  });
+
+  it("runs testCommands.endToEnd after the full suite of an update", async () => {
+    const env = makePublishEnv();
+    env.scenario(scenario);
+    settings(env, { testCommands: { all: "touch all-ran", endToEnd: "test -f all-ran && touch e2e-ran" } });
+    git(env.repo, "checkout", "-q", "main");
+    commitFiles(env.repo, ["main.txt"]);
+    git(env.repo, "push", "-q", "origin", "main");
+    git(env.repo, "checkout", "-q", "gambitl/units");
+    const { code } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(existsSync(join(env.repo, "e2e-ran"))).toBe(true);
   });
 });

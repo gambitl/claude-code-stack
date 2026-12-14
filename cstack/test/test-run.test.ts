@@ -139,6 +139,36 @@ describe("runTests", () => {
     expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
   });
 
+  it("stops the processes that the script left running in its group when the option stopLeftovers is set", async () => {
+    const root = dir();
+    const pidFile = join(root, "pid");
+    let pid = 0;
+    try {
+      const run = await runTests(root, "sleep 30 & echo $! > pid", undefined, undefined, { stopLeftovers: true });
+      expect(run.exitCode).toBe(0);
+      expect(run.timedOut).toBe(false);
+      pid = Number(readFileSync(pidFile, "utf8"));
+      let gone = false;
+      for (let i = 0; i < 20 && !gone; i++) {
+        try {
+          process.kill(pid, 0);
+          await new Promise((r) => setTimeout(r, 100));
+        } catch {
+          gone = true;
+        }
+      }
+      expect(gone).toBe(true);
+    } finally {
+      if (pid > 1) {
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {
+          // Already gone.
+        }
+      }
+    }
+  });
+
   it("gives 128 plus the signal number when the shell is killed by a signal", async () => {
     const run = await runTests(dir(), "kill -TERM $$", undefined);
     expect(run.exitCode).toBe(143);

@@ -158,6 +158,32 @@ describe("readSettings value rules", () => {
   it("refuses review with agent and no model", () => {
     expect(problemPaths(repo({ version: 1, review: { agent: "claude" } }))).toEqual(["review.model"]);
   });
+  it("accepts testCommands.endToEnd and testCommands.endToEndTimeoutMinutes and gives them back", () => {
+    const tc = { all: "npm test", endToEnd: "npm run e2e", endToEndTimeoutMinutes: 20 };
+    const s = readSettings(repo({ version: 1, testCommands: tc }));
+    expect(s.values.testCommands).toEqual(tc);
+    expect(s.sources.testCommands).toBe("file");
+  });
+  it("refuses a testCommands.endToEnd that is a number, or that holds {file} or {report}, with the path of the key", () => {
+    const one = (endToEnd: unknown) => refusal(repo({ version: 1, testCommands: { all: "npm test", endToEnd } })).problems;
+    expect(one(5)).toEqual([{ path: "testCommands.endToEnd", text: "must be a non-empty one-line command with no control character, not 5" }]);
+    expect(one("e2e {file}")).toEqual([{ path: "testCommands.endToEnd", text: "must not contain {file}. Put a command for one file in testCommands.file" }]);
+    expect(one("e2e {report}")).toEqual([{ path: "testCommands.endToEnd", text: "must not contain {report}. Put a command for a report in testCommands.file" }]);
+  });
+  it("refuses a testCommands.endToEndTimeoutMinutes that is not a whole number from 1 to 1440", () => {
+    for (const bad of [0, 1.5, 1441, "20"]) {
+      const e = refusal(repo({ version: 1, testCommands: { all: "npm test", endToEnd: "npm run e2e", endToEndTimeoutMinutes: bad } }));
+      expect(e.problems).toEqual([{ path: "testCommands.endToEndTimeoutMinutes", text: `must be a whole number of minutes from 1 to 1440, not ${JSON.stringify(bad)}` }]);
+    }
+    for (const good of [1, 1440]) {
+      const s = readSettings(repo({ version: 1, testCommands: { all: "npm test", endToEnd: "npm run e2e", endToEndTimeoutMinutes: good } }));
+      expect(s.values.testCommands?.endToEndTimeoutMinutes).toBe(good);
+    }
+  });
+  it("refuses testCommands.endToEndTimeoutMinutes without testCommands.endToEnd", () => {
+    const e = refusal(repo({ version: 1, testCommands: { all: "npm test", endToEndTimeoutMinutes: 5 } }));
+    expect(e.problems).toEqual([{ path: "testCommands.endToEndTimeoutMinutes", text: "needs testCommands.endToEnd, because the time limit applies to that command" }]);
+  });
   it("refuses testCommands.file without the placeholder, or with it twice", () => {
     expect(problemPaths(repo({ version: 1, testCommands: { all: "npm test", file: "vitest" } }))).toEqual(["testCommands.file"]);
     expect(problemPaths(repo({ version: 1, testCommands: { all: "npm test", file: "vitest {file} {file}" } }))).toEqual(["testCommands.file"]);

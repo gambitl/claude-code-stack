@@ -113,7 +113,7 @@ export async function runTests(
   script: string,
   testFile: string | undefined,
   timeoutMs: number = DEFAULT_TEST_TIMEOUT_MS,
-  options: { report?: boolean; onSignal?: () => void; env?: Record<string, string> } = {},
+  options: { report?: boolean; onSignal?: () => void; env?: Record<string, string>; stopLeftovers?: boolean } = {},
 ): Promise<TestRun> {
   // WHY: the report path is always the second argument, so the test file must be the first.
   if (options.report === true && testFile === undefined) {
@@ -169,6 +169,8 @@ export async function runTests(
       clearTimeout(timer);
       removeListeners();
     });
+    // WHY: a script that ends can leave children in its group, and only the caller that asks stops them.
+    if (options.stopLeftovers === true && !timedOut) killGroup(child.pid, "SIGKILL");
     const exitCode = timedOut
       ? undefined
       : (code ?? 128 + (signal === null ? 0 : (constants.signals[signal] ?? 0)));
