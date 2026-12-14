@@ -281,7 +281,7 @@ I checked security and authorization, data model lock-in, scale and performance,
 
 ## Non-blocking questions
 
-none
+"The code map guide now tells the main conversation to read in batches, and its step 6 says that the code explorer helpers follow the same steps. The main conversation may copy the instruction into the brief of each explorer, even though the explorer prompt does not hold it. Should the measure of runs 7 and 8 count the code explorers as their own family of agents, so that any grouped reads there are not mistaken for an effect of the implementer prompts?" For: the maintainer, to answer in #229.
 
 ## Pull request
 
@@ -315,6 +315,12 @@ No other prompt or guide gets the sentences, as AC2 of US-3 asks.
 - Step 6 of `code-map.md` says that the code-explorer helpers follow the same steps, so they may also read in batches through this guide. The measure of #229 may want to split its result by family of agents.
 
 The plan file is `docs/plans/2026-12-14-225-ask-the-implementers-and-the-code-map-to-read-in-batches.md`.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+- For the maintainer, to answer in #229: "The code map guide now tells the main conversation to read in batches, and its step 6 says that the code explorer helpers follow the same steps. The main conversation may copy the instruction into the brief of each explorer, even though the explorer prompt does not hold it. Should the measure of runs 7 and 8 count the code explorers as their own family of agents, so that any grouped reads there are not mistaken for an effect of the implementer prompts?"
 
 Fixes #225
 ````
