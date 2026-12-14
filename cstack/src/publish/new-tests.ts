@@ -132,6 +132,10 @@ export interface CheckNewTestsOptions {
   home: string | undefined;
   lock: { path: string; waitMs: number };
   now: () => number;
+  /** The line No new behaviour of the plan. With it, the check does not run. */
+  noNewBehaviour?: { reason: string };
+  /** Says whether the approved plan held that line. */
+  lineInApproved?: () => boolean;
 }
 
 const PREFIX = "cstack publish: ";
@@ -160,6 +164,12 @@ export async function checkNewTests(o: CheckNewTestsOptions): Promise<{ exitCode
     record.result = result;
     return { exitCode: 1, record, refusal: `${PREFIX}nothing was pushed, because ${text}\n${WAYS_OUT}` };
   };
+  if (o.noNewBehaviour !== undefined) {
+    record.result = "no new behaviour";
+    record.reason = o.noNewBehaviour.reason;
+    record.late = o.lineInApproved ? !o.lineInApproved() : false;
+    return { exitCode: 0, record, refusal: "" };
+  }
   const commands = o.commands;
   if (commands === undefined) {
     record.result = "not run";

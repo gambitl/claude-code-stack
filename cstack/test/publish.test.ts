@@ -1922,6 +1922,38 @@ describe("cstack publish runs the new tests on the old code before the push", ()
     expect(record(env).newTests.result).toBe("stopped");
   });
 
+  const LINE = "No new behaviour: the change only moves code";
+  const withLine = (text: string) => text.replace(/^(## Implementation units\n)/m, `$1\n${LINE}\n`);
+
+  it("skips the check when the plan has the line No new behaviour, and gives its reason in the summary", async () => {
+    const env = makePublishEnv({ onMain, plan: withLine });
+    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    env.scenario(scenario);
+    change(env, { "src/value.txt": "bad\n", [NEW]: "case value changed: src/value.txt holds bad\n" });
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(env.runner.log()).not.toContain(NEW);
+    expect(out.stdout).toContain("publish: new tests: no new behaviour on commit ");
+    expect(out.stdout).toContain(": the change only moves code");
+    expect(out.stdout).not.toContain("was added after the approval of the plan");
+    expect(pushedUnits(env)).toHaveLength(1);
+    expect(record(env).newTests.result).toBe("no new behaviour");
+    expect(record(env).newTests.late).toBe(false);
+  });
+
+  it("says that the line was added after the approval of the plan when the approved plan did not hold it", async () => {
+    const env = envWith();
+    commitPlan(env.repo, withLine(readFileSync(join(env.repo, PLAN_PATH), "utf8")), PLAN_PATH);
+    change(env, { "src/value.txt": "bad\n" });
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(out.stdout).toContain("publish: new tests: no new behaviour on commit ");
+    expect(out.stdout).toContain(": the change only moves code");
+    expect(out.stdout).toContain("publish: new tests: the line No new behaviour was added after the approval of the plan");
+    expect(pushedUnits(env)).toHaveLength(1);
+    expect(record(env).newTests.late).toBe(true);
+  });
+
   it("does not run the check when the settings have no testCommands, says so, and pushes", async () => {
     const env = envWith(false);
     change(env, { "src/value.txt": "better\n" });

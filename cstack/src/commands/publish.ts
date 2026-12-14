@@ -7,6 +7,7 @@ import { commitOnBranch, listUnitCommits } from "../plan/commits.js";
 import { PlanFormatError, readPlan, type PlanRead } from "../plan/read.js";
 import { buildDone, noGoneCommit } from "../phases.js";
 import { checkEndToEnd } from "../publish/end-to-end-tests.js";
+import { lineInApprovedPlan } from "../plan/approved.js";
 import { checkNewTests, newTestLines } from "../publish/new-tests.js";
 import { checkOldTests, oldFailureLines } from "../publish/old-tests.js";
 import { oldTestLines } from "../audit/old-tests.js";
@@ -276,6 +277,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         home: deps.env ? deps.env.HOME : homedir(),
         lock: { path: commitLockPath(located.root), waitMs: DEFAULT_LOCK_WAIT_MS },
         now: deps.now,
+        ...(plan.noNewBehaviour ? { noNewBehaviour: { reason: plan.noNewBehaviour.reason }, lineInApproved: () => lineInApprovedPlan(located.root, located.relative) } : {}),
       };
       const fresh = await checkNewTests(checkOptions);
       record.newTests = fresh.record;
