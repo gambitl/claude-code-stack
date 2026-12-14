@@ -398,6 +398,39 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
+Title: fix(cli): exit with code 5 when git cannot read HEAD in cstack publish
+
+````markdown
+## What this does
+
+`cstack publish` now stops with exit code 5 whenever git cannot read `HEAD`. Before, three places asked git for `HEAD` and never checked the answer, so the command went on with an empty commit.
+
+- Before the integration and end-to-end check, it stops and says that nothing was pushed. This also holds with `--checks-only`.
+- After the push, it stops and says that the push is done and the pull request is open. It does not wait for the checks. The publish guide tells the run to call `cstack publish` once more.
+- After a failing full test run, git failing wins, so the exit code is 5 and the message names both problems. The test marker is still written, with an empty commit, so the next run tests again. A failing test run with a working git still exits with 1.
+
+A new function, `readHead()` in `cstack/src/commands/publish.ts`, reads `HEAD` for all three places.
+
+The description of exit code 5 in the manifest and in the publish guide now lists every cause. It also adds the failed post of a waiting comment, which ADR-RLC-C left to a follow-up. A test checks that the guide and the manifest share the same sentences.
+
+## Files touched
+
+`cstack/src/commands/publish.ts`, `cstack/src/manifest.ts`, `cstack/guides/resolve-issue/publish.md`, and the tests `cstack/test/publish.test.ts` and `cstack/test/guides/publish-guards.test.ts`. No existing test changed. `README.md` did not change, because its sentence about code 5 is still true.
+
+## Judgment calls and follow-ups
+
+The manifest and the guide say that a git command that reads `HEAD` gives code 5. That is not yet true for six other reads of `HEAD` outside `publish()`, in `branch.ts`, `new-tests.ts` and `old-tests.ts`. One of them can make `pushBranch()` refuse with code 1 by mistake. Ticket #237 covers them, and it should start after this pull request merges.
+
+The marker of the tests can now hold an empty commit. Nothing reads that field today.
+
+The test of `--checks-only` leaves one small temporary folder. The test file has two separate imports from `node:child_process`. Both are cosmetic.
+
+The plan file is `docs/plans/2026-12-14-236-exit-with-code-5-whenever-git-cannot-read-head-in-cstack-publish.md`.
+
+Fixes #236
+````
+
+
 ## Documentation
 
 - Ticket #236: a waiting comment, posted by `cstack publish` once the checks are green, with the link of the pull request.
@@ -411,10 +444,13 @@ none
 
 - Unit 1 left a type error (TS2345, `env` may be undefined) in `publish.ts` that its implementer did not catch because it ran no typecheck. Unit 2's implementer found it through `no-orca.test.ts`. I fixed it in a separate commit.
 - Unit 1 left two separate imports from `node:child_process` in `publish.test.ts`. I left them to avoid a new red and break cycle.
+- A command of mine hung because a stray `cat >> /tmp/x` waited on standard input; I killed it and reran the phase close.
+- The first sub-agent report of the correctness reviewer reached the coordinator instead of me, after a forced hand-back; the coordinator relayed it.
 
 ## Hand-off log
 
 - 2026-12-14: executor build phase. Moved #236 to "in progress" with `cstack tracker move`. Built units 1 and 2 with fresh implementers. Full `npm test` (2586 cases) and `npm run typecheck` pass.
+- 2026-12-14: executor review to ready phases. Independent review changed nothing. Rebased onto origin/main (34 commits, no conflict), then typecheck and the full tests passed (2294 cases). Posted the comment on #228 and a waiting comment on #236. Drafted the pull request.
 
 ## History
 
