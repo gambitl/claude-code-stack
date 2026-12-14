@@ -237,7 +237,11 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes. The change adds prose to the end of step 2 of `implementer.md`, to a new bullet of `implementer-escalation.md`, and to the end of step 5 of `code-map.md`. It adds a block to `prompts.test.ts`. No step is renumbered, so the references to step 7 still hold, and the block of mandatory steps of `code-map.md` is untouched. `pack.test.ts`, `e2e/resolve-issue.test.ts` and `skill-size.test.ts` do not depend on the new words. The usual companion of these files is `prompts.test.ts`, which the branch changes.
+
+Reviewers. The correctness, security, conventions and simplicity reviewers found nothing at confidence 80 or above. Two reviewers noted below that threshold that `build.md` already uses "batches" for groups of units. The meaning is clear in context, so nothing changes.
+
+Tests. `npm run typecheck` and the full `npm test` pass in `cstack/`: 125 files, 2515 tests.
 
 ## Briefing
 
