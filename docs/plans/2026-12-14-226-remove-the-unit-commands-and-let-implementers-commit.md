@@ -315,6 +315,8 @@ Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph o
 
 In `cstack/src/commands/publish.ts`, change only line 44, because #233 changes the code around `checkEndToEnd()`.
 
+- Escalated: the first implementer got stuck, because `cstack/test/commit-lock.test.ts` runs `commit-lock.ts` as a plain .ts file in child processes, and these cannot load a local import such as `./run-state.js`. The second attempt committed the unit. Departures: `commitLockPath` runs `git rev-parse --path-format=absolute --git-dir` itself and no longer calls `gitFolders()`, so `commit-lock.ts` has no local import. The lock path and the file name `unit-commit.lock` are the same. Outside a git repository it throws a plain `Error` with the same message instead of a `RunStateError`. The attempt also removed the imports that the move left unused (`createHash`, `statSync`, `gitFolders`).
+
 ### Unit 2: Let an implementer run git add and git commit
 
 - Files: `cstack/src/hook/git-rules.ts`, `cstack/src/hook/rules.ts`, `cstack/test/hook.test.ts`
