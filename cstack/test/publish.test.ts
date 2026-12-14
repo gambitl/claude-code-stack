@@ -2072,3 +2072,72 @@ describe("cstack publish updates the section of the checks at every push", () =>
     expect(out.stderr).toContain("The next cstack publish updates it.");
   });
 });
+
+describe("cstack publish --checks-only", () => {
+  const NEW = "test/new.test.ts";
+  const OLD = "test/old.test.ts";
+  const envWith = () => {
+    const env = makePublishEnv({ onMain: { [OLD]: "case keeps working: src/value.txt holds good\n", "src/value.txt": "good\n" } });
+    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    return env;
+  };
+  const change = (env: PublishEnv, files: Record<string, string>) => {
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(join(env.repo, file, ".."), { recursive: true });
+      writeFileSync(join(env.repo, file), text);
+    }
+    git(env.repo, "add", ...Object.keys(files));
+    git(env.repo, "commit", "-m", "chore: change");
+  };
+  const record = (env: PublishEnv) => JSON.parse(readFileSync(join(runFolder(env.repo, PLAN_PATH), "publish.json"), "utf8"));
+  const noForgeCalls = (env: PublishEnv) => env.calls().filter((c) => c.program === "gh" || c.program === "glab");
+
+  it("runs both checks, prints their lines and stops, without a forge call and without a push", async () => {
+    const env = envWith();
+    change(env, { "src/value.txt": "bad\n", [NEW]: "case value changed: src/value.txt holds bad\n" });
+    const { code, out } = await run(env, ["--checks-only"]);
+    expect(code).toBe(0);
+    expect(env.runner.log()).toContain(NEW);
+    expect(out.stdout).toContain(`publish: new test "${NEW}": "value changed" fails on an assertion`);
+    expect(out.stdout).toContain("publish: new tests: proved on commit ");
+    expect(out.stdout).toContain("publish: old tests: ");
+    expect(out.stdout).toContain("cstack publish: the checks are done. Nothing was pushed, because of --checks-only.");
+    expect(record(env).newTests.result).toBe("proved");
+    expect(record(env).oldTests.result).toBe("nothing to check");
+    expect(env.pushes()).toEqual([]);
+    expect(noForgeCalls(env)).toEqual([]);
+  });
+
+  it("refuses with exit code 1, without a forge call, when the new tests prove nothing", async () => {
+    const env = envWith();
+    change(env, { "src/value.txt": "better\n", [NEW]: "case true: README.md holds start\n" });
+    const { code, out } = await run(env, ["--checks-only"]);
+    expect(code).toBe(1);
+    expect(out.stdout).toContain(`publish: new test "${NEW}": "true" passes on the old code`);
+    expect(out.stderr).toContain("so they prove no change.");
+    expect(out.stdout).not.toContain("the checks are done");
+    expect(env.pushes()).toEqual([]);
+    expect(noForgeCalls(env)).toEqual([]);
+  });
+
+  it("runs the checks when no forge client is logged in", async () => {
+    const env = envWith();
+    env.scenario({ "gh auth status": { code: 1 }, "glab auth status": { code: 1 } });
+    change(env, { "src/value.txt": "bad\n", [NEW]: "case value changed: src/value.txt holds bad\n" });
+    const { code, out } = await run(env, ["--checks-only"]);
+    expect(code).toBe(0);
+    expect(out.stdout).toContain("publish: new tests: proved on commit ");
+    expect(out.stderr).not.toContain("nothing was pushed.\n");
+    expect(noForgeCalls(env)).toEqual([]);
+  });
+
+  it("prints the usage line of the manifest for an unknown flag", async () => {
+    const env = envWith();
+    const { code, out } = await run(env, ["--checks-only", "--nope"]);
+    expect(code).toBe(2);
+    const { COMMANDS: MANIFEST } = await import("../src/manifest.js");
+    const entry = MANIFEST.find((c) => c.usage.startsWith("cstack publish"))!;
+    expect(entry.usage).toContain("[--checks-only]");
+    expect(out.stderr).toContain(`Usage: ${entry.usage} [--plan <file>]`);
+  });
+});

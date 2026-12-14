@@ -44,7 +44,7 @@ import { failWith } from "./errors.js";
 import { commitLockPath, DEFAULT_LOCK_WAIT_MS } from "./unit-commit.js";
 
 export const PUBLISH_USAGE =
-  "Usage: cstack publish [--timeout <minutes>] [--poll <seconds>] [--grace <seconds>] [--plan <file>]";
+  "Usage: cstack publish [--timeout <minutes>] [--poll <seconds>] [--grace <seconds>] [--checks-only] [--plan <file>]";
 
 /** What `publish` needs from the outside. Tests give a fake `PATH`, a fake clock and a sleep that moves it. */
 export interface PublishDeps {
@@ -192,6 +192,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         timeout: { type: "string" },
         poll: { type: "string" },
         grace: { type: "string" },
+        "checks-only": { type: "boolean" },
         plan: { type: "string" },
       },
       strict: true,
@@ -225,9 +226,10 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       io.stderr(`cstack publish: nothing was pushed, because ${problems.length} rule(s) are broken.\n${problems.map((p) => `- ${p}\n`).join("")}`);
       return 1;
     }
-    const forge = detectForge(located.root, deps.env);
-    if (!forge.ok) {
-      io.stderr(`cstack publish: nothing was pushed.\n${forge.reasons.map((r) => `- ${r}\n`).join("")}`);
+    const checksOnly = parsed.values["checks-only"] === true;
+    const detected = checksOnly ? undefined : detectForge(located.root, deps.env);
+    if (detected !== undefined && !detected.ok) {
+      io.stderr(`cstack publish: nothing was pushed.\n${detected.reasons.map((r) => `- ${r}\n`).join("")}`);
       return 4;
     }
     const options = { cwd: located.root, env: deps.env };
@@ -236,8 +238,8 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
     let madeNow = 0;
     try {
       const branch = plan.header.Branch;
-      const updated = remoteBranchHead(branch, options) === undefined && updateBranch(plan.header["Target branch"], settings.integration, options);
-      if (updated || readTestMarker(folder) !== undefined) {
+      const updated = !checksOnly && remoteBranchHead(branch, options) === undefined && updateBranch(plan.header["Target branch"], settings.integration, options);
+      if (!checksOnly && (updated || readTestMarker(folder) !== undefined)) {
         if (settings.testCommands === undefined) {
           io.stdout("The tests did not run because .cstack/settings.json has no testCommands.\n");
           removeTestMarker(folder);
@@ -303,6 +305,11 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         io.stderr(`${redact(fresh.refusal)}${summary(record, madeNow)}`);
         return fresh.exitCode;
       }
+      if (checksOnly || detected === undefined) {
+        io.stdout("cstack publish: the checks are done. Nothing was pushed, because of --checks-only.\n");
+        return 0;
+      }
+      const forge = detected;
       const pushed = pushBranch(plan.header.Branch, options);
       if (pushed !== undefined) {
         record.pushes.push({ commit: pushed, time: new Date(deps.now()).toISOString() });
