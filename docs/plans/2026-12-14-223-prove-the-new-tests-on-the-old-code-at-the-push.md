@@ -523,7 +523,11 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on the ticket #223: https://github.com/gambitl/claude-code-stack/issues/223
+- Comment on the dependent ticket #226: https://github.com/gambitl/claude-code-stack/issues/226
+- Decision record ADR-PTP-A: `docs/decisions/ADR-PTP-A-what-proves-a-ticket-at-the-push.md`, with a `WHY: ADR-PTP-A` comment in `cstack/src/publish/new-tests.ts`.
+- README paragraph of `cstack publish`: `README.md`.
+- Publish guide: `cstack/guides/resolve-issue/publish.md`.
 
 ## Executor notes
 
