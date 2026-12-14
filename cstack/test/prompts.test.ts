@@ -57,13 +57,25 @@ describe("the implementer prompt without the unit commands", () => {
     expect(has("Run the test files of your unit, as the conventions file says", "every case of your unit passes")).toBe(true);
     expect(text).not.toContain("Write no source code before");
     expect(has("The unit cannot be done without a change of behaviour that it does not mention")).toBe(true);
-    expect(has("every file that you changed outside the `Files` line of your unit")).toBe(true);
+    expect(has("every file that you changed and that your unit does not name")).toBe(true);
   });
 
   it("asks the escalation implementer for the plain unit number in its line Cstack-Unit, with no cstack unit command", () => {
     const escalation = read("../skills/resolve-issue/agents/implementer-escalation.md");
     expect(escalation).toContain("- Write the plain number of your unit in the line `Cstack-Unit: <n>` of your commit, as the first implementer does, so that the audit ties your commit to your unit.");
     expect(escalation).not.toContain("cstack unit");
+  });
+});
+
+describe("the implementer prompt for version 4 of the plan", () => {
+  const text = read("../skills/resolve-issue/agents/implementer.md");
+
+  it("names no unit line that version 4 removed, and still asks for a test case for each behaviour", () => {
+    expect(text).toContain('4. Write the code and the tests of your unit, in the order you prefer. Give each behaviour, exit code and message that the unit or a line of "Decisions" asks for its own test case.');
+    expect(text).toContain("A unit that needs no test has no test to run, so you make the change and commit it.");
+    for (const removed of ["`Files` line", "`Test` lines", "`No test`", "Negative criterion"]) {
+      expect(text).not.toContain(removed);
+    }
   });
 });
 
