@@ -377,6 +377,8 @@ Findings of the four reviewers. Correctness: none. Security: none. Conventions: 
 
 Tests: `npm run typecheck` and `npm test` pass from `cstack/` (122 files, 2304 tests).
 
+Independent review: none. The reviewer changed nothing. Judgment calls for the pull request body: (1) the push test breaks HEAD at the second read that goes through the environment of `cstack publish`, so a later extra read before the push would make it point at the wrong read; (2) when a check throws, `publish.json` keeps the results of the previous push, while a normal stop deletes the old-tests result; (3) a conflict followed by a failing read after the abort exits with 5, not 8, as the plan records.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
