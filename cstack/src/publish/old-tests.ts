@@ -12,7 +12,7 @@ import { PublishFailure } from "./branch.js";
 import { homeForms, hideHome } from "./home-folder.js";
 import { redact } from "./remote.js";
 import type { TestCase } from "../junit-report.js";
-import { compareRuns, judgeFailures, pullRequestSection, type FileRun } from "./old-test-verdict.js";
+import { compareRuns, judgeFailures, type FileRun } from "./old-test-verdict.js";
 
 /** One test file in the version that an old run puts back. */
 export interface OldTestFile {
@@ -145,7 +145,7 @@ const notBack = (marker: string, files: string[]) =>
  * Runs the old version of each test file that the branch changed or deleted, on the new code.
  * A case that fails twice is information for the pull request. It never blocks the push.
  */
-export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode: number; record: OldTestsRecord; section: string }> {
+export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode: number; record: OldTestsRecord }> {
   const { root, io } = o;
   const head = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
   const base = { time: new Date(o.now()).toISOString(), commit: head, declared: [] };
@@ -153,7 +153,7 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
   const files = [...listed.target, ...listed.units];
   if (files.length === 0) {
     io.stdout(`${PREFIX}no old test changed, so there was nothing to check.\n`);
-    return { exitCode: 0, record: { ...base, result: "nothing to check", runs: [] }, section: "" };
+    return { exitCode: 0, record: { ...base, result: "nothing to check", runs: [] } };
   }
   const commands = o.commands;
   const record: OldTestsRecord = { ...base, result: "passed", runs: [] };
@@ -161,7 +161,7 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     io.stderr(text);
     record.result = "stopped";
     record.reason = reason;
-    return { exitCode, record, section: "" };
+    return { exitCode, record };
   };
   if (commands === undefined || !usesReport(commands, files[0].file)) {
     return stopHere(
@@ -238,9 +238,8 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
   }
   const verdict = judgeFailures(failures);
   if (verdict.failing.length > 0) record.result = "failed";
-  const section = pullRequestSection(verdict);
   io.stdout(`${PREFIX}the old tests ran on ${ran} file(s), and none of them blocks the push.\n`);
-  return { exitCode: 0, record, section };
+  return { exitCode: 0, record };
 }
 
 /** One line for each case that failed twice, for the summary of `cstack publish`. */

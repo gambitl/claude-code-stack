@@ -17,16 +17,21 @@ import {
   createGithubPullRequest,
   createGitlabMergeRequest,
   detectForge,
+  editGithubBody,
+  editGitlabBody,
   type ForgeKind,
   findGithubPullRequest,
   findGitlabMergeRequest,
   gitlabIid,
+  readGithubBody,
   readGithubChecks,
   readGithubHead,
+  readGitlabBody,
   readGitlabChecks,
 } from "../publish/forge.js";
 import { readPublishRecord, readTestMarker, removeTestMarker, writePublishRecord, writeTestMarker } from "../publish/record.js";
 import { postWaitingComments, waitingLine } from "../publish/comments.js";
+import { checksSection, withSection } from "../publish/section.js";
 import { commitSubjectProblems } from "../publish/commit-subjects.js";
 import { homeFolderProblems } from "../publish/home-folder.js";
 import { runProgram } from "../publish/program.js";
@@ -309,13 +314,30 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       const github = forge.kind === "github";
       const found = github ? findGithubPullRequest(forge, plan.header.Branch, options) : findGitlabMergeRequest(forge, plan.header.Branch, options);
       const create = github ? createGithubPullRequest : createGitlabMergeRequest;
-      record.pullRequest =
-        found ??
-        create(
+      const section = checksSection(fresh.record, old.record);
+      let sectionFailure: string | undefined;
+      if (found === undefined) {
+        record.pullRequest = create(
           forge,
-          { branch: plan.header.Branch, target: plan.header["Target branch"], title: plan.pullRequest!.title, body: [plan.pullRequest!.body, old.section, endToEnd.pullRequestLine].filter((part) => part !== "").join("\n\n") },
+          { branch: plan.header.Branch, target: plan.header["Target branch"], title: plan.pullRequest!.title, body: [plan.pullRequest!.body, section, endToEnd.pullRequestLine].filter((part) => part !== "").join("
+
+") },
           options,
         );
+      } else {
+        record.pullRequest = found;
+        try {
+          if (github) editGithubBody(forge, found, withSection(readGithubBody(forge, found, options), section), options);
+          else {
+            const iid = gitlabIid(found);
+            editGitlabBody(forge, iid, withSection(readGitlabBody(forge, iid, options), section), options);
+          }
+        } catch (error) {
+          if (!(error instanceof PublishFailure)) throw error;
+          sectionFailure = error.message;
+          io.stderr(`cstack publish: the section of the checks in the pull request is out of date, because ${sectionFailure}. The next cstack publish updates it.\n`);
+        }
+      }
       writePublishRecord(folder, record);
 
       const pushedCommit = runProgram("git", ["rev-parse", "--verify", "HEAD"], options).stdout.trim();
@@ -351,7 +373,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         return 5;
       }
       io.stdout(`${record.pullRequest}\n${verdict.message}\n${pushesLine(record, madeNow)}`);
-      return 0;
+      return sectionFailure === undefined ? 0 : 5;
     } catch (error) {
       if (!(error instanceof PublishFailure)) throw error;
       io.stderr(`cstack publish: ${error.message}\n${summary(record, madeNow)}`);

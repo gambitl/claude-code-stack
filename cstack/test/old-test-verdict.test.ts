@@ -47,29 +47,3 @@ describe("judgeFailures", () => {
     expect("snapshot" in verdict.failing[0]).toBe(false);
   });
 });
-
-describe("pullRequestSection", () => {
-  it("is empty when no case fails or is unstable, and lists each failing case as information and each unstable case otherwise", async () => {
-    const { pullRequestSection } = await load();
-    expect(pullRequestSection({ failing: [], unstable: [] })).toBe("");
-
-    const head = "## Old tests run before the push\n\nBefore the push, `cstack publish` ran the old version of each test that this branch changed or deleted, on the final code.";
-    const both = pullRequestSection({
-      failing: [
-        { file: "test/a.test.ts", case: "one", version: TARGET },
-        { file: "test/a.test.ts", case: "prints the value", version: UNIT, snapshot: SNAP },
-      ],
-      unstable: [{ file: "test/c.test.ts", case: "wobbly", version: TARGET }],
-    });
-    expect(both).toBe(
-      `${head}\n\nThese old cases fail on the new code. They report a change of behaviour, and they do not block the push:\n` +
-        `- \`test/a.test.ts\`: "one", in ${TARGET}.\n` +
-        `- \`test/a.test.ts\`: "prints the value", with its snapshot \`${SNAP}\` in ${UNIT}.\n\n` +
-        `These cases failed once and then passed, so they look unstable:\n` +
-        `- \`test/c.test.ts\`: "wobbly", in ${TARGET}.`,
-    );
-
-    const onlyUnstable = pullRequestSection({ failing: [], unstable: [{ file: "test/c.test.ts", case: "wobbly", version: TARGET }] });
-    expect(onlyUnstable).toBe(`${head}\n\nThese cases failed once and then passed, so they look unstable:\n- \`test/c.test.ts\`: "wobbly", in ${TARGET}.`);
-  });
-});

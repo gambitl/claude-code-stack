@@ -347,7 +347,9 @@ describe("cstack publish pushes once and opens the pull request on GitHub", () =
     expect(creates(env)).toHaveLength(1);
     const args = creates(env)[0].args;
     expect(args).toEqual(expect.arrayContaining(["--base", "main", "--head", "gambitl/units", `--title=${plan.pullRequest!.title}`]));
-    expect(env.bodies()).toEqual([`${plan.pullRequest!.body}\n\n${NO_E2E_LINE}`]);
+    expect(env.bodies()).toHaveLength(1);
+    expect(env.bodies()[0].startsWith(`${plan.pullRequest!.body}\n\n`)).toBe(true);
+    expect(env.bodies()[0]).toContain(NO_E2E_LINE);
     for (const c of env.calls().filter((c) => c.program === "gh" && c.args[0] === "pr")) {
       expect(c.args.join(" ")).toContain("--repo github.com/o/r");
     }
@@ -360,7 +362,11 @@ describe("cstack publish pushes once and opens the pull request on GitHub", () =
     env.scenario(created);
     await run(env, ["--grace", "0"]);
     commitFiles(env.repo, ["a.txt"]);
-    env.scenario({ "gh pr list": { stdout: JSON.stringify([{ url: LINK, headRefOid: "x", isCrossRepository: false }]) } });
+    env.scenario({
+      "gh pr list": { stdout: JSON.stringify([{ url: LINK, headRefOid: "x", isCrossRepository: false }]) },
+      [`gh pr view ${LINK} --repo github.com/o/r --json body`]: { stdout: JSON.stringify({ body: "Old body." }) },
+      "gh pr edit": { stdout: `${LINK}\n` },
+    });
     const { code } = await run(env, ["--grace", "0"]);
     expect(code).toBe(0);
     expect(creates(env)).toHaveLength(1);
@@ -386,7 +392,11 @@ describe("cstack publish pushes once and opens the pull request on GitHub", () =
     const env = makePublishEnv();
     env.scenario(created);
     await run(env, ["--grace", "0"]);
-    env.scenario({ "gh pr list": { stdout: JSON.stringify([{ url: LINK, headRefOid: "x", isCrossRepository: false }]) } });
+    env.scenario({
+      "gh pr list": { stdout: JSON.stringify([{ url: LINK, headRefOid: "x", isCrossRepository: false }]) },
+      [`gh pr view ${LINK} --repo github.com/o/r --json body`]: { stdout: JSON.stringify({ body: "Old body." }) },
+      "gh pr edit": { stdout: `${LINK}\n` },
+    });
     const { code } = await run(env, ["--grace", "0"]);
     expect(code).toBe(0);
     expect(env.pushes()).toHaveLength(1);
@@ -744,7 +754,9 @@ describe("cstack publish on GitLab", () => {
     expect(create[0].args).toEqual(
       expect.arrayContaining(["--source-branch", "gambitl/units", "--target-branch", "main", `--title=${plan.pullRequest!.title}`, "--yes"]),
     );
-    expect(env.bodies()).toEqual([`${plan.pullRequest!.body}\n\n${NO_E2E_LINE}`]);
+    expect(env.bodies()).toHaveLength(1);
+    expect(env.bodies()[0].startsWith(`${plan.pullRequest!.body}\n\n`)).toBe(true);
+    expect(env.bodies()[0]).toContain(NO_E2E_LINE);
     expect(record(env)).toMatchObject({ pullRequest: LINK });
     expect(env.calls().filter((c) => c.program === "gh" && c.args[0] !== "auth")).toEqual([]);
   });
@@ -870,6 +882,8 @@ describe("cstack publish on GitLab", () => {
       "glab auth status": { code: 0 },
       "glab mr list": { stdout: JSON.stringify([fork, mine]) },
       "glab ci get": pipeline(head(env), "success"),
+      "glab mr view": { stdout: JSON.stringify({ description: "Old description." }) },
+      "glab mr update": { stdout: "" },
     });
     const { code } = await run(env, ["--grace", "0"]);
     expect(code).toBe(0);
@@ -1963,5 +1977,98 @@ describe("cstack publish runs the new tests on the old code before the push", ()
     expect(out.stdout).toContain("because .cstack/settings.json has no testCommands");
     expect(pushedUnits(env)).toHaveLength(1);
     expect(record(env).newTests.result).toBe("not run");
+  });
+});
+
+describe("cstack publish updates the section of the checks at every push", () => {
+  const LINK = "https://github.com/o/r/pull/7";
+  const GITLAB_LINK = "https://gitlab.example.org/group/sub/r/-/merge_requests/12";
+  const GITLAB_REPO = "https://gitlab.example.org/group/sub/r";
+  const START = "<!-- cstack: checks at the push -->";
+  const END = "<!-- cstack: end of the checks at the push -->";
+  const HAND = `Intro written by hand.\n\n${START}\nstale text\n${END}\n\nFooter written by hand.\n`;
+  const count = (text: string, part: string) => text.split(part).length - 1;
+  const pushedUnits = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"));
+  const calls = (env: PublishEnv, program: string, sub: string) => env.calls().filter((c) => c.program === program && c.args.slice(0, 2).join(" ") === sub);
+  const gitlabEnv = (answers: Record<string, Answer | Answer[]>) => {
+    const env = makePublishEnv();
+    git(env.repo, "config", "remote.origin.url", "https://gitlab.example.org/group/sub/r.git");
+    git(env.repo, "config", `url.${env.bare}.insteadOf`, "https://gitlab.example.org/group/sub/r.git");
+    env.scenario({
+      "gh auth status": { code: 1 },
+      "glab auth status": { code: 0 },
+      "glab mr list": { stdout: JSON.stringify([{ web_url: GITLAB_LINK, source_project_id: 1, target_project_id: 1 }]) },
+      "glab ci get": { stdout: JSON.stringify({ sha: git(env.repo, "rev-parse", "HEAD"), status: "success", web_url: "https://gitlab.example.org/p/1", jobs: [] }) },
+      ...answers,
+    });
+    return env;
+  };
+
+  it("adds the section of the checks to the body of a new pull request", async () => {
+    const env = makePublishEnv();
+    env.scenario({ "gh pr create": { stdout: `${LINK}\n` } });
+    const { code } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    const plan = readPlan(readFileSync(join(env.repo, PLAN_PATH), "utf8"));
+    const body = env.bodies()[0];
+    expect(body.startsWith(`${plan.pullRequest!.body}\n\n${START}\n## Checks at the push\n`)).toBe(true);
+    expect(body.endsWith(END)).toBe(true);
+    expect(count(body, START)).toBe(1);
+  });
+
+  it("replaces the section of an existing pull request on GitHub at the next push and keeps the rest of its body", async () => {
+    const env = makePublishEnv();
+    env.scenario({
+      "gh pr list": { stdout: JSON.stringify([{ url: LINK, headRefOid: "x", isCrossRepository: false }]) },
+      [`gh pr view ${LINK} --repo github.com/o/r --json body`]: { stdout: JSON.stringify({ body: HAND }) },
+      "gh pr edit": { stdout: `${LINK}\n` },
+    });
+    const { code } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    const edits = calls(env, "gh", "pr edit");
+    expect(edits).toHaveLength(1);
+    expect(edits[0].args.slice(0, 5)).toEqual(["pr", "edit", LINK, "--repo", "github.com/o/r"]);
+    expect(edits[0].args[5]).toBe("--body-file");
+    const body = env.bodies()[0];
+    expect(body.startsWith("Intro written by hand.\n\n")).toBe(true);
+    expect(body.endsWith("\n\nFooter written by hand.\n")).toBe(true);
+    expect(body).toContain("## Checks at the push");
+    expect(body).not.toContain("stale text");
+    expect(count(body, START)).toBe(1);
+    expect(calls(env, "gh", "pr create")).toHaveLength(0);
+  });
+
+  it("replaces the section of an existing merge request on GitLab at the next push and keeps the rest of its description", async () => {
+    const env = gitlabEnv({
+      [`glab mr view 12 -R ${GITLAB_REPO} --output json`]: { stdout: JSON.stringify({ description: HAND }) },
+      "glab mr update": { stdout: `${GITLAB_LINK}\n` },
+    });
+    const { code } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    const updates = calls(env, "glab", "mr update");
+    expect(updates).toHaveLength(1);
+    expect(updates[0].args.slice(0, 5)).toEqual(["mr", "update", "12", "-R", GITLAB_REPO]);
+    expect(updates[0].args[5]).toBe("--description-file");
+    expect(updates[0].args[7]).toBe("--yes");
+    const body = env.bodies()[0];
+    expect(body.startsWith("Intro written by hand.\n\n")).toBe(true);
+    expect(body.endsWith("\n\nFooter written by hand.\n")).toBe(true);
+    expect(body).toContain("## Checks at the push");
+    expect(body).not.toContain("stale text");
+    expect(count(body, START)).toBe(1);
+  });
+
+  it("keeps the push and exits with 5 when the edit of the body fails, and says that the section is out of date", async () => {
+    const env = makePublishEnv();
+    env.scenario({
+      "gh pr list": { stdout: JSON.stringify([{ url: LINK, headRefOid: "x", isCrossRepository: false }]) },
+      [`gh pr view ${LINK} --repo github.com/o/r --json body`]: { stdout: JSON.stringify({ body: HAND }) },
+      "gh pr edit": { code: 1, stderr: "edit boom\n" },
+    });
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(5);
+    expect(pushedUnits(env)).toHaveLength(1);
+    expect(out.stderr).toContain("cstack publish: the section of the checks in the pull request is out of date, because gh pr edit failed: edit boom.");
+    expect(out.stderr).toContain("The next cstack publish updates it.");
   });
 });
