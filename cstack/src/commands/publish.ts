@@ -290,6 +290,8 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       const fresh = await checkNewTests(checkOptions);
       record.newTests = fresh.record;
       if (fresh.refusal === "" && fresh.exitCode !== 0) {
+        // The old-tests result belongs to an earlier push, so it must not stay next to this one.
+        delete record.oldTests;
         writePublishRecord(folder, record);
         io.stderr(summary(record, madeNow));
         return fresh.exitCode;

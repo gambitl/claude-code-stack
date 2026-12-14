@@ -1924,9 +1924,13 @@ describe("cstack publish runs the new tests on the old code before the push", ()
     const env = envWith();
     change(env, { "src/value.txt": "bad\n", [NEW]: "case value changed: src/value.txt holds bad\n" });
     commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: { ...env.runner.commands, file: `echo changed >> src/value.txt && ${env.runner.commands.file}` } }), ".cstack/settings.json");
+    const file = join(runFolder(env.repo, PLAN_PATH), "publish.json");
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify({ pullRequest: "", pushes: [], oldTests: { time: "2026-01-01T00:00:00.000Z", commit: "abc", result: "passed", runs: [], declared: [] } }));
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(5);
     expect(out.stderr).toContain("These files do not match the branch after cstack put back the old code:");
+    expect(record(env).oldTests).toBeUndefined();
     expect(out.stderr).toContain("src/value.txt");
     expect(out.stderr).toContain(
       `Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker(env)}. Until then, \`cstack publish\` refuses to run. Nothing was pushed.\n`,
