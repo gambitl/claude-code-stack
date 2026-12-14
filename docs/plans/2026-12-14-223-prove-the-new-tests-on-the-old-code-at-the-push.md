@@ -487,19 +487,19 @@ none
 
 ### Reviewer findings
 
-Correctness reviewer: one important bug and one minor point, both fixed. The check of the new tests deleted the plan file while it ran, because the plan is not a test file, so `cstack marker fix` could not repair a stop (fix d63ee0c, with a test that runs `markerFix`, and a case for an empty patch). A stop of that check also left the old-tests result of an earlier push in `publish.json` (fix bdd3c5d).
+Correctness reviewer: one important bug and one minor point, both fixed. The check of the new tests deleted the plan file while it ran, because the plan is not a test file, so `cstack marker fix` could not repair a stop (fix 6b6af03, with a test that runs `markerFix`, and a case for an empty patch). A stop of that check also left the old-tests result of an earlier push in `publish.json` (fix 479f5bc).
 
-Security reviewer: one important finding, fixed. Case names went into the pull request body as plain Markdown, so a name could ping a user or link an issue. They now sit in code spans (fix cc5cf6c). The reason after `No new behaviour:` still goes in as plain text. It comes from the plan, so it was left as it is.
+Security reviewer: one important finding, fixed. Case names went into the pull request body as plain Markdown, so a name could ping a user or link an issue. They now sit in code spans (fix 5de3bf5). The reason after `No new behaviour:` still goes in as plain text. It comes from the plan, so it was left as it is.
 
 Conventions reviewer: nothing at confidence 80 or more.
 
-Simplicity reviewer: six suggestions. Fixed: removal of `judgeFailures` and its types (7fa1f34), and of the `blocked` result and the `declared` field (3439947, with README fix cabcc77). Declined as not worth the churn: the two re-exports in `unit-files.ts` and `unit-test-command.ts` (they keep old imports working until #226 removes those files), the `lineInApproved` callback, the one-line wrappers in `forge.ts`, and the `refusal` string of `checkNewTests`.
+Simplicity reviewer: six suggestions. Fixed: removal of `judgeFailures` and its types (e20341b), and of the `blocked` result and the `declared` field (131d17e, with README fix a2898d3). Declined as not worth the churn: the two re-exports in `unit-files.ts` and `unit-test-command.ts` (they keep old imports working until #226 removes those files), the `lineInApproved` callback, the one-line wrappers in `forge.ts`, and the `refusal` string of `checkNewTests`.
 
 Follow-up for #226: the audit line no longer prints declared cases, so the paragraph of this plan that says it keeps them is out of date.
 
 Tests: after the fixes, `npm run typecheck && npm test` in `cstack/` passed with 128 files and 2540 tests.
 
-Independent review: one change, commit d2b028e. The reviewer added checks on the pull request body to the two `cstack publish` cases of the line `No new behaviour:`, because only a unit test of `checksSection()` checked that the pull request gives the reason. It found no bug, no security problem and no broken convention, and each acceptance criterion has a test. Judgment calls for the pull request:
+Independent review: one change, commit 9a58535. The reviewer added checks on the pull request body to the two `cstack publish` cases of the line `No new behaviour:`, because only a unit test of `checksSection()` checked that the pull request gives the reason. It found no bug, no security problem and no broken convention, and each acceptance criterion has a test. Judgment calls for the pull request:
 1. A changed snapshot does not prove a change on its own. The check of the new tests runs the `.snap` file, which gives zero cases, so a branch whose only proof is an updated snapshot is refused. The agent must add a test or the `No new behaviour:` line.
 2. `cstack/guides/resolve-issue/plan.md` still shows the user only the `publish: old test` lines in its "published" step, and the `worker_done` message carries only the first old-tests line. The new-tests lines reach the report, but not these two places.
 3. `plan.md` still says that only the declarations of the approved plan count, and the approval gate still asks about each `- Changes test:` line. The publish check no longer reads them, so #226 should remove this wording together with the unit commands.
