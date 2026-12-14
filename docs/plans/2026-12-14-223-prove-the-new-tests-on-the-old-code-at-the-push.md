@@ -301,6 +301,7 @@ Each unit commit carries the trailer "Cstack-Unit: <n>" in the final paragraph o
 - Refactor: none.
 - Commit message: feat(cli): read the line of a plan that says the ticket adds no new behaviour
 - Depends on: none
+Note of cstack unit red: these cases are not named in this unit, and they passed before the code existed: "the sections of version 2 > refuses a version 2 plan that has no section Negative criteria", "the sections of version 2 > refuses a version 2 plan that has no section Facts", "the sections of version 2 > refuses a version 2 plan that has no section Changes to what the ticket fixes", "the units, the questions and the pull request > flags unit-no-test at line 47", "the units, the questions and the pull request > flags unit-test-not-in-files at line 47", "the units, the questions and the pull request > flags path-dotdot at line 46", "the units, the questions and the pull request > flags path-dotgit at line 46", "the units, the questions and the pull request > flags path-absolute at line 46", "the units, the questions and the pull request > flags path-dash at line 46", "the units, the questions and the pull request > flags path-semicolon at line 46", and 23 more.
 
 ### Unit 4: Turn each failure of the old tests into an information line
 
