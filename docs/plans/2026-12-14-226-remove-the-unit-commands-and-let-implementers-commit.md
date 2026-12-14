@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/remove-unit-commands
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-14T15:42:17+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-14T17:07:14+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -669,7 +669,49 @@ I checked security and authorization, the data model, scale and performance, fai
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): remove the unit commands and let implementers commit
+
+````markdown
+## What this changes
+
+This pull request removes the five `cstack unit` commands (`red`, `green`, `break`, `commit` and `order`), their run state, their helpers and their tests. It also removes the hook rule `implementer-commit`, the setting `commitAttribution` and the two evals built around the unit commands.
+
+Now each implementer writes its code and tests in the order it likes, runs the tests of its unit, and commits with plain git. It writes the line `Cstack-Unit: <n>` in the commit command, with the message between single quotes. Since #223, `cstack publish` proves the tests of the whole ticket at the push, so the per-unit checks are no longer needed.
+
+## Key decisions
+
+- `cstack plan status` calls a unit done when a commit carries its line, or when the plan has a `Blocked` line for it. It no longer shows saved runs and no longer checks files outside a unit.
+- `cstack audit` ties an implementer to its unit through its own `git commit` call, and git must hold a commit with that line. The old unit conditions are gone.
+- The setting `commitAttribution` is removed completely, as the user chose. A settings file that still holds it is refused with exit code 3, and the README says to remove the key.
+- Of the plan guide, only the four sentences that named a removed command changed, plus the lines `publish: new test` in the step "published". The declarations and the gate question stay for #227.
+- ADR-PVL-A is marked as replaced by ADR-PTP-A, and ADR-PVL-C as changed in part by it. ADR-RQG-C records the new expected steps of a run.
+- The helpers that `cstack publish` and `cstack marker fix` still need moved to files that stay, so one revert of this pull request undoes the whole ticket.
+
+## Files touched
+
+The commands and helpers under `cstack/src/`, the hook rules, `cstack/src/audit/`, the build and plan guides, the implementer prompts, the evals, their tests, `README.md` and five decision records.
+
+## Judgment calls from the independent review
+
+- The README says that a run made by 0.6.0 must be audited with the `cstack audit` of 0.6.0, because the 0.6.0 guides use conditions that no longer exist.
+- Implementers commit with plain git, outside the commit lock. This is safe while the units run one at a time.
+- The audit finds `Cstack-Unit: <n>` anywhere in the text of the commit command, and git must also hold the commit.
+- The code that cleans up `break-pending` markers of older runs stays on purpose.
+
+## Checks
+
+The type check and the full test suite pass: 122 files and 2285 cases. Units 11 and 12 were committed by the executor, because the installed 0.6.0 hook still refused the commit of their implementers. So the audit of this run shows those two lines as skipped.
+
+The plan file is `docs/plans/2026-12-14-226-remove-the-unit-commands-and-let-implementers-commit.md`.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+- For the maintainer: After the upgrade, a settings file that still holds `commitAttribution` makes every `cstack` command fail with exit code 3, `cstack next` included. Ticket #228 does not mention this key. Should its release notes tell users to remove it, in the part "Before you upgrade"? I recommend yes.
+
+Fixes #226
+````
 
 ## Documentation
 
@@ -687,10 +729,12 @@ I checked security and authorization, the data model, scale and performance, fai
 - The plan file is 43k tokens, too large for one Read, so I read it in parts.
 - Twice I handed back while an escalation helper still ran, and the coordinator had to relay its report.
 - The README audit paragraph still held stale unit-command sentences after unit 12, so I removed them in a README fix commit.
+- Every helper that ran a long test suite stopped with background work still running, so the harness forced me to hand back interim reports five times. The coordinator relayed the late reports.
 
 ## Hand-off log
 
 - 2026-12-14: moved #226 to in progress, built units 1 to 12 (units 1 and 8 escalated, units 11 and 12 committed by the executor), ran the full suite (122 files, 2277 cases) and typecheck, all passing. Returned interim failed reports while helpers ran, then continued on the coordinator's request.
+- 2026-12-14, second part: review fixes (security finding on the commit message quoting), independent review (one docs commit), rebase onto the moved target branch with no conflict (full suite 2285 cases passing), documentation comments on #226 and #227, briefing, drafted the pull request, closed ready.
 
 ## History
 
