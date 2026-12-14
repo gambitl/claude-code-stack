@@ -637,7 +637,11 @@ Independent review: it changed one thing, commit b005663 "docs: remove a double 
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on ticket #226, posted with `cstack tracker comment`: https://github.com/gambitl/claude-code-stack/issues/226
+- Comment on the dependent ticket #227: https://github.com/gambitl/claude-code-stack/issues/227
+- Decision records written by units 8 and 12 and committed on the branch: `docs/decisions/ADR-PVL-A-how-cstack-checks-a-changed-test.md`, `ADR-PVL-B-which-guard-does-what.md`, `ADR-PVL-C-which-old-tests-the-publish-step-runs.md`, `ADR-PTP-A-what-proves-a-ticket-at-the-push.md` and `ADR-RQG-C-expected-steps-of-a-run.md`.
+- Other pages changed on the branch: `README.md`, `cstack/skills/resolve-issue/settled-decisions.md`, `cstack/guides/resolve-issue/build.md` and `plan.md`.
+- The specification page does not change, as the duties line says.
 
 ## Executor notes
 
