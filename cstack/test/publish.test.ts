@@ -1199,7 +1199,7 @@ describe("cstack publish runs the old tests before the push", () => {
   // The check of the new tests runs first, once for each test file that HEAD holds and the branch added or changed. These runs are not counted.
   const ran = (env: PublishEnv) => {
     const files = git(env.repo, "diff", "--name-only", "--diff-filter=AMT", "main...HEAD").split("\n");
-    return env.runner.log().slice(files.filter((f) => isTestFile(f, "")).length);
+    return env.runner.log().slice(files.filter((f) => isTestFile(f)).length);
   };
   // The check of the new tests puts back the old code, so src/feature.txt is missing there. That run uses the real runner. The run of the old tests runs the given command.
   // The settings need {file} and {report} in the command, and cstack replaces only the first one. So the comment at the end holds them.

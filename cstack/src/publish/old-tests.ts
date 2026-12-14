@@ -90,11 +90,11 @@ export function listOldTests(root: string, targetBranch: string): OldTests {
   const result: OldTests = { target: [], units: [] };
   const ownerOf = (file: string) => {
     const owner = snapshotOwner(file);
-    return owner !== undefined && isTestFile(owner, "") && atHead(owner) ? { owner } : {};
+    return owner !== undefined && isTestFile(owner) && atHead(owner) ? { owner } : {};
   };
 
   const changed = names(root, ["diff-tree", "-r", "-z", "--name-only", "--no-renames", "--diff-filter=MDT", base, "HEAD"]);
-  for (const file of changed.filter((f) => isTestFile(f, "") && has(root, `${base}:${f}`))) {
+  for (const file of changed.filter((f) => isTestFile(f) && has(root, `${base}:${f}`))) {
     const patch = patchOf(root, base, file);
     if (patch.length > 0) result.target.push({ file, version: "the version on the target branch", from: base, units: [], atHead: atHead(file), patch, ...ownerOf(file) });
   }
@@ -107,7 +107,7 @@ export function listOldTests(root: string, targetBranch: string): OldTests {
   const files = listCommitFiles(root, order);
   const seen = new Set<string>();
   for (const hash of order) {
-    for (const file of files[hash].filter((f) => isTestFile(f, "") && !seen.has(f))) {
+    for (const file of files[hash].filter((f) => isTestFile(f) && !seen.has(f))) {
       seen.add(file);
       if (!has(root, `${hash}:${file}`)) continue;
       if (text(root, ["rev-list", "--no-merges", "HEAD", `^${hash}`, `^${ref}`, "--", file]) === "") continue;

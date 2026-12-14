@@ -53,7 +53,7 @@ export function listNewTests(root: string, targetBranch: string, planFile?: stri
   for (const file of listed) {
     // The plan file is not code under test. The run needs it on the disk, and `cstack marker fix` reads it.
     if (file === planFile) continue;
-    if (!isTestFile(file, "")) code.push(file);
+    if (!isTestFile(file)) code.push(file);
     else if (has(root, `HEAD:${file}`)) {
       const changed = has(root, `${base}:${file}`);
       files.push(changed ? { file, changed, oldText: git(root, ["show", `${base}:${file}`]).toString() } : { file, changed });
