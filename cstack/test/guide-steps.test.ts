@@ -23,12 +23,12 @@ function block(...lines: string[]): string {
 }
 
 describe("readSteps", () => {
-  it("turns the block of the fixture guide into its 13 ordered steps", async () => {
+  it("turns the block of the fixture guide into its 9 ordered steps", async () => {
     const { readSteps } = await load();
     const result = readSteps(fixture, "build.md");
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.steps).toHaveLength(13);
+    expect(result.steps).toHaveLength(9);
     expect(result.steps[0]).toEqual({
       line: 2,
       kind: "command",
@@ -40,43 +40,35 @@ describe("readSteps", () => {
       helper: "resolve-issue:implementer",
       condition: "each-unit",
     });
-    expect(result.steps[3]).toEqual({
-      line: 5,
-      kind: "command",
-      command: "cstack unit red <n>",
-      condition: "each-unit-with-test",
-    });
-    expect(result.steps[6]).toMatchObject({ line: 8, condition: "each-unit" });
-    expect(result.steps[9]).toEqual({
-      line: 11,
+    expect(result.steps[3]).toMatchObject({ line: 5, condition: "each-stuck-unit" });
+    expect(result.steps[5]).toEqual({
+      line: 7,
       kind: "helper",
       helper: "resolve-issue:cto-review",
       word: "plan-delta",
       condition: "new-structural-decision",
     });
-    expect(result.steps[10]).toEqual({
-      line: 12,
+    expect(result.steps[6]).toEqual({
+      line: 8,
       kind: "helper",
       helper: "resolve-issue:code-reviewer-deep",
       word: "security",
     });
-    expect(result.steps[5]).toEqual({
-      line: 7,
+    expect(result.steps[4]).toEqual({
+      line: 6,
       kind: "action",
-      action: "break-the-rule",
-      condition: "each-negative-criterion",
+      action: "check-the-user-interface",
+      condition: "user-interface",
     });
-    expect(result.steps.map((step) => step.line)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+    expect(result.steps.map((step) => step.line)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 
-  it("accepts all eight conditions and the three kinds from the exported lists", async () => {
+  it("accepts all six conditions and the three kinds from the exported lists", async () => {
     const { STEP_KINDS, CONDITIONS } = await load();
     expect([...STEP_KINDS]).toEqual(["command", "helper", "action"]);
     expect([...CONDITIONS]).toEqual([
       "each-unit",
-      "each-unit-with-test",
       "each-stuck-unit",
-      "each-negative-criterion",
       "each-dependent-ticket",
       "user-interface",
       "new-structural-decision",
@@ -101,7 +93,7 @@ describe("readSteps", () => {
     const { readSteps } = await load();
     const result = readSteps(fixture.replace(/\n/g, "\r\n"), "build.md");
     expect(result).toEqual(readSteps(fixture, "build.md"));
-    expect(result.ok && result.steps.length).toBe(13);
+    expect(result.ok && result.steps.length).toBe(9);
   });
 
   it("refuses an unknown kind", async () => {

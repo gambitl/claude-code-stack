@@ -7,9 +7,7 @@ export type StepKind = (typeof STEP_KINDS)[number];
 
 export const CONDITIONS = [
   "each-unit",
-  "each-unit-with-test",
   "each-stuck-unit",
-  "each-negative-criterion",
   "each-dependent-ticket",
   "user-interface",
   "new-structural-decision",

@@ -1,6 +1,4 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { ESCALATION_TYPE, IMPLEMENTER_TYPE } from "../agent-types.js";
 import type { Step } from "../guide-steps.js";
 import { localTime } from "../local-time.js";
@@ -9,7 +7,7 @@ import { listUnitCommits } from "../plan/commits.js";
 import type { PlanUnit } from "../plan/read.js";
 import { isDone } from "../run-progress.js";
 import type { RunState } from "../run-state.js";
-import type { Call, Launch } from "./calls.js";
+import type { Call, Launch, UnitCommit } from "./calls.js";
 import type { Conditions } from "./conditions.js";
 import { matchesStep, split, stepWords } from "./match.js";
 import { GIT_ACTIONS, recordTime, whyTime } from "./records.js";
@@ -72,6 +70,8 @@ export type StepInput = {
   guides: Record<string, Step[]>;
   units: PlanUnit[];
   calls: Call[];
+  /** The git commit calls of the session files that hold the line Cstack-Unit. */
+  commits: UnitCommit[];
   /** The launches of sub-agents. */
   launches: Launch[];
   /** The indexes of the session files of the main conversation. */
@@ -87,10 +87,9 @@ export type StepInput = {
   reviewAgent: string;
 };
 
-type Node = { id: string; phase: PhaseName; text: string; words: string[]; unit?: number; before: string[]; helper?: string; action?: string; criterion?: number };
+type Node = { id: string; phase: PhaseName; text: string; words: string[]; unit?: number; before: string[]; helper?: string; action?: string };
 
-const UNIT_CALLS = ["red", "green", "commit"].map((word) => stepWords(`unit ${word} <n>`));
-const REPEATED = ["each-unit", "each-unit-with-test", "each-negative-criterion"];
+const REPEATED = ["each-unit"];
 type Kind = "unit" | "ticket" | "single" | "helper" | "git";
 
 // Which group a listed step joins, or undefined when its condition does not hold for this plan.
@@ -123,15 +122,14 @@ function nodesOf(phase: PhaseName, steps: Step[], units: PlanUnit[], late: Set<n
   const nodes: Node[] = [];
   let tail: string[] = [];
   segments.forEach((segment, index) => {
-    const make = (step: Step, id: string, unit: number | undefined, before: string[], criterion?: number): Node => {
+    const make = (step: Step, id: string, unit: number | undefined, before: string[]): Node => {
       if (step.kind === "helper") {
         const name = step.word === undefined ? step.helper : `${step.helper} ${step.word}`;
         return { id, phase, text: unit === undefined ? name : `${name} for unit ${unit}`, words: [], unit, before, helper: step.helper };
       }
       const text = (step as { command: string }).command;
       const numbered = unit === undefined ? text : text.replace(/<n>(?!\.\.\.)/g, String(unit));
-      const shown = criterion === undefined ? numbered : numbered.replace(/<k>/g, String(criterion));
-      return { id, phase, text: shown, words: stepWords(text), unit, before, criterion };
+      return { id, phase, text: numbered, words: stepWords(text), unit, before };
     };
     if (segment.kind === "git") {
       // A git node has no floor and leaves the floor of the steps after it as it was.
@@ -170,15 +168,6 @@ function nodesOf(phase: PhaseName, steps: Step[], units: PlanUnit[], late: Set<n
     for (const unit of units) {
       let previous: string[] = tail;
       for (const [position, step] of segment.steps.entries()) {
-        if (step.condition === "each-unit-with-test" && !unit.test) continue;
-        if (step.condition === "each-negative-criterion") {
-          for (const { criterion } of unit.negativeCriteria) {
-            const node = make(step, `${phase}:${index}:${position}:${unit.number}:k${criterion}`, unit.number, previous, criterion);
-            nodes.push(node);
-            previous = [node.id];
-          }
-          continue;
-        }
         const node = make(step, `${phase}:${index}:${position}:${unit.number}`, unit.number, previous);
         nodes.push(node);
         previous = [node.id];
@@ -209,22 +198,9 @@ export function evaluateSteps(input: StepInput): Line[] {
     const shown = spawnSync("git", ["show", "-s", "--format=%aI", hash], { cwd: input.root, encoding: "utf8" });
     return shown.status === 0 ? parse(shown.stdout.trim()) : undefined;
   };
-  const savedTime = (unit: number, file: string): number | undefined => {
-    try {
-      return parse((JSON.parse(readFileSync(join(input.runFolder, "units", String(unit), `${file}.json`), "utf8")) as { time?: unknown }).time);
-    } catch {
-      return undefined;
-    }
-  };
   const otherEvidence = (node: Node): { time: number; record: Evidence } | undefined => {
     const { head, flags } = split(node.words);
     const found = (time: number | undefined, record: Evidence) => (time === undefined ? undefined : { time, record });
-    if (node.unit !== undefined && head[0] === "unit" && head[2] === "<n>" && head.length === 3) {
-      if (head[1] === "red" || head[1] === "green") return found(savedTime(node.unit, head[1]), "run state");
-      if (head[1] === "commit") return found(commitTime(node.unit), "git");
-      // WHY: ADR-RQG-C, section "How the audit proves a break step".
-      if (head[1] === "break" && node.criterion !== undefined) return found(savedTime(node.unit, `break-${node.criterion}`), "run state");
-    }
     if (head.length === 1 && head[0] === "next") {
       const at = flags.indexOf("--done");
       const phase = at < 0 ? undefined : flags[at + 1];
@@ -234,15 +210,11 @@ export function evaluateSteps(input: StepInput): Line[] {
     return undefined;
   };
 
-  // The time a unit was built: its commit call, else its saved failing run, else its commit in git.
-  const commitWords = stepWords("unit commit <n>");
-  const buildTime = (unit: number): number | undefined =>
-    input.calls.find((call) => matchesStep(commitWords, call.args, unit))?.time ?? savedTime(unit, "red") ?? commitTime(unit);
   const buildClose = closes[PHASES.findIndex((phase) => phase.name === "build")];
   const builtAt = new Map<number, number>();
   if (buildClose !== undefined) {
     for (const { number } of input.units) {
-      const time = buildTime(number);
+      const time = commitTime(number);
       if (time !== undefined && time > buildClose) builtAt.set(number, time);
     }
   }
@@ -283,12 +255,13 @@ export function evaluateSteps(input: StepInput): Line[] {
       const end = builtTime === undefined ? later : closes.find((time) => time !== undefined && time >= builtTime);
       if (node.helper !== undefined) {
         // WHY: ADR-RQG-C, section "How the audit ties an implementer to its unit".
-        // A helper line of a unit takes only a launch whose own transcript holds a call of that unit, so one implementer never proves the line of another unit.
+        // A helper line of a unit takes only a launch whose own transcript holds a git commit call with the line Cstack-Unit of that unit, and only when git holds a commit of that unit, so one implementer never proves the line of another unit.
         const builtBy = (launch: Launch): boolean =>
           node.unit === undefined ||
           (launch.kind === "sub-agent" &&
             launch.transcript !== undefined &&
-            input.calls.some((call) => call.file === launch.transcript && UNIT_CALLS.some((words) => matchesStep(words, call.args, node.unit))));
+            input.commits.some((commit) => commit.file === launch.transcript && commit.units.includes(node.unit!)) &&
+            commitTime(node.unit) !== undefined);
         const free = phaseLaunches.filter(
           (launch) =>
             !takenLaunches.has(launch) &&
@@ -310,7 +283,7 @@ export function evaluateSteps(input: StepInput): Line[] {
         continue;
       }
       const inWindow = phaseCalls.filter(
-        (call) => !taken.has(call) && (earlier === undefined || call.time >= earlier) && (end === undefined || call.time <= end) && matchesStep(node.words, call.args, node.unit, node.criterion),
+        (call) => !taken.has(call) && (earlier === undefined || call.time >= earlier) && (end === undefined || call.time <= end) && matchesStep(node.words, call.args, node.unit),
       );
       let line: Line = { text, verdict: "skipped" };
       const chosen = chooseCall(inWindow.map((call) => call.time), floor);

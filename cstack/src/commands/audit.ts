@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { readCalls } from "../audit/calls.js";
 import { readConditions } from "../audit/conditions.js";
-import { wholeFileLines } from "../audit/whole-file.js";
-import { changedTestLines } from "../audit/changed-test.js";
 import { oldTestLines } from "../audit/old-tests.js";
 import { hookLogLines } from "../audit/hook-log.js";
 import { waitingCommentLines } from "../audit/waiting-comments.js";
@@ -140,6 +138,7 @@ export async function audit(args: string[], io: Io, options: { packageRoot: stri
     guides: guideSteps,
     units: plan.units,
     calls: read.calls,
+    commits: read.commits,
     launches: read.launches,
     mainFiles: main.files,
     state,
@@ -157,11 +156,6 @@ export async function audit(args: string[], io: Io, options: { packageRoot: stri
     text === `phase ${name}` || text === `phase ${name} started` || text.startsWith(`${name}: `);
   const lines = [...phaseLines, ...stepLines, ...waitingCommentLines(runFolder(moments.root, planArgument))].filter((line) => !leftOut.some((name) => belongsTo(line.text, name)));
   for (const line of lines) io.stdout(`${formatLine(line)}\n`);
-  if (!leftOut.includes("build")) {
-    const folder = runFolder(moments.root, planArgument);
-    for (const text of wholeFileLines(folder, plan.units.map((unit) => unit.number))) io.stdout(`${text}\n`);
-    for (const text of changedTestLines(folder, plan.units.map((unit) => unit.number))) io.stdout(`${text}\n`);
-  }
   for (const text of oldTestLines(runFolder(moments.root, planArgument), !leftOut.includes("publish"))) io.stdout(`${text}\n`);
   for (const text of hookLogLines(runFolder(moments.root, planArgument))) io.stdout(`${text}\n`);
   if (leftOut.length > 0) {
