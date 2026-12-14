@@ -1,5 +1,5 @@
 # Plan: #4 — Add square and cube
-Format: cstack-plan/3
+Format: cstack-plan/4
 Written by: not yet
 Date: 2026-11-19
 Ticket: #4
@@ -43,16 +43,12 @@ The functions are independent. Each one is exported by name.
 ## Implementation units
 
 ### Unit 1: Add square
-- Files: `src/square.js`, `test/square.test.js`
-- Test: `test/square.test.js`: square returns the product of a number and itself
 - Minimum code: Add the function square in `src/square.js`.
 - Refactor: None.
 - Commit message: `feat(math): add square to the math library`
 - Depends on: none
 
 ### Unit 2: Add cube
-- Files: `src/cube.js`, `test/cube.test.js`
-- Test: `test/cube.test.js`: cube returns the number multiplied by itself twice
 - Minimum code: Add the function cube in `src/cube.js`.
 - Refactor: None.
 - Commit message: `feat(math): add cube to the math library`

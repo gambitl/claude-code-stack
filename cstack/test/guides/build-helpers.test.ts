@@ -71,7 +71,7 @@ describe("the build guide without the unit commands", () => {
     expect(units).toContain(
       "Check that the unit is done, with a commit that carries its line `Cstack-Unit: <n>`. When it is not done, treat the report as stuck and escalate the unit.",
     );
-    expect(units).toContain("When its report names such a file, add the file to the `Files` line of the unit, with a short note.");
+    expect(units).toContain("An implementer may change files that its unit does not name.");
   });
 
   it("names no cstack unit command and still names cstack plan status", () => {

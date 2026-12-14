@@ -1,5 +1,5 @@
 # Plan: #2 — A plan with units
-Format: cstack-plan/3
+Format: cstack-plan/4
 Written by: cstack 0.1.0
 Date: 2026-11-18
 Ticket: #2
@@ -45,21 +45,12 @@ Text of architecture.
 ## Implementation units
 
 ### Unit 1: Thing 1
-- Files: `src/a1.ts`, `test/a1.test.ts`
-- Test: `test/a1.test.ts`: the case 1 fails
-- Test: `test/a1.test.ts`: the case 1b fails
-  and it fails for a second reason
-- Negative criterion 1: the case 1 fails
-- Negative criterion 2: the case 1b fails
-  and it fails for a second reason
 - Minimum code: Write a1.
 - Refactor: None.
 - Commit message: `feat(cli): add a1`
 - Depends on: none
 
 ### Unit 2: Docs only
-- Files: `docs/x.md`
-- No test: The unit changes prose only.
 - Minimum code: Write the page,
   then link it from the index.
 - Refactor: None.
@@ -67,8 +58,6 @@ Text of architecture.
 - Depends on: 1
 
 ### Unit 3: Thing 3
-- Files: `src/a3.ts`, `test/a3.test.ts`
-- Test: `test/a3.test.ts`: the case 3 fails
 - Minimum code: Write a3.
 - Refactor: None.
 - Commit message: `feat(cli): add a3`

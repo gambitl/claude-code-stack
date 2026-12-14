@@ -143,7 +143,7 @@ describe("cstack publish refusals before any push", () => {
 
 const MISSING = (n: number) => `- Unit ${n} has no commit with its trailer and no Blocked line.`;
 const unitText = (n: number) =>
-  `### Unit ${n}: Thing ${n}\n- Files: \`src/a${n}.ts\`, \`test/a${n}.test.ts\`\n- Test: \`test/a${n}.test.ts\`: the case ${n} fails\n- Minimum code: Write a${n}.\n- Refactor: None.\n- Commit message: \`feat(cli): add a${n}\`\n- Depends on: none\n\n`;
+  `### Unit ${n}: Thing ${n}\n- Minimum code: Write a${n}.\n- Refactor: None.\n- Commit message: \`feat(cli): add a${n}\`\n- Depends on: none\n\n`;
 const withUnits = (...numbers: number[]) => (t: string) =>
   t.replace("## Documentation duties", `${numbers.map(unitText).join("")}## Documentation duties`);
 const CANNOT_TELL = "cstack cannot tell which units have a commit:";
@@ -1404,27 +1404,6 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(out.stderr).toContain("while the old tests ran, so the check does not cover the commit to push. Run cstack publish again. Nothing was pushed.");
     expect(ran(env)).toEqual([OLD]);
     expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
-  });
-
-  const TEST_LINE = "- Test: `test/a1.test.ts`: the case 1 fails\n";
-  const DECLARATION = "- Changes test: `test/old.test.ts`: keeps working — the rule moves on purpose\n";
-  const declare = (text: string) =>
-    text.replace("- Files: `src/a1.ts`, `test/a1.test.ts`", "- Files: `src/a1.ts`, `test/a1.test.ts`, `test/old.test.ts`").replace(TEST_LINE, TEST_LINE + DECLARATION);
-
-  it("pushes the same way when the plan declares the failing case", async () => {
-    const env = makePublishEnv({ onMain, plan: declare });
-    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
-    proves(env);
-    env.scenario(scenario);
-    weaken(env, "bad\n");
-    const { code, out } = await run(env, ["--grace", "0"]);
-    expect(code).toBe(0);
-    expect(ran(env)).toEqual([OLD, OLD]);
-    expect(pushedUnits(env)).toHaveLength(1);
-    expect(out.stdout).toContain(`publish: old test "${OLD}": "keeps working" fails on the new code, in the version on the target branch`);
-    expect(env.bodies()[0]).toContain(`- \`${OLD}\`: \`"keeps working"\`, in the version on the target branch.`);
-    expect(env.bodies()[0]).not.toContain("the rule moves on purpose");
-    expect(record(env).oldTests.result).toBe("failed");
   });
 
   const SNAP = "test/snap.test.ts";

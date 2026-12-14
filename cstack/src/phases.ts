@@ -1,5 +1,5 @@
-import type { CommitOnBranch, TargetFile, UnitCommits } from "./plan/commits.js";
-import { behaviourRuleProblems, changeProblems, declarationProblems, uncoveredCriteria } from "./plan/approval.js";
+import type { CommitOnBranch, UnitCommits } from "./plan/commits.js";
+import { changeProblems } from "./plan/approval.js";
 import type { PlanRead, SectionName } from "./plan/read.js";
 import type { ReviewerReport } from "./report/reports.js";
 
@@ -28,8 +28,6 @@ export interface PhaseContext {
   doneAt: Partial<Record<PhaseName, string>>;
   /** ISO time of the last accepted done report of the executor. */
   lastAcceptedDoneReportAt?: string;
-  /** Says whether a path exists on the target branch. Git runs only when it is called. */
-  fileOnTarget: (path: string) => TargetFile;
   /** Says whether a word of the plan names a commit that HEAD or the target branch holds. Git runs only when it is called. */
   commitOnBranch: (word: string) => CommitOnBranch;
   /** The path of the plan file from the repository root. A context without it names `<plan file>` in messages. */
@@ -162,9 +160,6 @@ const planDone: PhaseCheck = (context) => {
   if (plan.header.Status !== "approved") missing.push("Status is not `approved`.");
   if (plan.units.length === 0) missing.push("The plan has no unit.");
   missing.push(...changeProblems(plan));
-  missing.push(...uncoveredCriteria(plan));
-  missing.push(...behaviourRuleProblems(plan));
-  missing.push(...declarationProblems(plan, context.fileOnTarget));
   return missing;
 };
 

@@ -50,7 +50,7 @@ describe("the format version", () => {
     const error = failure("version-1");
     expect(error.exitCode).toBe(3);
     expect(error.message).toBe(
-      "This plan file has the format cstack-plan/1. This cstack reads cstack-plan/3. cstack 0.3.1 can read it. To finish this run, install that release, then run `cstack skills install` again.",
+      "This plan file has the format cstack-plan/1. This cstack reads cstack-plan/4. cstack 0.3.1 can read it. To finish this run, install that release, then run `cstack skills install` again.",
     );
   });
 
@@ -59,7 +59,7 @@ describe("the format version", () => {
     const error = failureOf(text);
     expect(error.exitCode).toBe(3);
     expect(error.message).toBe(
-      "This plan file has the format cstack-plan/1. This cstack reads cstack-plan/3. cstack 0.3.2 is the last version that reads cstack-plan/1. To finish this run, install that release, then run `cstack skills install` again.",
+      "This plan file has the format cstack-plan/1. This cstack reads cstack-plan/4. cstack 0.3.2 is the last version that reads cstack-plan/1. To finish this run, install that release, then run `cstack skills install` again.",
     );
   });
 
@@ -67,7 +67,7 @@ describe("the format version", () => {
     const error = failure("format-3");
     expect(error.exitCode).toBe(3);
     expect(error.message).toBe(
-      "This plan file has the format cstack-plan/4. This cstack reads cstack-plan/3. cstack 9.0.0 can read it.",
+      "This plan file has the format cstack-plan/5. This cstack reads cstack-plan/4. cstack 9.0.0 can read it.",
     );
   });
 
@@ -76,19 +76,19 @@ describe("the format version", () => {
     const error = failureOf(text);
     expect(error.exitCode).toBe(3);
     expect(error.message).toBe(
-      "This plan file has the format cstack-plan/4. This cstack reads cstack-plan/3. The file does not name the cstack version that can read it.",
+      "This plan file has the format cstack-plan/5. This cstack reads cstack-plan/4. The file does not name the cstack version that can read it.",
     );
     expect(error.message).not.toContain("0.3.2");
     expect(error.message).not.toContain("0.5.0");
   });
 
-  const version2 = () => fixture("version-2").replace("Format: cstack-plan/3", "Format: cstack-plan/2");
+  const version2 = () => fixture("version-2").replace("Format: cstack-plan/4", "Format: cstack-plan/2");
 
   it("refuses a version 2 plan and names the version that wrote it, with the two steps to go back", () => {
     const error = failureOf(version2().replace(/^Written by: .*$/m, "Written by: cstack 0.5.0"));
     expect(error.exitCode).toBe(3);
     expect(error.message).toBe(
-      "This plan file has the format cstack-plan/2. This cstack reads cstack-plan/3. cstack 0.5.0 can read it. To finish this run, install that release, then run `cstack skills install` again.",
+      "This plan file has the format cstack-plan/2. This cstack reads cstack-plan/4. cstack 0.5.0 can read it. To finish this run, install that release, then run `cstack skills install` again.",
     );
   });
 
@@ -97,7 +97,7 @@ describe("the format version", () => {
     const error = failureOf(text);
     expect(error.exitCode).toBe(3);
     expect(error.message).toBe(
-      "This plan file has the format cstack-plan/2. This cstack reads cstack-plan/3. cstack 0.5.0 is the last version that reads cstack-plan/2. To finish this run, install that release, then run `cstack skills install` again.",
+      "This plan file has the format cstack-plan/2. This cstack reads cstack-plan/4. cstack 0.5.0 is the last version that reads cstack-plan/2. To finish this run, install that release, then run `cstack skills install` again.",
     );
     expect(readPlan(text, { acceptOlderFormats: true }).units.length).toBeGreaterThan(0);
   });
@@ -106,11 +106,70 @@ describe("the format version", () => {
     const error = failure("no-format");
     expect(error.exitCode).toBe(3);
     expect(error.message).toContain("prose skill");
-    expect(error.message).toContain("cstack-plan/3");
+    expect(error.message).toContain("cstack-plan/4");
   });
 
   it("exports the format name", () => {
-    expect(PLAN_FORMAT).toBe("cstack-plan/3");
+    expect(PLAN_FORMAT).toBe("cstack-plan/4");
+  });
+});
+
+describe("plan format version 4", () => {
+  // A plan of version 3 has the unit lines that version 4 removes. The odd units get a Test line, the even units a No test line.
+  const asVersion3 = (text: string) =>
+    text
+      .replace("Format: cstack-plan/4", "Format: cstack-plan/3")
+      .replace(/^### Unit (\d+): .*$/gm, (heading, n) => {
+        const kind =
+          Number(n) % 2 === 1
+            ? `- Test: \`test/u${n}.test.ts\`: the case ${n} fails\n  and goes on\n- Negative criterion 1: the case ${n} fails\n  and goes on`
+            : `- No test: The unit changes a constant only.\n  It has a second line.`;
+        return `${heading}\n- Files: \`src/u${n}.ts\`,\n  \`test/u${n}.test.ts\`\n${kind}\n- Changes test: \`test/u${n}.test.ts\` — The unit changes it.\n  A second line of the reason.`;
+      });
+
+  it("reads a unit that holds only Minimum code, Refactor, Commit message and Depends on", () => {
+    const plan = readPlan(fixture("full"));
+    expect(plan.units).toHaveLength(10);
+    expect(plan.units[1]).toStrictEqual({
+      number: 2,
+      name: "Thing 2",
+      line: plan.units[1].line,
+      minimumCode: "Write the thing 2.",
+      refactor: "None.",
+      commitMessage: "feat(cli): add thing 2",
+      dependsOn: [1],
+    });
+    expect("decisions" in plan).toBe(false);
+  });
+
+  it("refuses a plan of version 3 for a run, and names 0.6.0 as the release that reads it", () => {
+    const text = asVersion3(fixture("full")).replace(/^Written by: .*$/m, "Written by: not yet");
+    const error = failureOf(text);
+    expect(error.exitCode).toBe(3);
+    expect(error.message).toBe(
+      "This plan file has the format cstack-plan/3. This cstack reads cstack-plan/4. cstack 0.6.0 is the last version that reads cstack-plan/3. To finish this run, install that release, then run `cstack skills install` again.",
+    );
+  });
+
+  it("reads a plan of version 3 for cstack audit and cstack measure, and ignores the lines Files, Test, No test, Negative criterion and Changes test of its units", () => {
+    const version4 = fixture("full");
+    const plan = readPlan(asVersion3(version4), { acceptOlderFormats: true });
+    expect(plan.units).toHaveLength(10);
+    expect(plan.units.map(({ line, ...rest }) => rest)).toStrictEqual(
+      readPlan(version4).units.map(({ line, ...rest }) => rest),
+    );
+    expect(plan.header.Format).toBe("cstack-plan/3");
+  });
+
+  it("refuses a Files line before Depends on in a plan of version 4, as a line that does not belong to the unit", () => {
+    const text = fixture("approved").replace("### Unit 1: Thing 1\n", "### Unit 1: Thing 1\n- Files: `src/a1.ts`\n");
+    const line = text.split("\n").findIndex((row) => row.startsWith("- Files:")) + 1;
+    expect(failureOf(text).problems).toEqual([
+      {
+        line,
+        rule: "This line does not belong to the unit. Write one of the unit lines in their fixed order, or indent a continued line by two spaces.",
+      },
+    ]);
   });
 });
 
@@ -121,7 +180,7 @@ describe("the sections of version 2", () => {
     for (const name of ["Negative criteria", "Facts", "Changes to what the ticket fixes"]) {
       expect(plan.sections.find((section) => section.name === name)?.filled).toBe(true);
     }
-    expect(plan.units.map((unit) => unit.test?.file)).toEqual(["test/a1.test.ts", undefined, "test/a3.test.ts"]);
+    expect(plan.units.map((unit) => unit.number)).toEqual([1, 2, 3]);
   });
 
   it.each(["Negative criteria", "Facts", "Changes to what the ticket fixes"])(
@@ -253,27 +312,22 @@ describe("the units, the questions and the pull request", () => {
     approved = readPlan(fixture("approved"));
   });
 
-  it("reads the units with their files, tests and dependencies", () => {
+  it("reads the units with their lines and dependencies", () => {
     expect(approved.units.map((unit) => unit.number)).toEqual([1, 2, 3]);
     expect(approved.units[0]).toMatchObject({
       number: 1,
       name: "Thing 1",
       line: 45,
-      files: ["src/a1.ts", "test/a1.test.ts"],
-      test: { file: "test/a1.test.ts", cases: ["the case 1 fails"] },
       commitMessage: "feat(cli): add a1",
       dependsOn: [],
     });
-    expect(approved.units[0].noTest).toBeUndefined();
   });
 
-  it("reads a unit with no test, a continued field and a dependency", () => {
+  it("reads a unit with a continued field and a dependency", () => {
     expect(approved.units[1]).toMatchObject({
-      noTest: "The unit changes prose only.",
       minimumCode: "Write the page, then link it from the index.",
       dependsOn: [1],
     });
-    expect(approved.units[1].test).toBeUndefined();
   });
 
   it("reads the optional lines of a unit", () => {
@@ -294,7 +348,7 @@ describe("the units, the questions and the pull request", () => {
     }
     expect(error).toBeInstanceOf(PlanFormatError);
     expect((error as PlanFormatError).problems).toContainEqual(
-      expect.objectContaining({ line: 70, rule: expect.stringContaining("Blocked") }),
+      expect.objectContaining({ line: 64, rule: expect.stringContaining("Blocked") }),
     );
   });
 
@@ -303,7 +357,7 @@ describe("the units, the questions and the pull request", () => {
       {
         number: 1,
         title: "Which flag",
-        line: 79,
+        line: 73,
         text: "Should the flag be long?",
         for: "the maintainer",
         answer: "Yes, long. The maintainer, 2026-11-18.",
@@ -330,20 +384,11 @@ describe("the units, the questions and the pull request", () => {
   });
 
   it.each([
-    ["unit-no-test", 47, "Test"],
-    ["unit-test-not-in-files", 47, "Files"],
-    ["path-dotdot", 46, ".."],
-    ["path-dotgit", 46, ".git"],
-    ["path-absolute", 46, "/"],
-    ["path-dash", 46, "-"],
-    ["path-semicolon", 46, "path"],
-    ["path-dollar", 46, "path"],
-    ["path-space", 46, "path"],
-    ["unit-gap", 53, "Unit 2"],
-    ["depends-missing", 51, "Unit 4"],
-    ["question-no-answer", 79, "Answer"],
-    ["question-none-with-question", 79, "none"],
-    ["pr-no-block", 97, "four"],
+    ["unit-gap", 51, "Unit 2"],
+    ["depends-missing", 49, "Unit 4"],
+    ["question-no-answer", 73, "Answer"],
+    ["question-none-with-question", 73, "none"],
+    ["pr-no-block", 91, "four"],
   ])("flags %s at line %i", (name, line, word) => {
     const found = failure(name).problems;
     expect(found).toContainEqual(
@@ -352,53 +397,7 @@ describe("the units, the questions and the pull request", () => {
   });
 });
 
-describe("the Test lines of a unit", () => {
-  const withUnit1 = (from: string, to: string) => {
-    const text = fixture("version-2").replace(from, to);
-    expect(text).not.toBe(fixture("version-2"));
-    return text;
-  };
-
-  it("reads every Test line of a unit as one case of the same test file", () => {
-    const plan = readPlan(fixture("version-2"));
-    expect(plan.units[0].test).toEqual({
-      file: "test/a1.test.ts",
-      cases: ["the case 1 fails", "the case 1b fails and it fails for a second reason"],
-    });
-  });
-
-  it("reads a unit with one Test line as a list of one case", () => {
-    const plan = readPlan(fixture("version-2"));
-    expect(plan.units[2].test).toEqual({ file: "test/a3.test.ts", cases: ["the case 3 fails"] });
-  });
-
-  it("continues the case of a Test line on a line that starts with two spaces", () => {
-    const text = withUnit1(
-      "- Test: `test/a3.test.ts`: the case 3 fails\n",
-      "- Test: `test/a3.test.ts`: the case 3 fails\n  and goes on\n",
-    );
-    expect(readPlan(text).units[2].test?.cases).toEqual(["the case 3 fails and goes on"]);
-  });
-
-  it("refuses a Test line that names another test file than the first one", () => {
-    const text = withUnit1(
-      "- Test: `test/a1.test.ts`: the case 1b fails",
-      "- Test: `test/other.test.ts`: the case 1b fails",
-    );
-    const error = failureOf(text);
-    expect(error.message).toContain("line 50");
-    expect(error.message).toContain("same test file");
-  });
-
-  it("refuses the same case named twice in one unit", () => {
-    const text = withUnit1("the case 1b fails\n  and it fails for a second reason", "the case 1 fails");
-    const error = failureOf(text);
-    expect(error.message).toContain("line 50");
-    expect(error.message).toContain("twice");
-  });
-});
-
-describe("the negative criteria and the units that cover them", () => {
+describe("the negative criteria", () => {
   const base = fixture("version-2");
   const swap = (from: string, to: string) => {
     const text = base.replace(from, to);
@@ -443,55 +442,6 @@ describe("the negative criteria and the units that cover them", () => {
     expect(error.message).toContain("The word `none` cannot sit next to a negative criterion");
   });
 
-  it("reads the criteria that a unit covers, with the case that proves each one", () => {
-    const plan = readPlan(base);
-    expect(plan.units[0].negativeCriteria).toEqual([
-      { criterion: 1, case: "the case 1 fails" },
-      { criterion: 2, case: "the case 1b fails and it fails for a second reason" },
-    ]);
-    expect(plan.units[1].negativeCriteria).toEqual([]);
-    expect(plan.units[2].negativeCriteria).toEqual([]);
-  });
-
-  it("refuses a unit that names a negative criterion that does not exist", () => {
-    const text = swap("- Negative criterion 1: the case 1 fails", "- Negative criterion 7: the case 1 fails");
-    const error = failureOf(text);
-    expect(error.message).toContain(`line ${lineOf(text, "Negative criterion 7")}:`);
-    expect(error.message).toContain("Unit 1 names the negative criterion 7, which is not in `## Negative criteria`");
-  });
-
-  it("refuses a Negative criterion line whose case is not a case of the unit", () => {
-    const text = swap("- Negative criterion 1: the case 1 fails", "- Negative criterion 1: a case nobody wrote");
-    const error = failureOf(text);
-    expect(error.message).toContain(`line ${lineOf(text, "a case nobody wrote")}:`);
-    expect(error.message).toContain('The case "a case nobody wrote" of negative criterion 1 is not one of the cases');
-  });
-
-  it("refuses a Negative criterion line in a unit with no test", () => {
-    const text = swap("- No test: The unit changes prose only.", "- No test: The unit changes prose only.\n- Negative criterion 1: the case 1 fails");
-    const error = failureOf(text);
-    expect(error.message).toContain(`line ${lineOf(text, "Docs only") + 3}:`);
-    expect(error.message).toContain("Unit 2 has a `- No test:` line, so it cannot name a negative criterion");
-  });
-
-  it("refuses a Negative criterion line in a unit whose Test line is not in its form, and never says the unit has no test", () => {
-    const text = swap(
-      "- Test: `test/a1.test.ts`: the case 1 fails\n- Test: `test/a1.test.ts`: the case 1b fails\n  and it fails for a second reason\n",
-      "- Test: test/a1.test.ts: the case 1 fails\n",
-    );
-    const error = failureOf(text);
-    expect(error.message).toContain(
-      `line ${lineOf(text, "- Negative criterion 1:")}: Unit 1 has no \`- Test:\` line in its fixed form, so it cannot name a negative criterion. Fix the \`- Test:\` line first.`,
-    );
-    expect(error.message).not.toContain("has a `- No test:` line");
-  });
-
-  it("refuses the same criterion twice in one unit", () => {
-    const text = swap("- Negative criterion 2: the case 1b fails", "- Negative criterion 1: the case 1b fails");
-    const error = failureOf(text);
-    expect(error.message).toContain(`line ${lineOf(text, "- Negative criterion 1: the case 1b fails")}: Unit 1 names`);
-    expect(error.message).toContain("Unit 1 names the negative criterion 1 twice");
-  });
 });
 
 describe("isBranchName", () => {
@@ -658,161 +608,6 @@ describe("the changes to what the ticket fixes", () => {
     expect(error.message).toBe(
       `line ${lineOf(text, CHANGE) + 1}: The word \`none\` cannot sit next to a change. Remove it.`,
     );
-  });
-});
-
-describe("the Changes test lines of a unit", () => {
-  const base = fixture("version-2");
-  const swap = (from: string, to: string) => {
-    const text = base.replace(from, to);
-    expect(text).not.toBe(base);
-    return text;
-  };
-  const lineOf = (text: string, needle: string) => text.split("\n").findIndex((row) => row.includes(needle)) + 1;
-  // The lines go right before the Minimum code line of Unit 1.
-  const MINIMUM = "- Minimum code: Write a1.\n";
-  const withChanges = (...rows: string[]) => swap(MINIMUM, `${rows.join("\n")}\n${MINIMUM}`);
-  const OUT_OF_ORDER =
-    "The line `- Changes test:` is out of order. It comes after the `- Test:` or `- No test:` line and the `- Negative criterion` lines, and before `- Minimum code:`.";
-  const FORM =
-    "`- Changes test:` holds `<test file>`: <the case> — <the reason>, or `<test file>` — <the reason> for a whole test file, with the file in backticks.";
-  const problemsOf = (text: string) => failureOf(text).problems;
-
-  it("reads each Changes test line into its unit and leaves a unit without one as before", () => {
-    const text = withChanges(
-      "- Changes test: `test/a1.test.ts`: the old case 1 — The unit changes it.",
-      "- Changes test: `test/a1.test.ts` — The unit rewrites the file.",
-    );
-    const plan = readPlan(text);
-    expect(plan.units[0].changesTests).toStrictEqual([
-      { line: lineOf(text, "the old case 1"), file: "test/a1.test.ts", case: "the old case 1", reason: "The unit changes it." },
-      { line: lineOf(text, "rewrites the file"), file: "test/a1.test.ts", reason: "The unit rewrites the file." },
-    ]);
-    expect(plan.units[0].test?.cases).toHaveLength(2);
-    for (const unit of [plan.units[1], plan.units[2]]) expect("changesTests" in unit).toBe(false);
-    expect(readPlan(base).units[0].negativeCriteria).toHaveLength(2);
-  });
-
-  it("reads a Changes test line in a unit with a No test line", () => {
-    const text = swap("- Files: `docs/x.md`\n", "- Files: `docs/x.md`, `test/x.test.ts`\n").replace(
-      "- Minimum code: Write the page,",
-      "- Changes test: `test/x.test.ts` — The unit deletes the file.\n- Minimum code: Write the page,",
-    );
-    const unit = readPlan(text).units[1];
-    expect(unit.noTest).toBe("The unit changes prose only.");
-    expect(unit.changesTests).toStrictEqual([
-      { line: lineOf(text, "deletes the file"), file: "test/x.test.ts", reason: "The unit deletes the file." },
-    ]);
-  });
-
-  it("continues the reason of a Changes test line on a line that starts with two spaces", () => {
-    const text = withChanges("- Changes test: `test/a1.test.ts`: the old case 1 — The unit changes it,\n  and it says why.");
-    const plan = readPlan(text);
-    expect(plan.units[0].changesTests?.[0].reason).toBe("The unit changes it, and it says why.");
-    expect(plan.units[0].minimumCode).toBe("Write a1.");
-  });
-
-  it("refuses a Changes test line that is out of order", () => {
-    const row = "- Changes test: `test/a1.test.ts`: the old case 1 — The unit changes it.";
-    const afterMinimum = swap(MINIMUM, `${MINIMUM}${row}\n`);
-    expect(problemsOf(afterMinimum)).toEqual([{ line: lineOf(afterMinimum, "the old case 1"), rule: OUT_OF_ORDER }]);
-    const afterDepends = swap("- Depends on: none\n", `- Depends on: none\n${row}\n`);
-    expect(problemsOf(afterDepends)).toEqual([{ line: lineOf(afterDepends, "the old case 1"), rule: OUT_OF_ORDER }]);
-    const criterionAfter = withChanges(row, "- Negative criterion 1: the case 1 fails");
-    expect(problemsOf(criterionAfter)).toEqual([{ line: lineOf(criterionAfter, MINIMUM.trim()) - 1, rule: OUT_OF_ORDER }]);
-    expect(readPlan(withChanges(row)).units[0].changesTests).toHaveLength(1);
-  });
-
-  it("refuses a Changes test line that is not in its form", () => {
-    const noBackticks = withChanges("- Changes test: test/a1.test.ts — The unit changes it.");
-    expect(problemsOf(noBackticks)).toEqual([{ line: lineOf(noBackticks, "- Changes test:"), rule: FORM }]);
-    const noDash = withChanges("- Changes test: `test/a1.test.ts`: the old case 1");
-    expect(problemsOf(noDash)).toEqual([{ line: lineOf(noDash, "- Changes test:"), rule: FORM }]);
-    const emptyCase = withChanges("- Changes test: `test/a1.test.ts`:  — The unit changes it.");
-    expect(problemsOf(emptyCase)).toEqual([{ line: lineOf(emptyCase, "- Changes test:"), rule: FORM }]);
-    expect(readPlan(withChanges("- Changes test: `test/a1.test.ts` — The unit changes it.")).units[0].changesTests).toHaveLength(1);
-  });
-
-  it("refuses a Changes test line whose path is not a valid unit path", () => {
-    const text = withChanges("- Changes test: `test/../a1.test.ts` — The unit changes it.");
-    expect(problemsOf(text)).toEqual([
-      {
-        line: lineOf(text, "- Changes test:"),
-        rule: "The path `test/../a1.test.ts` has an empty, . or .. part (the .. part leaves the repository).",
-      },
-    ]);
-  });
-
-  it("refuses a Changes test line whose file is not a test file", () => {
-    const text = withChanges(
-      "- Changes test: `src/a1.ts`: the old case 1 — The unit changes it.",
-      "- Changes test: `test/a1.test.ts`: the old case 2 — The unit changes it.",
-    );
-    expect(problemsOf(text)).toEqual([
-      {
-        line: lineOf(text, "`src/a1.ts`: the old case 1"),
-        rule: "The declared file `src/a1.ts` is not a test file. A `- Changes test:` line names a test file that exists on the target branch.",
-      },
-    ]);
-  });
-
-  it("refuses a Changes test line with an empty reason", () => {
-    const text = withChanges(
-      "- Changes test: `test/a1.test.ts`: the old case 1 —",
-      "- Changes test: `test/a1.test.ts` —    ",
-      "- Changes test: `test/a1.test.ts`: the old case 2 — Fine.",
-    );
-    const rule = "The `- Changes test:` line of `test/a1.test.ts` has an empty reason. Write why the test changes on purpose after \" — \".";
-    expect(problemsOf(text)).toEqual([
-      { line: lineOf(text, "the old case 1"), rule },
-      { line: lineOf(text, "—    "), rule },
-    ]);
-  });
-
-  it("refuses a Changes test line whose file is missing from the Files line", () => {
-    const text = withChanges(
-      "- Changes test: `test/other.test.ts`: the old case 1 — The unit changes it.",
-      "- Changes test: `test/a1.test.ts`: the old case 2 — The unit changes it.",
-    );
-    expect(problemsOf(text)).toEqual([
-      { line: lineOf(text, "other.test.ts"), rule: "The declared test file `test/other.test.ts` is missing from `- Files:`." },
-    ]);
-  });
-});
-
-describe("the lines of Decisions", () => {
-  const base = fixture("approved");
-  const withDecisions = (body: string) => {
-    const text = base.replace("Text of decisions. Not a behaviour rule.", body);
-    expect(text).not.toBe(base);
-    return text;
-  };
-  const lineOf = (text: string, needle: string) => text.split("\n").findIndex((row) => row.includes(needle)) + 1;
-
-  it("reads a behaviour rule with its unit and its case, a line that is not a behaviour rule, and a line that says neither", () => {
-    const rule = "- The flag is long. Built by Unit 2: the flags > reads the long flag  ";
-    const other = "- The name is free. Not a behaviour rule.";
-    const unmarked = "- Nothing is said here.";
-    const text = withDecisions(`${rule}\n${other}\n${unmarked}`);
-    expect(readPlan(text).decisions).toEqual([
-      { line: lineOf(text, "The flag is long"), text: rule.trimEnd(), kind: "rule", unit: 2, case: "the flags > reads the long flag" },
-      { line: lineOf(text, "The name is free"), text: other, kind: "other" },
-      { line: lineOf(text, "Nothing is said"), text: unmarked, kind: "unmarked" },
-    ]);
-  });
-
-  it("skips blank, comment, placeholder and heading lines, and keeps the line number of each decision", () => {
-    const text = withDecisions("<!-- a comment -->\n\n<a placeholder>\n### A heading\n- Built by Unit 0: zero. Built by Unit 3: the case");
-    const plan = readPlan(text);
-    expect(plan.decisions).toEqual([
-      {
-        line: lineOf(text, "Built by Unit 0"),
-        text: "- Built by Unit 0: zero. Built by Unit 3: the case",
-        kind: "rule",
-        unit: 3,
-        case: "the case",
-      },
-    ]);
   });
 });
 

@@ -1,5 +1,5 @@
 # Plan: #99 — A full example plan
-Format: cstack-plan/3
+Format: cstack-plan/4
 Written by: cstack 0.1.0
 Date: 2026-11-18
 Ticket: #99
@@ -69,80 +69,60 @@ One function per command.
 ## Implementation units
 
 ### Unit 1: Thing 1
-- Files: `src/u1.ts`, `test/u1.test.ts`
-- Test: `test/u1.test.ts`: the case 1 fails
 - Minimum code: Write the thing 1.
 - Refactor: None.
 - Commit message: `feat(cli): add thing 1`
 - Depends on: none
 
 ### Unit 2: Thing 2
-- Files: `src/u2.ts`
-- No test: The unit changes a constant only.
 - Minimum code: Write the thing 2.
 - Refactor: None.
 - Commit message: `feat(cli): add thing 2`
 - Depends on: 1
 
 ### Unit 3: Thing 3
-- Files: `src/u3.ts`, `test/u3.test.ts`
-- Test: `test/u3.test.ts`: the case 3 fails
 - Minimum code: Write the thing 3.
 - Refactor: None.
 - Commit message: `feat(cli): add thing 3`
 - Depends on: 2
 
 ### Unit 4: Thing 4
-- Files: `src/u4.ts`
-- No test: The unit changes a constant only.
 - Minimum code: Write the thing 4.
 - Refactor: None.
 - Commit message: `feat(cli): add thing 4`
 - Depends on: 3
 
 ### Unit 5: Thing 5
-- Files: `src/u5.ts`, `test/u5.test.ts`
-- Test: `test/u5.test.ts`: the case 5 fails
 - Minimum code: Write the thing 5.
 - Refactor: None.
 - Commit message: `feat(cli): add thing 5`
 - Depends on: 4
 
 ### Unit 6: Thing 6
-- Files: `src/u6.ts`
-- No test: The unit changes a constant only.
 - Minimum code: Write the thing 6.
 - Refactor: None.
 - Commit message: `feat(cli): add thing 6`
 - Depends on: 5
 
 ### Unit 7: Thing 7
-- Files: `src/u7.ts`, `test/u7.test.ts`
-- Test: `test/u7.test.ts`: the case 7 fails
 - Minimum code: Write the thing 7.
 - Refactor: None.
 - Commit message: `feat(cli): add thing 7`
 - Depends on: 6
 
 ### Unit 8: Thing 8
-- Files: `src/u8.ts`
-- No test: The unit changes a constant only.
 - Minimum code: Write the thing 8.
 - Refactor: None.
 - Commit message: `feat(cli): add thing 8`
 - Depends on: 7
 
 ### Unit 9: Thing 9
-- Files: `src/u9.ts`, `test/u9.test.ts`
-- Test: `test/u9.test.ts`: the case 9 fails
 - Minimum code: Write the thing 9.
 - Refactor: None.
 - Commit message: `feat(cli): add thing 9`
 - Depends on: 8
 
 ### Unit 10: Thing 10
-- Files: `src/u10.ts`
-- No test: The unit changes a constant only.
 - Minimum code: Write the thing 10.
 - Refactor: None.
 - Commit message: `feat(cli): add thing 10`

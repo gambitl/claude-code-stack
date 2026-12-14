@@ -1,6 +1,6 @@
 # ADR-RQG-C: How the audit knows the expected steps
 
-Status: accepted, 2026-11-23. Ticket #226 changed it in part on 2026-12-14.
+Status: accepted, 2026-11-23. Ticket #226 changed it in part on 2026-12-14. Version 4 of the plan format removed the unit lines that this record describes, see [ADR-PTP-B](ADR-PTP-B-plan-format-version-4.md).
 Ticket: https://github.com/gambitl/claude-code-stack/issues/86
 
 ## Context
