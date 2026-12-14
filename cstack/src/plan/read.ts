@@ -367,15 +367,7 @@ function pathProblem(path: string): string | undefined {
   return undefined;
 }
 
-const UNIT_FIELDS = [
-  ["Minimum code"],
-  ["Refactor"],
-  ["Commit message"],
-  ["Depends on"],
-  ["Design specification"],
-  ["Blocked"],
-  ["Worktree"],
-] as const;
+const UNIT_FIELDS = ["Minimum code", "Refactor", "Commit message", "Depends on", "Design specification", "Blocked", "Worktree"];
 const REQUIRED_FIELDS = 4;
 const FIELD_LINE = /^- (Minimum code|Refactor|Commit message|Depends on|Design specification|Blocked|Worktree):(?: (.*))?$/;
 
@@ -390,13 +382,13 @@ function readUnit(region: Region, number: number, heading: PlanHeading, last: nu
     const field = FIELD_LINE.exec(text);
     if (field) {
       const label = field[1];
-      const index = UNIT_FIELDS.findIndex((names) => (names as readonly string[]).includes(label));
+      const index = UNIT_FIELDS.indexOf(label);
       if (index <= slot) {
         problems.push({ line, rule: `The line \`- ${label}:\` is repeated or out of order. The unit lines come in a fixed order.` });
         continue;
       }
       for (let missing = slot + 1; missing < Math.min(index, REQUIRED_FIELDS); missing++) {
-        problems.push({ line, rule: `Unit ${number} has no \`- ${UNIT_FIELDS[missing][0]}:\` line.` });
+        problems.push({ line, rule: `Unit ${number} has no \`- ${UNIT_FIELDS[missing]}:\` line.` });
       }
       slot = index;
       current = label;
@@ -417,10 +409,8 @@ function readUnit(region: Region, number: number, heading: PlanHeading, last: nu
         : "This line does not belong to the unit. Write one of the unit lines in their fixed order, or indent a continued line by two spaces.",
     });
   }
-  if (slot < 3) {
-    for (let missing = slot + 1; missing < REQUIRED_FIELDS; missing++) {
-      problems.push({ line: last, rule: `Unit ${number} has no \`- ${UNIT_FIELDS[missing][0]}:\` line.` });
-    }
+  for (let missing = slot + 1; missing < REQUIRED_FIELDS; missing++) {
+    problems.push({ line: last, rule: `Unit ${number} has no \`- ${UNIT_FIELDS[missing]}:\` line.` });
   }
 
   const unit: PlanUnit = {
