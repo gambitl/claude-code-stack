@@ -2427,4 +2427,38 @@ describe("cstack publish exits with 5 when git cannot read HEAD in the push or t
     expect(second.out.stderr).toContain("cstack publish: git could not read HEAD before the push, so nothing was pushed.");
     expect(env.pushes()).toHaveLength(before);
   });
+
+  const FAIL_MERGE_BASE = `if [ "$1" = merge-base ] && [ "$2" = --is-ancestor ]; then echo "fatal: the fake git cannot run merge-base" >&2; exit 128; fi`;
+
+  it("exits with 5 when git fails on merge-base before the push, shows the error of git and pushes nothing", async () => {
+    const env = makePublishEnv();
+    env.scenario(scenario);
+    git(env.repo, "push", "-q", "origin", `HEAD~1:${branchRef}`);
+    const before = env.pushes().length;
+    install(env, FAIL_MERGE_BASE);
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(5);
+    expect(out.stderr).toContain("cstack publish: git could not check whether the branch gambitl/units on origin is part of your local branch, so nothing was pushed.");
+    expect(out.stderr).toContain("fatal: the fake git cannot run merge-base");
+    expect(out.stderr).not.toContain("has a commit that your local branch does not have");
+    expect(env.pushes()).toHaveLength(before);
+    expect(creates(env)).toEqual([]);
+  });
+
+  it("exits with 5 when git fails on merge-base during the update of the branch and leaves the branch as it was", async () => {
+    const env = makePublishEnv();
+    env.scenario(scenario);
+    git(env.repo, "checkout", "-q", "main");
+    commitFiles(env.repo, ["main.txt"]);
+    git(env.repo, "push", "-q", "origin", "main");
+    git(env.repo, "checkout", "-q", "gambitl/units");
+    const saved = git(env.repo, "rev-parse", "HEAD");
+    install(env, FAIL_MERGE_BASE);
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(5);
+    expect(out.stderr).toContain("cstack publish: git could not check whether main is part of your branch before the update, so nothing was pushed and the branch did not change.");
+    expect(out.stderr).toContain("fatal: the fake git cannot run merge-base");
+    expect(git(env.repo, "rev-parse", "HEAD")).toBe(saved);
+    expect(branchPushes(env)).toEqual([]);
+  });
 });
