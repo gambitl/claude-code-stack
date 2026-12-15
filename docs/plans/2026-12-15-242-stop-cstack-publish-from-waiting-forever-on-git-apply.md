@@ -335,7 +335,38 @@ Independent review: no fix and no change of the branch. The reviewer found no bu
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The three `git apply` calls of the checks in `cstack publish` now stop after 60 seconds. These calls are the check, the apply and the reverse apply. A stop ends with exit code 5 and a message that names the git command. The check also reads the patch from its copy in the marker instead of standard input, which removes the cause of the hang I reproduced. The work does what the ticket asked. I ran the eight new test cases, the four test files around the change and the type check again, and all of them pass.
+
+**What you need to do.**
+
+- Merge the pull request yourself once its checks are green. The branch already contains the merge of the ticket that tells a git failure from a real "no" (#243), so it should need no update, unless something else lands on `main` first.
+
+**What to watch.**
+
+- If a run ever prints that a `git apply` "did not end within 60 seconds", it is not the cause we know, because the check now reads a file. Write it down, because that would be a new cause worth a look.
+- A cstack that is killed during the check, for example with Ctrl-C, now leaves a marker while no patch is applied. The next `cstack publish` refuses to start until `cstack marker fix` runs, and that command removes the marker at once. This is safe, but it may surprise an agent.
+
+#### Details
+
+The build follows the plan. `runTemporaryPatch()` writes the marker first (`cstack/src/temporary-patch.ts`, line 296), then runs the check on the copy `break.patch` through `applyCopy("--check")` (line 303). `applyCopy()` passes `timeout` and `killSignal: "SIGKILL"` to `spawnSync` (line 286), and a time-out is detected by the error code `ETIMEDOUT` (line 287). Both checks turn the new kind `timed out` into exit code 5 (`cstack/src/publish/new-tests.ts`, line 224, and `cstack/src/publish/old-tests.ts`, line 211). I checked the result myself on 2026-12-15. The cases that match "time limit" or "does not end" in `cstack/test/temporary-patch.test.ts`, `cstack/test/publish.test.ts` and `cstack/test/guides/publish-guards.test.ts` gave 8 passes. The full files `temporary-patch.test.ts`, `marker-fix.test.ts`, `new-tests.test.ts` and `old-tests.test.ts` gave 74 passes. `npm run typecheck` printed no error.
+
+Only the user merges the pull request, so the merge is the one action left for a person. The merge base of `HEAD` and `origin/main` is 1d2488cd, which is the merge of #243 and the tip of `main` as this clone last fetched it. `git merge-tree` reports a clean merge. So the conflict at the end of `cstack/test/publish.test.ts` that the decisions expected does not arise, unless `main` moves again before the push. By default, `cstack publish` brings the branch up to date anyway.
+
+A message that a `git apply` ran out of time now points to a cause other than standard input. The try to reproduce saw no hang in 8,000 calls with the patch as a file path. So such a message in a real run is worth a note in the retrospective with the full output, instead of a silent retry. By default, the guide tells the agent to run `cstack publish` once more, which is the right first step.
+
+The marker is now written before the check. The signal handler is registered only after the apply (line 326), and `spawnSync` blocks the event loop during the check. So a cstack killed during the check leaves a marker with no patch applied. `cstack marker fix` then finds no differing file and removes the marker. The advice before the plan already named this window, and the same short window already existed between `writeMarker()` and the apply. This is non-blocking, and nothing needs to change.
+
+The kill at the time limit stops only the direct child of `spawnSync`. A wrapper script that starts the real git without `exec` would leave the real git running after cstack moves on. I checked this machine on 2026-12-15. `/usr/bin/git`, the stub of Apple, replaces itself with `/Library/Developer/CommandLineTools/usr/bin/git`: the process list showed the real git with the calling shell as its parent. `/usr/local/bin/git` and `/opt/homebrew/bin/git` are binaries. So no wrapper is in the way here, and `spawnSync` returns at the limit in any case, as the check before the plan showed. I left this point out of the short version.
+
+The earlier questions are resolved. Blocking question 1, to read the patch from a file, was answered yes and is built at lines 301 to 307 of `cstack/src/temporary-patch.ts`. The reuse of `putBack()` was answered yes and is built: `fingerprintsOf()` and `putBack()` moved to `cstack/src/temporary-patch.ts`, and `cstack/src/commands/marker-fix.ts` imports them (line 9) and passes its own prefix (line 74). Its tests pass with no change. The missing time limit of `cstack marker fix` stays a note and not a question, as decided.
+
+I agree with the three judgment calls of the independent review. The check of the old tests has no publish-level test for a time-out, but its handling is the same single line as the check of the new tests, and both go through the same `runTemporaryPatch()`. The put-back line on standard output and the time-out message on the error output repeat each other a little, which is cosmetic. The git calls of `cstack marker fix` keep no time limit, as planned.
+
+The lines quoted under `## Facts` no longer match the code after the build, for example line 284 of `cstack/src/temporary-patch.ts`. This has no effect, because cstack checks the sourced facts only when the plan phase closes (`cstack/src/commands/next.ts`, line 162). I found no new question, so `## Non-blocking questions` stays "none".
+
+I checked security and authorization, the data model (the marker format is unchanged, and the `left` field already existed), scale, operations and cost, and reversibility, and found nothing in them.
 
 ## Non-blocking questions
 
