@@ -1,5 +1,7 @@
 # Agents run the ticket
 
+Epic: https://github.com/gambitl/claude-code-stack/issues/245
+
 ## 1. Context and problem
 
 A run of the `resolve-issue` skill takes one ticket all the way to a pull request. `cstack` is the command-line tool that guides and checks each step of a run. Today a run goes through 15 phases. For each phase, `cstack` prints a guide, and it checks the end of the phase before the next one starts. The 16 guides weigh 77 KB together.
