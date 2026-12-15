@@ -341,7 +341,15 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+**Impact notes.** A search of the repository outside `docs/` finds no mention of `cstack audit`, `guide-steps`, `withoutBlock` or `cstackCommands`, except in the tests that check the removal and in the titles of two cases that the plan keeps. The dependents of the moved pieces are the hook rules `git-rules.ts` and `run-records.ts`, and `cstack publish`. Their tests pass.
+
+**Reviewers.** The reviewers of correctness, security and conventions found no problem at confidence 80 or above. Each negative criterion has code that enforces it and a test that fails without that code.
+
+**Fixed.** The simplicity reviewer found the field `folderNames` of `RunFiles` in `cstack/src/measure/sessions.ts`. Only the deleted audit read it, so a fix commit removed it.
+
+**Declined.** The simplicity reviewer found the case in `cstack/test/cli.test.ts` that checks the removed folder and file. The plan asks for it in unit 2, so it stays. The reviewer of conventions saw that the status line of ADR-RQG-C is unchanged. The document phase writes it, as the plan says. Two minor notes stay open: the unused function form of the `programs` parameter in `cstack/src/hook/shell.ts`, and an import scan that misses dynamic imports. Neither has a real effect.
+
+**Tests.** `npm run typecheck` and the full `npm test` pass, with 110 files and 1923 tests. After the fix, the typecheck and the measure tests pass again.
 
 ## Briefing
 
