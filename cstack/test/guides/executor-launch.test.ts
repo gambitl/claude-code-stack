@@ -13,9 +13,6 @@ function section(text: string, heading: string): string {
   return next < 0 ? rest : rest.slice(0, next);
 }
 
-/** The block of mandatory steps at the top of a guide. */
-const block = (text: string) => text.slice(0, text.indexOf("-->"));
-
 const SENTENCES = [
   "Then start a fresh sub-agent of type `resolve-issue:executor`.",
   "Give it these four inputs and nothing from the conversation: the repository path, the plan file path, the conventions file path, and the path of `writing.md` in the skill folder.",
@@ -76,12 +73,5 @@ describe("how the guides start the executor and read its report", () => {
     expect(bullet).toContain("one after the other");
     expect(bullet).toContain("in the order of their numbers");
     expect(bullet).not.toContain("in parallel");
-  });
-
-  it("the blocks of mandatory steps name the executor and the report commands", () => {
-    expect(block(read("plan.md"))).toContain("helper: resolve-issue:executor");
-    expect(block(read("retro.md"))).toContain("helper: resolve-issue:executor");
-    expect(block(read("ready.md"))).toContain("command: cstack report submit done --plan <plan file>");
-    expect(block(read("publish.md"))).toContain("command: cstack report submit published --plan <plan file>");
   });
 });

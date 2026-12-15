@@ -37,14 +37,11 @@ describe("the implementer prompt without the unit commands", () => {
   it("names no cstack unit command, and commits with git commit and the line Cstack-Unit written in the command", () => {
     expect(text).not.toContain("cstack unit");
     expect(text).toContain('git commit --trailer "Cstack-Unit: <n>" -m "<message>" -- <files>');
-    expect(has("Write the number of your unit in the command, such as `Cstack-Unit: 3`", "`$n`")).toBe(true);
-    expect(has("Never put the message in a file.")).toBe(true);
     expect(has("Put the message between single quotes in place of the double quotes", "write each single quote inside it as")).toBe(true);
   });
 
   it("stages each file of the unit by name and never the plan file", () => {
     expect(has("Stage each file that you changed for your unit by name", "`git add -- <file>`", "never stage the plan file")).toBe(true);
-    expect(has("Never put the message in a file.")).toBe(true);
   });
 
   it("checks the line of the commit with git log -1 and reports stuck when it is missing", () => {
@@ -60,10 +57,10 @@ describe("the implementer prompt without the unit commands", () => {
     expect(has("every file that you changed and that your unit does not name")).toBe(true);
   });
 
-  it("asks the escalation implementer for the plain unit number in its line Cstack-Unit, with no cstack unit command", () => {
+  it("names neither cstack unit nor the audit in the escalation prompt", () => {
     const escalation = read("../skills/resolve-issue/agents/implementer-escalation.md");
-    expect(escalation).toContain("- Write the plain number of your unit in the line `Cstack-Unit: <n>` of your commit, as the first implementer does, so that the audit ties your commit to your unit.");
     expect(escalation).not.toContain("cstack unit");
+    expect(escalation.toLowerCase()).not.toContain("audit");
   });
 });
 

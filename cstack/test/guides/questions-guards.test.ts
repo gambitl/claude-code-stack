@@ -81,21 +81,6 @@ describe("questions guide: no plan while a blocking question is open", () => {
   });
 });
 
-describe("questions guide: block of mandatory steps", () => {
-  const steps = () => {
-    const block = guide().match(/<!-- mandatory steps\n([\s\S]*?)-->/);
-    expect(block, "no block").not.toBeNull();
-    return block![1].trim().split("\n");
-  };
-  it("starts with write-negative-criteria", () => {
-    expect(steps()[0]).toBe("action: write-negative-criteria");
-  });
-  it("lists write-facts right after write-blocking-questions", () => {
-    const s = steps();
-    expect(s[s.indexOf("action: write-blocking-questions") + 1]).toBe("action: write-facts");
-  });
-});
-
 describe("plan template: who fills the sections", () => {
   it("says phase questions fills Negative criteria", () => {
     const text = section(template(), "Negative criteria");

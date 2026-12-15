@@ -675,7 +675,7 @@ function readPullRequest(region: Region, section: PlanSection | undefined): Plan
 }
 
 /**
- * `acceptOlderFormats` lets `cstack audit` and `cstack measure` read a `cstack-plan/1`, `cstack-plan/2` or `cstack-plan/3` plan.
+ * `acceptOlderFormats` lets `cstack measure` read a `cstack-plan/1`, `cstack-plan/2` or `cstack-plan/3` plan.
  * Under it, only a plan of version 1 is excused from the three sections of version 2.
  * It ignores the unit lines that version 4 removed.
  */

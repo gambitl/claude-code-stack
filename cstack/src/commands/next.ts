@@ -16,7 +16,6 @@ import { readSettings } from "../settings.js";
 import { settingsBlock } from "../settings-block.js";
 import { warnForRun } from "../temporary-patch.js";
 import { failWith } from "./errors.js";
-import { withoutBlock } from "../guide-steps.js";
 import { readGuide } from "./guide.js";
 
 const USAGE = "Usage: cstack next [--done <phase>] [--phase <phase>] [--plan <file>] [--new]\n";
@@ -46,14 +45,9 @@ function printGuide(io: Io, packageRoot: string, file: string | undefined, name:
     io.stderr(guide.message);
     return 1;
   }
-  const body = withoutBlock(guide.text, `guides/${SKILL}/${name}.md`);
-  if (!body.ok) {
-    io.stderr(`cstack: ${body.message}\n`);
-    return 3;
-  }
   io.stdout(runLine(file, name));
   io.stdout(block);
-  io.stdout(body.text);
+  io.stdout(guide.text);
   return 0;
 }
 

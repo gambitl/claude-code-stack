@@ -1,14 +1,3 @@
-<!-- mandatory steps
-command: cstack tracker move '<key>' --to "in progress" --tracker <name>
-action: check-out-branch
-action: commit-plan-file
-helper: resolve-issue:implementer | each-unit
-helper: resolve-issue:implementer-escalation | each-stuck-unit
-command: cstack plan status --plan <plan file>
-action: check-the-user-interface | user-interface
-command: cstack next --done build --plan <plan file>
--->
-
 # Build
 
 In this phase you start the work and build every unit of the plan. The settings that `cstack next` printed above this guide apply. They win over any default here.

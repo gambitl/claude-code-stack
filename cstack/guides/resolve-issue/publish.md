@@ -1,9 +1,3 @@
-<!-- mandatory steps
-command: cstack publish --plan <plan file>
-command: cstack next --done publish --plan <plan file>
-command: cstack report submit published --plan <plan file>
--->
-
 # Publish
 
 In this phase you push the branch once, open the pull request, and wait for the checks. The settings that `cstack next` printed above this guide apply. They win over any default here. Only `cstack publish` pushes. Read only these sections of the plan file: its header, "Blocking questions", "Pull request", "Documentation" and "Executor notes". The part "Exit code 1" below names more sections for one case.

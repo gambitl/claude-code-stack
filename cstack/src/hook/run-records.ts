@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
-import { commandsOf } from "../audit/shell.js";
+import { commandsOf } from "./shell.js";
 import type { Answer, Rule, ToolCall } from "./rule.js";
 
 // WHY: the hook stops mistakes, not an agent that hides a path on purpose. A path built at run time, or a program that

@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import type { Io } from "../io.js";
-import type { OldTestsRecord } from "../run-state.js";
+import type { OldTestsRecord, PublishRecord } from "../run-state.js";
 import type { TestCommands } from "../settings.js";
 import { fileList, runTemporaryPatch } from "../temporary-patch.js";
 import { DEFAULT_TEST_TIMEOUT_MS, testScript, usesReport } from "../test-run.js";
@@ -260,4 +261,30 @@ export function oldFailureLines(record: OldTestsRecord): string[] {
       return `publish: old test ${caseName(run.file)}${snapshot}: ${caseName(name)} fails on the new code, in ${run.version}`;
     }),
   );
+}
+
+// WHY: ADR-PVL-C. These lines carry no verdict, so they never change the exit code of cstack publish.
+export function oldTestLines(runDir: string, publishOver: boolean): string[] {
+  let record: PublishRecord | undefined;
+  try {
+    record = JSON.parse(readFileSync(join(runDir, "publish.json"), "utf8")) as PublishRecord;
+  } catch {
+    record = undefined;
+  }
+  const check = record?.oldTests;
+  if (check === undefined || check === null || typeof check !== "object") {
+    return publishOver ? ["publish: old tests: publish.json holds no result of the check"] : [];
+  }
+  const commit = String(check.commit).slice(0, 7);
+  const runs = Array.isArray(check.runs) ? check.runs : [];
+  if (check.result === "nothing to check") return [`publish: old tests: nothing to check on commit ${commit}`];
+  const unstable = runs.reduce((sum, run) => sum + (Array.isArray(run.unstable) ? run.unstable.length : 0), 0);
+  const because = check.result === "stopped" && check.reason ? `, because ${check.reason}` : "";
+  return [
+    `publish: old tests: ${check.result} on commit ${commit}, ${runs.length} file run(s), ${unstable} unstable case(s)${because}`,
+    ...runs.map((run) => {
+      const snapshot = typeof run.snapshot === "string" ? ` with its snapshot ${caseName(run.snapshot)}` : "";
+      return `publish: old test ${caseName(run.file)}${snapshot} in ${run.version}: ${run.cases} case(s)${run.rerun ? ", run twice" : ""}`;
+    }),
+  ];
 }

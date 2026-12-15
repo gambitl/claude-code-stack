@@ -48,35 +48,18 @@ describe("cstack next", () => {
     expect(existsSync(join(dir, ".git", "cstack"))).toBe(false);
   });
 
-  it("prints the guide without its block of mandatory steps", async () => {
+  it("prints a guide that starts with a block-like comment as it is", async () => {
     const root = mkdtempSync(join(tmpdir(), "cstack-next-"));
     try {
       mkdirSync(join(root, "guides", "resolve-issue"), { recursive: true });
-      writeFileSync(join(root, "guides", "resolve-issue", "ticket.md"), "<!-- mandatory steps\ncommand: cstack next\n-->\n\nGuide of ticket. marker-ticket\n");
+      const text = "<!-- mandatory steps\ncommand: cstack next\n-->\n\nGuide of ticket. marker-ticket\n";
+      writeFileSync(join(root, "guides", "resolve-issue", "ticket.md"), text);
       const dir = makeRepo();
       const { out, io } = collect();
       const code = await next([], io, { cwd: dir, packageRoot: root, now: NOW });
       expect(code).toBe(0);
       expect(out.stdout).toContain("Run: none yet.");
-      expect(out.stdout).toContain("Guide of ticket. marker-ticket\n");
-      expect(out.stdout).not.toContain("mandatory steps");
-      expect(out.stdout).not.toContain("command: cstack next");
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("exits with 3 and names the guide when its block never closes", async () => {
-    const root = mkdtempSync(join(tmpdir(), "cstack-next-"));
-    try {
-      mkdirSync(join(root, "guides", "resolve-issue"), { recursive: true });
-      writeFileSync(join(root, "guides", "resolve-issue", "ticket.md"), "<!-- mandatory steps\ncommand: cstack next\n");
-      const dir = makeRepo();
-      const { out, io } = collect();
-      const code = await next([], io, { cwd: dir, packageRoot: root, now: NOW });
-      expect(code).toBe(3);
-      expect(out.stdout).toBe("");
-      expect(out.stderr).toContain("guides/resolve-issue/ticket.md");
+      expect(out.stdout.endsWith(text)).toBe(true);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

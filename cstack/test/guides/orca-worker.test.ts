@@ -166,15 +166,6 @@ describe("an Orca worker sends worker_done once its pull request is open", () =>
     expect(found, found.join("\n")).toEqual([]);
   });
 
-  it.each(["questions.md", "plan.md", "publish.md", "dependencies.md"])(
-    "guard: the mandatory steps block of %s names no orca or worker",
-    (file) => {
-      const text = read(file);
-      const block = text.slice(0, text.indexOf("-->"));
-      expect(block.toLowerCase()).not.toMatch(/orca|worker/);
-    },
-  );
-
   it("guard: publish.md does not name Orca", () => {
     expect(read("publish.md").toLowerCase()).not.toContain("orca");
   });

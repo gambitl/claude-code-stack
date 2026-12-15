@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -57,6 +57,17 @@ describe("run", () => {
     expect(first).toBe('cstack: unknown command "wave"');
     expect(rest.join("\n")).toContain("Usage: cstack");
     expect(out.stderr).not.toContain("cstack wave");
+    expect(out.stdout).toBe("");
+    expect(code).toBe(2);
+  });
+
+  it("answers cstack audit as an unknown command", async () => {
+    const { out, io } = collect();
+    const code = await run(["audit", "docs/plans/x.md"], io);
+    const [first, ...rest] = out.stderr.split("\n");
+    expect(first).toBe('cstack: unknown command "audit"');
+    expect(rest.join("\n")).toContain("Usage: cstack");
+    expect(out.stderr).not.toContain("cstack audit");
     expect(out.stdout).toBe("");
     expect(code).toBe(2);
   });
@@ -334,5 +345,26 @@ describe("the removed unit commands", () => {
     const { out, io } = collect();
     expect(await run(["plan", "status", "--cstack-unknown-flag"], io)).toBe(2);
     expect(out.stderr).toContain("cstack plan status");
+  });
+});
+
+describe("the removed audit", () => {
+  const source = new URL("../src/", import.meta.url).pathname;
+  const tests = new URL("./", import.meta.url).pathname;
+
+  it("leaves no audit folder and no guide-steps file", () => {
+    expect(existsSync(join(source, "audit"))).toBe(false);
+    expect(existsSync(join(source, "guide-steps.ts"))).toBe(false);
+  });
+
+  it("leaves no .ts file that imports from either of them", () => {
+    // The pattern is built from pieces, so that this file does not match it.
+    const pattern = new RegExp(`from "[^"]*(${"/audit"}/|${"guide-steps"}\\.js)`);
+    const found = [source, tests]
+      .flatMap((folder) => readdirSync(folder, { recursive: true, withFileTypes: true }))
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
+      .map((entry) => join(entry.parentPath, entry.name))
+      .filter((file) => pattern.test(readFileSync(file, "utf8")));
+    expect(found).toEqual([]);
   });
 });

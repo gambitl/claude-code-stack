@@ -1,16 +1,3 @@
-<!-- mandatory steps
-action: write-architecture
-helper: resolve-issue:cto-review plan-delta | new-structural-decision
-action: write-decisions
-action: write-facts
-action: write-implementation-units
-action: write-documentation-duties
-command: cstack next --done plan
-action: approval-gate
-command: cstack next --done plan
-helper: resolve-issue:executor
--->
-
 # Phase `plan`: write the plan and get it approved
 
 You use this guide in the `plan` phase. It starts only when every blocking question has an answer.
@@ -36,7 +23,7 @@ Write the work as numbered units under `## Implementation units`, in the format 
 - **Settings.** When the settings that `cstack next` printed have no `testCommands`, tell the user before the gate, because `cstack publish` then cannot prove the new tests on the old code. When a unit changes or deletes an existing test file and the settings declare no per-case report, tell the user before the gate, because `cstack publish` then exits with `3`.
 - **Security by design.** Suppose the change touches an endpoint, a database query or external input. Then a unit placed before the implementation covers these points. An authenticated but unauthorized actor gets a 403 or 404 and never the data. SQL is parameterised. Writes to several tables use transactions and are idempotent. No secret is hardcoded. No error response shows a stack trace. When none applies, write "no security surface, skip".
 - **User interface.** A unit that creates or changes a user interface must point to the approved design specification, which the ticket or its paired design ticket references. Without it, you cannot code that unit. Mark it "blocked, waiting for the open-design specification" and say so at the gate. Plan the other units normally. Never invent a design.
-- **Documentation.** List the documentation duties of this ticket under `## Documentation duties`, each as "applies, written to <place>" or "does not apply". Documentation is not optional. When a duty is a decision record, its line names the `.md` file of the record in backticks when the record lives in the repository. When the record lives in another tool, the line names its short name before the colon, such as `ADR-157`. The audit needs one of them to check the record and its `WHY:` comment.
+- **Documentation.** List the documentation duties of this ticket under `## Documentation duties`, each as "applies, written to <place>" or "does not apply". Documentation is not optional.
 - **Commits.** Each unit makes one commit, in the Conventional Commits form with the scopes of the conventions file.
 - **Order.** Units run one after the other, in the order of their numbers. A unit comes after the units it depends on. No unit is coded in the main conversation.
 

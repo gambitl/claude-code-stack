@@ -280,3 +280,65 @@ describe("checkOldTests stops with code 5 when git cannot read HEAD", () => {
     expect(readFileSync(join(dir, "test/a.test.ts"), "utf8")).toBe("a1\n");
   });
 });
+
+describe("oldTestLines", () => {
+  const folder = (record: unknown) => {
+    const dir = mkdtempSync(join(tmpdir(), "old-lines-"));
+    if (record !== undefined) writeFileSync(join(dir, "publish.json"), JSON.stringify(record));
+    return dir;
+  };
+  const hash = "0123456789abcdef";
+
+  it("says that publish.json holds no result when the publish is over and the file or the result is missing", async () => {
+    const { oldTestLines } = await load();
+    const empty = folder(undefined);
+    const noResult = folder({});
+    const line = ["publish: old tests: publish.json holds no result of the check"];
+    expect(oldTestLines(empty, true)).toEqual(line);
+    expect(oldTestLines(noResult, true)).toEqual(line);
+    rmSync(empty, { recursive: true });
+    rmSync(noResult, { recursive: true });
+  });
+
+  it("prints nothing when the publish is not over and there is no result", async () => {
+    const { oldTestLines } = await load();
+    const dir = folder(undefined);
+    expect(oldTestLines(dir, false)).toEqual([]);
+    rmSync(dir, { recursive: true });
+  });
+
+  it("says that there was nothing to check, with the short hash", async () => {
+    const { oldTestLines } = await load();
+    const dir = folder({ oldTests: { commit: hash, result: "nothing to check", runs: [] } });
+    expect(oldTestLines(dir, true)).toEqual(["publish: old tests: nothing to check on commit 0123456"]);
+    rmSync(dir, { recursive: true });
+  });
+
+  it("prints a summary and one line for each run, with its snapshot, and the count of unstable cases", async () => {
+    const { oldTestLines } = await load();
+    const dir = folder({
+      oldTests: {
+        commit: hash,
+        result: "failed",
+        runs: [
+          { file: "test/a.test.ts", version: "the version on the target branch", cases: 3, rerun: true, failedTwice: ["x"], unstable: ["y", "z"] },
+          { file: "test/b.test.ts", version: "unit 1", snapshot: "test/__snapshots__/b.test.ts.snap", cases: 1, rerun: false, failedTwice: [], unstable: [] },
+        ],
+      },
+    });
+    expect(oldTestLines(dir, true)).toEqual([
+      "publish: old tests: failed on commit 0123456, 2 file run(s), 2 unstable case(s)",
+      "publish: old test \"test/a.test.ts\" in the version on the target branch: 3 case(s), run twice",
+      "publish: old test \"test/b.test.ts\" with its snapshot \"test/__snapshots__/b.test.ts.snap\" in unit 1: 1 case(s)",
+    ]);
+    rmSync(dir, { recursive: true });
+  });
+
+  it("gives the reason when the check stopped", async () => {
+    const { oldTestLines } = await load();
+    const dir = folder({ oldTests: { commit: hash, result: "stopped", reason: "HEAD moved", runs: [] } });
+    expect(oldTestLines(dir, true)).toEqual(["publish: old tests: stopped on commit 0123456, 0 file run(s), 0 unstable case(s), because HEAD moved"]);
+    rmSync(dir, { recursive: true });
+  });
+});
+
