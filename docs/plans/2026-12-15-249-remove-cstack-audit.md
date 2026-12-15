@@ -355,7 +355,36 @@ Independent review: none. The reviewer changed nothing and found no bug. It rais
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The branch removes `cstack audit`, its source folder, the hidden step lists at the top of 15 guides, the code that read them, and the audit part of the retrospective. The shell parser moved into the hook folder and `oldTestLines()` moved into the publish code, where the ticket put them. It does what the ticket asked: the type check and the full suite pass, and no source file, guide, prompt or README names the audit any more. One slip is left. Line 96 of `README.md` now reads "prints the lines of both results,." with a stray comma, and it needs a one-character fix before the push.
+
+**What to watch.**
+
+- The check of the old tests at the push will list many failing cases. Thirteen deleted test files import code that is gone, and about fifteen changed tests read the removed step lists. This is expected and never blocks the push. But the pull request must explain each failing file in one sentence, from what `cstack publish` really printed, so check that this list is complete. I checked an earlier pull request that removed commands (#238): a deleted test that could not load showed up as an ordinary failure, not as an error that stops the push.
+- Nothing changes for the runs until the next release. The installed 0.7.0 still has the audit and the step lists, so the next runs of A0 and A1, such as the one that removes `cstack plan status` (#250), still run the audit in their retrospective. The epic plans no release before A3, so this is normal.
+
+**What changed since the plan.** A review fix also removed the field `folderNames` from the session search of `cstack measure`, because only the audit read it. The measure tests pass after that fix.
+
+#### Details
+
+The build matches the ticket. A search of `README.md`, `cstack/src/`, `cstack/guides/` and `cstack/skills/` for "audit", "## Steps" and "mandatory steps" finds nothing, the evals included. `cstack/src/cli.ts` no longer imports or dispatches `audit()`. `cstack/src/commands/next.ts` and `cstack/src/commands/guide.ts` print the guide text as it is, with no call of `withoutBlock()`. The review log records `npm run typecheck` and a full `npm test` passing with 110 files and 1923 tests, then the type check and the measure tests again after the fix commit 4b7a04c0. No new question came out of the build, blocking or not.
+
+The README edit for scope point 8 and the decision on line 97 left a stray comma. Line 96 of `README.md`, inside the bullet of `cstack publish`, now says "`cstack publish` prints the lines of both results,." The decision under `## Decisions` asked for "`cstack publish` prints the lines of both results." The fix is to delete the comma, in a `docs:` commit apart from the code. No test reads the README, so nothing else would catch it. If nobody fixes it, the public README carries a visible typo, and nothing else breaks.
+
+The check of the old tests will be long and noisy, and that is expected. The deleted test files are the nine `audit*.test.ts` files, `guide-steps.test.ts`, `guides/steps-blocks.test.ts`, `guides/retro-guide.test.ts` and `guides/decision-record-duties.test.ts`. Their versions on `main` import `cstack/src/audit/`, `cstack/src/guide-steps.ts` or text that the branch deletes, so they fail on the new code. The changed tests whose old cases read a block or the audit are `manifest.test.ts`, `guide.test.ts`, `next.test.ts`, `skill-size.test.ts`, `retro-template.test.ts`, `prompts.test.ts`, `cli.test.ts` and, under `guides/`, `document-guide`, `independent-review-entry`, `plan-guards`, `executor-bookkeeping`, `executor-launch`, `orca-worker`, `questions-guards`, `ticket-read` and `phases-have-guides`. The decision on old tests under `## Decisions` makes every such failure information only, explained in one sentence each from the real output. I checked the risk of exit code 5 ("a test file writes no report"). The body of pull request #238 lists `cstack/test/marker-warning.test.ts` as "cannot load on the final code" among the ordinary failures, so a file that fails at import still writes its per-case report.
+
+Nothing changes for the runs until a release. The installed `cstack` 0.7.0 keeps the audit, the blocks and the old retro guide, and every run of A0 to A2 uses it. Decision 9 of epic #245 says no version is released before A3. So the retrospectives of the next runs keep their `## Steps` section, and the new template only applies after the release. No reader of the retrospectives depends on `## Steps`: the `digest-retros` skill names neither the audit nor that section.
+
+The hook log keeps its writer and loses its only reader inside `cstack`. `appendHookLog()` in `cstack/src/hook/log.ts` (line 15) still writes `hook-log.jsonl`. The reader `cstack/src/audit/hook-log.ts` is gone. The graders of the eval case `cstack/skills/resolve-issue/evals/hook-in-trial/` still read the log, as the code mapping says. This is intended, and no action follows.
+
+Three judgment calls of the independent review need no change. First, line 92 of `README.md` says that the implementer runs `git commit --trailer "Cstack-Unit: <n>"` "with the number of its unit written in the command". That stays true, because the command in `cstack/skills/resolve-issue/agents/implementer.md` (line 39) still carries the trailer. Only the rules against a shell variable and a message file went. Second, `oldTestLines()` keeps `publishOver`, as the decision on its signature under `## Decisions` asks. Third, the title of the case at line 37 of `cstack/test/prompts.test.ts` still says "the line Cstack-Unit written in the command". Its check still looks for the trailer inside the `git commit` command, so the title only overstates the case a little. The fourth call, the status line of ADR-RQG-C, is now done, see below.
+
+One review note is inverted, and it needs no action. The log calls the function form of the `programs` parameter of `commandsOf()` unused. In fact both hook callers use the function form: `cstack/src/hook/git-rules.ts` line 18, and `cstack/src/hook/run-records.ts` lines 60 and 61. Only the tests in `cstack/test/hook-shell.test.ts` use the list form.
+
+Every earlier question is resolved as the user chose. The three extra mentions of the audit in `README.md`, at the old lines 57, 97 and 192, are gone, and the search of the README finds no "audit". Line 3 of `docs/decisions/ADR-RQG-C-expected-steps-of-a-run.md` starts with the withdrawal and keeps the three earlier sentences, with the link to ADR-PTP-B, in commit dfaa42e6. Line 1 of `cstack/src/hook/shell.ts` now says "Finds the commands of given programs inside a shell command, without running it." The five negative criteria were confirmed, and the review log says each one has code that enforces it and a test that fails without that code.
+
+The change is easy to undo. Reverting the branch brings everything back, and decision 8 of the epic also allows reinstalling 0.7.0. The locked choices are cited and not reopened: the two new places of the shared pieces and the ticket order, from the CTO review block of the ticket. I checked security, the data model, scale, failure and rollback, edge cases of the output, operations and cost, and reversibility, and found nothing to raise there.
 
 ## Non-blocking questions
 
