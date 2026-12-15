@@ -263,6 +263,8 @@ Impact notes. A search of `cstack/`, `.github/` and the scripts for the deleted 
 
 Findings of the four reviewers. Correctness, security and conventions found nothing. For both negative criteria, they confirmed that they hold today and that no test enforces them, which is acceptable for a ticket that adds no behaviour. Simplicity found one point: `writeFakePrograms` in `cstack/test/helpers/publish-env.ts` is still exported although only its own file calls it. Declined, because `## Decisions` says to keep that helper as it is. The full test run passed in the build phase, and no file changed in review.
 
+Independent review: it changed nothing. It raised one judgment call. `writeFakePrograms` in `cstack/test/helpers/publish-env.ts` is still exported, but only its own file calls it now. The reviewer left it, because `## Decisions` says to keep that helper as it is. Dropping the `export` can wait for a later ticket.
+
 ## Briefing
 
 ## Non-blocking questions
