@@ -329,6 +329,8 @@ I reproduced the hang. Under load, Node sometimes neither finishes writing the p
 
 No fix was needed.
 
+Independent review: no fix and no change of the branch. The reviewer found no bug, no missing acceptance criterion, no security problem and no broken convention. It raised three judgment calls, for the pull request body. First, the check of the old tests has no publish-level test for a git command that runs out of time, but it shares `runTemporaryPatch()` and the same one-line handling with the check of the new tests. Second, when the apply runs out of time and every file is put back, `putBack()` prints its "put back these files" line on standard output and the timeout message follows on the error output, so they repeat each other a little. Third, the git calls of `cstack marker fix` still have no time limit, as the plan decided.
+
 <phase review findings and fixes; phase independent-review: fixes and judgment calls>
 
 ## Briefing
