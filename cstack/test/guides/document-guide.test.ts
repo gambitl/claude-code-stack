@@ -17,4 +17,8 @@ describe("the document guide", () => {
     const text = section("## Record every big decision");
     expect(text).toContain("Write the short name of the record on the same line as `WHY:`.");
   });
+
+  it("never holds the word audit", () => {
+    expect(raw.toLowerCase()).not.toContain("audit");
+  });
 });
