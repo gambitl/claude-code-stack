@@ -1,6 +1,6 @@
 # ADR-RQG-A: How helpers and units run inside a ticket
 
-Status: accepted, 2026-11-24.
+Status: accepted, 2026-11-24. [ADR-ART-D](ADR-ART-D-the-shape-of-a-run.md) changed it in part on 2026-12-15. In the run of epic #245, one builder replaces the executor and the implementers. The rule that every helper starts as a sub-agent stays.
 Ticket: https://github.com/gambitl/claude-code-stack/issues/93
 
 ## Context
