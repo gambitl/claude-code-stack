@@ -433,7 +433,6 @@ Fixes #242
 - 2026-12-15, executor run 1 (continued): ran the four reviews, the independent review, the update of the branch (rebase onto main with no conflict, typecheck and tests green), the documentation (comments on #242 as a waiting comment, #262 and #264), the briefing and the pull request draft. Returned an interim report at phase 8, then the done report.
 - 2026-12-15, executor run 1: moved ticket #242 to "in progress" with cstack tracker move, ran npm ci in cstack/ (node_modules was missing), and built units 1, 2 and 3 with fresh implementers. All three units have a commit with their Cstack-Unit trailer. No unit was stuck.
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
 ## History
 
