@@ -267,6 +267,31 @@ Independent review: it changed nothing. It raised one judgment call. `writeFakeP
 
 ## Briefing
 
+### What you should know about what was built
+
+The end-to-end test of a whole run is gone, together with the 17 fixtures that only it read. That makes 18 files and 699 deleted lines, and no file under `cstack/src/` changed. It does exactly what the ticket asked. I checked it again just now: nothing under `cstack/` names the deleted files, and the end-to-end test without Orca and the public text scanner both pass.
+
+**What you need to do.** Nothing before the pull request opens. You merge it yourself, as usual, and no merge button needs special care here.
+
+**What to watch.**
+
+- The check of old tests in `cstack publish` will make 18 runs, one for each deleted file, because it counts every fixture as a test file. The old test should pass there, because the check puts its fixtures back. The 17 other runs find no test and do not block the push. The pull request must describe what the check really prints, not this forecast.
+- Until milestone A2 is done, no test plays a whole run any more. A wrong command name in a guide is still caught by `manifest.test.ts`. A broken chain between two phases would only show in a real run. The risk stays small, because no version is released before milestone A3.
+
+### Details
+
+The build matches the plan. Commit 823adeb, `test(tests): delete the end-to-end test of a whole run and its fixtures`, deletes `cstack/test/e2e/resolve-issue.test.ts` and 17 files under `cstack/test/fixtures/e2e/` (`plan.md`, `retro.md`, `sections/` and `units/`), with 699 deleted lines in all. `git diff --stat origin/main..HEAD -- cstack` lists only these 18 files. After the build, `cstack/test/e2e/` holds `bin/`, `chain.ts` and `no-orca.test.ts`, and `cstack/test/fixtures/e2e/` holds only `project/`. The search of unit 1 (`grep -rn -I -E 'resolve-issue\.test|fixtures/e2e/(sections|units|plan\.md|retro\.md)' cstack`, without `node_modules` and `dist`) prints nothing, so negative criterion 1 holds. No path under `cstack/src/` changed, so negative criterion 2 holds. I ran `npx vitest run test/e2e/no-orca.test.ts test/fixtures-public.test.ts` in `cstack/` after the build: both files passed, with 358 cases. The review log says that the full `npm test` and `npm run typecheck` passed in the build phase. Every commit of the branch has the no-reply address as author and as committer.
+
+The earlier questions are all settled. The point about the forecast of the check of old tests was settled by the user on 2026-12-15, and the line of `## Decisions` now says that the pull request describes the real output. That output is not known yet, because `cstack publish` has not run. The user accepted the two negative criteria on 2026-12-15. The run had no blocking question, and the build found no new one.
+
+The check of old tests is the one spot to watch at the push, and it is non-blocking. `isTestFile()` counts any path under a `fixtures` folder as a test file (`cstack/src/test-files.ts`, line 1). That includes `units/2/src/math.js` and `units/3/README.md`, which do not look like tests. `listOldTests()` lists every deleted test file (`cstack/src/publish/old-tests.ts`, line 96), and each run restores the whole group at once (`cstack/src/publish/old-tests.ts`, line 184). So the old whole-run test gets its fixtures back and should pass on the new code. The 17 fixture runs make vitest print "No test files found", which gives an empty report that does not block the push, as I checked before the plan. A failing case never blocks the push either (`cstack/src/publish/old-tests.ts`, line 145). If the executor copied the old forecast into the pull request, it would report failures that never happened. By default, the line of `## Decisions` prevents that.
+
+The loss of coverage is the second spot to watch, and it is non-blocking. Decision 1 of the ticket cut in epic #245 removes this test on purpose, and I do not reopen it. What goes is the only test that ran the commands of the guides in the order of the phases. What stays is the scan of `cstack` command mentions in every guide and prompt, which `cstack/test/manifest.test.ts` runs (line 6: "import { extractMentions, mentionScanApplies, mentionProblems } from "./helpers/command-mentions.js";"). So a guide that names a removed command still fails the tests, which also covers the negative criterion of US-13 for tickets #249 and #250. A guide that skips a step between two phases would not fail any test. Decision 9 of the epic says that no version is released before milestone A3, so no user meets such a break before the epic adds its own checks.
+
+One small leftover stays, and it can wait. `writeFakePrograms()` is still exported (`cstack/test/helpers/publish-env.ts`, line 132), but its only caller is now its own file (line 175). The simplicity reviewer and the independent reviewer both left it, because `## Decisions` keeps that helper as it is. Dropping the `export` fits any later ticket that touches this helper. It is not a question for anyone.
+
+I checked security and authorization, the data model, scale, user-facing edge cases, operations and cost, reversibility and hidden coupling, and found nothing: the change touches only test files, and `git revert 823adeb` brings every deleted file back.
+
 ## Non-blocking questions
 
 none
