@@ -37,7 +37,7 @@ Sometimes the answer to a missed stop changes a decision. Then the build phase i
 
 In the deliver phase, the lead session completes the page. It writes the decisions taken alone first, then the real complexity, the scalability and the link to the pull request. It writes the documentation and the comments on the dependent tickets, and then the retrospective. Then it runs `cstack publish`, which makes the single push of the run and opens the pull request. The phase ends when `cstack publish` exits with 0.
 
-Five protections stay in the run. The CTO advisor reads the approach before the code. The tests are proved at the push. An agent that did not write the code reviews the branch. The public text rules are checked. The sourced facts of the page are checked. `cstack` checks the end of the check phase and the push. Between them, it checks nothing more, except that the build phase does not close while a stop waits for an answer.
+Five protections stay in the run. The CTO advisor reads the approach before the code. The tests are proved at the push. An agent that did not write the code reviews the branch. The public text rules are checked. The sourced facts of the page are checked. `cstack` checks the end of the check phase and the push. Between them, it checks only the close of the build phase. That close needs a passing review on the current code, and no stop that waits for an answer.
 
 ### The four roles that stay
 
