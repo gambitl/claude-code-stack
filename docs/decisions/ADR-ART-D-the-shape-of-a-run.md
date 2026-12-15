@@ -9,7 +9,7 @@ Specification: [`docs/projects/agents-run-the-ticket.md`](../projects/agents-run
 
 A run is one trip of a ticket through the resolve-issue skill, from the ticket to the pull request. A run of version 0.7.0 goes through 15 phases. It writes a plan file, and it uses ten agents, each with its own prompt.
 
-Epic #245 replaces this run. The specification spreads the new rules over the user stories user stories 4 to 10 of the specification. This record gathers them in one place. Four tickets of the next milestone, #256, #257, #258 and #261, build from it. The switch to four phases in #262 builds from it too.
+Epic #245 replaces this run. The specification spreads the new rules over user stories 4 to 10 of the specification. This record gathers them in one place. Four tickets of the next milestone, #256, #257, #258 and #261, build from it. The switch to four phases in #262 builds from it too.
 
 Some terms come back often, so here is what each one means. The lead session is the Claude Code session in which the maintainer starts a run. The builder is the agent that builds the ticket from the page. The page is the short markdown text that replaces the plan file. The lead session writes it, and every agent of the run reads it.
 
