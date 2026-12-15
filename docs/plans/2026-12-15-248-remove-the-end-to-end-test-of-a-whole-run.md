@@ -277,6 +277,10 @@ none
 
 ## Documentation
 
+- Comment on ticket #248, waiting for the pull request link. `cstack publish` posts it after the checks are green: https://github.com/gambitl/claude-code-stack/issues/248
+- Comment on ticket #249, which #248 feeds, posted: https://github.com/gambitl/claude-code-stack/issues/249
+- No decision record, no specification page and no README change, as the documentation duties say.
+
 ## Executor notes
 
 ## Hand-off log
