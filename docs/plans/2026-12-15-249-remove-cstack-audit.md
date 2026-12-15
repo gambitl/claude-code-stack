@@ -418,9 +418,44 @@ The shell parser moved from `cstack/src/audit/shell.ts` to `cstack/src/hook/shel
 
 The new cases check that `cstack audit` is an unknown command with exit code 2, that the manifest lists fifteen commands, that no guide starts with a block of mandatory steps, that the retro template has no `## Steps`, and that nothing imports the removed files. The moved cases of the shell parser and of `oldTestLines()` pass on their new paths. `cstack/test/hook.test.ts` has no change and passes. `npm run typecheck` and the full `npm test` pass.
 
-## What to expect from the check of the old tests
+## What the check of the old tests printed
 
-`cstack publish` runs the old version of each changed or deleted test file on the new code. The old audit tests import files that this branch deletes, and the old tests of the blocks read text that it deletes. So some of them fail there, and that is expected. Such a failure is information and never stops the push. The section about the checks, which `cstack publish` writes below, lists each failing file. Each one fails because the code or the text it tests is gone.
+Before the push, I ran `cstack publish --checks-only` on commit 13c9e49. It printed these two summary lines:
+
+```text
+publish: new tests: proved on commit 13c9e49, 19 file run(s), 14 case(s) fail on an assertion, 6 case(s) fail with an error, 287 case(s) pass on the old code
+publish: old tests: failed on commit 13c9e49, 34 file run(s), 0 unstable case(s)
+```
+
+The check of the old tests ran the version on `main` of 34 changed or deleted test files on the new code. Seven of them pass: `cli.test.ts`, `old-tests.test.ts`, `guides/phases-have-guides.test.ts`, `e2e/chain.ts` and the three deleted fixtures. Each of the other 27 files has failing cases, and these failures are information only. Here is why each one fails, with its number of failing cases:
+
+- `audit.test.ts` (122): it runs `cstack audit`, which this branch removes. Its cases of `oldTestLines()` now live in `old-tests.test.ts`.
+- `audit-calls.test.ts` (32): it imports a file of `cstack/src/audit/`, which this branch deletes.
+- `audit-conditions.test.ts` (23): it imports a file of `cstack/src/audit/`, which this branch deletes.
+- `audit-records.test.ts` (11): it imports a file of `cstack/src/audit/`, which this branch deletes.
+- `audit-main-session.test.ts` (9): it imports a file of `cstack/src/audit/`, which this branch deletes.
+- `audit-chained-close.test.ts` (2): it runs `cstack audit`, which this branch removes.
+- `audit-match.test.ts` (1): it imports a file of `cstack/src/audit/`, which this branch deletes.
+- `audit-version-1.test.ts` (1): it runs `cstack audit`, which this branch removes.
+- `audit-shell.test.ts` (1): it imports `cstackCommands()` from the old path. Its cases now run on `commandsOf()` in `hook-shell.test.ts`.
+- `guide-steps.test.ts` (18): it tests `cstack/src/guide-steps.ts`, the reader of the blocks, which this branch deletes.
+- `guides/steps-blocks.test.ts` (1): it imports that deleted reader to check the blocks of the guides.
+- `guides/retro-guide.test.ts` (1): it imports that deleted reader, and it checks the section of the retro guide that ran the audit.
+- `guides/document-guide.test.ts` (1): the file cannot load, because it imports that deleted reader.
+- `guides/independent-review-entry.test.ts` (1): the file cannot load, because it imports that deleted reader.
+- `guides/plan-guards.test.ts` (1): the file cannot load, because it imports that deleted reader.
+- `guides/ticket-read.test.ts` (1): the file cannot load, because it imports that deleted reader.
+- `manifest.test.ts` (1): the file cannot load, because it imports that deleted reader.
+- `skill-size.test.ts` (1): the file cannot load, because it imports that deleted reader.
+- `guide.test.ts` (2): its cases expect `cstack guide` to hide a block and to exit with 3 when a block never closes, and the command now prints the guide as it is.
+- `next.test.ts` (2): its cases expect `cstack next` to hide a block and to exit with 3 when a block never closes, and the command now prints the guide as it is.
+- `guides/executor-bookkeeping.test.ts` (9): each case reads the block of one executor guide, and the blocks are gone.
+- `guides/executor-launch.test.ts` (1): the case reads the blocks to find the executor and the report commands, and the blocks are gone.
+- `guides/orca-worker.test.ts` (3): each case checks that the block of one guide names no Orca worker, and the blocks are gone.
+- `guides/questions-guards.test.ts` (2): the cases check the order of the steps in the block of the questions guide, and the block is gone.
+- `guides/decision-record-duties.test.ts` (2): the cases check two sentences of the plan and briefing guides that existed only for the audit, and this branch deletes them.
+- `prompts.test.ts` (3): the cases check sentences of the implementer prompts that existed only for the audit, and this branch deletes them.
+- `retro-template.test.ts` (4): the cases check the section `## Steps` of the retro template, and this branch deletes it.
 
 ## Judgment calls from the independent review
 
