@@ -282,7 +282,9 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Ticket comment on #243, posted with cstack tracker comment: https://github.com/gambitl/claude-code-stack/issues/243
+- Comment on the dependent ticket #259, posted with cstack tracker comment: https://github.com/gambitl/claude-code-stack/issues/259
+- Manifest, guide, README, decision record and specification page: nothing to write, as the Documentation duties say.
 
 ## Executor notes
 
