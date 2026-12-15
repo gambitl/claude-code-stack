@@ -467,7 +467,17 @@ The verdict "send back" means that the approach does not do what the ticket asks
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes. The branch adds two decision records, changes line 3 of ADR-RQG-A and two lines of the specification. No code, prompt or guide mentions the new records, and no test reads `docs/decisions/`. Nothing outside the diff depends on it.
+
+Correctness review. One real gap: ADR-ART-D closed the check phase only on a verdict or a stop that a verdict opened, so a failed CTO advisor or a third send-back could not close it. Fixed in the commit "close gaps found in review": the maintainer may now ask to go on without a verdict, only that answer replaces the verdict, and a third send-back stop is followed by a fix and a new reading. The build-phase close check is now named in ADR-ART-D as the one check between the two ends.
+
+Security review. Nothing found. Both negative criteria hold, enforced by the reversal sentences in ADR-ART-C and ADR-ART-D and by the absence of private names.
+
+Conventions review. Terms without a first explanation were fixed: moment, success measure 2, the five protections (now linked to ADR-ART-D), runs 9 and 10, and the shorthand for the user stories. Declined: a shorter status line in ADR-RQG-A, because ADR-SIC-B and ADR-RQG-C also note a partial change on the status line.
+
+Simplicity review. Declined as follow-ups: moving repeated definitions and the repeated rule of a build phase that stays open into one record. Each record must stand alone for the tickets that build from it, so the repeats stay.
+
+Tests: `npm run typecheck` and `npm test` in `cstack/` passed (122 files, 2234 tests).
 
 ## Briefing
 
