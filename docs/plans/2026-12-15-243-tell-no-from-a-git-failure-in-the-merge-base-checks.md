@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/merge-base-git-failure
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-15T15:37:41+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-15T16:05:47+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -302,7 +302,35 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: fix(cli): tell a real no from a git failure in the merge-base checks of cstack publish
+
+````markdown
+## What this changes
+
+`cstack publish` asks git twice whether one commit is already in the history of another, with `git merge-base --is-ancestor`. Git answers with its exit code. Code 1 means no. Any other non-zero code means that git could not answer.
+
+Before this change, cstack read every failure as "no". Before the push, that gave a wrong refusal about a commit the local branch lacks. During the update of the branch, it started a merge or a rebase for nothing.
+
+Now only exit code 1 means "no". Any other result, even one with no exit code, stops `cstack publish` with exit code 5. The error output of git is shown, nothing is pushed, and the branch does not change. A real "no" behaves as before: the push is refused with code 1, and the update still runs the merge or the rebase.
+
+## Files touched
+
+- `cstack/src/publish/branch.ts` has a new private helper, `isAncestor()`, which both checks use. Its error output goes through `redact()`.
+- `cstack/test/publish.test.ts` has two new cases at the end of the block for failed git reads. They use a fake `git` that exits with 128 on this command. A reviewer checked that both fail on the old code.
+
+## Decisions and judgment calls
+
+- The text of code 5 in `cstack/src/manifest.ts` and the publish guide stay as they are. They already cover a failed git command in the push or the update.
+- The new messages tell the agent to run `cstack publish` again. The publish guide tells it to submit a failed report on code 5. So in practice the agent stops cleanly. The case where git cannot read `HEAD` already behaves like this.
+- `commitOnBranch()` in `cstack/src/plan/commits.ts` has the same flaw. The ticket names only the two checks of `branch.ts`. Its only use in `cstack publish` is the check of gone commits, which #259 removes.
+- #242 also adds tests at the end of `publish.test.ts`. The second pull request to merge may need a small update there. Keep both sets of tests.
+
+## Tests
+
+`npm run typecheck` and the full `npm test` in `cstack/` pass, also after the rebase onto `main`. The plan file is `docs/plans/2026-12-15-243-tell-no-from-a-git-failure-in-the-merge-base-checks.md`.
+
+Fixes #243
+````
 
 ## Documentation
 
@@ -312,13 +340,16 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- `cstack/node_modules` was missing in the worktree, so `npm ci` ran in `cstack/` before the first test.
+- The implementer wrote the code and the tests together and did not watch the first new case fail on the old code. The correctness reviewer did that check in a scratch copy of the old `branch.ts`.
+- A foreground `sleep` is blocked in the harness, so waiting for helpers used background `until` loops. I stopped each leftover loop with TaskStop.
+- The briefing advisor noted a gap between the new messages ("run cstack publish again") and the publish guide (report failed on code 5). The user chose to keep the guide, so it is only in the pull request body.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
 - 2026-12-15: executor started the build. Moved #243 to "in progress" with cstack tracker move. Ran npm ci in cstack/.
+- 2026-12-15: built unit 1 with one implementer, ran four reviewers and the independent review (no change needed), rebased onto main, documented #243 and #259, got the CTO briefing, drafted the pull request. Returned a done report.
 
 ## History
 
