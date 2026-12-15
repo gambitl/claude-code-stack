@@ -1,16 +1,3 @@
-<!-- mandatory steps
-action: write-architecture
-helper: resolve-issue:cto-review plan-delta | new-structural-decision
-action: write-decisions
-action: write-facts
-action: write-implementation-units
-action: write-documentation-duties
-command: cstack next --done plan
-action: approval-gate
-command: cstack next --done plan
-helper: resolve-issue:executor
--->
-
 # Phase `plan`: write the plan and get it approved
 
 You use this guide in the `plan` phase. It starts only when every blocking question has an answer.

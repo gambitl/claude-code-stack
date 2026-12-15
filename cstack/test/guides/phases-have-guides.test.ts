@@ -1,4 +1,5 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { PHASES } from "../../src/phases.js";
@@ -30,5 +31,14 @@ describe("guides and phases", () => {
 
   it("finds no problem in the real phases and guides", () => {
     expect(guideProblems([...PHASES.map((phase) => phase.name), ...OTHER_GUIDES], realGuides)).toEqual([]);
+  });
+
+  it("finds no guide that starts with a block of mandatory steps", () => {
+    const guides = fileURLToPath(new URL("../../guides/", import.meta.url));
+    const found = readdirSync(guides, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+      .map((entry) => join(entry.parentPath, entry.name))
+      .filter((file) => readFileSync(file, "utf8").split("\n")[0]?.startsWith("<!-- mandatory steps"));
+    expect(found).toEqual([]);
   });
 });

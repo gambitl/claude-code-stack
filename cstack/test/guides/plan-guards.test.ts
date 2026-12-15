@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { readSteps } from "../../src/guide-steps.js";
 
 const guide = () => readFileSync(new URL("../../guides/resolve-issue/plan.md", import.meta.url), "utf8");
 
@@ -48,26 +47,6 @@ describe("plan guide: the three guards", () => {
     const i = gate.indexOf(GATE);
     expect(i).toBeGreaterThanOrEqual(0);
     expect(gate.slice(i + GATE.length).startsWith("\n\nTell the user the path of the plan file")).toBe(true);
-  });
-  it("the block lists the steps in the new order", () => {
-    const result = readSteps(guide(), "plan.md");
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    const names = result.steps.map((s) =>
-      s.kind === "command" ? `command: ${s.command}` : s.kind === "action" ? `action: ${s.action}` : `helper: ${s.helper}`,
-    );
-    expect(names).toEqual([
-      "action: write-architecture",
-      "helper: resolve-issue:cto-review",
-      "action: write-decisions",
-      "action: write-facts",
-      "action: write-implementation-units",
-      "action: write-documentation-duties",
-      "command: cstack next --done plan",
-      "action: approval-gate",
-      "command: cstack next --done plan",
-      "helper: resolve-issue:executor",
-    ]);
   });
 });
 

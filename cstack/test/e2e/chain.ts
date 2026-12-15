@@ -6,7 +6,6 @@ import { accessSync, constants, cpSync, existsSync, mkdirSync, mkdtempSync, read
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { expect } from "vitest";
-import { withoutBlock } from "../../src/guide-steps.js";
 
 const CSTACK = join(import.meta.dirname, "..", "..");
 const FIXTURES = join(import.meta.dirname, "..", "fixtures", "e2e-orca");
@@ -136,10 +135,7 @@ export async function createChain(options: { orca: boolean; orcaMode?: "old" | "
     return `cstack ${words.join(" ")}`;
   };
   const check = (source: string, args: string[]) => {
-    // A command that only the block of mandatory steps names does not count.
-    const prose = withoutBlock(source, "the text that names the command");
-    if (!prose.ok) throw new Error(prose.message);
-    expect(prose.text, `no text names "${written(args)}"`).toContain(written(args));
+    expect(source, `no text names "${written(args)}"`).toContain(written(args));
   };
 
   const calls = (program: string): Call[] =>
