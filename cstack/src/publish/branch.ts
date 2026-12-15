@@ -16,6 +16,14 @@ export function readHead(options: Options): { commit: string } | { error: string
   return r.ok ? { commit: r.stdout.trim() } : { error: redact(r.stderr).trim() };
 }
 
+/** Asks whether `commit` is an ancestor of HEAD. Only exit code 0 is yes and only 1 is no. Any other result is the error output of git. */
+function isAncestor(commit: string, options: Options): boolean | { error: string } {
+  const r = runProgram("git", ["merge-base", "--is-ancestor", "--end-of-options", commit, "HEAD"], options);
+  if (r.code === 0) return true;
+  if (r.code === 1) return false;
+  return { error: redact(r.stderr).trim() };
+}
+
 /** The commit of the branch on `origin`, or undefined when the branch is not there yet. */
 export function remoteBranchHead(branch: string, options: Options): string | undefined {
   const r = runProgram("git", ["ls-remote", "--heads", "origin", `refs/heads/${branch}`], options);
@@ -42,7 +50,14 @@ export function pushBranch(branch: string, options: Options): string | undefined
   if (remote !== undefined) {
     const fetched = git(["fetch", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`]);
     if (!fetched.ok) throw new PublishFailure(`Fetching the branch from origin failed: ${redact(fetched.stderr.trim())}`, 5);
-    if (!git(["merge-base", "--is-ancestor", "--end-of-options", remote, "HEAD"]).ok) {
+    const ancestor = isAncestor(remote, options);
+    if (typeof ancestor === "object") {
+      throw new PublishFailure(
+        `git could not check whether the branch ${branch} on origin is part of your local branch, so nothing was pushed. Check the repository, then run cstack publish again.\n${ancestor.error}`,
+        5,
+      );
+    }
+    if (!ancestor) {
       throw new PublishFailure(
         `The branch ${branch} on origin has a commit that your local branch does not have. cstack never forces a push, so nothing was pushed. Bring the remote commits into your branch first.`,
         1,
@@ -64,7 +79,14 @@ export function updateBranch(target: string, integration: "merge" | "rebase", op
   const ref = `refs/remotes/origin/${target}`;
   const fetched = git(["fetch", "origin", `+refs/heads/${target}:${ref}`]);
   if (!fetched.ok) throw new PublishFailure(`Fetching ${target} from origin failed: ${redact(fetched.stderr.trim())}`, 5);
-  if (git(["merge-base", "--is-ancestor", "--end-of-options", ref, "HEAD"]).ok) return false;
+  const ancestor = isAncestor(ref, options);
+  if (typeof ancestor === "object") {
+    throw new PublishFailure(
+      `git could not check whether ${target} is part of your branch before the update, so nothing was pushed and the branch did not change. Check the repository, then run cstack publish again.\n${ancestor.error}`,
+      5,
+    );
+  }
+  if (ancestor) return false;
 
   const start = readHead(options);
   if ("error" in start) {
