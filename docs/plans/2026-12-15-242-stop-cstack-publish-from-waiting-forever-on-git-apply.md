@@ -311,6 +311,23 @@ I reproduced the hang. Under load, Node sometimes neither finishes writing the p
 
 ## Review log
 
+### Impact notes
+
+- `runTemporaryPatch()` has two callers only, `cstack/src/publish/new-tests.ts` and `cstack/src/publish/old-tests.ts`. Both now handle the new kind `timed out`. Both already turn `not back` into exit code 5, and `run` of that kind is now optional, which neither caller reads.
+- `putBack()` and `fingerprintsOf()` moved to `cstack/src/temporary-patch.ts`. Their only other user is `cstack/src/commands/marker-fix.ts`, which passes its own prefix. Its tests (`cstack/test/marker-fix.test.ts`) exercise the output.
+- The usual companions of `cstack/src/temporary-patch.ts` are its test file and the two check files, all touched. `cstack/src/manifest.ts` already names a git command of a check under code 5, so it stays.
+- ADR-PVL-B (put files back only when they are as cstack left them) still holds, because the apply timeout uses the same `putBack()`.
+- Tests to run: `cstack/test/temporary-patch.test.ts`, `cstack/test/publish.test.ts`, `cstack/test/marker-fix.test.ts`, `cstack/test/new-tests.test.ts`, `cstack/test/old-tests.test.ts` and `cstack/test/guides/publish-guards.test.ts`.
+
+### Findings of the four reviewers
+
+- Correctness: no finding at confidence 80 or above. One note at about 40, declined: in the test "stops a git apply that does not end", the fake `git` runs the real git as a child before `exec sleep`, so on a very busy machine a slow real git could outlive the 0.5-second limit. The plan measured at most 44 ms per call, and the plan fixes this shape of fake, so it stays.
+- Security: no finding at confidence 80 or above. One note at about 30, declined: a wrapper `git` that does not use `exec` would not be stopped by `SIGKILL`. The real git and the test fakes use `exec`.
+- Conventions and abstractions: no finding at confidence 80 or above.
+- Simplicity: nothing to cut.
+
+No fix was needed.
+
 <phase review findings and fixes; phase independent-review: fixes and judgment calls>
 
 ## Briefing
