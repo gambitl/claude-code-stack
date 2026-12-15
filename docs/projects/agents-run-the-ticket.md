@@ -53,6 +53,19 @@ Only the token and time results are published as figures, because this repositor
 - A new guide or prompt does not repeat what a message of `cstack` already says.
 - The comparison material stays private. No public text names an employer, a client or a work ticket. No public text gives a figure from work other than the token and time results.
 
+### Milestone A0: Clear the ground
+
+#### US-13: Remove what the new run will not use, before building
+
+As the maintainer, I want to remove first the parts of `cstack` that the new run will not use, so that the new parts are built on a smaller base.
+
+- AC1: `cstack audit` goes. It checked, by reading the session files, that a run followed the mandatory steps of the 15 guides. With four phases and a builder that organises its own work, nothing is left to audit. The blocks of mandatory steps in the guides go with it.
+- AC2: The files that the audit folder lends to the hook and to `cstack publish` move to a folder that fits them.
+- AC3: The end-to-end test of a whole run goes. It played a full run through the 15 phases, with a fake `gh` and a fake Orca, up to the push. The test of the tracker chain without Orca stays.
+- AC4: `cstack plan status` and `cstack plan section` go. They only helped the agents to read the plan file.
+- AC5: These removals do not wait for the decision of #230.
+- AC (negative): No guide, prompt or README still names a removed command.
+
 ### Milestone A1: The page and the run state
 
 #### US-1: One short page is the plan
@@ -62,11 +75,12 @@ As the maintainer, I want one short page to hold the approach of a run, so that 
 - AC1: The lead session writes the page in markdown. It writes it through a `cstack` command, because the hook refuses an agent's writes in the folder of the run records.
 - AC2: `cstack` reads only three fixed places in the page. They are the sourced facts, the decisions taken alone, and the text of the pull request. Everything else on the page is free prose.
 - AC3: The times, the verdicts, the branch and the answers of the maintainer go into the run state, never into the page.
-- AC4: `cstack` turns the page into an HTML file for the maintainer and prints its path. The text stays the agent's own, and `cstack` only lays it out.
-- AC5: The HTML file escapes all text. It refuses raw HTML in the markdown, and it holds no script.
-- AC6: The page is written in the language of the conversation. The text of the pull request is written in the records language of the settings, which is English by default.
-- AC7: A run no longer writes a file in `docs/plans/`. The plans already there stay as they are.
-- AC (negative): A ticket whose text holds a `<script>` tag shows that tag as plain text on the page, and the page runs no script.
+- AC4: Each visual is a separate file in the run folder, and the page refers to it. A chart or a diagram is an SVG file. A sketch of a front-end page is a small HTML file with its own style. The agents read the text of the page, and they open a visual only when they need it.
+- AC5: `cstack` builds one HTML file for the maintainer from the page and its visuals, and it prints its path. The text stays the agent's own, and `cstack` only lays it out. A small markdown converter written for `cstack` does the work, with no new runtime dependency.
+- AC6: The HTML file escapes all text of the page. It shows an SVG file as an image, which can never run a script or load anything. It shows a sketch in a sandboxed frame, which cannot run a script. A Content Security Policy at the top of the file forbids every script and every network access.
+- AC7: The page is written in the language of the conversation. The text of the pull request is written in the records language of the settings, which is English by default.
+- AC8: A run no longer writes a file in `docs/plans/`. The plans already there stay as they are.
+- AC (negative): A ticket whose text holds a `<script>` tag shows that tag as plain text on the page, and the page runs no script. A visual that holds a script cannot run it either.
 - AC (negative): `cstack` refuses a page whose fixed places do not have their expected form, and it names the place.
 
 #### US-2: The facts of the page are checked against their source
@@ -87,6 +101,8 @@ As the maintainer, I want `cstack` to keep the state of a run in its own file, s
 - AC1: `state.json`, the run state that ADR-SIC-B created, holds the times of the phases. It also holds the time of each stop and of each answer, the verdicts of the CTO advisor, the branch, the pull request and the record of the independent review.
 - AC2: Only `cstack` writes the run state, as today.
 - AC3: A run that stops in the middle can resume from the page, the run state and the branch, with nothing else.
+- AC4: A run takes the name of its ticket key, cleaned so that it can be a folder name. The option `--plan <file>` of the commands becomes `--run <name>`.
+- AC5: Since step 2, a run can say once, with a reason, that its ticket adds no new behaviour. This switches off the push check that the new tests fail on the old code. The builder now records this line and its reason in the run state, through a `cstack` command.
 - AC (negative): An agent's Edit or Write in the folder of the run records is refused by the hook, as today.
 
 ### Milestone A2: The new resolve-issue
@@ -145,13 +161,14 @@ As the maintainer, I want one required review by an agent that did not write the
 - AC2: The agent and the model of the independent review still come from the `review` setting, as today.
 - AC3: The builder may add other reviews when it judges them useful.
 - AC4: The prompts of the three focused code reviewers are removed.
+- AC5: When the run state says that the ticket adds no new behaviour, the independent reviewer checks the reason.
 - AC (negative): `cstack publish` refuses the push when the run state holds no independent review.
 
 #### US-9: The run ends with a delivery, not a question
 
 As the maintainer, I want to receive the pull request and the page at the end, so that I see first what the agents decided alone.
 
-- AC1: The page of the delivery starts with the decisions taken alone. Then it gives the real complexity, then the scalability, then the link to the pull request.
+- AC1: The page of the delivery starts with the decisions taken alone. A line that says the ticket adds no new behaviour comes first among them. Then the page gives the real complexity, then the scalability, then the link to the pull request.
 - AC2: After the build, the CTO advisor reads the code. It states the real complexity, and it flags each decision on the four topics that the agents took alone.
 - AC3: A flagged decision is a missed stop. It appears first on the page, and the run stops before the push so that the maintainer decides.
 - AC4: The documentation and the retrospective are written as today, from the page and the run state.
@@ -174,10 +191,11 @@ As the maintainer, I want the skill to say only what the new run needs, so that 
 As the maintainer, I want every `cstack` command to work without the plan file, so that the plan file can go.
 
 - AC1: `cstack publish` takes the title and the body of the pull request from the page, and the branch from the run state. It refuses to push while a stop waits for an answer. It keeps the proof of the tests and the option `--checks-only`.
-- AC2: `cstack audit` and `cstack measure` read the phases, the stops and the answers from the run state.
+- AC2: `cstack measure` reads the phases, the stops and the answers from the run state.
 - AC3: `cstack measure` reports the number of stops of a run.
 - AC4: The template of the retrospective reads the page and the run state.
 - AC5: The last ticket of the milestone removes the plan reader, the plan template, the plan format and every command that exists only for the plan file.
+- AC6: Each ticket removes at once the plan code that it replaces. No command reads both the plan and the page.
 - AC (negative): No command reads a file in `docs/plans/` any more.
 
 ### Milestone A3: Release, run and decide
@@ -198,7 +216,7 @@ As the maintainer, I want to compare the new version with version 0.7.0 on the s
 
 **In scope:**
 
-1. The page, its fixed places, its HTML file and the check of its facts (US-1 and US-2).
+1. The page, its fixed places, its visuals, its HTML file and the check of its facts (US-1 and US-2).
 2. The run state, which takes over what the plan header held (US-3).
 3. The four phases of a run (US-4).
 4. The stop rule before the code and during the build, with the CTO advisor's verdict (US-5 and US-7).
@@ -208,6 +226,7 @@ As the maintainer, I want to compare the new version with version 0.7.0 on the s
 8. The new skill text, guides and prompts, and the rewritten settled decisions (US-10).
 9. The commands that move to the page and the run state, and the removal of the plan file (US-11).
 10. A release, runs 9 and 10, the blind review and ADR-ART-E (US-12).
+11. The removal of `cstack audit`, of the end-to-end test of a whole run, and of `cstack plan status` and `cstack plan section`, before anything is built (US-13).
 
 **Out of scope:**
 
@@ -221,7 +240,9 @@ As the maintainer, I want to compare the new version with version 0.7.0 on the s
 
 ## 6. Milestones and sequencing
 
-**A1 The page and the run state.** This milestone teaches `cstack` to take the page, check its facts, lay it out in HTML and keep the run state. It carries US-1, US-2 and US-3. Nothing in the skill uses them yet. It is the foundation, and it blocks A2. It starts only after the decision of #230, because one of the five protections is the proof at the push that step 2 built, and that decision may change it.
+**A0 Clear the ground.** This milestone removes `cstack audit`, the end-to-end test of a whole run, and the commands `cstack plan status` and `cstack plan section`. It carries US-13. It does not wait for #230, because none of these parts touches the proof at the push. Without the end-to-end test, each ticket of A2 can remove at once the plan code that it replaces, with no double path.
+
+**A1 The page and the run state.** This milestone teaches `cstack` to take the page and its visuals, check its facts, lay it out in HTML and keep the run state. It carries US-1, US-2 and US-3. It also writes ADR-ART-C and ADR-ART-D, so that the tickets of A2 can start at the same time against them. Nothing in the skill uses the new parts yet. It is the foundation, and it blocks A2. It starts only after the decision of #230, because one of the five protections is the proof at the push that step 2 built, and that decision may change it.
 
 **A2 The new resolve-issue.** This milestone rewrites the skill and moves every command to the page and the run state. It carries US-4 to US-11. Each ticket removes the plan code that it replaces. The last ticket removes what is left: the plan reader, the template, the format, the old guides and the prompts of the agents that go. Between two merges, `main` can be half moved to the page. The maintainer accepted this on 2026-12-15. The runs of this repository use the version of `cstack` that npm installed, not the code of `main`. No version is released before A3.
 
@@ -238,11 +259,12 @@ As the maintainer, I want to compare the new version with version 0.7.0 on the s
 - **`cstack audit` and `cstack measure`.** The audit reads the units, the target branch, the worktrees, the documentation duties and the design specification from the plan. The measure reads the approval time, the ready time and the worktrees of the units from the plan.
 - **The run state.** `state.json` lives in `<common git folder>/cstack/runs/<plan file name>/`. Its format is `cstack-run/1`, and ADR-SIC-B describes it. Today it holds the times of the phases. The folder of a run is named after its plan file. The plan path comes from `--plan`, from `current-run`, or from `state.json`.
 - **The hook.** `cstack/src/hook/rules.ts` holds three rules: unsafe git commands, the push, and the run records. The rule of the run records refuses an agent's Edit or Write in the folder `cstack/` of the git folder. The hook never reads the content of the plan.
+- **The end-to-end test.** `cstack/test/e2e/resolve-issue.test.ts` plays a full run through the 15 phases, with a fake `gh` and a fake Orca, up to the push. Every ticket that changed the chain of phases had to keep it green.
 - **The measure.** ADR-MFR-A records the baseline of runs 5 and 6. In the sandbox, every push goes to a local folder, so the runs have no forge. The protocol of the measure lives in the sandbox, where #210 wrote it.
 
 ## 8. Design briefs
 
-This project has one surface that a person sees: the HTML file of the page. The conventions of this repository route no work through an external design stage, so none applies here. The file is plain HTML with its style inside it. It needs no network and runs no script.
+This project has one surface that a person sees, which is the HTML file of the page. The conventions of this repository route no work through an external design stage, so none applies here. The file is plain HTML with its style inside it. It needs no network and runs no script. It can show visuals. Charts and diagrams appear as SVG images, and sketches of front-end pages appear in sandboxed frames.
 
 The page has four states:
 
@@ -260,8 +282,17 @@ When no decision was taken alone, the delivery page says so in one sentence.
 1. **Going back.** Each ticket removes the plan code that it replaces. The way back is to install 0.7.0 again, which stays available.
 2. **The structure that `cstack` reads.** `cstack` reads only three fixed places in the page, as AC2 of US-1 says. Otherwise the page would slowly grow back into a plan.
 3. **`main` during A2.** `main` may be half moved to the page between two merges, as section 6 says.
-4. **The HTML file.** `cstack` escapes all text and adds no script, as AC5 of US-1 says. A ticket written by someone else could otherwise run a script on the maintainer's machine.
+4. **The HTML file.** `cstack` escapes all text and adds no script, as AC6 of US-1 says. A ticket written by someone else could otherwise run a script on the maintainer's machine.
 5. **The stops in the measure.** The coordinator writes the list of the decisions that touch the four topics before the runs, as AC2 of US-12 says. Otherwise the stops would be judged by someone who already knows the result.
+
+**Decided while cutting the tickets on 2026-12-15.**
+
+- A0 removes `cstack audit`, the end-to-end test of a whole run, and `cstack plan status` and `cstack plan section`, before anything is built (US-13).
+- No command reads both the plan and the page. Each ticket of A2 removes at once the plan code that it replaces.
+- Visuals are separate files that the page refers to. `cstack` builds the HTML file with its own small converter and no new runtime dependency. The browser blocks scripts through images, sandboxed frames and a Content Security Policy, as AC6 of US-1 says.
+- A run takes the name of its ticket key, and the option `--plan` becomes `--run`, as AC4 of US-3 says.
+- The builder records a "no new behaviour" line in the run state, and the independent reviewer checks its reason.
+- ADR-ART-C and ADR-ART-D are written in A1 instead of A2.
 
 **Open questions, with their default.**
 
@@ -273,10 +304,10 @@ When no decision was taken alone, the delivery page says so in one sentence.
 
 **ADR candidates.**
 
-- **ADR-ART-A, "The page replaces the plan file"**, to create in A1. It records the three fixed places, the form of a sourced fact, the HTML file and where the page lives. It replaces ADR-PTP-B.
+- **ADR-ART-A, "The page replaces the plan file"**, to create in A1. It records the three fixed places, the form of a sourced fact, the visuals, the HTML file and where the page lives. It replaces ADR-PTP-B.
 - **ADR-ART-B, "What the run state holds"**, to create in A1. It amends ADR-SIC-B.
-- **ADR-ART-C, "When a run stops for the maintainer"**, to create in A2. It records the four topics and their limits, the verdicts of the CTO advisor, and the missed stop.
-- **ADR-ART-D, "The shape of a run"**, to create in A2. It records the four phases, the builder, the one required review and the roles that go.
+- **ADR-ART-C, "When a run stops for the maintainer"**, to create in A1. It records the four topics and their limits, the verdicts of the CTO advisor, and the missed stop.
+- **ADR-ART-D, "The shape of a run"**, to create in A1. It records the four phases, the builder, the one required review and the roles that go.
 - **ADR-ART-E, "Results of step 3"**, to create in A3. Like ADR-MFR-A, it records results and a decision.
 
 ## 10. Challenged choices
@@ -296,6 +327,7 @@ When no decision was taken alone, the delivery page says so in one sentence.
 ## 11. Glossary
 
 - **The page** is the short markdown text that replaces the plan file. The lead session writes it, `cstack` lays it out in HTML, and every agent of the run reads it.
+- **A visual** is a separate file that the page refers to. A chart or a diagram is an SVG file, and a sketch of a front-end page is a small HTML file.
 - **A stop** is a moment when the run waits for the maintainer's answer.
 - **The four topics** are an architecture decision, a shared structure, the algorithmic complexity, and a strong security decision. They are the only reasons for a stop, apart from a blocked ticket.
 - **A shared structure** is something that other tickets will build on. A shared component, a boundary between modules, a public interface and a data schema are shared structures. A stop is due when a choice creates or changes one. Code written inside an existing structure is not a reason to stop.
