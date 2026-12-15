@@ -228,6 +228,7 @@ So the cause is the way the patch reaches git, not git itself. Under load, and w
 - `cstack marker fix` keeps its git calls without a time limit. The ticket covers only the three calls of `runTemporaryPatch()`. (2026-12-15, an assumption not asked)
 - After the run, report to the coordinator with one `worker_done`, whatever the ending. Give the outcome in one sentence: the pull request with its link and the state of its checks, or the reason the run stopped. Give the path of the retrospective file, and say what the user still has to do. Stay available afterwards, because the coordinator may ask to update the branch after another pull request merges. (2026-12-15, from the brief of the run)
 - The user approved the plan with three units on 2026-12-15. (2026-12-15, the user, through the coordinator)
+- Ticket #243 (pull request #271) merged into `main` at 1d2488cd. It changes `cstack/src/publish/branch.ts` and adds cases at the end of `cstack/test/publish.test.ts`, so this branch needs an update before the push. When `cstack publish` brings the branch up to date and a conflict shows at the end of `cstack/test/publish.test.ts`, keep the cases of both tickets. After you resolve it, run `npm run typecheck` in `cstack/` before the tests. (2026-12-15, from the coordinator)
 
 ## Architecture
 
