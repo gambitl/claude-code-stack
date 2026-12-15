@@ -497,7 +497,14 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- ADR-ART-D: `docs/decisions/ADR-ART-D-the-shape-of-a-run.md`, committed in 5c980a57.
+- ADR-ART-C: `docs/decisions/ADR-ART-C-when-a-run-stops-for-the-maintainer.md`, committed in 11db6193.
+- ADR-RQG-A: line 3 of `docs/decisions/ADR-RQG-A-helpers-and-units-inside-a-ticket.md` says that ADR-ART-D changes it in part.
+- Specification: the two links in section 9 of `docs/projects/agents-run-the-ticket.md`.
+- Ticket comment on #251: https://github.com/gambitl/claude-code-stack/issues/251
+- Dependent ticket comments on #256, #257, #258 and #261, in https://github.com/gambitl/claude-code-stack/issues/256, https://github.com/gambitl/claude-code-stack/issues/257, https://github.com/gambitl/claude-code-stack/issues/258 and https://github.com/gambitl/claude-code-stack/issues/261.
+- Comments on #252 and #254 about the sixth topic word `advisor-failed`: https://github.com/gambitl/claude-code-stack/issues/252 and https://github.com/gambitl/claude-code-stack/issues/254.
+- Comment on #262 about the place of the CTO advisor, the third condition of the check close and the branch: https://github.com/gambitl/claude-code-stack/issues/262.
 
 ## Executor notes
 
