@@ -258,7 +258,11 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes. The changed symbols are `pushBranch()` and `updateBranch()` in `cstack/src/publish/branch.ts`, plus the new private helper `isAncestor()`. Their only caller is `cstack/src/commands/publish.ts`, and `cstack/test/publish.test.ts` tests them. The files that usually change with `branch.ts` are `publish.test.ts`, `commands/publish.ts` and `forge.ts`. None of them needs a change. `commitOnBranch()` in `cstack/src/plan/commits.ts` keeps the same flaw on purpose, as the Decisions say. The manifest and the publish guide stay as they are, as the Decisions say. No `WHY:` or `DECISION:` comment governs the two checks.
+
+Reviewers. The four reviewers found no issue at confidence 80 or above. The correctness reviewer put the `main` version of `branch.ts` into a scratch copy. Both new cases then failed, with "expected 1 to be 5" before the push and "expected 0 to be 5" during the update, so each negative criterion has code and a test that fails without it. The security reviewer confirmed that the error output goes through `redact()`, that `--end-of-options` stays, and that an undefined exit code fails closed. The conventions reviewer found nothing. The simplicity reviewer suggested, with low confidence, to let `isAncestor()` throw the failure itself and save about six lines. Declined: the current shape is clear and matches `readHead()`. Two low-confidence notes say that a failure with no error output leaves a blank last line in the message. That is the same as in `readHead()`, so it stays.
+
+Tests. The implementer ran `publish.test.ts` alone (162 passed), then `npm run typecheck` and the full `npm test` (2236 passed). No fix commit was needed.
 
 ## Briefing
 
