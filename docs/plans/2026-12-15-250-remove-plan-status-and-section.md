@@ -365,6 +365,8 @@ none
 - Below the threshold, declined: the target branch sits unquoted in the `git log` command of the guides. The plan header is written inside the same workflow, so the trust level does not change.
 
 
+Independent review: none. The reviewer changed nothing and found no bug. It raised two judgment calls for the pull request. First, commit dba330bc deletes the two command files while `cli.ts` still imports them, so that commit alone does not compile and a `git bisect` can stop on it. Second, the new guide sentences compare against `origin/<target branch>`, so they fail in a repository with no remote called `origin`. The user chose this on 2026-12-15.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
