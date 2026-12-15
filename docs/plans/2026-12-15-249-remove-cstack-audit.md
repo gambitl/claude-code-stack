@@ -363,7 +363,9 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- My first report went out as an interim "failed" while the implementer of unit 1 still ran, because I tried to end my turn before it finished. The coordinator had to resume me.
+- The line numbers that the plan gave for the guide-test deletions in unit 2 were approximate, so the implementer cut the cases by content.
+- Two cases of `cstack/test/manifest.test.ts` failed after unit 1, because the retro guide and template still said `cstack audit`. They passed again after unit 3, as the plan expected.
 
 ## Hand-off log
 
@@ -421,3 +423,4 @@ Before the answer, Orca sent one automatic message that said the coordinator sto
 
 <phase plan: the architecture blueprints, with the recommendation marked and the approach the user chose, or nothing when there was no real choice>
 - 2026-12-15: executor moved #249 to "in progress" with cstack tracker move (exit 0).
+- 2026-12-15: executor built units 1 to 4 with fresh implementers, each done with its Cstack-Unit commit, and committed the plan file.
