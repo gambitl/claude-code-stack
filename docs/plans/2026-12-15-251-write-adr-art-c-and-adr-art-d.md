@@ -479,7 +479,7 @@ Simplicity review. Declined as follow-ups: moving repeated definitions and the r
 
 Tests: `npm run typecheck` and `npm test` in `cstack/` passed (122 files, 2234 tests).
 
-Independent review: two fixes, both in ADR-ART-D. Commit db038d45 removes a repeated phrase in the context. Commit b1c44041 makes the sentence on the five protections name both conditions of the build close, a passing review on the current code and no waiting stop. Judgment calls for the pull request: (1) ticket #262 still says the deliver phase guide launches the CTO advisor after the build, while ADR-ART-D puts that reading at the end of the build phase, so the comment on #262 must say this clearly. (2) ADR-ART-C writes `cstack report submit question --topic <topic>`, but the `--topic` option does not exist yet, because #254 builds it. (3) ADR-ART-C uses six topic words instead of five, as blocking question 4 decided.
+Independent review: two fixes, both in ADR-ART-D. Commit 7323a963 removes a repeated phrase in the context. Commit 92239c2f makes the sentence on the five protections name both conditions of the build close, a passing review on the current code and no waiting stop. Judgment calls for the pull request: (1) ticket #262 still says the deliver phase guide launches the CTO advisor after the build, while ADR-ART-D puts that reading at the end of the build phase, so the comment on #262 must say this clearly. (2) ADR-ART-C writes `cstack report submit question --topic <topic>`, but the `--topic` option does not exist yet, because #254 builds it. (3) ADR-ART-C uses six topic words instead of five, as blocking question 4 decided.
 
 ## Briefing
 
@@ -506,7 +506,7 @@ none
 
 ## Hand-off log
 
-- 2026-12-15, executor run 1, phase build. Moved #251 to "in progress" with `cstack tracker move`. Committed the plan file on the branch `gambitl/adr-art-c-and-d`. Built unit 1 (ADR-ART-D, commit 8f67e3a9) and unit 2 (ADR-ART-C, commit a26d7ddf) with one implementer each. Both reported done. No unit was escalated.
+- 2026-12-15, executor run 1, phase build. Moved #251 to "in progress" with `cstack tracker move`. Committed the plan file on the branch `gambitl/adr-art-c-and-d`. Built unit 1 (ADR-ART-D, commit 5c980a57) and unit 2 (ADR-ART-C, commit 11db6193) with one implementer each. Both reported done. No unit was escalated.
 
 ## History
 
