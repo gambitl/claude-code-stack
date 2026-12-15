@@ -70,7 +70,7 @@ async function listDir(path: string, onError: () => void): Promise<string[] | un
   }
 }
 
-export type RunFiles = { files: { path: string; helper: boolean }[]; unreadableFiles: number; folderNames: string[] };
+export type RunFiles = { files: { path: string; helper: boolean }[]; unreadableFiles: number };
 
 // Finds the main sessions and the helper transcripts that belong to the run, in the order of the scan.
 export async function findRunFiles(
@@ -81,7 +81,7 @@ export async function findRunFiles(
   listed: string[],
   planned: string[],
 ): Promise<RunFiles> {
-  const found: RunFiles = { files: [], unreadableFiles: 0, folderNames: [] };
+  const found: RunFiles = { files: [], unreadableFiles: 0 };
   const projects = join(home, ".claude", "projects");
   const unreadable = () => {
     found.unreadableFiles++;
@@ -110,7 +110,6 @@ export async function findRunFiles(
     wanted.add(projectFolderName(await resolveLoose(path)));
   }
   const wantedNames = [...wanted];
-  found.folderNames = wantedNames;
   const named = (folder: string): boolean => wantedNames.some((name) => folder === name || folder.startsWith(`${name}-`));
   for (const folder of entries.filter((entry) => entry.isDirectory() && named(entry.name)).map((entry) => entry.name)) {
     const names = await listDir(join(projects, folder), unreadable);
