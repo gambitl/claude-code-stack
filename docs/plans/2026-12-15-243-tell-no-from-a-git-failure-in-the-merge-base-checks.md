@@ -262,6 +262,8 @@ Impact notes. The changed symbols are `pushBranch()` and `updateBranch()` in `cs
 
 Reviewers. The four reviewers found no issue at confidence 80 or above. The correctness reviewer put the `main` version of `branch.ts` into a scratch copy. Both new cases then failed, with "expected 1 to be 5" before the push and "expected 0 to be 5" during the update, so each negative criterion has code and a test that fails without it. The security reviewer confirmed that the error output goes through `redact()`, that `--end-of-options` stays, and that an undefined exit code fails closed. The conventions reviewer found nothing. The simplicity reviewer suggested, with low confidence, to let `isAncestor()` throw the failure itself and save about six lines. Declined: the current shape is clear and matches `readHead()`. Two low-confidence notes say that a failure with no error output leaves a blank last line in the message. That is the same as in `readHead()`, so it stays.
 
+Independent review: none. The reviewer changed nothing and found no bug, no missing criterion and no broken convention. It raised two judgment calls for the pull request body, and both follow recorded Decisions. First, the new messages tell the agent to run `cstack publish` again, but the section "Exit codes 4 and 5" of `cstack/guides/resolve-issue/publish.md` tells it to submit a failed report on code 5, and the guide stays unchanged. Second, `commitOnBranch()` keeps the same flaw, and #259 removes its only use.
+
 Tests. The implementer ran `publish.test.ts` alone (162 passed), then `npm run typecheck` and the full `npm test` (2236 passed). No fix commit was needed.
 
 ## Briefing
