@@ -210,6 +210,9 @@ export function warnForRun(io: Io, prefix: string, root: string, planFile: strin
   }
 }
 
+/** The longest time that one `git apply` of a temporary patch may run. Those calls take milliseconds, so a longer one is a hang. */
+export const GIT_APPLY_TIMEOUT_MS = 60_000;
+
 export interface TemporaryPatchOptions<T> {
   root: string;
   runDir: string;
@@ -227,6 +230,8 @@ export interface TemporaryPatchOptions<T> {
   io: Io;
   prefix: string;
   words: { stoppedBack: string; notBack: (marker: string, files: string[]) => string };
+  /** How long each `git apply` may run. Tests make it short. */
+  gitTimeoutMs?: number;
   /** Runs inside the lock before anything is applied. It may return an exit code to stop. */
   beforeApply?: () => number | undefined;
   /** Runs inside the lock after every file is back and the marker is removed. */
@@ -237,7 +242,8 @@ export type TemporaryPatchResult<T> =
   | { kind: "stopped"; code: number }
   | { kind: "locked"; message: string }
   | { kind: "does not apply"; says: string }
-  | { kind: "not back"; files: string[]; run: TestRun }
+  | { kind: "timed out"; says: string }
+  | { kind: "not back"; files: string[]; run?: TestRun }
   | { kind: "back"; run: TestRun; value: T | undefined };
 
 // WHY: a killed cstack runs no `finally` block, so only a marker on disk keeps the patch visible to the next command.
@@ -275,14 +281,16 @@ export const gitText = (result: { stdout: string; stderr: string }): string => `
 export async function runTemporaryPatch<T = undefined>(o: TemporaryPatchOptions<T>): Promise<TemporaryPatchResult<T>> {
   const { root, marker, io, prefix } = o;
   const copy = join(marker, "break.patch");
-  const applyCopy = (...args: string[]) => spawnSync("git", ["apply", ...args, "--recount", copy], { cwd: root, encoding: "utf8" });
+  const limit = o.gitTimeoutMs ?? GIT_APPLY_TIMEOUT_MS;
+  const applyCopy = (...args: string[]) =>
+    spawnSync("git", ["apply", ...args, "--recount", copy], { cwd: root, encoding: "utf8", timeout: limit, killSignal: "SIGKILL" });
+  const ranOut = (result: { error?: Error }) => (result.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT";
+  const timeText = (command: string) => `\`${command}\` did not end within ${limit / 1000} seconds, so cstack stopped it.`;
   const underLock = async (): Promise<TemporaryPatchResult<T>> => {
     const refused = refuseForMarkers(io, prefix, root, o.runDir, marker);
     if (refused !== undefined) return { kind: "stopped", code: refused };
     const early = o.beforeApply?.();
     if (early !== undefined) return { kind: "stopped", code: early };
-    const checked = spawnSync("git", ["apply", "--check", "--recount", "-"], { cwd: root, encoding: "utf8", input: o.patch });
-    if (checked.status !== 0) return { kind: "does not apply", says: gitText(checked) };
     const fingerprints = unitFileHashes(root, o.watched);
     try {
       writeMarker(marker, root, [...new Set([...o.patchFiles, ...o.watched.filter((file) => fingerprints[file] !== null)])], fingerprints, o.info, o.patch);
@@ -290,7 +298,26 @@ export async function runTemporaryPatch<T = undefined>(o: TemporaryPatchOptions<
       rmSync(marker, { recursive: true, force: true });
       throw error;
     }
+    // WHY: the check reads the copy of the patch as a file. Under load, Node sometimes never finished writing a large
+    // standard input, and git then waited forever (ticket #242). Each call has a time limit for any other cause.
+    const checked = applyCopy("--check");
+    if (checked.status !== 0) {
+      rmSync(marker, { recursive: true, force: true });
+      return ranOut(checked) ? { kind: "timed out", says: timeText("git apply --check") } : { kind: "does not apply", says: gitText(checked) };
+    }
     const applied = applyCopy();
+    if (ranOut(applied)) {
+      writeLeft(marker, root, o.watched);
+      const differing = differingFiles(root, o.watched, fingerprints);
+      if (differing.length === 0) {
+        rmSync(marker, { recursive: true, force: true });
+        return { kind: "timed out", says: timeText("git apply") };
+      }
+      const files = putBack(io, prefix, root, marker, differing);
+      if (files.length === 0) return { kind: "timed out", says: timeText("git apply") };
+      io.stderr(`${prefix}${timeText("git apply")}\n${prefix}${o.words.notBack(marker, files)}`);
+      return { kind: "not back", files };
+    }
     if (applied.status !== 0) {
       rmSync(marker, { recursive: true, force: true });
       return { kind: "does not apply", says: gitText(applied) };
@@ -321,7 +348,8 @@ export async function runTemporaryPatch<T = undefined>(o: TemporaryPatchOptions<
     printTestOutput(io, run.output);
     const left = differingFiles(root, o.watched, fingerprints);
     if (removed.status !== 0 || left.length > 0) {
-      if (removed.status !== 0) io.stderr(`${prefix}git apply -R says: ${gitText(removed)}\n`);
+      if (ranOut(removed)) io.stderr(`${prefix}${timeText("git apply -R")}\n`);
+      else if (removed.status !== 0) io.stderr(`${prefix}git apply -R says: ${gitText(removed)}\n`);
       writeLeft(marker, root, o.watched);
       io.stderr(`${prefix}${o.words.notBack(marker, left)}`);
       return { kind: "not back", files: left, run };

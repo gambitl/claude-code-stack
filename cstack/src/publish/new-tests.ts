@@ -135,6 +135,8 @@ export interface CheckNewTestsOptions {
   io: Io;
   home: string | undefined;
   lock: { path: string; waitMs: number };
+  /** How long each `git apply` may run. Tests make it short. */
+  gitTimeoutMs?: number;
   now: () => number;
   /** The line No new behaviour of the plan. With it, the check does not run. */
   noNewBehaviour?: { reason: string };
@@ -212,12 +214,14 @@ export async function checkNewTests(o: CheckNewTestsOptions): Promise<{ exitCode
           test,
           lock: { path: o.lock.path, number: 0, waitMs: o.lock.waitMs },
           info: { files: listed.patchFiles },
+          ...(o.gitTimeoutMs === undefined ? {} : { gitTimeoutMs: o.gitTimeoutMs }),
           io,
           prefix: PREFIX,
           words: { stoppedBack, notBack },
         });
     if (result.kind === "stopped") return stopHere("another marker stopped the check", result.code, "");
     if (result.kind === "locked") return stopHere("the commit lock is held", 1, `${PREFIX}${result.message}\n`);
+    if (result.kind === "timed out") return stopHere("a git command did not end within its time limit", 5, `${PREFIX}${result.says} Every file is back. Nothing was pushed.\n`);
     if (result.kind === "does not apply") {
       return stopHere("git cannot put back the old code", 1, `${PREFIX}git cannot put back the old code: ${result.says}\nNothing was applied, and nothing was pushed.\n`);
     }

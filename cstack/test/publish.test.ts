@@ -2462,3 +2462,65 @@ describe("cstack publish exits with 5 when git cannot read HEAD in the push or t
     expect(branchPushes(env)).toEqual([]);
   });
 });
+
+describe("cstack publish stops a git apply that does not end", () => {
+  const LINK = "https://github.com/o/r/pull/7";
+  const NEW = "test/new.test.ts";
+  const onMain = {
+    "test/old.test.ts": "case keeps working: src/value.txt holds good\n",
+    "src/value.txt": "good\n",
+  };
+  const envWith = () => {
+    const env = makePublishEnv({ onMain });
+    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    env.scenario({ "gh pr create": { stdout: `${LINK}\n` } });
+    for (const [file, text] of Object.entries({ "src/value.txt": "bad\n", [NEW]: "case value changed: src/value.txt holds bad\n" })) {
+      mkdirSync(join(env.repo, file, ".."), { recursive: true });
+      writeFileSync(join(env.repo, file), text);
+    }
+    git(env.repo, "add", "src/value.txt", NEW);
+    git(env.repo, "commit", "-m", "chore: change");
+    return env;
+  };
+  const marker = (env: PublishEnv) => join(runFolder(env.repo, PLAN_PATH), "publish-pending");
+  const pushedUnits = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"));
+  // Puts a fake git first in PATH, because the checks start git with the environment of the process.
+  const publishWithFakeGit = async (env: PublishEnv, second: string) => {
+    const dir = mkdtempSync(join(tmpdir(), "fakegit-"));
+    const real = execFileSync("/bin/sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+    writeFileSync(join(dir, "git"), `#!/bin/sh\nif [ "$1" = apply ] && [ "$2" = ${second} ]; then exec sleep 20; fi\nexec '${real}' "$@"\n`, { mode: 0o755 });
+    vi.stubEnv("PATH", `${dir}:${process.env.PATH ?? ""}`);
+    try {
+      const { out, io } = collect();
+      const started = Date.now();
+      const code = await publish(["--plan", PLAN_PATH, "--grace", "0"], io, { ...env.deps, gitTimeoutMs: 500 });
+      return { code, out, seconds: (Date.now() - started) / 1000 };
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it("exits with 5 within the time limit when git apply --check does not end, names the command and leaves the files of the branch as they were", async () => {
+    const env = envWith();
+    const { code, out, seconds } = await publishWithFakeGit(env, "--check");
+    expect(code).toBe(5);
+    expect(out.stderr).toContain("cstack publish: `git apply --check` did not end within 0.5 seconds, so cstack stopped it. Every file is back. Nothing was pushed.");
+    expect(seconds).toBeLessThan(15);
+    expect(git(env.repo, "status", "--porcelain")).toBe("");
+    expect(readFileSync(join(env.repo, "src/value.txt"), "utf8")).toBe("bad\n");
+    expect(existsSync(marker(env))).toBe(false);
+    expect(pushedUnits(env)).toEqual([]);
+    expect(JSON.parse(readFileSync(join(runFolder(env.repo, PLAN_PATH), "publish.json"), "utf8")).newTests.result).toBe("stopped");
+  });
+
+  it("exits with 5 and keeps the marker when git apply -R does not end", async () => {
+    const env = envWith();
+    const { code, out, seconds } = await publishWithFakeGit(env, "-R");
+    expect(code).toBe(5);
+    expect(out.stderr).toContain("cstack publish: `git apply -R` did not end within 0.5 seconds, so cstack stopped it.");
+    expect(seconds).toBeLessThan(15);
+    expect(existsSync(join(marker(env), "marker.json"))).toBe(true);
+    expect(pushedUnits(env)).toEqual([]);
+  });
+});

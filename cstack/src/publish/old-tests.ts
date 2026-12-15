@@ -132,6 +132,8 @@ export interface CheckOldTestsOptions {
   io: Io;
   home: string | undefined;
   lock: { path: string; waitMs: number };
+  /** How long each `git apply` may run. Tests make it short. */
+  gitTimeoutMs?: number;
   now: () => number;
 }
 
@@ -199,12 +201,14 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
         test: { script: testScript(commands, file.file), testFile: file.file, timeoutMs: DEFAULT_TEST_TIMEOUT_MS, report: true, ...(file.ci ? { env: { CI: "true" } } : {}) },
         lock: { path: o.lock.path, number: 0, waitMs: o.lock.waitMs },
         info: { files: patchFiles },
+        ...(o.gitTimeoutMs === undefined ? {} : { gitTimeoutMs: o.gitTimeoutMs }),
         io,
         prefix: PREFIX,
         words: { stoppedBack, notBack },
       });
       if (result.kind === "stopped") return stopHere("another marker stopped the check", result.code, "");
       if (result.kind === "locked") return stopHere("the commit lock is held", 1, `${PREFIX}${result.message}\n`);
+      if (result.kind === "timed out") return stopHere("a git command did not end within its time limit", 5, `${PREFIX}${result.says} Every file is back. Nothing was pushed.\n`);
       if (result.kind === "does not apply") {
         return stopHere("git cannot put back the old test files", 1, `${PREFIX}git cannot put back the old test files: ${result.says}\nNothing was applied, and nothing was pushed.\n`);
       }
