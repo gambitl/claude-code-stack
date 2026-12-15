@@ -169,9 +169,9 @@ No design surface: this project changes a command-line tool and its prose.
 
 **ADR candidates.**
 
-- **ADR-PTP-A, "What proves a ticket at the push"**, to create in P1. It records what counts as a failure, the line for a ticket with no new behaviour, and why both checks run at every push. It replaces ADR-PVL-A and amends ADR-PVL-C.
-- **ADR-PTP-B, "Plan format version 4"**, to create in P2. It lists what a unit keeps. It records why step 2 gets its own version of the format: step 2 is released and measured before step 3 starts, so step 3 makes its own version. It replaces ADR-RLC-A.
-- **ADR-PTP-C, "Results of step 2"**, to create in P3. Like ADR-MFR-A, it records results and a decision.
+- **ADR-PTP-A, "What proves a ticket at the push"**, was created in P1 by #223. The record is in [`docs/decisions/ADR-PTP-A-what-proves-a-ticket-at-the-push.md`](../decisions/ADR-PTP-A-what-proves-a-ticket-at-the-push.md). It records what counts as a failure, the line for a ticket with no new behaviour, and why both checks run at every push. It replaces ADR-PVL-A and amends ADR-PVL-C.
+- **ADR-PTP-B, "Plan format version 4"**, was created in P2 by #227. The record is in [`docs/decisions/ADR-PTP-B-plan-format-version-4.md`](../decisions/ADR-PTP-B-plan-format-version-4.md). It lists what a unit keeps. It records why step 2 gets its own version of the format: step 2 is released and measured before step 3 starts, so step 3 makes its own version. It replaces ADR-RLC-A.
+- **ADR-PTP-C, "Results of step 2"**, was created in P3 by #230. The record is in [`docs/decisions/ADR-PTP-C-results-of-step-2.md`](../decisions/ADR-PTP-C-results-of-step-2.md). Like ADR-MFR-A, it records results and a decision.
 
 ## 10. Challenged choices
 
