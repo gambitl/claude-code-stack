@@ -268,7 +268,31 @@ Tests. The implementer ran `publish.test.ts` alone (162 passed), then `npm run t
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The two checks of `cstack publish` that ask git whether one commit contains another now read the exit code. Only code 1 means "no". Any other result, including no exit code at all, stops the command with code 5 and the error of git. Nothing is pushed, and the branch does not move. This is what the ticket asked for. The two new tests fail on the old code and pass on the new one, and the full suite is green (2236 tests).
+
+**What to watch.**
+
+- The new messages tell the agent to run `cstack publish` again. The publish guide, which you chose to keep as it is, tells it to submit a failed report for any code 5. The agent follows the guide, so in practice it stops cleanly instead of retrying. The false lead is gone, but the automatic retry that the ticket describes does not happen. The fix of the "cannot read HEAD" case (#237) behaves the same way.
+- `commitOnBranch()` keeps the same flaw until the ticket that moves `cstack publish` to the page (#259) removes the check of gone commits. Until then, a failure of git at that spot still gives a false refusal.
+- The ticket that adds a time limit to `git apply` (#242) also adds tests near the end of `publish.test.ts`. Whichever of the two merges second will likely get a small conflict there. Keep both sets of cases.
+
+#### Details
+
+Commit `8f6a7fb7` adds a private helper `isAncestor()` in `cstack/src/publish/branch.ts`. It returns `true` only for `code === 0`, `false` only for `code === 1`, and otherwise the error output of git through `redact(r.stderr).trim()`. `pushBranch()` and `updateBranch()` call it after their fetch. In both, a failure of git throws `PublishFailure` with code 5 and the exact message the plan fixed. A real "no" keeps the refusal with code 1 before the push and the rebase or merge during the update. Both signatures are unchanged. `runProgram()` gives `code: undefined` after a signal or with a missing `git` (`cstack/src/publish/program.ts` line 26), so these cases fail closed with code 5. The two new cases in `cstack/test/publish.test.ts` sit at the end of the block on line 2325. They reuse its helper `install()` with a snippet that exits with 128 only on `merge-base --is-ancestor`. The correctness reviewer ran them against the `main` version of `branch.ts`, and both failed ("expected 1 to be 5" and "expected 0 to be 5"). So each negative criterion has a test that fails without the change.
+
+The retry advice of the new messages does not match the guide. The section "Exit codes 4 and 5" of `cstack/guides/resolve-issue/publish.md` (line 45 on this branch) says "Submit a failed report that names the problem" for any code 5. It names a separate retry only for "git could not read `HEAD` after the push". The two new messages say "Check the repository, then run cstack publish again", as `readHead()` does before the push. The decision to keep the guide was recorded on 2026-12-15 in `## Decisions`, and the independent reviewer raised the same point. The acceptance criteria do not require a retry, so the ticket is met. The plain-language part of the ticket says the agent "runs `cstack publish` once more", and that outcome does not happen. I do not reopen the decision. If the maintainer later wants the retry, a sentence in that guide section is the place, after #242 merges, because #242 changes the same section. By default, the agent submits a failed report and the user sees the real error of git.
+
+`commitOnBranch()` is unchanged in `cstack/src/plan/commits.ts` lines 55 and 64, as recorded in `## Decisions`. #259 removes its only use in `cstack publish`. By default, the flaw lives until #259 merges.
+
+The merge order with #242 matters a little. `git diff` between the branch point and `origin/main` shows no change to `cstack/src/publish/` or `cstack/test/publish.test.ts` on `main` yet. #249 has merged (`fac08402`), and it did not touch those files. #242 is still open and changes `cstack/test/publish.test.ts` and the publish guide. This branch appends two cases before the closing line of the last block of the test file, so a textual conflict there is likely and easy to resolve. `## Decisions` already asks for a type check after any conflict resolution.
+
+The four questions of the question round are all resolved as recommended and recorded in `## Decisions`. The manifest and the guide are unchanged. The messages follow the #237 pattern. A missing exit code gives code 5. `commitOnBranch()` stays out of scope with no follow-up. The force-push edge case from the question round still holds: a branch force-pushed between `ls-remote` and the fetch now gives code 5 instead of code 1, and a second run gives the right answer.
+
+The build raised no new question, and nothing needs a person.
+
+I checked security, the data model, scale, operations and cost, reversibility and hidden coupling, and found nothing new in them. The change stays inside one file, adds no dependency, and one revert commit undoes it.
 
 ## Non-blocking questions
 
