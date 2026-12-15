@@ -485,6 +485,7 @@ Fixes #249
 - My first report went out as an interim "failed" while the implementer of unit 1 still ran, because I tried to end my turn before it finished. The coordinator had to resume me.
 - The line numbers that the plan gave for the guide-test deletions in unit 2 were approximate, so the implementer cut the cases by content.
 - Two cases of `cstack/test/manifest.test.ts` failed after unit 1, because the retro guide and template still said `cstack audit`. They passed again after unit 3, as the plan expected.
+- `cstack publish` pushed, then `gh pr create` refused the body ("Body is too long (maximum is 65536 characters)"), because the section of the checks listed every old case that fails on the new code. A fix commit caps each list at 50 items in `cstack/src/publish/section.ts`.
 
 ## Hand-off log
 
