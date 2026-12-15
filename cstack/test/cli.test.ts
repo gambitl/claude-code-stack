@@ -61,6 +61,17 @@ describe("run", () => {
     expect(code).toBe(2);
   });
 
+  it("answers cstack audit as an unknown command", async () => {
+    const { out, io } = collect();
+    const code = await run(["audit", "docs/plans/x.md"], io);
+    const [first, ...rest] = out.stderr.split("\n");
+    expect(first).toBe('cstack: unknown command "audit"');
+    expect(rest.join("\n")).toContain("Usage: cstack");
+    expect(out.stderr).not.toContain("cstack audit");
+    expect(out.stdout).toBe("");
+    expect(code).toBe(2);
+  });
+
   it("answers cstack helper start as an unknown command", async () => {
     const { out, io } = collect();
     const code = await run(["helper", "start", "--cstack-unknown-flag"], io);

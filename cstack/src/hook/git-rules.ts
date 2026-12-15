@@ -1,4 +1,4 @@
-import { commandsOf } from "../audit/shell.js";
+import { commandsOf } from "./shell.js";
 import type { Answer, Rule, RuleResult, ToolCall } from "./rule.js";
 
 const OPTIONS_WITH_VALUE = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"]);

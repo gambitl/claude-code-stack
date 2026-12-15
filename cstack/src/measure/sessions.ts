@@ -72,16 +72,6 @@ async function listDir(path: string, onError: () => void): Promise<string[] | un
 
 export type RunFiles = { files: { path: string; helper: boolean }[]; unreadableFiles: number; folderNames: string[] };
 
-// Writes <home> in place of the part of a folder name that comes from a home folder, so that a message shows no user name.
-export function namesForMessage(names: string[], homes: string[]): string[] {
-  const homeNames = homes.map(projectFolderName);
-  const shown = names.map((name) => {
-    const home = homeNames.find((h) => name === h || name.startsWith(`${h}-`));
-    return home === undefined ? name : `<home>${name.slice(home.length)}`;
-  });
-  return [...new Set(shown)];
-}
-
 // Finds the main sessions and the helper transcripts that belong to the run, in the order of the scan.
 export async function findRunFiles(
   home: string,

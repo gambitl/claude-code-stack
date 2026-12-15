@@ -1,6 +1,7 @@
-// Finds the `cstack` commands inside a shell command, without running it.
+// Finds the commands of given programs inside a shell command, without running it.
 // One pass over the characters. Quotes, comments, heredoc bodies and
-// redirections are handled so that text which only mentions cstack is not a call.
+// redirections are handled so that text which only names a program is not a call.
+// The hook uses it to read the git and cstack commands that Claude is about to run.
 
 const SKIPPED_WORDS = new Set([
   "!", "{", "if", "then", "do", "else", "elif", "while", "until", "time", "command", "exec", "env",
@@ -31,10 +32,6 @@ function toArguments(words: Word[], programs: Programs): string[] | null {
     args.push(w.text);
   }
   return args;
-}
-
-export function cstackCommands(command: string): string[][] {
-  return commandsOf(command, ["cstack"]);
 }
 
 // The arguments of each simple command whose program is one of the given words, or that the given function accepts.

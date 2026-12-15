@@ -20,14 +20,6 @@ function section(heading: string): string {
 }
 
 describe("the document guide", () => {
-  it("lists each action of GIT_ACTIONS with the condition big-decision", async () => {
-    const { GIT_ACTIONS } = await import("../../src/audit/records.js");
-    for (const id of GIT_ACTIONS) {
-      const found = steps().filter((s) => s.kind === "action" && s.action === id && s.condition === "big-decision");
-      expect(found.length).toBe(1);
-    }
-  });
-
   it("puts the two steps after the dependent-ticket comments and before write-documentation-places", () => {
     const list = steps();
     const at = (pred: (s: (typeof list)[number]) => boolean) => list.findIndex(pred);

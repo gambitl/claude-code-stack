@@ -9,8 +9,7 @@ import { buildDone, noGoneCommit } from "../phases.js";
 import { checkEndToEnd } from "../publish/end-to-end-tests.js";
 import { lineInApprovedPlan } from "../plan/approved.js";
 import { checkNewTests, newTestLines } from "../publish/new-tests.js";
-import { checkOldTests, oldFailureLines } from "../publish/old-tests.js";
-import { oldTestLines } from "../audit/old-tests.js";
+import { checkOldTests, oldFailureLines, oldTestLines } from "../publish/old-tests.js";
 import { pushBranch, PublishFailure, readHead, remoteBranchHead, updateBranch } from "../publish/branch.js";
 import { waitForChecks, type ChecksOutcome } from "../publish/checks.js";
 import {
