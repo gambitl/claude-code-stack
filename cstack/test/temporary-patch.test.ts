@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { unitFileHashes } from "../src/temporary-patch.js";
 
 const made: string[] = [];
@@ -581,5 +581,112 @@ describe("the words of a leftover marker", () => {
     expect(warning.out.stderr).toContain(`Run ${fix}`);
     expect(warning.out.stderr.endsWith(`removes the marker ${a.folder}.\n`)).toBe(true);
     noOldAdvice(refusal.out.stderr + warning.out.stderr);
+  });
+});
+
+describe("the time limit of git apply", () => {
+  const PATCH = "--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-original\n+patched\n";
+  const git = (root: string, ...args: string[]) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
+  const repo = () => {
+    const root = temp();
+    git(root, "init", "-q");
+    put(join(root, "src/a.ts"), "original\n");
+    put(join(root, "src/b.ts"), "other\n");
+    return { root, runDir: temp(), out: temp() };
+  };
+  const options = (r: { root: string; runDir: string; out: string }) => {
+    const out = { stdout: "", stderr: "" };
+    const marker = join(r.runDir, "units/1/break-pending");
+    return {
+      out,
+      marker,
+      options: {
+        root: r.root,
+        runDir: r.runDir,
+        marker,
+        patch: Buffer.from(PATCH),
+        patchFiles: ["src/a.ts"],
+        watched: ["src/a.ts", "src/b.ts"],
+        test: { script: `touch ${r.out}/ran`, testFile: "t.test.ts", timeoutMs: 60_000, report: false },
+        lock: { path: join(r.root, ".git", "cstack", "unit-commit.lock"), number: 1, waitMs: 50 },
+        info: { criterion: 1 },
+        io: { stdout: (t: string) => (out.stdout += t), stderr: (t: string) => (out.stderr += t) },
+        prefix: "tp: ",
+        words: { stoppedBack: "stopped, files back.", notBack: (m: string, files: string[]) => `not back in ${m}: ${files.join(",")}\n` },
+        gitTimeoutMs: 500,
+      },
+    };
+  };
+  // Puts a fake git first in PATH. Its body runs first, and the fake ends by starting the real git.
+  const withFakeGit = async (body: (real: string) => string, run: () => Promise<void>) => {
+    const dir = temp();
+    const real = spawnSync("/bin/sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
+    writeFileSync(join(dir, "git"), `#!/bin/sh\n${body(real)}\nexec '${real}' "$@"\n`, { mode: 0o755 });
+    vi.stubEnv("PATH", `${dir}:${process.env.PATH ?? ""}`);
+    try {
+      await run();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  };
+  const sleepOn = (second: string) => () => `if [ "$1" = apply ] && [ "$2" = ${second} ]; then exec sleep 10; fi`;
+
+  it("stops a git apply --check that does not end, removes the marker and leaves every file as it was", { timeout: 30_000 }, async () => {
+    const { runTemporaryPatch } = await load();
+    const r = repo();
+    const before = unitFileHashes(r.root, ["src/a.ts", "src/b.ts"]);
+    const o = options(r);
+    await withFakeGit(sleepOn("--check"), async () => {
+      const started = Date.now();
+      const result = await runTemporaryPatch(o.options);
+      expect(Date.now() - started).toBeLessThan(5000);
+      expect(result).toEqual({ kind: "timed out", says: "`git apply --check` did not end within 0.5 seconds, so cstack stopped it." });
+    });
+    expect(unitFileHashes(r.root, ["src/a.ts", "src/b.ts"])).toEqual(before);
+    expect(existsSync(o.marker)).toBe(false);
+    expect(existsSync(join(r.out, "ran"))).toBe(false);
+  });
+
+  it("stops a git apply that does not end, puts the files back and removes the marker", { timeout: 30_000 }, async () => {
+    const { runTemporaryPatch } = await load();
+    const r = repo();
+    const o = options(r);
+    await withFakeGit(
+      (real) => `if [ "$1" = apply ] && [ "$2" = --recount ]; then '${real}' "$@"; exec sleep 10; fi`,
+      async () => {
+        const result = await runTemporaryPatch(o.options);
+        expect(result).toEqual({ kind: "timed out", says: "`git apply` did not end within 0.5 seconds, so cstack stopped it." });
+      },
+    );
+    expect(readFileSync(join(r.root, "src/a.ts"), "utf8")).toBe("original\n");
+    expect(existsSync(o.marker)).toBe(false);
+    expect(existsSync(join(r.out, "ran"))).toBe(false);
+  });
+
+  it("stops a git apply -R that does not end and keeps the marker with the fingerprints as left", { timeout: 30_000 }, async () => {
+    const { runTemporaryPatch } = await load();
+    const r = repo();
+    const o = options(r);
+    await withFakeGit(sleepOn("-R"), async () => {
+      const result = await runTemporaryPatch(o.options);
+      expect(result).toMatchObject({ kind: "not back", files: ["src/a.ts"] });
+    });
+    expect(o.out.stderr).toContain("tp: `git apply -R` did not end within 0.5 seconds, so cstack stopped it.\n");
+    expect(JSON.parse(readFileSync(join(o.marker, "marker.json"), "utf8"))).toHaveProperty("left");
+    expect(readFileSync(join(r.root, "src/a.ts"), "utf8")).toBe("patched\n");
+    expect(existsSync(join(r.out, "ran"))).toBe(true);
+  });
+
+  it("gives git apply --check the copy of the patch in the marker as a file", { timeout: 30_000 }, async () => {
+    const { runTemporaryPatch } = await load();
+    const r = repo();
+    const o = options(r);
+    const log = join(temp(), "calls.log");
+    await withFakeGit(() => `echo "$*" >> '${log}'`, async () => {
+      expect((await runTemporaryPatch(o.options)).kind).toBe("back");
+    });
+    const lines = readFileSync(log, "utf8").split("\n").filter((line) => line !== "");
+    expect(lines).toContain(`apply --check --recount ${join(o.marker, "break.patch")}`);
+    expect(lines.some((line) => line.endsWith(" -"))).toBe(false);
   });
 });

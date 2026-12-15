@@ -113,3 +113,12 @@ describe("publish guide: every cause of code 5", () => {
     );
   });
 });
+
+describe("publish guide: a git command that runs out of time", () => {
+  it("the part on exit codes 4 and 5 says to run cstack publish once more when a git command did not end within its time limit", () => {
+    const part = section(guide(), "Exit codes 4 and 5");
+    expect(part).toContain(
+      "When the reason says that a git command did not end within its time limit, cstack stopped that command. When every file is back, run `cstack publish --plan <plan file>` once more. When it stops again, submit a failed report that names the git command.",
+    );
+  });
+});

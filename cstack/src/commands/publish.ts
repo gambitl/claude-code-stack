@@ -53,6 +53,8 @@ export interface PublishDeps {
   now: () => number;
   /** How long to wait for the commit lock before a leftover marker is left alone. */
   lockWaitMs?: number;
+  /** How long each `git apply` of the checks may run. Tests make it short. */
+  gitTimeoutMs?: number;
 }
 
 export const defaultPublishDeps = (): PublishDeps => ({
@@ -297,6 +299,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         home: deps.env ? deps.env.HOME : homedir(),
         lock: { path: commitLockPath(located.root), waitMs: DEFAULT_LOCK_WAIT_MS },
         now: deps.now,
+        ...(deps.gitTimeoutMs === undefined ? {} : { gitTimeoutMs: deps.gitTimeoutMs }),
         ...(plan.noNewBehaviour ? { noNewBehaviour: { reason: plan.noNewBehaviour.reason }, lineInApproved: () => lineInApprovedPlan(located.root, located.relative) } : {}),
       };
       const fresh = await checkNewTests(checkOptions);
