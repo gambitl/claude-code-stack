@@ -489,11 +489,12 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- The implementers did not run `cstack/scripts/check-wording.ts` on the new records. The unit text did not ask for it, and no guide or test reads `docs/decisions/`. The full `npm test` was not run either, because no file under `cstack/` changed.
+- The first `cstack tracker move` call was piped to `tail`, so its exit code was hidden. The label was checked on GitHub afterwards.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-15, executor run 1, phase build. Moved #251 to "in progress" with `cstack tracker move`. Committed the plan file on the branch `gambitl/adr-art-c-and-d`. Built unit 1 (ADR-ART-D, commit 8f67e3a9) and unit 2 (ADR-ART-C, commit a26d7ddf) with one implementer each. Both reported done. No unit was escalated.
 
 ## History
 
