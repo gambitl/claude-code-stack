@@ -383,7 +383,10 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on #250: saved as a waiting comment with `--after-publish`. `cstack publish` posts it once the checks are green.
+- Comment on #252: saved the same way.
+- README: `README.md`, in commit 30c86e0e.
+- Decision record and specification page: none, as the "Documentation duties" say.
 
 ## Executor notes
 
