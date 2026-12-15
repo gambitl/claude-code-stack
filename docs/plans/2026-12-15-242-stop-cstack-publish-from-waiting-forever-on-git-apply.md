@@ -337,6 +337,8 @@ none
 
 ## Hand-off log
 
+- 2026-12-15, executor run 1: moved ticket #242 to "in progress" with cstack tracker move, ran npm ci in cstack/ (node_modules was missing), and built units 1, 2 and 3 with fresh implementers. All three units have a commit with their Cstack-Unit trailer. No unit was stuck.
+
 <one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
 ## History
