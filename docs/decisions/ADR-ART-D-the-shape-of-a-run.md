@@ -9,7 +9,7 @@ Specification: [`docs/projects/agents-run-the-ticket.md`](../projects/agents-run
 
 A run is one trip of a ticket through the resolve-issue skill, from the ticket to the pull request. A run of version 0.7.0 goes through 15 phases. It writes a plan file, and it uses ten agents, each with its own prompt.
 
-Epic #245 replaces this run. The specification spreads the new rules over the user stories US-4 to US-10. This record gathers them in one place. Four tickets of the next milestone, #256, #257, #258 and #261, build from it. The switch to four phases in #262 builds from it too.
+Epic #245 replaces this run. The specification spreads the new rules over the user stories user stories 4 to 10 of the specification. This record gathers them in one place. Four tickets of the next milestone, #256, #257, #258 and #261, build from it. The switch to four phases in #262 builds from it too.
 
 Some terms come back often, so here is what each one means. The lead session is the Claude Code session in which the maintainer starts a run. The builder is the agent that builds the ticket from the page. The page is the short markdown text that replaces the plan file. The lead session writes it, and every agent of the run reads it.
 
@@ -29,7 +29,7 @@ In the understand phase, the lead session works alone with its helpers. It reads
 
 In the check phase, `cstack` checks every sourced fact of the page against its file and line. The CTO advisor gives its verdict at the moment `before-code`, as ADR-ART-C says. Before the phase closes, the lead session creates the branch of the run when the checked-out branch is the target branch.
 
-The phase closes only when three things hold. The facts pass. The newest verdict of the moment `before-code` is `go`, or the stop that it opened has an answer. The checked-out branch is not the target branch. When the phase closes, `cstack` records `branch` and `targetBranch` in the run state. `cstack` refuses to start the build while the check phase has no verdict.
+The phase closes only when three things hold. The facts pass. The newest verdict of the moment `before-code` is `go`, or the stop that it opened has an answer. A stop `advisor-failed` whose answer says to go on without a verdict also counts, as ADR-ART-C says. The checked-out branch is not the target branch. When the phase closes, `cstack` records `branch` and `targetBranch` in the run state. `cstack` refuses to start the build while the check phase has no verdict.
 
 In the build phase, the builder builds. When it reports `done`, the lead session launches the independent reviewer. Then it launches the CTO advisor at its moment `after-build`, and only then it closes the phase. The phase closes only when the newest saved report of the independent reviewer holds a passing run of the whole test suite on the current code. It also closes only when no stop waits for an answer.
 
@@ -37,7 +37,7 @@ Sometimes the answer to a missed stop changes a decision. Then the build phase i
 
 In the deliver phase, the lead session completes the page. It writes the decisions taken alone first, then the real complexity, the scalability and the link to the pull request. It writes the documentation and the comments on the dependent tickets, and then the retrospective. Then it runs `cstack publish`, which makes the single push of the run and opens the pull request. The phase ends when `cstack publish` exits with 0.
 
-Five protections stay in the run. The CTO advisor reads the approach before the code. The tests are proved at the push. An agent that did not write the code reviews the branch. The public text rules are checked. The sourced facts of the page are checked. `cstack` checks the end of the check phase and the push. Between them, it checks nothing that these five protections do not ask for.
+Five protections stay in the run. The CTO advisor reads the approach before the code. The tests are proved at the push. An agent that did not write the code reviews the branch. The public text rules are checked. The sourced facts of the page are checked. `cstack` checks the end of the check phase and the push. Between them, it checks nothing more, except that the build phase does not close while a stop waits for an answer.
 
 ### The four roles that stay
 

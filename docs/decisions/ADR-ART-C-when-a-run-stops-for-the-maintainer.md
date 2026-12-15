@@ -11,7 +11,7 @@ A stop is a moment when a run waits for the answer of the maintainer. A run of v
 
 The maintainer leads like a CTO, which means they give goals and do not micromanage. They want to see the approach, or to get a question, only for four topics. These are an architecture decision, a shared structure, the algorithmic complexity and a strong security decision. A ticket that reaches its pull request with no question is the normal case.
 
-Some terms come back often, so here is what each one means. A verdict is the answer of the CTO advisor at one moment of the run. The CTO advisor is an agent that did not write the approach. A missed stop is a decision on one of the four topics that the agents took alone. The run state is the file `state.json` that only `cstack` writes. The page is the short markdown text that replaces the plan file.
+Some terms come back often, so here is what each one means. A moment is a point of the run where the CTO advisor reads the work: `before-code`, before the build, or `after-build`, after it. A verdict is the answer of the CTO advisor at one moment of the run. The CTO advisor is an agent that did not write the approach. A missed stop is a decision on one of the four topics that the agents took alone. The run state is the file `state.json` that only `cstack` writes. The page is the short markdown text that replaces the plan file.
 
 [ADR-ART-D](ADR-ART-D-the-shape-of-a-run.md), written by the same ticket, describes the four phases of a run. This record does not repeat them. It only says when a run stops. ADR-ART-A and ADR-ART-B, which other tickets write later, have no link here.
 
@@ -47,15 +47,15 @@ With `go`, the build starts and nobody asks the maintainer.
 
 With `stop`, the verdict names the decision on the four topics. The page then starts with that decision, its options and a recommendation. The run waits. The answer goes into the run state, and the run goes on. When the approach holds several such decisions, the one stop lists each of them. Its topic is the topic of the first one.
 
-With `send-back`, the approach does not do what the ticket asks. The lead session fixes the approach without the maintainer. The lead session is the Claude Code session in which the maintainer starts the run. Then the CTO advisor reads the page again. The lead session fixes the approach after the first and the second verdict `send-back`. A third verdict `send-back` stops the run as a blocked ticket, with the topic `blocked`, because the approach and the ticket still disagree. The lead session counts the verdicts `send-back` of the moment `before-code` itself, from the run state. `cstack` does not enforce this limit, because it imposes the five protections only.
+With `send-back`, the approach does not do what the ticket asks. The lead session fixes the approach without the maintainer. The lead session is the Claude Code session in which the maintainer starts the run. Then the CTO advisor reads the page again. The lead session fixes the approach after the first and the second verdict `send-back`. A third verdict `send-back` stops the run as a blocked ticket, with the topic `blocked`, because the approach and the ticket still disagree. After the maintainer answers this stop, the lead session fixes the approach as the answer says, and the CTO advisor reads the page again. The lead session counts the verdicts `send-back` of the moment `before-code` itself, from the run state. `cstack` does not enforce this limit, because it imposes only the five protections that [ADR-ART-D](ADR-ART-D-the-shape-of-a-run.md) lists.
 
 ### When the CTO advisor fails
 
-The CTO advisor fails when it ends without a verdict, for example because it cannot read the page. It also fails when it cannot be launched. The run then stops and asks the maintainer what to do. The maintainer can ask to run the advisor again, or to stop the run.
+The CTO advisor fails when it ends without a verdict, for example because it cannot read the page. It also fails when it cannot be launched. The run then stops and asks the maintainer what to do. The maintainer can ask to run the advisor again, to stop the run, or to go on without a verdict.
 
-The lead session opens this stop with `cstack report submit question --topic advisor-failed`. The answer of the maintainer takes the place of the verdict.
+The lead session opens this stop with `cstack report submit question --topic advisor-failed`. Only the answer to go on without a verdict takes the place of the verdict. When the maintainer asks to run the advisor again, the check phase closes on the new verdict.
 
-This stop counts in the measure in a special way. `cstack measure` counts it among the stops. Success measure 2 of the specification reports it apart, by hand, as a failure of a tool and not as a stop on a topic.
+This stop counts in the measure in a special way. `cstack measure` counts it among the stops. Success measure 2 of the specification counts the stops on the four topics and the blocked tickets of a run. It reports this stop apart, by hand, as a failure of a tool and not as a stop on a topic.
 
 ### The stops of the build
 
@@ -115,4 +115,4 @@ Ticket #262 closes the check phase as ADR-ART-D says. It also opens the stop aft
 
 Ticket #261 adds this record to `settled-decisions.md`.
 
-`cstack measure` prints one total of all stops. So the coordinator sets the stops `advisor-failed` apart by hand in the measure of runs 9 and 10.
+`cstack measure` prints one total of all stops. So the coordinator sets the stops `advisor-failed` apart by hand in the comparison runs 9 and 10 that the specification names.
