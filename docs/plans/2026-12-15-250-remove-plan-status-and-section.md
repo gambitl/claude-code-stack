@@ -378,11 +378,11 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- The implementer of unit 1 made two commits that both carry `Cstack-Unit: 1` (dba330bc holds only the four file deletions, ca94bff5 the rest), because its first commit command picked up only the deletions. The first commit alone does not pass the tests.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-15, executor run 1: moved #250 to "in progress" with `cstack tracker move` (exit 0), committed the plan file, built units 1 and 2 with fresh implementers, and filled the executor notes. Next: the phases after the build.
 
 ## History
 
