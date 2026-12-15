@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/remove-run-e2e-test
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-15T13:48:09+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-15T14:02:33+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -300,6 +300,32 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
+Title: test(tests): delete the end-to-end test of a whole run and its fixtures
+
+````markdown
+## What this changes
+
+This pull request deletes the end-to-end test that played a whole run of the `resolve-issue` skill, `cstack/test/e2e/resolve-issue.test.ts`. It also deletes the fixtures that only this test read: `plan.md`, `retro.md`, `sections/` and `units/` under `cstack/test/fixtures/e2e/`. In all, 18 files and 699 lines go.
+
+Epic #245 changes every phase that this test walks through. Keeping it in step would cost each ticket of the epic a rewrite, and the last ticket would throw it away anyway.
+
+## What stays
+
+The test of the tracker commands without Orca stays, with everything it needs: `cstack/test/e2e/no-orca.test.ts`, `cstack/test/e2e/chain.ts`, `cstack/test/e2e/bin/`, `cstack/test/fixtures/e2e/project/` and `cstack/test/fixtures/e2e-orca/`. The scanner of public text still scans `cstack/test/e2e/`. Old plans under `docs/plans/` still describe the deleted test, and they stay as history.
+
+## How it was checked
+
+No file under `cstack/src/` changes. No file under `cstack/` names the deleted test or its fixtures any more. `npm run typecheck` and the full `npm test` pass in `cstack/`.
+
+## Judgment call from the independent review
+
+`writeFakePrograms()` in `cstack/test/helpers/publish-env.ts` is still exported, although only its own file calls it now. The ticket says to keep that helper as it is, so it stays. Dropping the `export` can wait for a later ticket.
+
+The plan is in `docs/plans/2026-12-15-248-remove-the-end-to-end-test-of-a-whole-run.md`. This ticket is part of the milestone A0 of epic #245.
+
+Fixes #248
+````
+
 ## Documentation
 
 - Comment on ticket #248, waiting for the pull request link. `cstack publish` posts it after the checks are green: https://github.com/gambitl/claude-code-stack/issues/248
@@ -308,7 +334,14 @@ none
 
 ## Executor notes
 
+- `cstack tracker move '#248' --to "in progress" --tracker github` exited with 1, yet printed that it moved the ticket and the label was set.
+- The Monitor tool was refused by the hook, because my wait command named the folder of the run records. I did not retry it.
+- I launched the four reviewers and the independent reviewer for a pure deletion, as the guide says. The first independent report never recorded a finished test run, so `cstack next --done independent-review` refused. The reviewer submitted a second report with a passing run.
+- The briefing guide did not say how to treat a forecast of the check of old tests. The decisions of the plan covered it.
+
 ## Hand-off log
+
+- 2026-12-15: the executor moved the ticket to "in progress", built unit 1 (823adeb), ran the reviews and the independent review, documented the ticket and #249, and drafted the pull request. Nothing is pushed yet.
 
 ## History
 
