@@ -479,6 +479,8 @@ Simplicity review. Declined as follow-ups: moving repeated definitions and the r
 
 Tests: `npm run typecheck` and `npm test` in `cstack/` passed (122 files, 2234 tests).
 
+Independent review: two fixes, both in ADR-ART-D. Commit db038d45 removes a repeated phrase in the context. Commit b1c44041 makes the sentence on the five protections name both conditions of the build close, a passing review on the current code and no waiting stop. Judgment calls for the pull request: (1) ticket #262 still says the deliver phase guide launches the CTO advisor after the build, while ADR-ART-D puts that reading at the end of the build phase, so the comment on #262 must say this clearly. (2) ADR-ART-C writes `cstack report submit question --topic <topic>`, but the `--topic` option does not exist yet, because #254 builds it. (3) ADR-ART-C uses six topic words instead of five, as blocking question 4 decided.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
