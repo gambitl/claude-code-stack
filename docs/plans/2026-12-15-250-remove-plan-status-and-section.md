@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/remove-plan-status-and-section
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-15T16:02:32+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-15T16:22:25+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -413,7 +413,37 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): remove cstack plan status and cstack plan section
+
+````markdown
+## What this changes
+
+`cstack plan status` and `cstack plan section` are removed. Both only read the plan file, and epic #245 removes that file. They now answer `unknown command "plan"` with exit code 2.
+
+The agents do the same work with tools they already have. To read one section of the plan, they find its heading with `grep -n '^##' <plan file>` and read it with the Read tool, with an offset and a limit. To check that a unit has a commit, they run `git log --format='%h %(trailers:key=Cstack-Unit,valueonly,separator=%x2C)' origin/<target branch>..HEAD`. Nothing replaces the two commands, as the CTO review of the ticket asked.
+
+## Files touched
+
+- Code: the two command files, their entries in `cstack/src/manifest.ts`, and the `plan` group of `cstack/src/cli.ts`.
+- Guides and prompts: `build.md`, `review.md`, `executor.md` and `implementer.md`. Each sentence that ran a removed command now names the Read tool or `git log`.
+- Tests: the two test files of the commands are deleted. The other tests that named them are updated. A new test, `cstack/test/readme-removed-commands.test.ts`, checks that the README names neither command and counts thirteen commands.
+- `README.md`: the count of commands, and the lines that described the two commands. The line about the commit of an implementer now says that `cstack publish` reads the `Cstack-Unit` line.
+
+## Decisions and judgment calls
+
+- The new sentences compare with `origin/<target branch>`, so they need a remote called `origin`. The maintainer chose this, because a stale local target branch would show the unit commits of older tickets.
+- The plan reader keeps its `headings` field, because its own test still reads it. The last ticket of A2 removes the reader.
+- Unit 1 landed as two commits. The first one, which deletes the two command files, does not compile alone, because `cli.ts` still imports them. The next commit fixes this. The repository merges with a merge commit, so `git bisect --first-parent` skips it.
+- The independent review changed nothing. The review of correctness found that no test protected the README, and that is the new test above.
+
+## Tests
+
+`npm run typecheck` and the full `npm test` passed in `cstack/` before the branch was updated on `main`. After the update, the files that this change touches passed again. `cstack publish` runs the old versions of the changed and deleted tests on the new code. Some of them are expected to fail, because the two commands are gone. This body does not forecast them. The pipeline result is in the checks of this pull request.
+
+Plan file: `docs/plans/2026-12-15-250-remove-plan-status-and-section.md`.
+
+Fixes #250
+````
 
 ## Documentation
 
@@ -429,6 +459,7 @@ none
 ## Hand-off log
 
 - 2026-12-15, executor run 1: moved #250 to "in progress" with `cstack tracker move` (exit 0), committed the plan file, built units 1 and 2 with fresh implementers, and filled the executor notes. Next: the phases after the build.
+- 2026-12-15, executor run 1, later: ran four reviewers and an independent review, rebased the branch onto `main`, saved the comments on #250 and #252 for after the publish, and drafted the pull request. Returned the done report.
 
 ## History
 
