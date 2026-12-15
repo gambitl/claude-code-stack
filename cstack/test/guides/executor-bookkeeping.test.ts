@@ -19,7 +19,8 @@ const SENTENCES = [
   "Read the plan file once, when you start, with the Read tool and a limit that stops before the line of `## History`.",
   "`grep -n '^## History' <plan file>` gives that line.",
   "After that, never read the whole plan file again.",
-  "When you need a section again, or a section of the History part that a guide asks for, print it with `cstack plan section <name> --plan <plan file>`.",
+  "When you need a section again, or a section of the History part that a guide asks for, find the line of its heading with `grep -n '^##' <plan file>`.",
+  "Then read only that section with the Read tool, with an offset and a limit.",
   "When the Edit tool asks you to read the plan file again, read only the lines of the section that you change, with an offset and a limit.",
 ];
 

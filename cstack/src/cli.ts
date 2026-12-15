@@ -9,8 +9,6 @@ import { markerFix } from "./commands/marker-fix.js";
 import { measure } from "./commands/measure.js";
 import { next } from "./commands/next.js";
 import { publish } from "./commands/publish.js";
-import { planSection } from "./commands/plan-section.js";
-import { planStatus } from "./commands/plan-status.js";
 import { readStdin, reportSubmit } from "./commands/report-submit.js";
 import { skills } from "./commands/skills.js";
 import { trackerComment } from "./commands/tracker-comment.js";
@@ -59,11 +57,6 @@ export const HANDLERS: Record<string, (args: string[], io: Io) => number | Promi
   measure: (args, io) => measure(args, io),
   next: (args, io) => next(args, io, { cwd: process.cwd(), packageRoot }),
   skills: (args, io) => skills(args, io, { home: homedir(), packageRoot }),
-  plan: (args, io) =>
-    dispatchSubcommand("plan", args, io, {
-      status: async (a, i) => planStatus(a, i, { cwd: process.cwd() }),
-      section: (a, i) => planSection(a, i, { cwd: process.cwd() }),
-    }),
   publish: (args, io) => publish(args, io),
   report: (args, io) =>
     dispatchSubcommand("report", args, io, {

@@ -40,6 +40,17 @@ describe("the implementer prompt without the unit commands", () => {
     expect(has("Put the message between single quotes in place of the double quotes", "write each single quote inside it as")).toBe(true);
   });
 
+  it("reads the sections of the plan with the Read tool, and names no cstack plan command", () => {
+    expect(text).toContain(
+      "Then read only these sections of the plan: `Unit <n>`, `Decisions`, `Architecture`, `Code mapping`, `Where things are today`, `Scope`, `Acceptance`, and the CTO review block when the ticket has one.",
+    );
+    expect(text).toContain(
+      "Find the line of each heading with `grep -n '^##' <plan file>`, and read each section with the Read tool, with an offset and a limit.",
+    );
+    expect(text).not.toContain("cstack plan");
+    expect(text).not.toContain("Every `cstack` command below takes");
+  });
+
   it("stages each file of the unit by name and never the plan file", () => {
     expect(has("Stage each file that you changed for your unit by name", "`git add -- <file>`", "never stage the plan file")).toBe(true);
   });
@@ -125,6 +136,8 @@ describe("the executor prompt", () => {
   it("runs git status when it resumes", () => {
     const paragraph = text.split("\n\n").find((p) => p.includes("To resume after an interruption"));
     expect(paragraph).toContain("git status");
+    expect(paragraph).toContain("origin/<target branch>..HEAD");
+    expect(paragraph).not.toContain("cstack plan");
   });
 
   it("tells the executor not to follow a guide whose run line says in the main conversation", () => {

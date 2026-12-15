@@ -21,9 +21,9 @@ describe("the build sections of the build guide", () => {
     expect(units).toContain("Wait for its final message in this same turn, and never end your turn while an implementer runs.");
   });
 
-  it("checks the plan status after each unit", () => {
+  it("checks the commits of the branch after each unit", () => {
     expect(units).toContain(
-      "After each unit, run `cstack plan status --plan <plan file>` before you start the next unit.",
+      "After each unit, run `git log --format='%h %(trailers:key=Cstack-Unit,valueonly,separator=%x2C)' origin/<target branch>..HEAD` before you start the next unit.",
     );
   });
 
@@ -74,9 +74,11 @@ describe("the build guide without the unit commands", () => {
     expect(units).toContain("An implementer may change files that its unit does not name.");
   });
 
-  it("names no cstack unit command and still names cstack plan status", () => {
-    expect(units).toContain("cstack plan status --plan <plan file>");
+  it("names no cstack unit command and no cstack plan command, and compares with the remote target branch", () => {
     expect(units).not.toMatch(/cstack unit/);
+    expect(build).not.toMatch(/cstack plan/);
+    expect(units).toContain("origin/<target branch>..HEAD");
+    expect(units).not.toContain("origin/main");
     expect(build).not.toMatch(/cstack unit|each-unit-with-test|each-negative-criterion/);
   });
 });

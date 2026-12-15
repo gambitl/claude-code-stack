@@ -296,10 +296,9 @@ describe("run", () => {
   });
 });
 
-describe("the plan and report groups", () => {
+describe("the report group", () => {
   it("returns 2 and lists the second words of the group when the second word is missing or unknown", async () => {
     for (const [args, words] of [
-      [["plan"], "status|section"],
       [["report", "nope"], "submit"],
     ] as const) {
       const { out, io } = collect();
@@ -317,7 +316,7 @@ describe("dispatchSubcommand", () => {
       received = args;
       return 7;
     };
-    const code = await dispatchSubcommand("plan", ["status", "--json"], io, { status: fake });
+    const code = await dispatchSubcommand("report", ["submit", "--json"], io, { submit: fake });
     expect(received).toEqual(["--json"]);
     expect(code).toBe(7);
     expect(out.stderr).toBe("");
@@ -326,25 +325,27 @@ describe("dispatchSubcommand", () => {
   it("prints a usage line and returns 2 when the second word is missing or unknown", async () => {
     for (const args of [[], ["nope"]]) {
       const { out, io } = collect();
-      const code = await dispatchSubcommand("plan", args, io, { status: async () => 0 });
+      const code = await dispatchSubcommand("report", args, io, { submit: async () => 0 });
       expect(code).toBe(2);
-      expect(out.stderr).toContain("plan");
-      expect(out.stderr).toContain("status");
+      expect(out.stderr).toContain("report");
+      expect(out.stderr).toContain("submit");
       expect(out.stdout).toBe("");
     }
   });
 });
 
 describe("the removed unit commands", () => {
-  it("answers cstack unit red and the four other unit commands as an unknown command, and still answers cstack plan status", async () => {
+  it("answers cstack unit red and the four other unit commands as an unknown command, and cstack plan status and cstack plan section as an unknown command", async () => {
     for (const word of ["red", "green", "break", "commit", "order"]) {
       const { out, io } = collect();
       expect(await run(["unit", word, "1"], io), word).toBe(2);
       expect(out.stderr, word).toContain('unknown command "unit"');
     }
-    const { out, io } = collect();
-    expect(await run(["plan", "status", "--cstack-unknown-flag"], io)).toBe(2);
-    expect(out.stderr).toContain("cstack plan status");
+    for (const word of ["status", "section"]) {
+      const { out, io } = collect();
+      expect(await run(["plan", word, "--cstack-unknown-flag"], io), word).toBe(2);
+      expect(out.stderr, word).toContain('unknown command "plan"');
+    }
   });
 });
 

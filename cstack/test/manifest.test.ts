@@ -52,7 +52,7 @@ describe("extractMentions", () => {
   });
 
   it("stops a mention at a pipe", () => {
-    expect(mentions("Run `cstack plan status --json | jq --raw-output`.")).toEqual(["plan status --json"]);
+    expect(mentions("Run `cstack tracker read 12 | jq --raw-output`.")).toEqual(["tracker read 12"]);
   });
 
   it("reads fenced blocks line by line", () => {
@@ -109,8 +109,8 @@ describe("the flags that are not built yet", () => {
 });
 
 describe("the command list", () => {
-  it("holds fifteen built commands and none that is not built", () => {
-    expect(COMMANDS.filter((c) => c.built)).toHaveLength(15);
+  it("holds thirteen built commands and none that is not built", () => {
+    expect(COMMANDS.filter((c) => c.built)).toHaveLength(13);
     expect(COMMANDS.filter((c) => !c.built)).toHaveLength(0);
   });
 
