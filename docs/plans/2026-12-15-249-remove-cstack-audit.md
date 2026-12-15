@@ -394,7 +394,48 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): remove cstack audit and the blocks of mandatory steps
+
+````markdown
+## What this changes
+
+This pull request removes `cstack audit`. That command read the session files after a run and printed which steps of each phase the run did, skipped or did out of order. It found the expected steps in a hidden block at the top of each guide. Epic #245 replaces the 15 phases with four and lets the agents organise their own work, so a fixed list of steps to check no longer fits.
+
+The pull request also removes the blocks of mandatory steps from 15 guides, the code that read them, and the audit part of the retrospective guide and its template. `cstack next` and `cstack guide` now print each guide exactly as the file holds it. The command `cstack guide` loses its exit code 3, which only the blocks caused.
+
+## Two pieces moved instead of going
+
+The shell parser moved from `cstack/src/audit/shell.ts` to `cstack/src/hook/shell.ts`, because only the hook uses it now. Its function `cstackCommands()` is removed. The function `oldTestLines()` moved into `cstack/src/publish/old-tests.ts`, next to `oldFailureLines()`, because only `cstack publish` uses it. Its signature is unchanged. The `WHY:` comment of both pieces no longer names the audit.
+
+## Other changes
+
+- Five guides and prompts lose the sentences that gave the audit as a reason, and the rules that existed only for the audit.
+- `README.md` no longer names the audit and now counts fifteen commands. It had three mentions that the ticket did not list, and they are fixed too.
+- ADR-RQG-C now says that this ticket withdrew it. Older plans, specifications and records that name the audit stay as history.
+- A review fix removed the field `folderNames` of the session search in `cstack/src/measure/sessions.ts`, because only the audit read it.
+
+## Tests
+
+The new cases check that `cstack audit` is an unknown command with exit code 2, that the manifest lists fifteen commands, that no guide starts with a block of mandatory steps, that the retro template has no `## Steps`, and that nothing imports the removed files. The moved cases of the shell parser and of `oldTestLines()` pass on their new paths. `cstack/test/hook.test.ts` has no change and passes. `npm run typecheck` and the full `npm test` pass.
+
+## What to expect from the check of the old tests
+
+`cstack publish` runs the old version of each changed or deleted test file on the new code. The old audit tests import files that this branch deletes, and the old tests of the blocks read text that it deletes. So some of them fail there, and that is expected. Such a failure is information and never stops the push. The section about the checks, which `cstack publish` writes below, lists each failing file. Each one fails because the code or the text it tests is gone.
+
+## Judgment calls from the independent review
+
+- Line 92 of `README.md` still says that an implementer writes the number of its unit in the command. The implementer prompt no longer asks for a literal number, but the command still carries the trailer, so the sentence stays true.
+- `oldTestLines()` keeps its parameter `publishOver`, although its only caller passes `true`. A later ticket of the epic rewrites `cstack publish`.
+- The title of one case in `cstack/test/prompts.test.ts` says a little more than the case checks. The check itself is right.
+
+## Notes
+
+Nothing changes for the runs before the next release. The installed 0.7.0 keeps the audit. The epic plans no release before A3.
+
+The plan file is `docs/plans/2026-12-15-249-remove-cstack-audit.md`.
+
+Fixes #249
+````
 
 ## Documentation
 
@@ -412,7 +453,7 @@ none
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+2026-12-15, executor run 1: moved #249 to "in progress" with `cstack tracker move`, which exited with 0. Built units 1 to 4 with fresh implementers, each with its `Cstack-Unit` commit. Reviewed the branch with four reviewers and fixed one finding, then ran the independent review, which changed nothing. The branch was already up to date with `main`. Documented the ticket, #250, #260 and ADR-RQG-C, drafted the pull request, and closed the build. The report is done.
 
 ## History
 
@@ -465,5 +506,3 @@ Before the answer, Orca sent one automatic message that said the coordinator sto
 ### Architecture options
 
 <phase plan: the architecture blueprints, with the recommendation marked and the approach the user chose, or nothing when there was no real choice>
-- 2026-12-15: executor moved #249 to "in progress" with cstack tracker move (exit 0).
-- 2026-12-15: executor built units 1 to 4 with fresh implementers, each done with its Cstack-Unit commit, and committed the plan file.
