@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/adr-art-c-and-d
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-15T15:55:44+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-15T16:19:09+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -526,7 +526,45 @@ I checked data model lock-in, scale and performance, failure modes, UX edge case
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: docs: write ADR-ART-C and ADR-ART-D
+
+````markdown
+This pull request writes two decision records for epic #245, "Agents run the ticket". It changes no code, no prompt and no guide.
+
+ADR-ART-D, "The shape of a run", fixes the four phases of a run and what ends each one. It holds one table of the four roles that stay, with the inputs, the model and the thinking level of each. It also says who launches the independent reviewer, who runs the deliver phase, when `cstack` records the branch, and where each agent reads the ticket. It names the eight prompts that go.
+
+ADR-ART-C, "When a run stops for the maintainer", sets the limit of each of the four topics, with one example that stops a run and one that does not. It names the three verdicts of the CTO advisor and what each one does. A run can be sent back twice, and a third `send-back` stops it as a blocked ticket. It also says what happens when the CTO advisor fails.
+
+I changed line 3 of ADR-RQG-A, because ADR-ART-D changes it in part. I also replaced the words "to create in A1" in section 9 of the specification with a link to each record. The plan file is `docs/plans/2026-12-15-251-write-adr-art-c-and-adr-art-d.md`.
+
+The maintainer made these choices while the plan was written:
+
+- An architecture decision has a narrow limit.
+- The CTO advisor judges the algorithmic complexity, and the record sets no fixed rule.
+- The CTO advisor reads the code at the end of the build phase, after the independent review.
+- The topic words are six, because the new word `advisor-failed` serves only the stop after a failed CTO advisor.
+- The same builder resumes after an answer.
+- A run can be sent back twice.
+
+Judgment calls from the independent review:
+
+- Ticket #262 still says that the guide of the deliver phase launches the CTO advisor after the build. ADR-ART-D puts that reading at the end of the build phase, and a comment on #262 says so.
+- ADR-ART-C writes `cstack report submit question --topic <topic>`. The `--topic` option does not exist yet, because #254 builds it.
+
+The independent reviewer made two small fixes in ADR-ART-D. Two simplicity findings stay as follow-ups: the repeated definitions and the repeated rule of a build phase that stays open. Each record must stand alone for the tickets that build from it.
+
+I checked the sources with the tests of the repository. `npm run typecheck` and `npm test` pass in `cstack/`.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers. Each question is for the maintainer.
+
+1. The bodies of #252 (Scope 9), #254 (Scope 6) and #262 (Scope 3, Scope 14 and its test on an answered `question` stop) still say what ADR-ART-C and ADR-ART-D changed. The comments of today correct them. Should I edit the three bodies so that they match the records, before wave A2 starts? I recommend yes.
+2. In the new run, `cstack tracker read` returns no ticket comments, so the builder, the CTO advisor and the independent reviewer do not see the comments that earlier tickets leave. Should `cstack tracker read` return the comments, or should the guide of the understand phase copy the comments that matter onto the page? I recommend the guide, in #262, because it needs no change to the tracker readers.
+3. ADR-ART-D says that only the answer "go on without a verdict" to an `advisor-failed` stop closes the check phase, but #254 keeps an answer as free text, so cstack cannot read that choice. Should #262 accept only an answered stop of topic `advisor-failed`, and leave "run the CTO advisor again" to the guide of the check phase? I recommend yes, because it needs no new field in the run state.
+
+Fixes #251
+````
 
 ## Documentation
 
@@ -541,12 +579,13 @@ I checked data model lock-in, scale and performance, failure modes, UX edge case
 
 ## Executor notes
 
+- `cstack next --done independent-review` could not close while the reviewer's test run was still going, so the wait used a loop that called it repeatedly. It was refused each time, as expected.
 - The implementers did not run `cstack/scripts/check-wording.ts` on the new records. The unit text did not ask for it, and no guide or test reads `docs/decisions/`. The full `npm test` was not run either, because no file under `cstack/` changed.
 - The first `cstack tracker move` call was piped to `tail`, so its exit code was hidden. The label was checked on GitHub afterwards.
 
 ## Hand-off log
 
-- 2026-12-15, executor run 1, phase build. Moved #251 to "in progress" with `cstack tracker move`. Committed the plan file on the branch `gambitl/adr-art-c-and-d`. Built unit 1 (ADR-ART-D, commit 5c980a57) and unit 2 (ADR-ART-C, commit 11db6193) with one implementer each. Both reported done. No unit was escalated.
+- 2026-12-15, executor run 1, phases build to ready. Moved #251 to "in progress" with `cstack tracker move`. Committed the plan file on the branch `gambitl/adr-art-c-and-d`. Built unit 1 (ADR-ART-D, commit 5c980a57) and unit 2 (ADR-ART-C, commit 11db6193) with one implementer each. Both reported done. No unit was escalated. The four reviews, the independent review (two fixes), the rebase onto origin/main, the documentation on eight tickets, the briefing and the draft of the pull request followed. A sentence of ADR-ART-D was fixed after the briefing. The report returned is done.
 
 ## History
 
