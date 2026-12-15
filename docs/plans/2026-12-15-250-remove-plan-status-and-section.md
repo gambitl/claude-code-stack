@@ -356,7 +356,14 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+**Impact notes.** `listUnitCommits()`, `locatePlan()`, `readPlan()`, `warnForRun()` and `warnForMarkers()` still have callers, so they stay. The `headings` field of the plan reader stays because `cstack/test/plan/read.test.ts` tests it. A search for the removed names in `cstack/src`, `cstack/guides`, `cstack/skills` and `cstack/test` finds only the case of `cstack/test/cli.test.ts` that checks that both commands are unknown. `docs/` keeps its mentions as history.
+
+**Findings.**
+- Correctness and security reviewers, confidence 85: no test fails when the README names the two removed commands again, so the README half of negative criterion 3 had no test. Fixed in commit f351cf9b with `cstack/test/readme-removed-commands.test.ts`, which also checks the count of thirteen commands.
+- Conventions and simplicity reviewers: no finding.
+- Below the threshold, declined: the new `git log` command uses `origin/<target branch>` and fails without a remote. The user chose this on 2026-12-15 (see Decisions). The pattern `^##` also matches `###` headings. This is also a recorded decision.
+- Below the threshold, declined: the target branch sits unquoted in the `git log` command of the guides. The plan header is written inside the same workflow, so the trust level does not change.
+
 
 ## Briefing
 
