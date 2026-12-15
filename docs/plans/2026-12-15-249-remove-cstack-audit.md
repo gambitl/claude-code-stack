@@ -369,7 +369,11 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Ticket comment on #249, which says what was removed, what moved and what went beyond the ticket: https://github.com/gambitl/claude-code-stack/issues/249
+- Comment on #250, with the places that still name `cstack plan status` and `cstack plan section`: https://github.com/gambitl/claude-code-stack/issues/250
+- Comment on #260, with the new state of the guides, the moved shell parser and `oldTestLines()`: https://github.com/gambitl/claude-code-stack/issues/260
+- Decision record `docs/decisions/ADR-RQG-C-expected-steps-of-a-run.md`: the status line now says that this ticket withdrew it, in commit dfaa42e6.
+- `README.md`: written by unit 4, in commit 1699a97d.
 
 ## Executor notes
 
