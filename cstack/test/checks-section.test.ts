@@ -114,4 +114,14 @@ describe("withSection", () => {
     expect(withSection("Intro\n\n\n", section)).toBe(`Intro\n\n${section}`);
     expect(withSection(`${SECTION_END}\n${SECTION_START}`, section)).toBe(`${SECTION_END}\n${SECTION_START}\n\n${section}`);
   });
+
+  it("lists at most fifty failing old cases and counts the rest, so the body stays under the limit of the forge", async () => {
+    const { checksSection, MAX_LIST_ITEMS } = await load();
+    const failedTwice = Array.from({ length: 300 }, (_, i) => `suite > case number ${i}`);
+    const text = checksSection(newRecord({}), oldRecord({ result: "failed", runs: [{ file: "test/old.test.ts", version: "HEAD", cases: 300, rerun: true, failedTwice, unstable: [] }] }));
+    expect(MAX_LIST_ITEMS).toBe(50);
+    expect(text).toContain("case number 49");
+    expect(text).not.toContain("case number 50");
+    expect(text).toContain("- 250 more cases are not listed here.");
+  });
 });

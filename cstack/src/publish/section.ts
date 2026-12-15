@@ -18,6 +18,15 @@ export function codeSpan(text: string): string {
 /** The words of a case in the text of the pull request. */
 const caseWords = (file: string, name: string): string => `${codeSpan(file)}: ${codeSpan(caseName(name))}`;
 
+/** The most list items that the section shows for one list. GitHub refuses a body of more than 65536 characters. */
+export const MAX_LIST_ITEMS = 50;
+
+/** Keeps the first items of a list and says how many more there are. */
+function capped(items: string[]): string[] {
+  if (items.length <= MAX_LIST_ITEMS) return items;
+  return [...items.slice(0, MAX_LIST_ITEMS), `- ${items.length - MAX_LIST_ITEMS} more cases are not listed here. \`cstack publish\` prints all of them.`];
+}
+
 /** `in <version>`, or the same with the snapshot that made the test file run. */
 const inVersion = (c: { version: string; snapshot?: string }) => (c.snapshot === undefined ? `in ${c.version}` : `with its snapshot ${codeSpan(c.snapshot)} in ${c.version}`);
 
@@ -30,7 +39,7 @@ function newTestsPart(record: NewTestsRecord): string {
   if (record.result === "not run") return "This check did not run, because `.cstack/settings.json` has no `testCommands`.";
   if (record.result === "no test file") return "This branch adds or changes no test file, so this check had nothing to run.";
   if (record.result === "stopped") return `This check stopped, because ${record.reason ?? "of an error"}.`;
-  const list = (intro: string, lines: string[]) => (lines.length === 0 ? [] : [`${intro}\n${lines.join("\n")}`]);
+  const list = (intro: string, lines: string[]) => (lines.length === 0 ? [] : [`${intro}\n${capped(lines).join("\n")}`]);
   const each = (pick: (r: NewTestsRecord["runs"][number]) => string[]) => record.runs.flatMap((r) => pick(r).map((c) => `- ${caseWords(r.file, c)}.`));
   const others = record.runs.filter((r) => r.otherPassing > 0).map((r) => `- ${codeSpan(r.file)}: ${r.otherPassing} other cases of this changed file.`);
   const parts = [
@@ -45,11 +54,11 @@ function oldTestsPart(record: OldTestsRecord): string {
   const failing = record.runs.flatMap((r) => r.failedTwice.map((c) => `- ${caseWords(r.file, c)}, ${inVersion(r)}.`));
   const unstable = record.runs.flatMap((r) => r.unstable.map((c) => `- ${caseWords(r.file, c)}, ${inVersion(r)}.`));
   const parts: string[] = [];
-  if (failing.length > 0) parts.push(`These old cases fail on the new code. They report a change of behaviour, and they do not block the push:\n${failing.join("\n")}`);
+  if (failing.length > 0) parts.push(`These old cases fail on the new code. They report a change of behaviour, and they do not block the push:\n${capped(failing).join("\n")}`);
   if (record.result === "nothing to check") parts.push("No old test changed, so there was nothing to check.");
   else if (record.result === "stopped") parts.push(`This check stopped, because ${record.reason ?? "of an error"}.`);
   else if (failing.length === 0 && unstable.length === 0) parts.push("The old version of each test that this branch changed or deleted ran on the final code, and no case fails.");
-  if (unstable.length > 0) parts.push(`These cases failed once and then passed, so they look unstable:\n${unstable.join("\n")}`);
+  if (unstable.length > 0) parts.push(`These cases failed once and then passed, so they look unstable:\n${capped(unstable).join("\n")}`);
   return parts.join("\n\n");
 }
 
