@@ -376,7 +376,43 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: fix(cli): stop cstack publish from waiting forever on git apply
+
+````markdown
+## What this changes
+
+`cstack publish` once waited 18 minutes for a `git apply --check` that never ended, and nothing told anyone. Now the three `git apply` calls of the checks at the push stop after 60 seconds. The run ends with exit code 5 and a message that names the git command.
+
+I also removed the cause of the hang, which the ticket did not ask for. I reproduced it in a temporary clone. Under load, Node sometimes neither finished writing the patch to the standard input of `git apply --check` nor closed it, so git waited forever. The same patch given as a file never hung. The check now reads the copy of the patch in the marker, like the apply and the reverse apply already did. The user agreed to this change.
+
+## What happens when a call runs out of time
+
+- The check runs out of time: no file has changed. cstack removes the marker and exits with code 5. The message says that every file is back and that nothing was pushed.
+- The apply runs out of time: cstack puts the files back with `putBack()`, the function of `cstack marker fix`, and exits with code 5. When a file cannot be put back safely, the marker stays.
+- The reverse apply runs out of time: the marker stays, with the fingerprints as left, and the exit code is 5. The message now says that cstack stopped the command.
+
+The time limit is one constant, `GIT_APPLY_TIMEOUT_MS`, in `cstack/src/temporary-patch.ts`. Only tests change it, through an optional `gitTimeoutMs`. The exit code 5 of `cstack publish` already covered a git command of a check, so `cstack/src/manifest.ts` does not change.
+
+## Files
+
+- `cstack/src/temporary-patch.ts`: the time limit, the new result kind `timed out`, the check that reads a file, and `putBack()` moved here from `cstack marker fix`.
+- `cstack/src/commands/marker-fix.ts`: it uses the moved function, and its output is the same word for word.
+- `cstack/src/commands/publish.ts`, `cstack/src/publish/new-tests.ts`, `cstack/src/publish/old-tests.ts`: they pass the option and turn `timed out` into code 5.
+- `cstack/guides/resolve-issue/publish.md`: one paragraph in "Exit codes 4 and 5" that says to run `cstack publish` once more and to submit a failed report when it stops again.
+- Tests in `cstack/test/temporary-patch.test.ts`, `cstack/test/publish.test.ts` and `cstack/test/guides/publish-guards.test.ts`. A fake `git` that sleeps proves each case.
+
+## Judgment calls from the independent review
+
+The independent reviewer changed nothing and found no bug. It raised three points.
+
+1. The check of the old tests has no publish-level test for a git command that runs out of time. It shares `runTemporaryPatch()` and the same one-line handling with the check of the new tests, so the risk is low.
+2. When the apply runs out of time and every file is put back, `putBack()` prints its "put back these files" line and the timeout message follows. They repeat each other a little.
+3. The git calls of `cstack marker fix` still have no time limit. The plan decided to leave them.
+
+The branch was rebased onto `main` after #243 merged, with no conflict. The plan file is `docs/plans/2026-12-15-242-stop-cstack-publish-from-waiting-forever-on-git-apply.md`.
+
+Fixes #242
+````
 
 ## Documentation
 
@@ -389,10 +425,12 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- The harness forced an interim report with "[handback-send-enforce] Your report has not been delivered" while the independent reviewer still ran in the background. The coordinator then relayed the reviewer's report and I went on from phase 8.
+- The unit 2 text names the branch for the kind `timed out` only in `new-tests.ts`. The implementer added the same line to `old-tests.ts`, because that caller would otherwise misread the new kind. The plan text was incomplete there.
 
 ## Hand-off log
 
+- 2026-12-15, executor run 1 (continued): ran the four reviews, the independent review, the update of the branch (rebase onto main with no conflict, typecheck and tests green), the documentation (comments on #242 as a waiting comment, #262 and #264), the briefing and the pull request draft. Returned an interim report at phase 8, then the done report.
 - 2026-12-15, executor run 1: moved ticket #242 to "in progress" with cstack tracker move, ran npm ci in cstack/ (node_modules was missing), and built units 1, 2 and 3 with fresh implementers. All three units have a commit with their Cstack-Unit trailer. No unit was stuck.
 
 <one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
