@@ -351,6 +351,8 @@ none
 
 **Tests.** `npm run typecheck` and the full `npm test` pass, with 110 files and 1923 tests. After the fix, the typecheck and the measure tests pass again.
 
+Independent review: none. The reviewer changed nothing and found no bug. It raised four judgment calls for the pull request body. First, the status line of ADR-RQG-C is still unchanged, and the document phase writes it. Second, line 92 of `README.md` still says that an implementer writes the number of its unit in the command, while the implementer prompt no longer asks for it. Third, `oldTestLines()` keeps its parameter `publishOver` although its only caller passes `true`, because a later ticket rewrites `cstack publish`. Fourth, the title of one case in `cstack/test/prompts.test.ts` still says "the line Cstack-Unit written in the command", which is more than the case checks.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
