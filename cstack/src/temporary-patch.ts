@@ -332,3 +332,40 @@ export async function runTemporaryPatch<T = undefined>(o: TemporaryPatchOptions<
   const locked = await withCommitLock(o.lock.path, o.lock.number, o.lock.waitMs, underLock);
   return locked.ok ? locked.value : { kind: "locked", message: locked.message };
 }
+
+/** The field of marker.json that holds fingerprints, or undefined. */
+export function fingerprintsOf(folder: string, field: "fingerprints" | "left"): Record<string, string | null> | undefined {
+  try {
+    const body: unknown = JSON.parse(readFileSync(join(folder, "marker.json"), "utf8"));
+    const prints = (body as Record<string, unknown> | null)?.[field];
+    return prints !== null && typeof prints === "object" ? (prints as Record<string, string | null>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Puts back the files that differ, when each is as cstack left it. Returns the files that cannot be put back. */
+export function putBack(io: Io, prefix: string, root: string, folder: string, differing: string[]): string[] {
+  const prints = fingerprintsOf(folder, "fingerprints");
+  const left = fingerprintsOf(folder, "left");
+  const copies = join(folder, "files");
+  const now = unitFileHashes(root, differing);
+  const copyPrints = unitFileHashes(copies, differing);
+  const unsafe = differing.filter((file) => {
+    if (prints === undefined || left === undefined || left[file] !== now[file]) return true;
+    return prints[file] !== null && copyPrints[file] !== prints[file];
+  });
+  if (unsafe.length > 0) return unsafe;
+  for (const file of differing) {
+    if (prints?.[file] === null) rmSync(join(root, file), { force: true });
+    else {
+      mkdirSync(dirname(join(root, file)), { recursive: true });
+      copyFileSync(join(copies, file), join(root, file));
+    }
+  }
+  const watched = Object.keys(prints ?? {});
+  if (differingFiles(root, watched, prints).length > 0) return differingFiles(root, watched, prints);
+  rmSync(folder, { recursive: true, force: true });
+  io.stdout(`${prefix}cstack put back these files from ${folder} and removed the marker:\n${fileList(differing)}`);
+  return [];
+}
