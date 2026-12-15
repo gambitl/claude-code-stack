@@ -259,6 +259,10 @@ none
 
 ## Review log
 
+Impact notes. A search of `cstack/`, `.github/` and the scripts for the deleted names finds nothing. The kept files `chain.ts`, `no-orca.test.ts`, `bin/`, `fixtures/e2e/project/` and `fixtures/e2e-orca/` are still used. The four helpers that the deleted test imported keep other users. The usual companions of the deleted test are guide and phase tests that do not read it, so none needs a change.
+
+Findings of the four reviewers. Correctness, security and conventions found nothing. For both negative criteria, they confirmed that they hold today and that no test enforces them, which is acceptable for a ticket that adds no behaviour. Simplicity found one point: `writeFakePrograms` in `cstack/test/helpers/publish-env.ts` is still exported although only its own file calls it. Declined, because `## Decisions` says to keep that helper as it is. The full test run passed in the build phase, and no file changed in review.
+
 ## Briefing
 
 ## Non-blocking questions
