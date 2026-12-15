@@ -349,7 +349,12 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Ticket #242: a comment saved as a waiting comment with `--after-publish`. `cstack publish` posts it with the pull request link once the checks are green.
+- Dependent ticket #262: a comment that asks the new deliver guide to keep the advice of the new paragraph of the publish guide. Link: https://github.com/gambitl/claude-code-stack/issues/262
+- Dependent ticket #264: a comment that asks the release notes of 0.8.0 to name the time limit and the end of the hang. Link: https://github.com/gambitl/claude-code-stack/issues/264
+- Guide: `cstack/guides/resolve-issue/publish.md`, section "Exit codes 4 and 5", written by Unit 3.
+- Code comment: the `WHY:` comment above the check in `cstack/src/temporary-patch.ts`, written by Unit 2.
+- Decision record, manifest, README and specification page: not applicable, as the plan says.
 
 ## Executor notes
 
