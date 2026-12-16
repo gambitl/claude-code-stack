@@ -456,7 +456,40 @@ I checked security and authorization, hidden coupling, failure modes and operati
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): add cstack page html, which lays out the page of a run as one HTML file
+
+````markdown
+This adds the command `cstack page html [--run <name>]`. It builds one HTML file, `<run folder>/page.html`, from the stored page of a run, its visuals and the run state. It prints the path of that file. The maintainer opens it in a browser, even when someone else wrote the ticket that the page quotes.
+
+The file holds everything it shows and runs nothing. Every text is escaped before any tag is added, and only links that start with `https://` stay links. Each SVG is an image with a `data:` address. Each sketch is a frame with `sandbox=""` and its content in `srcdoc`. A Content Security Policy, the first element of the head, forbids every script and every network access. The converter is written for `cstack`, so no runtime dependency was added.
+
+The banner comes from the run state: a blocked ticket, a delivery with a missed stop, a stop for a decision, a delivery, or no banner. In a delivery, the decisions taken alone come right after the banner, and the link of the pull request comes at the end. A visual shows only on the line where the page reader found it.
+
+Files touched: the three new modules `cstack/src/page/markdown.ts`, `cstack/src/page/html.ts` and `cstack/src/commands/page-html.ts`, with their tests, one entry each in `cstack/src/manifest.ts` and `cstack/src/cli.ts`, the count of commands in the README and its test, and a new subsection in ADR-ART-A.
+
+The review found that the inline converter could take seconds on some hostile lines, so it was made linear, and a test now guards it. Another test checks that `cstack/package.json` gains no runtime package. A visual on a heading line now shows.
+
+Judgment calls of the independent review:
+
+- A sketch with a nested frame to an `https://` address still makes Chrome look up the host, although the policy blocks the request. The file blocks network requests, but not host lookups.
+- Any verdict after the build gives the banner "The ticket is delivered.", a send-back verdict included. The ticket asks for this.
+- In a delivery, the page still shows its own "Pull request" section, so the link from `publish.json` can appear a second time at the end.
+
+Left as a follow-up: the image pattern of the page reader is slow on a line of 50,000 `![` marks, and the converter copies it.
+
+The browser check ran with headless Chrome, because the Chrome tools of the harness failed. The SVG and a hostile sketch both showed, no script ran, and no request left the page.
+
+The plan file is `docs/plans/2026-12-16-255-lay-out-the-page-and-its-visuals-as-one-html-file.md`.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without these answers.
+
+1. After the build, a `send-back` verdict still gives the banner "The ticket is delivered.", as #255 asks. Should #262 show the delivery only when the last verdict after the build is `go`? For: the user.
+2. A sketch can make the browser look up a host name, with no request sent. Do you accept this for the HTML file, or do you want a later ticket to look for a fix? For: the user.
+
+Fixes #255
+````
 
 ## Documentation
 
@@ -472,7 +505,7 @@ I checked security and authorization, hidden coupling, failure modes and operati
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-16: executor run 1 moved the ticket to "in progress" with `cstack tracker move` and committed the plan file. It built units 1 to 5, each with its own commit. Four reviewers and the independent reviewer ran, and their fixes are committed. The comment on #262 is posted, and the comment on #255 waits for `cstack publish`. The browser check ran with headless Chrome in the independent review. Report: done.
 
 ## History
 
@@ -541,6 +574,3 @@ The advice before the plan added four points that I take unless the user says no
 ### Architecture options
 
 <phase plan: the architecture blueprints, with the recommendation marked and the approach the user chose, or nothing when there was no real choice>
-
-- 2026-12-16: executor run 1 started the build. It moved the ticket to "in progress" with `cstack tracker move`, and committed the plan file.
-- 2026-12-16: executor run 1 built units 1 to 5, each with its own commit. The browser check of unit 3 could not run. Report: not yet.
