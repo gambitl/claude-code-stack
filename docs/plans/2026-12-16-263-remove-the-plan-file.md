@@ -359,6 +359,8 @@ none
 
 **Tests after the fixes.** `npm run typecheck` and `npm test` pass in `cstack/`: 112 files, 1832 tests.
 
+Independent review: one fix, commit 088a42a7 (`fix(skill)`). The third rule of `no-plan.test.ts` read only `.md` and `.json` files, so it skipped `evals/hook-in-trial/setup.sh` and `case.yaml`. It now reads every file under `cstack/skills/` and `cstack/guides/`. Judgment calls for the pull request body: the import rule of `no-plan.test.ts` matches only imports written as `from "..."`, so it would miss a side-effect import or a dynamic `import()`, and none exists today. The new publish case in `publish-refusals.test.ts` checks only a non-zero exit code. Line 169 of `README.md` still says that `cstack publish` finds a unit commit by its `Cstack-Unit` line, which was already true on `main`.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
