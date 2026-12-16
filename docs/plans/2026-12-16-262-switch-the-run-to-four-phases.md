@@ -471,7 +471,20 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes: a search of the repository found no caller left for the removed symbols (planOfRun, planOfFlag, changeProblems, setHeaderValues, commitOnBranch, listUnitCommits, checkExecutor, EXECUTOR_KINDS, lastAcceptedDoneReportAt) and no mention of the deleted guides outside line 28 of CLAUDE.md, which the documentation commit changes.
+
+Four reviewers ran: correctness, security, conventions and simplicity.
+
+Fixed:
+- Correctness and security, confidence 85: no test checked `deliver.md` and `coordinator-questions.md` for the plan-file words. Added `cstack/test/guides/no-plan-words.test.ts`, which checks every guide and `SKILL.md`, case-insensitive.
+- Security, confidence 80: with a `--target` other than the default branch, a run could close the check phase on the default branch and later push it. The close of the check phase now also refuses the default branch, and `check.md` says so. Two new cases in `next.test.ts`.
+- Security, confidence 70: `--target` also goes through the stricter branch-name rule of `cstack/src/plan/read.ts`, so `@{-1}` is refused.
+
+Declined or left as follow-ups:
+- Security 65, require the hook trace to close the check phase: it goes against the decision that the trace is asked at the start of the build.
+- Security 65, `cstack publish` does not check that the build phase is done: this is the behaviour of #259 on `main`, outside this ticket. Follow-up.
+- Simplicity, about 10 lines of possible cuts in `phases.ts`, `report-roles.ts` and `reports.ts`: none is needed, so they are left.
+- Conventions: `cstack publish` marks the deliver phase done on `--checks-only` and with no forge. The plan decides this on purpose.
 
 ## Briefing
 
