@@ -463,7 +463,15 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes: the dependents of the prompt are `skills-package.test.ts`, `pack.test.ts`, `guides/independent-review-entry.test.ts`, `guides/independent-review.md` and `settings.ts`. The tests pass. The guide still gives the reviewer the plan file path, which decision 9 of the epic and #262 accept.
+
+Findings of the four reviewers (correctness, security, conventions, simplicity): no finding at a confidence of 80 or more, and nothing to cut. Both negative criteria have their enforcing sentence and a test that fails without it, which the reviewers proved by changing the prompt.
+
+Declined, because the prompt text is fixed word for word by the maintainer's decisions:
+- A security fix that goes against a decision of the page becomes a judgment call in the report, not a stop. This follows the decision that the reviewer never undoes a page decision.
+- The security list is the one of the old review guide and names no shell injection or path traversal. The list is a recorded decision.
+- The prompt does not say that fixes come after reading the page. The sentence "Never make a fix that goes against a decision of the page" covers it.
+- The test of "plan file" is case sensitive, and `text.split("---")[1]` relies on no earlier `---`. Both work today.
 
 ## Briefing
 
