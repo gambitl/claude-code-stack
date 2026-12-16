@@ -435,7 +435,45 @@ For the maintainer: When the run state names a branch that no worktree holds any
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): measure a run from its run state with --run
+
+````markdown
+## What this builds
+
+`cstack measure` now reads the run state instead of a plan file. You call it with `cstack measure --run <name> [--home <folder>]`. The option `--run` is required, and the command never falls back to the current run.
+
+The minutes start when the check phase ends and stop when the deliver phase ends. The time from each stop to its answer is left out. The command prints `stops: <n>` after the minutes, and `stops` counts every stop of the run. The sessions are chosen over the whole run, in the worktree that holds the branch of the run state, or in the folder of the call when no branch is recorded. A session in another worktree never counts.
+
+The retrospective template now has the header lines `Date:`, `Run:` and `Outcome:`. Its guide names five sources: the page, the run state, the git log, the saved report of the independent reviewer and what you saw of the user. The README describes the new command and says that a run of 0.7.0 or older is measured with `cstack` 0.7.0.
+
+## Decisions and why
+
+The ticket and its CTO review already fixed the window of the minutes. The command exits with 1 and one fixed sentence when the check phase or the deliver phase never ended, or when the deliver phase ended first. It always prints the token counts and the `stops` line. It never prints the run name, a path or the text of a stop. It warns once on standard error about a leftover temporary patch, as ADR-ART-B says, and it never opens a plan file.
+
+The plan code is removed: the two plan ways of `readMoments()`, the check of a rewritten history and the planned worktrees. `headerValue()` and `GIT_OPTIONS` stay, because `cstack publish` still imports them until #259. The plan reader option `acceptOlderFormats` stays until #263.
+
+## Files touched
+
+The command is in `cstack/src/commands/measure.ts`, `cstack/src/measure/moments.ts`, `cstack/src/measure/sessions.ts` and `cstack/src/manifest.ts`. The retrospective changes are in `cstack/skills/resolve-issue/templates/retro.md` and `cstack/guides/resolve-issue/retro.md`. The tests are in `measure.test.ts`, `measure-worktrees.test.ts`, `marker-warning.test.ts`, `retro-template.test.ts` and the new `guides/retro-sources.test.ts`. The README changed too.
+
+## Reviews
+
+The reviewers found three things, and all three are fixed. The README named the wrong set of worktrees. No test showed that the command ignores the `plan` field of a run state. An unreadable file listed by a marker could make the command print a path. The independent review fixed one more README sentence.
+
+Judgment calls: the comment above `readPlan` in `cstack/src/plan/read.ts` still says that `acceptOlderFormats` serves `cstack measure`. It stays until #263 removes the plan reader. When git lists the worktree of the run's branch but its folder is gone, the command counts the sessions of the folder of the call and gives no warning.
+
+The old tests of `measure.test.ts` and `measure-worktrees.test.ts` measured a plan file, so they are expected to fail on the new code in the replay of `cstack publish`.
+
+The plan file is `docs/plans/2026-12-16-260-let-cstack-measure-and-the-retrospective-read-the-run-state.md`.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without the answer.
+
+For the maintainer: When the run state names a branch that no worktree holds any more, should `cstack measure` print a fixed warning that it counts the sessions of the folder of the call instead? Today it falls back silently.
+
+Fixes #260
+````
 
 ## Documentation
 
@@ -450,10 +488,11 @@ For the maintainer: When the run state names a branch that no worktree holds any
 - Units 2 and 3 needed no new source code, because unit 1 already built the branch-worktree root and the marker warning. Unit 2 became an empty commit with its trailer.
 - Unit 3 did not reuse `leaveMarker()`, because its warning text names the marker folder and the measure sentence must not.
 - Unit 1 left `README.md` alone, as its text named no README. Unit 5 did it.
+- The briefing advisor noted that the old fact about README line 93 would fail a check of quotes, so I updated that line of `## Facts`.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-16, executor run 1: moved ticket #260 to "in progress" with `cstack tracker move`. Built units 1 to 5 with fresh implementers, reviewed the branch with four reviewers and fixed their findings (commits eb007f5c and d24e0868), ran the independent review (fix 56edd3b0), posted the comment on #262, saved the closing comment on #260 for `cstack publish`, and wrote the briefing. The run returns a done report.
 
 ## History
 
