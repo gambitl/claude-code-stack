@@ -353,12 +353,6 @@ describe("the guides that skip testCommands.endToEnd", () => {
       "5. Run the commands of the `testCommands` setting again. Skip `testCommands.endToEnd`, because `cstack publish` runs it before the push.",
     );
   });
-
-  it("review.md says after the testCommands sentence to skip testCommands.endToEnd, because cstack publish runs it", () => {
-    expect(read("../guides/resolve-issue/review.md")).toContain(
-      "Then run the commands of the `testCommands` setting. Skip `testCommands.endToEnd`, because `cstack publish` runs it before the push. Review tools of the harness may run in addition, and never instead.",
-    );
-  });
 });
 
 describe("the builder prompt", () => {

@@ -1,4 +1,4 @@
-export const REVIEW_GUIDE_PLACE = "cstack/guides/resolve-issue/independent-review.md";
+export const REVIEW_GUIDE_PLACE = "cstack/guides/resolve-issue/build.md";
 
 /** The sentences of a text that tell Claude to start an Orca worker, each with its line number. */
 export function orcaWorkerSentences(text: string): { line: number; sentence: string }[] {

@@ -83,7 +83,7 @@ Read the page and the ticket. Give exactly one verdict. When the run state alrea
 
 ## Moment `after-build`
 
-Read the page, the decisions taken alone under `## Decisions taken alone`, and the diff of the branch with `git diff <target branch>...HEAD`. Then state these points.
+Read the page, the decisions taken alone under `## Decisions taken alone`, and the diff of the branch with `git diff <target branch>...HEAD`. When the run state already holds the answer to a stop of this moment, check that the code now follows that answer. Then state these points.
 
 - The real complexity, in plain words, with the sizes that matter, such as the number of rows or tickets.
 - The scalability. It is how the code behaves at ten and a hundred times today's load. For a front end, it also says how easy the code stays to extend.

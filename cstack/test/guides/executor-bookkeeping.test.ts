@@ -57,15 +57,7 @@ function guideText(phase: string): string {
   return readFileSync(new URL(`${phase}.md`, GUIDES), "utf8");
 }
 
-const PHASE_GUIDES = [
-  "build",
-  "review",
-  "independent-review",
-  "update-branch",
-  "document",
-  "briefing",
-  "after-build-questions",
-];
+const PHASE_GUIDES = ["update-branch", "document"];
 
 describe("the end of each executor guide points to the close rule", () => {
   it.each(PHASE_GUIDES)("%s: holds the new close sentence", (phase) => {

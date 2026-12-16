@@ -92,7 +92,7 @@ describe("the wording check script", () => {
       expect(run.code).toBe(1);
       expect(run.stdout).toContain(":2: this sentence tells Claude to start an Orca worker");
     }
-    expect(check(draft, "cstack/guides/resolve-issue/independent-review.md").code).toBe(0);
+    expect(check(draft, "cstack/guides/resolve-issue/build.md").code).toBe(0);
     expect(check(draft, "docs/plans/2026-01-01-1-example.md").code).toBe(0);
   });
 
