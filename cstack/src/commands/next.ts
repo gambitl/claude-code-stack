@@ -131,6 +131,11 @@ export function next(args: string[], io: Io, options: NextOptions): number {
       const phase = PHASES.find((p) => p.name === closed);
       if (isDone(state, closed)) {
         io.stdout(`${closed} is already done.\n`);
+      } else if (closed === "deliver") {
+        io.stderr(
+          "cstack: The deliver phase ends when `cstack publish` exits with 0. Run `cstack publish --run <run>`, and do not close the phase by hand.\n",
+        );
+        return 1;
       } else {
         const missing = [...missingToStart(closed, state, context), ...(phase?.done?.(context) ?? [])];
         if (missing.length > 0) {

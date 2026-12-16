@@ -4,6 +4,8 @@ import type { Io } from "../io.js";
 import { locateRun, type LocatedRun } from "../run-locate.js";
 import { readPage } from "../page/read.js";
 import { readStoredPage } from "../page/store.js";
+import { isDone, markDone } from "../run-progress.js";
+import { readState } from "../run-state.js";
 import { newestReviewerReport } from "../report/reports.js";
 import { checkEndToEnd } from "../publish/end-to-end-tests.js";
 import { checkNewTests, newTestLines } from "../publish/new-tests.js";
@@ -66,6 +68,12 @@ const pushesLine = (record: PublishRecord, madeNow: number) =>
 
 const summary = (record: PublishRecord, madeNow: number) =>
   `Pull request: ${record.pullRequest === "" ? "none yet" : record.pullRequest}\n${pushesLine(record, madeNow)}`;
+
+/** Writes the end of the deliver phase at an exit with 0. It reads the state fresh and never moves an end that exists. */
+function recordDelivered(run: LocatedRun, deps: PublishDeps): void {
+  const state = readState(run.root, run.run);
+  if (state !== undefined && !isDone(state, "deliver")) markDone(run.root, run.run, "deliver", new Date(deps.now()));
+}
 
 const WHOLE = /^\d+$/;
 
@@ -341,6 +349,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       }
       if (checksOnly || detected === undefined) {
         io.stdout("cstack publish: the checks are done. Nothing was pushed, because of --checks-only.\n");
+        recordDelivered(run, deps);
         return 0;
       }
       const forge = detected;
@@ -419,7 +428,9 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         return 5;
       }
       io.stdout(`${record.pullRequest}\n${verdict.message}\n${pushesLine(record, madeNow)}`);
-      return sectionFailure === undefined ? 0 : 5;
+      if (sectionFailure !== undefined) return 5;
+      recordDelivered(run, deps);
+      return 0;
     } catch (error) {
       if (!(error instanceof PublishFailure)) throw error;
       io.stderr(`cstack publish: ${error.message}\n${summary(record, madeNow)}`);
