@@ -434,7 +434,39 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(skill): rewrite the settled decisions for the run of four phases
+
+````markdown
+## What this changes
+
+The settled decisions of resolve-issue now match the new run of four phases. I removed the decisions that this project reverses: the single approval gate, the hand-off to the executor, the two blocks of the CTO advisor shown in full, the copy of the ticket in the plan file, the plan file in two parts, and the blocking questions answered before the plan.
+
+I added three lines. One says when a run stops, and links ADR-ART-C. One gives the shape of a run, and links ADR-ART-D. One says that the lead session gives the builder only the inputs of the table and nothing from the conversation. The table of models now copies the table of ADR-ART-D, plus one row for the helper that takes over when the builder is stuck.
+
+Two protections stay. A question for a person outside the run never goes into the pull request text, and a hand-written ticket that misses a section is a blocked ticket. The first rule is stricter than ADR-ART-C on purpose, because the pull request now opens before the maintainer reads the page. The 22 dated lines of "Lessons applied" are unchanged, and one sentence tells a digest to check them against the new texts.
+
+## Tests
+
+The new file `cstack/test/settled-decisions.test.ts` has seven cases. Its first case fails on the old file. It also checks the kept decisions, the two links, the word "protect" on every decision, the roles of the table, and that each row matches the header of its prompt. One case of `cstack/test/guides/orca-worker.test.ts` now checks the new line on questions for outsiders. `npm run typecheck` and the full `npm test` pass.
+
+## Files touched
+
+- `cstack/skills/resolve-issue/settled-decisions.md`
+- `cstack/test/settled-decisions.test.ts` (new)
+- `cstack/test/guides/orca-worker.test.ts` (one case)
+- the plan file in `docs/plans/`
+
+## Judgment calls and risks
+
+- The case on reversed decisions that come back in other words looks for three phrases only, so it is a light guard.
+- The line on the single push no longer says that the hook asks the user when the executor pushes. The hook code still does, until a later ticket changes it.
+- The file says that the helpers that explore or design have no prompt file, but `code-explorer.md` and `code-architect.md` stay on disk until #263 removes them.
+- The new test reads the header of `pr-reviewer.md`, which #258 rewrites in parallel. If #258 changes its model or level, this test breaks after both merge.
+
+Plan file: `docs/plans/2026-12-16-261-rewrite-the-settled-decisions-of-resolve-issue.md`
+
+Fixes #261
+````
 
 ## Documentation
 
@@ -450,7 +482,7 @@ Nothing this time.
 
 ## Hand-off log
 
-- 2026-12-16: Build phase. Moved ticket #261 to "in progress" with cstack tracker move. Committed the plan file. Unit 1 was built by one implementer (commit 6b973da) with no escalation; typecheck and the full test suite passed.
+- 2026-12-16: Build phase. Moved ticket #261 to "in progress" with cstack tracker move. Committed the plan file. Unit 1 was built by one implementer (commit 6b973da) with no escalation; typecheck and the full test suite passed. The review, the independent review, the rebase onto main, the documentation and the briefing followed, and the run returned a done report.
 
 ## History
 
