@@ -3,15 +3,16 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { publish } from "../../src/commands/publish.js";
-import { readPlan } from "../../src/plan/read.js";
-import { createRun } from "../../src/run-state.js";
-import { collect, commitFiles, commitPlan, git, makeRepo } from "./plan-repo.js";
+import { readPage } from "../../src/page/read.js";
+import { pageFolder, readStoredPage, storePage } from "../../src/page/store.js";
+import { saveReport } from "../../src/report/reports.js";
+import { RUN_FORMAT, cstackVersion, runFolder, runName, writeState, type RunState } from "../../src/run-state.js";
+import { collect, git, makeRepo } from "./plan-repo.js";
 
-const FIXTURE = join(import.meta.dirname, "..", "fixtures", "plans", "ready-for-review.md");
+const FIXTURE = join(import.meta.dirname, "..", "fixtures", "pages", "ready.md");
 
 export const REMOTE_URL = "https://github.com/o/r.git";
-export const PLAN_PATH = "docs/plans/ready.md";
-export const RUN_NAME = "7";
+export const RUN_NAME = runName("#7");
 export const BRANCH = "gambitl/units";
 
 /** What a fake program answers. `stdout`, `stderr` and `code` are optional. */
@@ -140,8 +141,13 @@ export function writeFakePrograms(folder: string): void {
   }
 }
 
-/** Options: `plan` replaces the text of the committed plan. `onMain` commits these files on main before the branch starts. */
-export function makePublishEnv(options: { plan?: (text: string, home: string) => string; onMain?: Record<string, string> } = {}): PublishEnv {
+/**
+ * Options: `page` replaces the text of the stored page, with the home folder as second argument.
+ * `state` changes the run state before it is written. `onMain` commits these files on main before the branch starts.
+ */
+export function makePublishEnv(
+  options: { page?: (text: string, home: string) => string; state?: (state: RunState) => RunState; onMain?: Record<string, string> } = {},
+): PublishEnv {
   const base = mkdtempSync(join(tmpdir(), "cstack-publish-"));
   const repo = makeRepo();
   const bare = join(base, "remote.git");
@@ -171,12 +177,20 @@ export function makePublishEnv(options: { plan?: (text: string, home: string) =>
   chmodSync(hook, 0o755);
 
   git(repo, "checkout", "-b", BRANCH);
-  const planText = options.plan ? options.plan(readFileSync(FIXTURE, "utf8"), home) : readFileSync(FIXTURE, "utf8");
-  commitPlan(repo, planText, PLAN_PATH);
-  createRun(repo, RUN_NAME, "#7", PLAN_PATH, readPlan(planText));
-  // Units 1 and 2 of the fixture are done. Unit 3 stays blocked with no commit, so a blocked unit never stops the push.
-  commitFiles(repo, ["src/a1.ts"], 1);
-  commitFiles(repo, ["docs/x.md"], 2);
+  const state: RunState = { format: RUN_FORMAT, writtenBy: cstackVersion(), run: RUN_NAME, ticket: "#7", phases: {}, branch: BRANCH, targetBranch: "main" };
+  writeState(repo, RUN_NAME, options.state ? options.state(state) : state);
+  const fixture = readFileSync(FIXTURE, "utf8");
+  const folder = pageFolder(runFolder(repo, RUN_NAME));
+  mkdirSync(folder, { recursive: true });
+  storePage(folder, options.page ? options.page(fixture, home) : fixture, []);
+  saveReport({ root: repo, run: RUN_NAME }, { kind: "independent-review", text: "The review found nothing." });
+  // The two commits carry no `Cstack-Unit` trailer, and their subjects match the pattern of the subject cases.
+  for (const [file, subject] of [["src/a1.ts", "feat(cli): add a1"], ["docs/x.md", "docs: add x"]]) {
+    mkdirSync(dirname(join(repo, file)), { recursive: true });
+    writeFileSync(join(repo, file), `${Math.random()}\n`);
+    git(repo, "add", file);
+    git(repo, "commit", "-m", subject);
+  }
 
   writeFakePrograms(fakes);
   const runner = join(base, "runner.cjs");
@@ -225,3 +239,7 @@ export async function run(env: PublishEnv, args: string[] = []) {
 }
 
 export const NO_E2E_LINE = "This repository has no integration or end-to-end test, because `.cstack/settings.json` has no `testCommands.endToEnd`.";
+
+/** The title and the body that the stored page gives to the pull request. */
+export const storedPullRequest = (env: PublishEnv): { title: string; body: string } =>
+  readPage(readStoredPage(runFolder(env.repo, RUN_NAME)) as string).pullRequest as { title: string; body: string };

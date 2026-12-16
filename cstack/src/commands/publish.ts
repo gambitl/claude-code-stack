@@ -1,13 +1,11 @@
-import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { parseArgs } from "node:util";
 import type { Io } from "../io.js";
-import { locateRun, planOfRun } from "../run-locate.js";
-import { commitOnBranch, listUnitCommits } from "../plan/commits.js";
-import { PlanFormatError, readPlan, type PlanRead } from "../plan/read.js";
-import { buildDone, noGoneCommit } from "../phases.js";
+import { locateRun, type LocatedRun } from "../run-locate.js";
+import { readPage } from "../page/read.js";
+import { readStoredPage } from "../page/store.js";
+import { newestReviewerReport } from "../report/reports.js";
 import { checkEndToEnd } from "../publish/end-to-end-tests.js";
-import { lineInApprovedPlan } from "../plan/approved.js";
 import { checkNewTests, newTestLines } from "../publish/new-tests.js";
 import { checkOldTests, oldFailureLines, oldTestLines } from "../publish/old-tests.js";
 import { pushBranch, PublishFailure, readHead, remoteBranchHead, updateBranch } from "../publish/branch.js";
@@ -32,7 +30,7 @@ import { readPublishRecord, readTestMarker, removeTestMarker, writePublishRecord
 import { postWaitingComments, waitingLine } from "../publish/comments.js";
 import { checksSection, withSection } from "../publish/section.js";
 import { commitSubjectProblems } from "../publish/commit-subjects.js";
-import { homeFolderProblems } from "../publish/home-folder.js";
+import { homeFolderProblems, plain } from "../publish/home-folder.js";
 import { runProgram } from "../publish/program.js";
 import { redact } from "../publish/remote.js";
 import type { PublishRecord } from "../run-state.js";
@@ -79,32 +77,29 @@ function readNumber(value: string | undefined, fallback: number, min: number, fl
   return Number(value);
 }
 
-/** Every broken rule that stops the command before any push. The list is empty when the plan can be published. */
-function brokenRules(root: string, plan: PlanRead, deps: PublishDeps): string[] {
+/** Every broken rule that stops the command before any push. The list is empty when the run can be published. */
+function brokenRules(root: string, run: LocatedRun, pageText: string | undefined, deps: PublishDeps): string[] {
   const git = (args: string[], maxBuffer?: number) => runProgram("git", args, { cwd: root, env: deps.env, maxBuffer });
   const problems: string[] = [];
-  const branch = plan.header.Branch;
-  const target = plan.header["Target branch"];
+  const { branch, targetBranch: target, noNewBehaviour } = run.state;
 
-  for (const q of plan.blockingQuestions.filter((q) => q.open)) {
-    problems.push(`Blocking question ${q.number} (${q.title}) is still open.`);
-  }
-  if (plan.header.Status !== "ready for review") {
-    problems.push(`Status is \`${plan.header.Status}\`, not \`ready for review\`.`);
-  }
-  if (Number.isNaN(Date.parse(plan.header["Ready for review at"]))) {
-    problems.push("`Ready for review at` does not hold a time.");
+  for (const stop of (run.state.stops ?? []).filter((s) => s.answer === undefined)) {
+    problems.push(
+      `Stop ${stop.number}, about ${plain(stop.topic)}, still waits for an answer: "${plain(stop.question.split("\n")[0])}". Record the answer with \`cstack report submit answer\`, then run \`cstack publish\` again.`,
+    );
   }
 
-  try {
-    problems.push(...buildDone({ plan, commits: listUnitCommits(root, target) }));
-  } catch (error) {
-    if (!(error instanceof PlanFormatError)) throw error;
-    const exists = git(["rev-parse", "--verify", "--quiet", `refs/heads/${target}`]).ok;
-    const advice = exists ? "" : ` Run \`git branch --track ${target} origin/${target}\`, then run \`cstack publish\` again.`;
-    problems.push(`cstack cannot tell which units have a commit: ${error.message}${advice}`);
+  const reviewer = newestReviewerReport({ root, run: run.run });
+  if (reviewer === undefined) {
+    problems.push(`The run ${run.run} holds no saved report of the independent reviewer. The reviewer saves it with \`cstack report submit independent-review\`.`);
+  } else if (noNewBehaviour !== undefined && Date.parse(noNewBehaviour.time) > Date.parse(reviewer.report.time)) {
+    problems.push(
+      `The run state records the line "no new behaviour" at ${noNewBehaviour.time}, after the newest report of the independent reviewer at ${reviewer.report.time}. Launch the independent reviewer again, so that it checks the reason, then run \`cstack publish\` again.`,
+    );
   }
-  problems.push(...commitSubjectProblems(git, root, target, readSettings(root).values.commitSubjectPattern));
+
+  if (branch === undefined) problems.push("The run state holds no branch. `cstack next` records the branch and the target branch of the run.");
+  if (target === undefined) problems.push("The run state holds no target branch. `cstack next` records the branch and the target branch of the run.");
 
   const entries = git(["status", "--porcelain=v1", "-z", "--untracked-files=no"]).stdout.split("\0").filter((e) => e !== "");
   const changed: string[] = [];
@@ -118,31 +113,55 @@ function brokenRules(root: string, plan: PlanRead, deps: PublishDeps): string[] 
     problems.push(`These tracked files have uncommitted changes, and they would not leave with the push: ${changed.join(", ")}.`);
   }
 
-  if (!plan.pullRequest || plan.pullRequest.title.trim() === "" || plan.pullRequest.body.trim() === "") {
-    problems.push("The `## Pull request` section needs a title and a body that is not empty.");
-  }
-
-  const current = git(["symbolic-ref", "--short", "-q", "HEAD"]);
-  if (!current.ok) {
-    problems.push(`HEAD is detached, but the plan names the branch ${branch}. Check out that branch.`);
-  } else if (current.stdout.trim() !== branch) {
-    problems.push(`The checked-out branch is ${current.stdout.trim()}, but the plan names the branch ${branch}.`);
-  }
-
-  for (const [label, name] of [["Branch", branch], ["Target branch", target]]) {
-    if (name.startsWith("-") || !git(["check-ref-format", "--branch", name]).ok) {
-      problems.push(`The ${label} line holds "${name}", which git does not accept as a branch name.`);
+  let pullRequest: { title: string; body: string } | undefined;
+  if (pageText === undefined) {
+    problems.push(`No page is stored for the run ${run.run}, so the pull request has no title and no body. Store the page with \`cstack page save <file>\`.`);
+  } else {
+    const page = readPage(pageText);
+    if (page.pullRequest === "not yet") {
+      problems.push("The place `## Pull request` of the page still holds `not yet`. Write the title and the body of the pull request there, then store the page again with `cstack page save <file>`.");
+    } else if (page.pullRequest === undefined) {
+      const lines = page.problems.filter((p) => p.place === "Pull request").map((p) => `\n  - line ${p.line}: ${p.rule}`);
+      problems.push(`The place \`## Pull request\` of the page is missing or badly written:${lines.join("")}`);
+    } else if (page.pullRequest.body.trim() === "") {
+      problems.push("The place `## Pull request` of the page has an empty body.");
+    } else {
+      pullRequest = page.pullRequest;
     }
   }
-  if (branch === target) problems.push(`The Branch line and the Target branch line name the same branch, ${branch}.`);
 
-  const home = deps.env ? deps.env.HOME : homedir();
-  problems.push(...homeFolderProblems(git, home, target, plan.pullRequest));
+  if (branch !== undefined) {
+    const current = git(["symbolic-ref", "--short", "-q", "HEAD"]);
+    if (!current.ok) {
+      problems.push(`HEAD is detached, but the run state names the branch ${branch}. Check out that branch.`);
+    } else if (current.stdout.trim() !== branch) {
+      problems.push(`The checked-out branch is ${current.stdout.trim()}, but the run state names the branch ${branch}.`);
+    }
+  }
+
+  let targetUsable = false;
+  for (const [label, name] of [["branch", branch], ["target branch", target]]) {
+    if (name === undefined) continue;
+    if (name.startsWith("-") || !git(["check-ref-format", "--branch", name]).ok) {
+      problems.push(`The run state names the ${label} "${name}", which git does not accept as a branch name.`);
+    } else if (label === "target branch") {
+      targetUsable = true;
+    }
+  }
+  if (branch !== undefined && branch === target) problems.push(`The run state names the same branch, ${branch}, as the branch and the target branch.`);
+  if (target !== undefined && targetUsable && !git(["rev-parse", "--verify", "--quiet", `refs/heads/${target}`]).ok) {
+    problems.push(`The target branch ${target} does not exist in this repository. Run \`git branch --track ${target} origin/${target}\`, then run \`cstack publish\` again.`);
+  }
+
+  if (target !== undefined) {
+    problems.push(...commitSubjectProblems(git, root, target, readSettings(root).values.commitSubjectPattern));
+    const home = deps.env ? deps.env.HOME : homedir();
+    problems.push(...homeFolderProblems(git, home, target, pullRequest));
+  }
   return problems;
 }
 
-// A check name comes from a forge and may hold terminal escape codes. C0 and C1 control characters are removed.
-const plain = (text: string) => text.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+// A check name comes from a forge and may hold terminal escape codes. `plain()` removes C0 and C1 control characters.
 const names = (list: { name: string }[]) => list.map((c) => plain(c.name)).join(", ");
 const listChecks = (list: { name: string; link: string }[]) => list.map((c) => `  - ${plain(c.name)} ${plain(c.link)}`.trimEnd()).join("\n");
 
@@ -209,8 +228,8 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
 
   try {
     const run = locateRun(deps.cwd, parsed.values.run);
-    const located = { root: run.root, ...planOfRun(run) };
-    const plan = readPlan(readFileSync(located.path, "utf8"));
+    const located = { root: run.root };
+    const pageText = readStoredPage(run.folder);
     const settings = readSettings(located.root).values;
     const markers = await reviewMarkersTakingLock(located.root, run.folder, {
       path: commitLockPath(located.root),
@@ -223,7 +242,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       markers.lockMessage === undefined
         ? []
         : [`${markers.lockMessage} cstack removes a leftover marker only while it holds this lock, so it removed nothing. Run this command again when that process ends.`];
-    const problems = [...left, ...lockLine, ...brokenRules(located.root, plan, deps)];
+    const problems = [...left, ...lockLine, ...brokenRules(located.root, run, pageText, deps)];
     if (problems.length > 0) {
       io.stderr(`cstack publish: nothing was pushed, because ${problems.length} rule(s) are broken.\n${problems.map((p) => `- ${p}\n`).join("")}`);
       return 1;
@@ -234,13 +253,16 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       io.stderr(`cstack publish: nothing was pushed.\n${detected.reasons.map((r) => `- ${r}\n`).join("")}`);
       return 4;
     }
+    // brokenRules() has refused a run with no branch, no target branch or no usable pull request place.
+    const branch = run.state.branch as string;
+    const targetBranch = run.state.targetBranch as string;
+    const pullRequest = readPage(pageText as string).pullRequest as { title: string; body: string };
     const options = { cwd: located.root, env: deps.env };
     const folder = run.folder;
     const record = readPublishRecord(folder) ?? { pullRequest: "", pushes: [] };
     let madeNow = 0;
     try {
-      const branch = plan.header.Branch;
-      const updated = !checksOnly && remoteBranchHead(branch, options) === undefined && updateBranch(plan.header["Target branch"], settings.integration, options);
+      const updated = !checksOnly && remoteBranchHead(branch, options) === undefined && updateBranch(targetBranch, settings.integration, options);
       if (!checksOnly && (updated || readTestMarker(folder) !== undefined)) {
         if (settings.testCommands === undefined) {
           io.stdout("The tests did not run because .cstack/settings.json has no testCommands.\n");
@@ -284,24 +306,17 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       }
       io.stdout(`${endToEnd.line}\n`);
       const checkIo: Io = { stdout: (t) => io.stdout(redact(t)), stderr: (t) => io.stderr(redact(t)) };
-      // WHY: this check comes after the tests of the update. A refusal before them would leave no test marker, so the next run would push the rebased code untested (plan of ticket #165).
-      const gone = noGoneCommit({ plan, commitOnBranch: (word) => commitOnBranch(located.root, plan.header["Target branch"], word) });
-      if (gone.length > 0) {
-        io.stderr(`cstack publish: nothing was pushed, because ${gone.length} rule(s) are broken.\n${gone.map((p) => `- ${p}\n`).join("")}${summary(record, madeNow)}`);
-        return 1;
-      }
       const checkOptions = {
         root: located.root,
         runDir: folder,
-        targetBranch: plan.header["Target branch"],
-        planFile: located.relative,
+        targetBranch,
         commands: settings.testCommands,
         io: checkIo,
         home: deps.env ? deps.env.HOME : homedir(),
         lock: { path: commitLockPath(located.root), waitMs: DEFAULT_LOCK_WAIT_MS },
         now: deps.now,
         ...(deps.gitTimeoutMs === undefined ? {} : { gitTimeoutMs: deps.gitTimeoutMs }),
-        ...(plan.noNewBehaviour ? { noNewBehaviour: { reason: plan.noNewBehaviour.reason }, lineInApproved: () => lineInApprovedPlan(located.root, located.relative) } : {}),
+        ...(run.state.noNewBehaviour ? { noNewBehaviour: { reason: run.state.noNewBehaviour.reason } } : {}),
       };
       const fresh = await checkNewTests(checkOptions);
       record.newTests = fresh.record;
@@ -329,7 +344,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         return 0;
       }
       const forge = detected;
-      const pushed = pushBranch(plan.header.Branch, options);
+      const pushed = pushBranch(branch, options);
       if (pushed !== undefined) {
         record.pushes.push({ commit: pushed, time: new Date(deps.now()).toISOString() });
         // The checks result belongs to the last push, so the result of the previous push no longer applies.
@@ -338,14 +353,14 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         madeNow += 1;
       }
       const github = forge.kind === "github";
-      const found = github ? findGithubPullRequest(forge, plan.header.Branch, options) : findGitlabMergeRequest(forge, plan.header.Branch, options);
+      const found = github ? findGithubPullRequest(forge, branch, options) : findGitlabMergeRequest(forge, branch, options);
       const create = github ? createGithubPullRequest : createGitlabMergeRequest;
       const section = checksSection(fresh.record, old.record, endToEnd.pullRequestLine);
       let sectionFailure: string | undefined;
       if (found === undefined) {
         record.pullRequest = create(
           forge,
-          { branch: plan.header.Branch, target: plan.header["Target branch"], title: plan.pullRequest!.title, body: [plan.pullRequest!.body, section].filter((part) => part !== "").join("\n\n") },
+          { branch, target: targetBranch, title: pullRequest.title, body: [pullRequest.body, section].filter((part) => part !== "").join("\n\n") },
           options,
         );
       } else {

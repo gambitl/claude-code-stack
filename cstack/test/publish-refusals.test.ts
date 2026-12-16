@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { runFolder } from "../src/run-state.js";
+import { runFolder, type RunState, type StopRecord } from "../src/run-state.js";
+import { saveReport } from "../src/report/reports.js";
 import { detectForge } from "../src/publish/forge.js";
 import { publish } from "../src/commands/publish.js";
 import { commitLockPath } from "../src/commit-lock.js";
@@ -20,32 +21,132 @@ const refused = (env: PublishEnv) => {
 };
 
 describe("cstack publish refusals before any push", () => {
-  it("refuses a plan whose blocking question is open, and names the question", async () => {
-    const env = makePublishEnv({
-      plan: (t) =>
-        t.replace("## Blocking questions\n\nnone", "## Blocking questions\n\n### Question 1: Which flag\nLong?\n- For: the maintainer\n- Answer: open"),
-    });
-    const { code, out } = await run(env);
-    expect(code).toBe(1);
-    expect(out.stderr).toContain("Blocking question 1 (Which flag)");
-    expect(env.pushes()).toEqual([]);
+  const waiting = (extra: Partial<StopRecord> = {}) => (state: RunState): RunState => ({
+    ...state,
+    stops: [{ number: 1, time: "2026-12-01T10:00:00.000Z", topic: "architecture", question: "Which flag?\nA long second line.", ...extra }],
   });
 
-  it("refuses a plan whose Status is not ready for review", async () => {
-    const env = makePublishEnv({ plan: (t) => t.replace("Status: ready for review", "Status: review") });
+  it("refuses a run whose stop waits for an answer, names the stop, and pushes nothing", async () => {
+    const env = makePublishEnv({ state: waiting() });
     const { code, out } = await run(env);
     expect(code).toBe(1);
-    expect(out.stderr).toContain("Status is `review`");
-    expect(env.pushes()).toEqual([]);
+    expect(out.stderr).toContain(
+      'Stop 1, about architecture, still waits for an answer: "Which flag?". Record the answer with `cstack report submit answer`, then run `cstack publish` again.',
+    );
+    expect(out.stderr).not.toContain("A long second line.");
+    refused(env);
+  });
+
+  it("refuses a missed stop with the moment after-build and no answer in the same way", async () => {
+    const env = makePublishEnv({ state: waiting({ moment: "after-build", topic: "blocked", question: "The advisor stopped the build." }) });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("Stop 1, about blocked, still waits for an answer");
+    refused(env);
+  });
+
+  it("removes control characters from the topic and the question of a stop", async () => {
+    const env = makePublishEnv({ state: waiting({ question: "Which \u001b[31mflag?" }) });
+    const { out } = await run(env);
+    expect(out.stderr).toContain('"Which [31mflag?"');
+    expect(out.stderr).not.toContain("\u001b");
+  });
+
+  it("refuses a run with no saved report of the independent reviewer, and names the command that saves it", async () => {
+    const env = makePublishEnv();
+    rmSync(join(runFolder(env.repo, RUN_NAME), "reports"), { recursive: true });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("holds no saved report of the independent reviewer");
+    expect(out.stderr).toContain("`cstack report submit independent-review`");
+    refused(env);
+  });
+
+  it("refuses a line no new behaviour that the run state recorded after the newest report of the independent reviewer", async () => {
+    const env = makePublishEnv({ state: (state) => ({ ...state, noNewBehaviour: { reason: "only moves code", time: "2999-01-01T00:00:00.000Z" } }) });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain('records the line "no new behaviour" at 2999-01-01T00:00:00.000Z, after the newest report of the independent reviewer at ');
+    expect(out.stderr).toContain("Launch the independent reviewer again, so that it checks the reason");
+    refused(env);
+  });
+
+  it("accepts a line no new behaviour that the run state recorded before the newest report", async () => {
+    const env = makePublishEnv({ state: (state) => ({ ...state, noNewBehaviour: { reason: "only moves code", time: "2000-01-01T00:00:00.000Z" } }) });
+    saveReport({ root: env.repo, run: RUN_NAME }, { kind: "independent-review", text: "Checked the reason." });
+    const { out } = await run(env, ["--checks-only"]);
+    expect(out.stderr).not.toContain("no new behaviour");
+  });
+
+  it("refuses a page whose place Pull request holds not yet, and names that place", async () => {
+    const env = makePublishEnv({ page: (t) => t.replace(/## Pull request[\s\S]*$/, "## Pull request\n\nnot yet\n") });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("The place `## Pull request` of the page still holds `not yet`.");
+    refused(env);
+  });
+
+  it("refuses a run that stores no page, and names the missing page", async () => {
+    const env = makePublishEnv();
+    rmSync(join(runFolder(env.repo, RUN_NAME), "page"), { recursive: true });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain(`No page is stored for the run ${RUN_NAME}`);
+    refused(env);
+  });
+
+  it("refuses a run state that still holds a plan path and stores no page, and never opens the plan file", async () => {
+    const env = makePublishEnv({ state: (state) => ({ ...state, plan: "docs/plans/ready.md" }) });
+    rmSync(join(runFolder(env.repo, RUN_NAME), "page"), { recursive: true });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("No page is stored");
+    expect(out.stderr).not.toContain("ready.md");
+    refused(env);
+  });
+
+  it("never reads a plan file in the source of the command", () => {
+    const folder = join(import.meta.dirname, "..", "src");
+    const files = [join(folder, "commands", "publish.ts"), ...readdirSync(join(folder, "publish")).map((name) => join(folder, "publish", name))];
+    for (const file of files) expect(readFileSync(file, "utf8")).not.toMatch(/readPlan|planOfRun|approved\.js/);
+  });
+
+  it("refuses a page whose place Pull request has an empty body", async () => {
+    const env = makePublishEnv({ page: (t) => t.replace(/````markdown[\s\S]*````/, "````markdown\n \n````") });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("has an empty body");
+    refused(env);
+  });
+
+  it("refuses a run state with no target branch, and pushes nothing", async () => {
+    const env = makePublishEnv({ state: ({ targetBranch: _target, ...rest }) => rest });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("The run state holds no target branch. `cstack next` records the branch and the target branch of the run.");
+    refused(env);
+  });
+
+  it("refuses a run state with no branch, and pushes nothing", async () => {
+    const env = makePublishEnv({ state: ({ branch: _branch, ...rest }) => rest });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("The run state holds no branch.");
+    refused(env);
+  });
+
+  it("refuses a checked-out branch that differs from the run state", async () => {
+    const env = makePublishEnv({ state: (state) => ({ ...state, branch: "other/branch" }) });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("The checked-out branch is gambitl/units, but the run state names the branch other/branch.");
+    refused(env);
   });
 
   it("lists every broken rule in one message", async () => {
     const env = makePublishEnv({
-      plan: (t) =>
-        t
-          .replace("Branch: gambitl/units", "Branch: other/branch")
-          .replace("Some words.", "")
-          .replace("```bash\n## not a heading of the plan\nnpm test\n```\n\n## Summary\n\nIt reads the plan.\n", ""),
+      state: (state) => ({ ...state, branch: "other/branch" }),
+      page: (t) => t.replace(/````markdown[\s\S]*````/, "````markdown\n \n````"),
     });
     writeFileSync(join(env.repo, "README.md"), "changed\n");
     const { code, out } = await run(env);
@@ -53,15 +154,58 @@ describe("cstack publish refusals before any push", () => {
     expect(out.stderr).toContain("README.md");
     expect(out.stderr).toContain("other/branch");
     expect(out.stderr).toMatch(/body/i);
-    expect(env.pushes()).toEqual([]);
+    refused(env);
   });
 
-  it("refuses when Branch equals Target branch", async () => {
-    const env = makePublishEnv({ plan: (t) => t.replace("Target branch: main", "Target branch: gambitl/units") });
+  it("refuses when the branch equals the target branch", async () => {
+    const env = makePublishEnv({ state: (state) => ({ ...state, targetBranch: "gambitl/units" }) });
     const { code, out } = await run(env);
     expect(code).toBe(1);
     expect(out.stderr).toContain("same branch");
     expect(env.pushes()).toEqual([]);
+  });
+
+  it("refuses a branch name that git does not accept", async () => {
+    const env = makePublishEnv({ state: (state) => ({ ...state, targetBranch: "bad..name" }) });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain('The run state names the target branch "bad..name", which git does not accept as a branch name.');
+    refused(env);
+  });
+
+  it("tells how to create the local target branch when it does not exist", async () => {
+    const env = makePublishEnv();
+    git(env.repo, "branch", "-D", "main");
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr.split("\n")).toContain(
+      "- The target branch main does not exist in this repository. Run `git branch --track main origin/main`, then run `cstack publish` again.",
+    );
+    refused(env);
+  });
+
+  it("reports a git log failure of the commit subjects, without the advice about the target branch", async () => {
+    const env = makePublishEnv();
+    mkdirSync(join(env.repo, ".cstack"), { recursive: true });
+    writeFileSync(join(env.repo, ".cstack", "settings.json"), JSON.stringify({ version: 1, commitSubjectPattern: "^feat" }));
+    Object.assign(env.deps.env!, { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "log.date", GIT_CONFIG_VALUE_0: "bogus" });
+    const result = await run(env);
+    expect(result.code).toBe(1);
+    expect(result.out.stderr).toContain("- cstack could not read the commits of the branch to check their subjects: git log failed:");
+    expect(result.out.stderr).not.toContain("git branch --track");
+    refused(env);
+  });
+
+  it("lists the rules in order: the stop, the reviewer, the uncommitted files, the place, the branch", async () => {
+    const env = makePublishEnv({ state: (state) => ({ ...waiting()(state), branch: "other/branch" }) });
+    rmSync(join(runFolder(env.repo, RUN_NAME), "reports"), { recursive: true });
+    writeFileSync(join(env.repo, "README.md"), "changed\n");
+    const { out } = await run(env);
+    const at = (text: string) => out.stderr.indexOf(text);
+    expect(at("Stop 1")).toBeGreaterThan(-1);
+    expect(at("independent reviewer")).toBeGreaterThan(at("Stop 1"));
+    expect(at("README.md")).toBeGreaterThan(at("independent reviewer"));
+    expect(at("checked-out branch")).toBeGreaterThan(at("README.md"));
   });
 
   it("refuses a detached HEAD", async () => {
@@ -84,7 +228,7 @@ describe("cstack publish refusals before any push", () => {
   });
 
   it("refuses while a marker of the run differs, and pushes nothing", async () => {
-    const env = makePublishEnv({ plan: (t) => t.replace("Status: ready for review", "Status: review") });
+    const env = makePublishEnv({ state: waiting() });
     const marker = join(runFolder(env.repo, RUN_NAME), "patch-pending");
     mkdirSync(marker, { recursive: true });
     writeFileSync(join(marker, "marker.json"), JSON.stringify({ pid: 2 ** 31 - 2, fingerprints: { "README.md": "0".repeat(64) } }));
@@ -94,7 +238,7 @@ describe("cstack publish refusals before any push", () => {
     expect(out.stderr).toContain("- An earlier temporary patch did not finish, and these files differ from their state before the patch:\n  README.md\n");
     expect(out.stderr).toContain(`Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Then run this command again.\n`);
     expect(out.stderr).not.toContain("delete the folder");
-    expect(out.stderr.indexOf("temporary patch")).toBeLessThan(out.stderr.indexOf("Status is"));
+    expect(out.stderr.indexOf("temporary patch")).toBeLessThan(out.stderr.indexOf("Stop 1"));
     expect(existsSync(marker)).toBe(true);
     refused(env);
   });
@@ -123,88 +267,8 @@ describe("cstack publish refusals before any push", () => {
   });
 
   it("does not touch a forge client before the rules pass", async () => {
-    const env = makePublishEnv({ plan: (t) => t.replace("Status: ready for review", "Status: review") });
+    const env = makePublishEnv({ state: waiting() });
     await run(env);
-    refused(env);
-  });
-});
-
-const MISSING = (n: number) => `- Unit ${n} has no commit with its trailer and no Blocked line.`;
-const unitText = (n: number) =>
-  `### Unit ${n}: Thing ${n}\n- Minimum code: Write a${n}.\n- Refactor: None.\n- Commit message: \`feat(cli): add a${n}\`\n- Depends on: none\n\n`;
-const withUnits = (...numbers: number[]) => (t: string) =>
-  t.replace("## Documentation duties", `${numbers.map(unitText).join("")}## Documentation duties`);
-const CANNOT_TELL = "cstack cannot tell which units have a commit:";
-
-describe("cstack publish refuses while a unit is not done", () => {
-  it("refuses a unit with no commit and no Blocked line, and names it", async () => {
-    const env = makePublishEnv({ plan: withUnits(4) });
-    const { code, out } = await run(env);
-    expect(code).toBe(1);
-    expect(out.stderr).toContain(MISSING(4));
-    refused(env);
-  });
-
-  it("names every such unit, in the order of the plan", async () => {
-    const env = makePublishEnv({ plan: withUnits(4, 5) });
-    const { code, out } = await run(env);
-    expect(code).toBe(1);
-    expect(out.stderr).toContain(MISSING(4));
-    expect(out.stderr).toContain(MISSING(5));
-    expect(out.stderr.indexOf(MISSING(4))).toBeLessThan(out.stderr.indexOf(MISSING(5)));
-    refused(env);
-  });
-
-  it("never names a blocked unit", async () => {
-    const env = makePublishEnv({ plan: withUnits(4) });
-    const { code, out } = await run(env);
-    expect(code).toBe(1);
-    expect(out.stderr).toContain(MISSING(4));
-    expect(out.stderr).not.toContain("Unit 3 ");
-  });
-
-  it("lists the unit rule after the Status rule and before the uncommitted files rule", async () => {
-    const env = makePublishEnv({
-      plan: (t) => withUnits(4)(t.replace("Status: ready for review", "Status: review")),
-    });
-    writeFileSync(join(env.repo, "README.md"), "changed\n");
-    const { code, out } = await run(env);
-    expect(code).toBe(1);
-    expect(out.stderr.startsWith("cstack publish: nothing was pushed, because 3 rule(s) are broken.")).toBe(true);
-    const status = out.stderr.indexOf("Status is `review`");
-    const unit = out.stderr.indexOf(MISSING(4));
-    const readme = out.stderr.indexOf("README.md");
-    expect(status).toBeGreaterThan(-1);
-    expect(unit).toBeGreaterThan(status);
-    expect(readme).toBeGreaterThan(unit);
-    refused(env);
-  });
-
-  it("tells how to create the local target branch when it does not exist", async () => {
-    const env = makePublishEnv();
-    git(env.repo, "branch", "-D", "main");
-    const { code, out } = await run(env);
-    expect(code).toBe(1);
-    expect(out.stderr.split("\n")).toContain(
-      `- ${CANNOT_TELL} The target branch "main" does not exist. Run \`git branch --track main origin/main\`, then run \`cstack publish\` again.`,
-    );
-    refused(env);
-  });
-
-  it("reports a git log failure without the advice about the target branch", async () => {
-    const env = makePublishEnv();
-    vi.stubEnv("GIT_CONFIG_COUNT", "1");
-    vi.stubEnv("GIT_CONFIG_KEY_0", "log.date");
-    vi.stubEnv("GIT_CONFIG_VALUE_0", "bogus");
-    let result;
-    try {
-      result = await run(env);
-    } finally {
-      vi.unstubAllEnvs();
-    }
-    expect(result.code).toBe(1);
-    expect(result.out.stderr).toContain(`- ${CANNOT_TELL} git log failed:`);
-    expect(result.out.stderr).not.toContain("git branch --track");
     refused(env);
   });
 });
@@ -218,7 +282,7 @@ describe("cstack publish input errors", () => {
     expect(out.stderr).toContain("settings.json");
   });
 
-  it("gives 3 for a missing plan file", async () => {
+  it("gives 3 for a run that does not exist", async () => {
     const env = makePublishEnv();
     const { out, io } = collect();
     expect(await publish(["--run", "404"], io, env.deps)).toBe(3);
@@ -523,7 +587,7 @@ describe("cstack publish refuses the home folder path", () => {
   });
 
   it("refuses a pull request title that holds the home folder", async () => {
-    const env = makePublishEnv({ plan: (t, home) => t.replace("feat(cli): read the plan file", `feat(cli): read ${home}/t`) });
+    const env = makePublishEnv({ page: (t, home) => t.replace("feat(cli): read the page", `feat(cli): read ${home}/t`) });
     const { code, out } = await run(env);
     expect(code).toBe(1);
     expect(env.pushes()).toEqual([]);
@@ -533,7 +597,7 @@ describe("cstack publish refuses the home folder path", () => {
   });
 
   it("refuses a pull request body that holds the home folder", async () => {
-    const env = makePublishEnv({ plan: (t, home) => t.replace("It reads the plan.", `It reads \`${home}/b\`.`) });
+    const env = makePublishEnv({ page: (t, home) => t.replace("It reads the page.", `It reads \`${home}/b\`.`) });
     const { code, out } = await run(env);
     expect(code).toBe(1);
     expect(env.pushes()).toEqual([]);
@@ -600,13 +664,13 @@ describe("cstack publish checks the commit subjects", () => {
     expect(out.stderr).toContain(`${short} "wip"`);
   });
 
-  it("gives the whole reason word for word, with the pattern, the base and the advice to keep the Cstack-Unit line", async () => {
+  it("gives the whole reason word for word, with the pattern, the base and the advice to reword the commits", async () => {
     const env = makePublishEnv();
     withPattern(env);
     const short = add(env, "wip");
     const { out } = await run(env, ["--grace", "0"]);
     expect(out.stderr).toContain(
-      `These commits have a subject that does not match the pattern \`${PATTERN}\` of \`commitSubjectPattern\` in \`.cstack/settings.json\`: ${short} "wip". Only the user may rewrite them, because a run cannot use \`git commit --amend\`. In their own terminal, the user runs \`git rebase -i --rebase-merges ${short}^\`, marks each of these commits \`reword\`, and changes only the first line of its message. The \`Cstack-Unit\` line must stay, because \`cstack publish\` finds the commit of a unit by that line.`,
+      `These commits have a subject that does not match the pattern \`${PATTERN}\` of \`commitSubjectPattern\` in \`.cstack/settings.json\`: ${short} "wip". Only the user may rewrite them, because a run cannot use \`git commit --amend\`. In their own terminal, the user runs \`git rebase -i --rebase-merges ${short}^\`, marks each of these commits \`reword\`, and changes only the first line of its message.`,
     );
   });
 

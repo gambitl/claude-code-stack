@@ -128,8 +128,6 @@ export interface NewTestsRecord {
   result: "proved" | "nothing fails" | "no test file" | "no new behaviour" | "not run" | "stopped";
   /** Why the check stopped, or the reason of the line for a ticket with no new behaviour. */
   reason?: string;
-  /** True when that line was added after the approval of the plan. */
-  late?: boolean;
   /** One entry per test file that ran. */
   runs: { file: string; changed: boolean; assertion: string[]; error: string[]; passing: string[]; otherPassing: number }[];
 }

@@ -1,6 +1,6 @@
 # ADR-PVL-C: Which old tests the publish step runs
 
-Status: accepted, 2026-12-07. [ADR-PTP-A](ADR-PTP-A-what-proves-a-ticket-at-the-push.md) changed it in part on 2026-12-14. Since then, the check of the old tests runs at every push together with the check of the new tests, and a failing old case only informs and never blocks the push. Version 4 of the plan format removed the unit lines that this record describes, see [ADR-PTP-B](ADR-PTP-B-plan-format-version-4.md).
+Status: accepted, 2026-12-07. [ADR-PTP-A](ADR-PTP-A-what-proves-a-ticket-at-the-push.md) changed it in part on 2026-12-14. Since then, the check of the old tests runs at every push together with the check of the new tests, and a failing old case only informs and never blocks the push. Version 4 of the plan format removed the unit lines that this record describes, see [ADR-PTP-B](ADR-PTP-B-plan-format-version-4.md). On 2026-12-16, ticket #259 removed the second group of that check, which ran the version of a unit commit, together with the units. The independent reviewer now checks a test that the branch wrote and then weakened.
 Ticket: https://github.com/gambitl/claude-code-stack/issues/144, and https://github.com/gambitl/claude-code-stack/issues/186 for the rule about snapshots
 
 ## Context

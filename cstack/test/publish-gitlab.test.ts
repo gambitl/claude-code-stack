@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { readPlan } from "../src/plan/read.js";
 import { runFolder } from "../src/run-state.js";
-import { PLAN_PATH, RUN_NAME, makePublishEnv, run, NO_E2E_LINE, type Answer, type PublishEnv } from "./helpers/publish-env.js";
+import { RUN_NAME, makePublishEnv, run, NO_E2E_LINE, storedPullRequest, type Answer, type PublishEnv } from "./helpers/publish-env.js";
 import { git } from "./helpers/plan-repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
@@ -45,16 +44,16 @@ describe("cstack publish on GitLab", () => {
     const env = gitlabEnv();
     env.scenario({ ...scenarioOf(env), "glab ci get": pipeline(head(env), "success") });
     const { code } = await run(env, ["--grace", "0"]);
-    const plan = readPlan(readFileSync(join(env.repo, PLAN_PATH), "utf8"));
+    const pullRequest = storedPullRequest(env);
     expect(code).toBe(0);
     expect(env.pushes()).toHaveLength(1);
     const create = glabCalls(env, "mr create");
     expect(create).toHaveLength(1);
     expect(create[0].args).toEqual(
-      expect.arrayContaining(["--source-branch", "gambitl/units", "--target-branch", "main", `--title=${plan.pullRequest!.title}`, "--yes"]),
+      expect.arrayContaining(["--source-branch", "gambitl/units", "--target-branch", "main", `--title=${pullRequest.title}`, "--yes"]),
     );
     expect(env.bodies()).toHaveLength(1);
-    expect(env.bodies()[0].startsWith(`${plan.pullRequest!.body}\n\n`)).toBe(true);
+    expect(env.bodies()[0].startsWith(`${pullRequest.body}\n\n`)).toBe(true);
     expect(env.bodies()[0]).toContain(NO_E2E_LINE);
     expect(record(env)).toMatchObject({ pullRequest: LINK });
     expect(env.calls().filter((c) => c.program === "gh" && c.args[0] !== "auth")).toEqual([]);

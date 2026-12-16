@@ -1,6 +1,6 @@
 # ADR-PTP-A: What proves a ticket at the push
 
-Status: accepted, 2026-12-14.
+Status: accepted, 2026-12-14. Since ticket #259, the run state holds the line "no new behaviour", and the builder records it with `cstack report submit no-new-behaviour`. The notice of a late line and `cstack/src/plan/approved.ts` went away.
 Ticket: https://github.com/gambitl/claude-code-stack/issues/223
 
 ## Context

@@ -32,9 +32,7 @@ const inVersion = (c: { version: string; snapshot?: string }) => (c.snapshot ===
 
 function newTestsPart(record: NewTestsRecord): string {
   if (record.result === "no new behaviour") {
-    const parts = [`This check did not run, because the plan says that this ticket adds no new behaviour: ${record.reason ?? ""}`];
-    if (record.late === true) parts.push("The line `No new behaviour:` was added after the approval of the plan.");
-    return parts.join("\n\n");
+    return `This check did not run, because the run state says that this ticket adds no new behaviour: ${record.reason ?? ""}`;
   }
   if (record.result === "not run") return "This check did not run, because `.cstack/settings.json` has no `testCommands`.";
   if (record.result === "no test file") return "This branch adds or changes no test file, so this check had nothing to run.";

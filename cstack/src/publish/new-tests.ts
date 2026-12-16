@@ -44,15 +44,13 @@ function git(root: string, args: string[]): Buffer {
 const has = (root: string, spec: string) => spawnSync("git", ["cat-file", "-e", spec], { cwd: root }).status === 0;
 
 // WHY: ADR-PTP-A. A new or changed test proves the ticket only when one of its cases fails on the old code, so the check puts back the merge-base version of every file that is not a test file.
-export function listNewTests(root: string, targetBranch: string, planFile?: string): NewTests {
+export function listNewTests(root: string, targetBranch: string): NewTests {
   const ref = targetRef(root, targetBranch);
   const base = git(root, ["merge-base", "HEAD", ref]).toString().trim();
   const listed = git(root, ["diff-tree", "-r", "-z", "--name-only", "--no-renames", base, "HEAD"]).toString().split("\0").filter(Boolean);
   const files: NewTestFile[] = [];
   const code: string[] = [];
   for (const file of listed) {
-    // The plan file is not code under test. The run needs it on the disk, and `cstack marker fix` reads it.
-    if (file === planFile) continue;
     if (!isTestFile(file)) code.push(file);
     else if (has(root, `HEAD:${file}`)) {
       const changed = has(root, `${base}:${file}`);
@@ -104,7 +102,6 @@ export function newTestLines(record: NewTestsRecord): string[] {
       break;
     case "no new behaviour":
       lines.push(`${head}: ${record.reason}`);
-      if (record.late === true) lines.push("publish: new tests: the line No new behaviour was added after the approval of the plan");
       break;
     case "not run":
       lines.push(`${head}, because .cstack/settings.json has no testCommands`);
@@ -128,8 +125,6 @@ export interface CheckNewTestsOptions {
   /** The run folder, which `runFolder()` gives. */
   runDir: string;
   targetBranch: string;
-  /** The path of the plan file from the repository root. The check leaves it on the disk. */
-  planFile?: string;
   commands: TestCommands | undefined;
   /** Every printed text passes through the redaction of the caller. */
   io: Io;
@@ -138,10 +133,8 @@ export interface CheckNewTestsOptions {
   /** How long each `git apply` may run. Tests make it short. */
   gitTimeoutMs?: number;
   now: () => number;
-  /** The line No new behaviour of the plan. With it, the check does not run. */
+  /** The line "no new behaviour" of the run state. With it, the check does not run. */
   noNewBehaviour?: { reason: string };
-  /** Says whether the approved plan held that line. */
-  lineInApproved?: () => boolean;
 }
 
 const PREFIX = "cstack publish: ";
@@ -149,7 +142,7 @@ const stoppedBack = "cstack was stopped, and the files of the branch are back. N
 const notBack = (marker: string, files: string[]) =>
   `These files do not match the branch after cstack put back the old code:\n${fileList(files)}Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Until then, \`cstack publish\` refuses to run. Nothing was pushed.\n`;
 const WAYS_OUT =
-  "Write or fix a test that fails without the code of this branch. When the ticket adds no new behaviour, such as a refactoring or a change of documentation, add the line `No new behaviour: <the reason>` to `## Implementation units` in the plan, above the first unit.\n";
+  "Write or fix a test that fails without the code of this branch. When the ticket adds no new behaviour, such as a refactoring or a change of documentation, record it with `cstack report submit no-new-behaviour`, with the reason on standard input.\n";
 
 /**
  * Runs each new or changed test file on the old code. The push may go on only when one case fails there.
@@ -179,7 +172,6 @@ export async function checkNewTests(o: CheckNewTestsOptions): Promise<{ exitCode
   if (o.noNewBehaviour !== undefined) {
     record.result = "no new behaviour";
     record.reason = o.noNewBehaviour.reason;
-    record.late = o.lineInApproved ? !o.lineInApproved() : false;
     return { exitCode: 0, record, refusal: "" };
   }
   const commands = o.commands;
@@ -187,7 +179,7 @@ export async function checkNewTests(o: CheckNewTestsOptions): Promise<{ exitCode
     record.result = "not run";
     return { exitCode: 0, record, refusal: "" };
   }
-  const listed = listNewTests(root, o.targetBranch, o.planFile);
+  const listed = listNewTests(root, o.targetBranch);
   if (listed.files.length === 0) return refuse("no test file", "this branch adds or changes no test file, so no test proves its change.");
   if (!usesReport(commands, listed.files[0].file)) {
     return stopHere(
