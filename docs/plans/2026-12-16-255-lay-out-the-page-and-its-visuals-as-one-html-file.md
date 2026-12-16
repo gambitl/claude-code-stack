@@ -413,7 +413,8 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- The installed cstack 0.7.0 has no `cstack plan section`; the unit 2 implementer got "unknown command plan" and read the plan file with sed instead.
+- The browser check of unit 3 did not run: Chrome DevTools failed with "browser is already running for this profile", and Claude in Chrome was not connected. I retried once and got the same error, so the check is still open and moves to the review phases.
 
 ## Hand-off log
 
@@ -488,3 +489,4 @@ The advice before the plan added four points that I take unless the user says no
 <phase plan: the architecture blueprints, with the recommendation marked and the approach the user chose, or nothing when there was no real choice>
 
 - 2026-12-16: executor run 1 started the build. It moved the ticket to "in progress" with `cstack tracker move`, and committed the plan file.
+- 2026-12-16: executor run 1 built units 1 to 5, each with its own commit. The browser check of unit 3 could not run. Report: not yet.
