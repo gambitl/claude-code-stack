@@ -63,7 +63,7 @@ describe("extractMentions", () => {
 describe("matchMention", () => {
   it("matches an entry with an argument", () => {
     const result = matchMention("report submit done");
-    expect(result.ok && result.entry.usage).toBe("cstack report submit <kind> [--plan <file>]");
+    expect(result.ok && result.entry.usage).toBe("cstack report submit <kind> [--run <name>]");
   });
 
   it("refuses a flag that the entry does not have", () => {

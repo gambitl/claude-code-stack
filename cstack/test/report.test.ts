@@ -9,11 +9,13 @@ import {
   lastAcceptedDoneReportAt,
   saveReport,
 } from "../src/report/reports.js";
-import { runFolder } from "../src/run-state.js";
+import { readPlan } from "../src/plan/read.js";
+import { createRun, runFolder } from "../src/run-state.js";
 import { collect, commitFiles, commitPlan, git, makeRepo } from "./helpers/plan-repo.js";
 
 const full = readFileSync(new URL("./fixtures/plans/full.md", import.meta.url), "utf8");
 const PLAN = "docs/plans/full.md";
+const RUN = "10";
 
 const ALL_UNITS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const PREPARED_UNITS = [ALL_UNITS, ALL_UNITS.filter((unit) => unit !== 3), []];
@@ -40,7 +42,8 @@ function setup(options: { text?: string; units?: number[] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "cstack-plan-"));
   cpSync(source, dir, { recursive: true });
   commitPlan(dir, options.text ?? full);
-  return { dir, where: { root: dir, planFile: PLAN } };
+  createRun(dir, RUN, "#10", PLAN, readPlan(options.text ?? full));
+  return { dir, where: { root: dir, run: RUN, planFile: PLAN } };
 }
 
 const done = { kind: "done", text: "" } as const;
@@ -146,8 +149,8 @@ describe("checkReport, other kinds", () => {
     const published = { kind: "published", text: "" } as const;
     expect(checkReport(published, where)).not.toEqual([]);
     const head = git(dir, "rev-parse", "HEAD");
-    const file = join(runFolder(dir, PLAN), "publish.json");
-    mkdirSync(runFolder(dir, PLAN), { recursive: true });
+    const file = join(runFolder(dir, RUN), "publish.json");
+    mkdirSync(runFolder(dir, RUN), { recursive: true });
     writeFileSync(file, JSON.stringify({ pullRequest: "https://example.com/pr/1", pushes: [{ commit: "0".repeat(40), time: "2026-11-18T10:00:00Z" }] }));
     expect(checkReport(published, where)).not.toEqual([]);
     writeFileSync(file, JSON.stringify({ pullRequest: "", pushes: [{ commit: head, time: "2026-11-18T10:00:00Z" }] }));
@@ -166,8 +169,8 @@ describe("saving and reading reports", () => {
     const { dir, where } = setup();
     saveReport(where, { kind: "done", text: "a" }, at);
     saveReport(where, { kind: "done", text: "b" }, at);
-    expect(readdirSync(join(runFolder(dir, PLAN), "reports")).filter((n) => n.endsWith(".json"))).toHaveLength(2);
-    const folder = join(runFolder(dir, PLAN), "reports");
+    expect(readdirSync(join(runFolder(dir, RUN), "reports")).filter((n) => n.endsWith(".json"))).toHaveLength(2);
+    const folder = join(runFolder(dir, RUN), "reports");
     const texts = readdirSync(folder)
       .filter((n) => n.endsWith(".json"))
       .map((n) => JSON.parse(readFileSync(join(folder, n), "utf8")).text)
@@ -187,7 +190,7 @@ describe("saving and reading reports", () => {
 
 describe("the newest report of the independent reviewer", () => {
   const run = (exitCode: number) => ({ command: "all", exitCode, timedOut: false, changed: [], output: "" });
-  const newest = async (where: { root: string; planFile: string }) =>
+  const newest = async (where: { root: string; run: string; planFile: string }) =>
     (await import("../src/report/reports.js")).newestReviewerReport(where);
 
   it("gives nothing when no report of the reviewer is saved, and leaves out the reports of the executor", async () => {
@@ -239,7 +242,7 @@ describe("the newest report of the independent reviewer", () => {
 describe("cstack report submit", () => {
   const submit = async (kind: string, dir: string, input: Buffer | undefined, extra: string[] = []) => {
     const { out, io } = collect();
-    const code = await reportSubmit([kind, "--plan", PLAN, ...extra], io, { cwd: dir, readInput: async () => input });
+    const code = await reportSubmit([kind, "--run", RUN, ...extra], io, { cwd: dir, readInput: async () => input });
     return { code, ...out };
   };
 
@@ -284,12 +287,19 @@ describe("cstack report submit", () => {
     expect((await submit("failed", dir, Buffer.from([0xff, 0xfe, 0x41]))).code).toBe(1);
   });
 
+  it("exits with 2 for --plan, which this command no longer takes", async () => {
+    const { dir } = setup();
+    const { io, out } = collect();
+    expect(await reportSubmit(["done", "--plan", PLAN], io, { cwd: dir, readInput: async () => Buffer.from("x") })).toBe(2);
+    expect(out.stderr).toContain("Usage: cstack report submit <kind> [--run <name>]");
+  });
+
   it("exits with 2 when there is no input, and on an unknown flag or a missing kind", async () => {
     const { dir } = setup();
     expect((await submit("done", dir, undefined)).code).toBe(2);
     expect((await submit("done", dir, Buffer.from(""), ["--nope"])).code).toBe(2);
     const { io } = collect();
-    expect(await reportSubmit(["--plan", PLAN], io, { cwd: dir, readInput: async () => Buffer.from("") })).toBe(2);
+    expect(await reportSubmit(["--run", RUN], io, { cwd: dir, readInput: async () => Buffer.from("") })).toBe(2);
   });
 
   it("accepts a report and saves it", async () => {
@@ -297,14 +307,14 @@ describe("cstack report submit", () => {
     const r = await submit("done", dir, Buffer.from("all good\n"));
     expect(r.code).toBe(0);
     expect(r.stdout.trim().split("\n")).toHaveLength(1);
-    expect(readdirSync(join(runFolder(dir, PLAN), "reports"))).toHaveLength(1);
+    expect(readdirSync(join(runFolder(dir, RUN), "reports"))).toHaveLength(1);
   });
 
   it("saves shell text byte for byte and runs nothing", async () => {
     const { dir } = setup();
     const text = "$(touch pwned) `touch pwned` ; rm -rf ~\n";
     expect((await submit("done", dir, Buffer.from(text))).code).toBe(0);
-    const folder = join(runFolder(dir, PLAN), "reports");
+    const folder = join(runFolder(dir, RUN), "reports");
     const [name] = readdirSync(folder);
     expect(JSON.parse(readFileSync(join(folder, name), "utf8")).text).toBe(text);
     expect(existsSync(join(dir, "pwned"))).toBe(false);
@@ -322,7 +332,7 @@ describe("cstack report submit independent-review", () => {
   };
   const submit = async (dir: string, extra: { testTimeoutMs?: number } = {}) => {
     const { out, io } = collect();
-    const code = await reportSubmit(["independent-review", "--plan", PLAN], io, {
+    const code = await reportSubmit(["independent-review", "--run", RUN], io, {
       cwd: dir,
       readInput: async () => Buffer.from("The review text.\n"),
       ...extra,
@@ -330,7 +340,7 @@ describe("cstack report submit independent-review", () => {
     return { code, ...out };
   };
   const records = (dir: string) => {
-    const folder = join(runFolder(dir, PLAN), "reports");
+    const folder = join(runFolder(dir, RUN), "reports");
     if (!existsSync(folder)) return [];
     return readdirSync(folder)
       .filter((name) => name.endsWith("-independent-review.json"))
@@ -369,7 +379,7 @@ describe("cstack report submit independent-review", () => {
 
   it("saves the report text before the tests start", async () => {
     const { dir } = setup();
-    const folder = join(runFolder(dir, PLAN), "reports");
+    const folder = join(runFolder(dir, RUN), "reports");
     withTests(dir, `ls '${folder}' | grep -q -- '-independent-review[.]json$'`);
     const r = await submit(dir);
     expect(r.code).toBe(0);
@@ -435,10 +445,10 @@ describe("cstack report submit independent-review", () => {
     const { dir } = setup();
     withTests(dir, "true");
     const { out, io } = collect();
-    const code = await reportSubmit(["independent-review", "--plan", PLAN], io, { cwd: dir, readInput: async () => Buffer.from(" \n ") });
+    const code = await reportSubmit(["independent-review", "--run", RUN], io, { cwd: dir, readInput: async () => Buffer.from(" \n ") });
     expect(code).toBe(1);
     expect(out.stderr).toContain("An independent-review report needs a text that is not empty.");
     expect(records(dir)).toEqual([]);
-    expect(existsSync(join(runFolder(dir, PLAN), "reports"))).toBe(false);
+    expect(existsSync(join(runFolder(dir, RUN), "reports"))).toBe(false);
   });
 });

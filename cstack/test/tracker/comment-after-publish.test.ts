@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Io } from "../../src/io.js";
 import type { Runner } from "../../src/orca/run.js";
-import { runFolder } from "../../src/run-state.js";
+import { readPlan } from "../../src/plan/read.js";
+import { createRun, runFolder } from "../../src/run-state.js";
 
 const PLAN = "docs/plans/2026-12-09-1-sample.md";
 
@@ -14,6 +15,7 @@ function setup(options: { auth?: boolean; text?: string } = {}) {
   execFileSync("git", ["init", "-q"], { cwd: repo });
   mkdirSync(join(repo, "docs/plans"), { recursive: true });
   writeFileSync(join(repo, PLAN), "# plan\n");
+  createRun(repo, "77", "#77", PLAN, readPlan(readFileSync(new URL("../fixtures/plans/approved.md", import.meta.url), "utf8")));
   const body = join(repo, "comment.md");
   writeFileSync(body, options.text ?? "Opened: {pull-request}\n");
   const calls: { command: string; args: string[] }[] = [];
@@ -30,15 +32,15 @@ function setup(options: { auth?: boolean; text?: string } = {}) {
     const { trackerComment } = await import("../../src/commands/tracker-comment.js");
     return trackerComment(args, io, { cwd: repo, run, env: {} });
   };
-  const file = (name: string) => join(runFolder(repo, PLAN), "comments", name);
+  const file = (name: string) => join(runFolder(repo, "77"), "comments", name);
   const posted = () => calls.some((c) => c.args[0] === "issue");
-  return { repo, body, out, call, file, posted, plan: join(repo, PLAN) };
+  return { repo, body, out, call, file, posted };
 }
 
 describe("cstack tracker comment --after-publish", () => {
   it("saves the key, the tracker and the text in the run folder, and posts nothing", async () => {
     const s = setup();
-    expect(await s.call(["#12", "--body-file", s.body, "--after-publish", "--plan", s.plan])).toBe(0);
+    expect(await s.call(["#12", "--body-file", s.body, "--after-publish", "--run", "77"])).toBe(0);
     const saved = JSON.parse(readFileSync(s.file("12.json"), "utf8"));
     expect(saved).toMatchObject({ key: "#12", tracker: "github", text: "Opened: {pull-request}\n" });
     expect(typeof saved.time).toBe("string");
@@ -50,13 +52,13 @@ describe("cstack tracker comment --after-publish", () => {
 
   it("saves the key of a bare number in its short form", async () => {
     const s = setup();
-    expect(await s.call(["12", "--body-file", s.body, "--after-publish", "--plan", s.plan])).toBe(0);
+    expect(await s.call(["12", "--body-file", s.body, "--after-publish", "--run", "77"])).toBe(0);
     expect(JSON.parse(readFileSync(s.file("12.json"), "utf8")).key).toBe("#12");
   });
 
   it("refuses a text without {pull-request}, and saves nothing", async () => {
     const s = setup({ text: "No link here\n" });
-    expect(await s.call(["#12", "--body-file", s.body, "--after-publish", "--plan", s.plan])).toBe(1);
+    expect(await s.call(["#12", "--body-file", s.body, "--after-publish", "--run", "77"])).toBe(1);
     expect(s.out.stderr).toBe(
       `cstack: the comment file ${s.body} does not hold {pull-request}. Write {pull-request} where the link of the pull request goes, or post the comment now without --after-publish.\n`,
     );
@@ -65,21 +67,21 @@ describe("cstack tracker comment --after-publish", () => {
 
   it("replaces the text of a waiting comment that is not posted yet", async () => {
     const s = setup();
-    expect(await s.call(["#12", "--body-file", s.body, "--after-publish", "--plan", s.plan])).toBe(0);
+    expect(await s.call(["#12", "--body-file", s.body, "--after-publish", "--run", "77"])).toBe(0);
     writeFileSync(s.body, "Second: {pull-request}\n");
-    expect(await s.call(["#12", "--body-file", s.body, "--after-publish", "--plan", s.plan])).toBe(0);
+    expect(await s.call(["#12", "--body-file", s.body, "--after-publish", "--run", "77"])).toBe(0);
     expect(JSON.parse(readFileSync(s.file("12.json"), "utf8")).text).toBe("Second: {pull-request}\n");
   });
 
   it("refuses a ticket whose waiting comment publish.json records as posted", async () => {
     const s = setup();
-    expect(await s.call(["#12", "--body-file", s.body, "--after-publish", "--plan", s.plan])).toBe(0);
+    expect(await s.call(["#12", "--body-file", s.body, "--after-publish", "--run", "77"])).toBe(0);
     writeFileSync(
-      join(runFolder(s.repo, PLAN), "publish.json"),
+      join(runFolder(s.repo, "77"), "publish.json"),
       JSON.stringify({ pullRequest: "https://github.com/o/r/pull/1", pushes: [], comments: [{ key: "#12", time: "2026-12-09T10:00:00.000Z" }] }),
     );
     writeFileSync(s.body, "Second: {pull-request}\n");
-    expect(await s.call(["12", "--body-file", s.body, "--after-publish", "--plan", s.plan])).toBe(1);
+    expect(await s.call(["12", "--body-file", s.body, "--after-publish", "--run", "77"])).toBe(1);
     expect(s.out.stderr).toBe(
       "cstack: the waiting comment on '#12' was posted at 2026-12-09T10:00:00.000Z. Post a new comment without --after-publish.\n",
     );
@@ -88,15 +90,20 @@ describe("cstack tracker comment --after-publish", () => {
 
   it("exits with 4 when no client can post, and saves nothing", async () => {
     const s = setup({ auth: false });
-    expect(await s.call(["#12", "--body-file", s.body, "--after-publish", "--plan", s.plan])).toBe(4);
+    expect(await s.call(["#12", "--body-file", s.body, "--after-publish", "--run", "77"])).toBe(4);
     expect(existsSync(s.file("12.json"))).toBe(false);
     expect(s.posted()).toBe(false);
   });
 
-  it("refuses --plan without --after-publish as a usage error", async () => {
+  it("refuses --plan, which this command no longer takes, as a usage error", async () => {
     const s = setup();
-    expect(await s.call(["#12", "--body-file", s.body, "--plan", s.plan])).toBe(2);
-    expect(s.out.stderr).toContain("--plan works only with --after-publish.");
+    expect(await s.call(["#12", "--body-file", s.body, "--after-publish", "--plan", PLAN])).toBe(2);
+  });
+
+  it("refuses --run without --after-publish as a usage error", async () => {
+    const s = setup();
+    expect(await s.call(["#12", "--body-file", s.body, "--run", "77"])).toBe(2);
+    expect(s.out.stderr).toContain("--run works only with --after-publish.");
     expect(s.out.stderr).toContain("Usage: cstack tracker comment");
     expect(s.posted()).toBe(false);
   });

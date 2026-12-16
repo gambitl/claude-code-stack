@@ -41,3 +41,9 @@ describe("the ticket guide reads the ticket with cstack tracker read", () => {
     expect(warnings).toEqual([]);
   });
 });
+
+describe("the start line of the run", () => {
+  it("starts the run with the key in single quotes and the plan file", () => {
+    expect(guide).toContain("run `cstack next --done ticket --run '<key>' --plan <plan file>`.");
+  });
+});

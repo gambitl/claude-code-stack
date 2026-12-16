@@ -1,11 +1,10 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { measure } from "../src/commands/measure.js";
 import { next } from "../src/commands/next.js";
 import { reportSubmit } from "../src/commands/report-submit.js";
-import { runFolder } from "../src/run-state.js";
+import { readPlan } from "../src/plan/read.js";
+import { createRun, runFolder } from "../src/run-state.js";
 import { collect, commitPlan, makeRepo } from "./helpers/plan-repo.js";
 
 const made: string[] = [];
@@ -21,12 +20,13 @@ function repo(): string {
   const dir = realpathSync(makeRepo());
   made.push(dir);
   commitPlan(dir, approved, PLAN);
+  createRun(dir, "1", "#1", PLAN, readPlan(approved));
   return dir;
 }
 
 /** Leaves a marker whose file differs, and returns the warning that every command prints for it. */
 function leaveMarker(dir: string, prefix: string): string {
-  const marker = join(runFolder(dir, PLAN), "someone-pending");
+  const marker = join(runFolder(dir, "1"), "someone-pending");
   mkdirSync(marker, { recursive: true });
   writeFileSync(join(marker, "marker.json"), JSON.stringify({ fingerprints: { "left.txt": "0".repeat(64) } }));
   return `${prefix}Warning: An earlier temporary patch did not finish, and these files differ from their state before the patch:\n  left.txt\nIts patch may still be on disk. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}.\n`;
@@ -56,35 +56,13 @@ async function checkWarning(prefix: string, command: (dir: string, io: ReturnTyp
 describe("the marker warning", () => {
   it("cstack next prints the warning and goes on", async () => {
     await checkWarning("cstack next: ", (dir, io) =>
-      next(["--plan", PLAN], io, { cwd: dir, packageRoot, now: () => new Date("2026-11-19T09:00:00.000Z") }),
+      next(["--done", "ticket", "--run", "#1", "--plan", PLAN], io, { cwd: dir, packageRoot, now: () => new Date("2026-11-19T09:00:00.000Z") }),
     );
-  });
-
-  it("cstack measure prints the warning and goes on", async () => {
-    await checkWarning("cstack measure: ", async (dir, io) => {
-      const home = mkdtempSync(join(tmpdir(), "cstack-home-"));
-      made.push(home);
-      mkdirSync(join(home, ".claude", "projects"), { recursive: true });
-      const code = await measure([join(dir, PLAN), "--home", home], io);
-      return code;
-    });
   });
 
   it("cstack report submit prints the warning and goes on", async () => {
     await checkWarning("cstack report submit: ", (dir, io) =>
-      reportSubmit(["published", "--plan", PLAN], io, { cwd: dir, readInput: () => Buffer.from("not a real report\n") }),
+      reportSubmit(["published", "--run", "1"], io, { cwd: dir, readInput: () => Buffer.from("not a real report\n") }),
     );
-  });
-
-  it("cstack measure still works for a plan file name that has no run folder", async () => {
-    const dir = repo();
-    commitPlan(dir, approved, "docs/plans/_draft.md");
-    const home = mkdtempSync(join(tmpdir(), "cstack-home-"));
-    made.push(home);
-    mkdirSync(join(home, ".claude", "projects"), { recursive: true });
-    const { out, io } = collect();
-    await measure([join(dir, "docs/plans/_draft.md"), "--home", home], io);
-    expect(out.stderr).not.toContain("Warning: An earlier temporary patch did not finish");
-    expect(out.stderr).not.toContain("run folder");
   });
 });

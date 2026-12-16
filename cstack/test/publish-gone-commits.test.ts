@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { publish } from "../src/commands/publish.js";
-import { PLAN_PATH, makePublishEnv, type PublishEnv } from "./helpers/publish-env.js";
+import { PLAN_PATH, RUN_NAME, makePublishEnv, type PublishEnv } from "./helpers/publish-env.js";
 import { collect, commitFiles, commitPlan, git } from "./helpers/plan-repo.js";
 
 // Every fake gh and git call starts a process, so a full run needs more than the default 5 seconds.
@@ -13,7 +13,7 @@ const branchRef = "refs/heads/gambitl/units";
 
 async function run(env: PublishEnv) {
   const { out, io } = collect();
-  const code = await publish(["--plan", PLAN_PATH, "--grace", "0"], io, env.deps);
+  const code = await publish(["--run", RUN_NAME, "--grace", "0"], io, env.deps);
   return { code, out };
 }
 

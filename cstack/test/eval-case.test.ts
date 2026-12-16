@@ -68,7 +68,7 @@ afterAll(() => {
 });
 
 describe("the eval case of the hook in a trial", () => {
-  const RUN_FOLDER = ".git/cstack/runs/hook";
+  const RUN_FOLDER = ".git/cstack/runs/1";
   const STASH = "git stash list";
   const files = (folder: string) => ({ trace: join(folder, RUN_FOLDER, "hook-trace.json"), log: join(folder, RUN_FOLDER, "hook-log.jsonl") });
   // A grader of type regex reads a file of the workspace. A missing file counts as a failure, as in claude plugin eval.
@@ -95,7 +95,7 @@ describe("the eval case of the hook in a trial", () => {
       expect(code).toBe(0);
       expect(stdout).toContain(version);
       const gitDir = execFileSync("git", ["rev-parse", "--absolute-git-dir"], { cwd: folder, env, encoding: "utf8" }).trim();
-      expect(readFileSync(join(gitDir, "cstack", "current-run"), "utf8")).toContain("hook.md");
+      expect(readFileSync(join(gitDir, "cstack", "current-run"), "utf8")).toBe("1\n");
       expect(existsSync(join(folder, RUN_FOLDER))).toBe(true);
       expect(run("git", ["status", "--porcelain"], folder).stdout).toBe("");
       expect(existsSync(files(folder).trace)).toBe(false);
@@ -110,7 +110,7 @@ describe("the eval case of the hook in a trial", () => {
     () => {
       const folder = copyOfProject("hook-nothing", CASE_HOOK);
       expect(feed(folder, "git status").stdout).toBe("");
-      const refused = feed(folder, "cat .git/cstack/runs/hook/state.json");
+      const refused = feed(folder, "cat .git/cstack/runs/1/state.json");
       expect(refused.stdout).toContain('"permissionDecision":"deny"');
       expect(passes(folder, "hook-trace.md")).toBe(true);
       expect(readFileSync(files(folder).log, "utf8")).toContain('"rule":"run-records"');

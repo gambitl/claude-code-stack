@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { parseArgs } from "node:util";
 import type { Io } from "../io.js";
-import { locatePlan } from "../plan/locate.js";
+import { locateRun, planOfRun } from "../run-locate.js";
 import { commitOnBranch, listUnitCommits } from "../plan/commits.js";
 import { PlanFormatError, readPlan, type PlanRead } from "../plan/read.js";
 import { buildDone, noGoneCommit } from "../phases.js";
@@ -35,7 +35,7 @@ import { commitSubjectProblems } from "../publish/commit-subjects.js";
 import { homeFolderProblems } from "../publish/home-folder.js";
 import { runProgram } from "../publish/program.js";
 import { redact } from "../publish/remote.js";
-import { runFolder, type PublishRecord } from "../run-state.js";
+import type { PublishRecord } from "../run-state.js";
 import { readSettings, SettingsError } from "../settings.js";
 import { reviewMarkersTakingLock } from "../temporary-patch.js";
 import { lastLines, runTests, testScript } from "../test-run.js";
@@ -43,7 +43,7 @@ import { failWith } from "./errors.js";
 import { commitLockPath, DEFAULT_LOCK_WAIT_MS } from "../commit-lock.js";
 
 export const PUBLISH_USAGE =
-  "Usage: cstack publish [--timeout <minutes>] [--poll <seconds>] [--grace <seconds>] [--checks-only] [--plan <file>]";
+  "Usage: cstack publish [--timeout <minutes>] [--poll <seconds>] [--grace <seconds>] [--checks-only] [--run <name>]";
 
 /** What `publish` needs from the outside. Tests give a fake `PATH`, a fake clock and a sleep that moves it. */
 export interface PublishDeps {
@@ -194,7 +194,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         poll: { type: "string" },
         grace: { type: "string" },
         "checks-only": { type: "boolean" },
-        plan: { type: "string" },
+        run: { type: "string" },
       },
       strict: true,
       allowPositionals: false,
@@ -208,10 +208,11 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
   }
 
   try {
-    const located = locatePlan(deps.cwd, parsed.values.plan);
+    const run = locateRun(deps.cwd, parsed.values.run);
+    const located = { root: run.root, ...planOfRun(run) };
     const plan = readPlan(readFileSync(located.path, "utf8"));
     const settings = readSettings(located.root).values;
-    const markers = await reviewMarkersTakingLock(located.root, runFolder(located.root, located.relative), {
+    const markers = await reviewMarkersTakingLock(located.root, run.folder, {
       path: commitLockPath(located.root),
       number: 0,
       waitMs: deps.lockWaitMs ?? DEFAULT_LOCK_WAIT_MS,
@@ -234,7 +235,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       return 4;
     }
     const options = { cwd: located.root, env: deps.env };
-    const folder = runFolder(located.root, located.relative);
+    const folder = run.folder;
     const record = readPublishRecord(folder) ?? { pullRequest: "", pushes: [] };
     let madeNow = 0;
     try {

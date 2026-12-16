@@ -32,6 +32,8 @@ export interface PhaseContext {
   commitOnBranch: (word: string) => CommitOnBranch;
   /** The path of the plan file from the repository root. A context without it names `<plan file>` in messages. */
   planFile?: string;
+  /** The run name. A context without it names `<run name>` in messages. */
+  run?: string;
   /** The newest saved report of the independent reviewer. The run folder and git are read only when it is called. */
   reviewerReport: () => ReviewerReport | undefined;
   /** Says whether the hook wrote its trace in the run folder. A context without it counts as a missing trace. */
@@ -94,8 +96,8 @@ export const handOffLogged: PhaseCheck = ({ plan }) => {
 };
 
 // WHY: in the runs of #104 and #134 the independent reviewer ended its turn while its tests still ran, and its report reached the main conversation instead of the executor. The close now needs a report that cstack saved and a run of the whole suite that passed on the final code (ticket #166, ADR-RLC-B).
-export const reviewerRunPassed = ({ reviewerReport, planFile }: Pick<PhaseContext, "reviewerReport" | "planFile">): string[] => {
-  const submit = `cstack report submit independent-review --plan ${planFile ?? "<plan file>"}`;
+export const reviewerRunPassed = ({ reviewerReport, run }: Pick<PhaseContext, "reviewerReport" | "run">): string[] => {
+  const submit = `cstack report submit independent-review --run ${run ?? "<run name>"}`;
   const record = reviewerReport();
   if (!record) {
     return [`No report of the independent reviewer is saved. Pipe the text of its report into \`${submit}\`, which saves it and runs the whole test suite.`];

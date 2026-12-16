@@ -1,11 +1,11 @@
-// WHY: ADR-SIC-B (docs/decisions/ADR-SIC-B-run-state.md). The run state lives under the common git folder, not in the plan file, and carries its own format version.
+// WHY: ADR-SIC-B (docs/decisions/ADR-SIC-B-run-state.md) and ADR-ART-B (docs/decisions/ADR-ART-B-what-the-run-state-holds.md). The run state lives under the common git folder, not in the plan file, carries its own format version, and takes the name of its ticket.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { PLANNING_PHASES, type PhaseName } from "./phases.js";
 import type { PlanRead } from "./plan/read.js";
 
-export const RUN_FORMAT = "cstack-run/1";
+export const RUN_FORMAT = "cstack-run/2";
 
 /** An error about the run state. Its exit code is 3, and its message holds no stack trace. */
 export class RunStateError extends Error {
@@ -25,8 +25,12 @@ export interface RunState {
   format: typeof RUN_FORMAT;
   /** The cstack version that wrote the file. */
   writtenBy: string;
+  /** The run name, which names the run folder. */
+  run: string;
+  /** The ticket key as the user gave it, such as `#252`. */
+  ticket: string;
   /** The plan file path from the repository root. */
-  plan: string;
+  plan?: string;
   phases: Partial<Record<PhaseName, PhaseTimes>>;
 }
 
@@ -104,12 +108,12 @@ export function cstackVersion(): string {
   return pkg.version;
 }
 
-/** The plan file name, checked: it ends with `.md` and the rest is a safe file name. */
-export function planFileName(planFile: string): string {
-  const name = basename(planFile);
-  if (!name.endsWith(".md") || !PLAN_NAME.test(name.slice(0, -3))) {
+/** The run name for a ticket key: one leading `#` is removed, and the rest must be a safe, short name. */
+export function runName(value: string): string {
+  const name = value.startsWith("#") ? value.slice(1) : value;
+  if (!PLAN_NAME.test(name) || name.includes("..") || name.endsWith(".md") || name.length > 32) {
     throw new RunStateError(
-      `"${name}" is not a usable plan file name. It must end with .md and use only letters, digits, dots, dashes and underscores.`,
+      `"${value}" is not a usable run name. Give the ticket key, such as '#12', 12 or ABC-12. A run name has at most 32 characters and uses only letters, digits, dots, dashes and underscores, without "..".`,
     );
   }
   return name;
@@ -132,9 +136,9 @@ export function gitFolders(cwd: string): GitFolders {
   return { gitDir, commonDir };
 }
 
-/** `<common git folder>/cstack/runs/<plan file name without .md>`, the same for every worktree. */
-export function runFolder(cwd: string, planFile: string, folders: GitFolders = gitFolders(cwd)): string {
-  return join(folders.commonDir, "cstack", "runs", planFileName(planFile).slice(0, -3));
+/** `<common git folder>/cstack/runs/<run name>`, the same for every worktree. */
+export function runFolder(cwd: string, run: string, folders: GitFolders = gitFolders(cwd)): string {
+  return join(folders.commonDir, "cstack", "runs", runName(run));
 }
 
 /** `<worktree git folder>/cstack/current-run`, one per worktree. */
@@ -150,23 +154,31 @@ export function writeFileAtomic(path: string, content: string | Buffer): void {
   renameSync(temporary, path);
 }
 
-export function writeCurrentRun(cwd: string, planFile: string): void {
-  writeFileAtomic(currentRunPath(cwd), `${planFileName(planFile)}\n`);
+export function writeCurrentRun(cwd: string, run: string): void {
+  writeFileAtomic(currentRunPath(cwd), `${runName(run)}\n`);
 }
 
-/** The plan file name this worktree works on, or undefined when it has none. */
+/** The run name this worktree works on, or undefined when it has none. */
 export function readCurrentRun(cwd: string, folders?: GitFolders): string | undefined {
+  const path = currentRunPath(cwd, folders);
+  let text: string;
   try {
-    return planFileName(readFileSync(currentRunPath(cwd, folders), "utf8").trim());
+    text = readFileSync(path, "utf8").trim();
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw error;
   }
+  if (text.endsWith(".md")) {
+    throw new RunStateError(
+      `The run file ${path} names the plan file "${text}", so its run comes from cstack 0.7.0 or earlier. This cstack cannot read that run. Finish it with cstack 0.7.0, or run cstack next --new to leave it.`,
+    );
+  }
+  return runName(text);
 }
 
 /** Reads `state.json`. It returns undefined when the run does not exist. */
-export function readState(cwd: string, planFile: string): RunState | undefined {
-  const path = join(runFolder(cwd, planFile), "state.json");
+export function readState(cwd: string, run: string): RunState | undefined {
+  const path = join(runFolder(cwd, run), "state.json");
   let text: string;
   try {
     text = readFileSync(path, "utf8");
@@ -180,6 +192,12 @@ export function readState(cwd: string, planFile: string): RunState | undefined {
   } catch {
     throw new RunStateError(`The run state file ${path} is not valid JSON.`);
   }
+  if (data !== null && typeof data === "object" && (data.format as string) === "cstack-run/1") {
+    const version = typeof data.writtenBy === "string" ? data.writtenBy : "0.7.0";
+    throw new RunStateError(
+      `The run state file ${path} has the format cstack-run/1, which cstack ${version} wrote. This cstack reads only ${RUN_FORMAT}, and it never changes a run of the format cstack-run/1. Finish that run with cstack ${version}.`,
+    );
+  }
   if (data === null || typeof data !== "object" || data.format !== RUN_FORMAT) {
     const writer = typeof data?.writtenBy === "string" ? `cstack ${data.writtenBy} wrote it and can read it.` : "The file does not name the cstack version that wrote it.";
     throw new RunStateError(
@@ -189,23 +207,23 @@ export function readState(cwd: string, planFile: string): RunState | undefined {
   return data as RunState;
 }
 
-export function writeState(cwd: string, planFile: string, state: RunState): void {
-  writeFileAtomic(join(runFolder(cwd, planFile), "state.json"), `${JSON.stringify(state, null, 2)}\n`);
+export function writeState(cwd: string, run: string, state: RunState): void {
+  writeFileAtomic(join(runFolder(cwd, run), "state.json"), `${JSON.stringify(state, null, 2)}\n`);
 }
 
 /**
- * Creates the run of a plan file. A run that already exists is read and kept.
+ * Creates the run of a ticket. A run that already exists is read and kept.
  * When the plan has an `Approved at` time, the planning phases are done at that time.
  */
-export function createRun(cwd: string, planFile: string, plan: PlanRead): RunState {
-  const existing = readState(cwd, planFile);
+export function createRun(cwd: string, run: string, ticket: string, planFile: string, plan: PlanRead): RunState {
+  const existing = readState(cwd, run);
   if (existing) return existing;
   const approvedAt = plan.header["Approved at"];
   const phases: RunState["phases"] = {};
   if (approvedAt && approvedAt !== "not yet") {
     for (const name of PLANNING_PHASES) phases[name] = { startedAt: approvedAt, doneAt: approvedAt };
   }
-  const state: RunState = { format: RUN_FORMAT, writtenBy: cstackVersion(), plan: planFile, phases };
-  writeState(cwd, planFile, state);
+  const state: RunState = { format: RUN_FORMAT, writtenBy: cstackVersion(), run, ticket, plan: planFile, phases };
+  writeState(cwd, run, state);
   return state;
 }

@@ -14,7 +14,7 @@ export interface RunContext {
   cwd: string;
   gitDir: string;
   commonDir: string;
-  planFile: string;
+  run: string;
   folder: string;
 }
 

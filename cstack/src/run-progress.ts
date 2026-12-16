@@ -26,7 +26,7 @@ export function nextPhase(state: RunState): PhaseName | undefined {
 }
 
 /** The check context of a run. The unit commits and the last done report are read only when a check asks for them. */
-export function phaseContext(cwd: string, planFile: string, plan: PlanRead, state: RunState): PhaseContext {
+export function phaseContext(cwd: string, run: string, planFile: string, plan: PlanRead, state: RunState): PhaseContext {
   const doneAt: PhaseContext["doneAt"] = {};
   for (const [name, times] of Object.entries(state.phases)) {
     if (times?.doneAt) doneAt[name as PhaseName] = times.doneAt;
@@ -36,7 +36,8 @@ export function phaseContext(cwd: string, planFile: string, plan: PlanRead, stat
     doneAt,
     commitOnBranch: (word: string) => commitOnBranch(cwd, plan.header["Target branch"], word),
     planFile,
-    reviewerReport: () => newestReviewerReport({ root: cwd, planFile }),
+    run,
+    reviewerReport: () => newestReviewerReport({ root: cwd, run, planFile }),
   } as PhaseContext;
   Object.defineProperty(context, "commits", {
     enumerable: true,
@@ -44,11 +45,11 @@ export function phaseContext(cwd: string, planFile: string, plan: PlanRead, stat
   });
   Object.defineProperty(context, "lastAcceptedDoneReportAt", {
     enumerable: true,
-    get: () => lastAcceptedDoneReportAt({ root: cwd, planFile }),
+    get: () => lastAcceptedDoneReportAt({ root: cwd, run, planFile }),
   });
   Object.defineProperty(context, "hookTraced", {
     enumerable: true,
-    get: () => traceExists(runFolder(cwd, planFile)),
+    get: () => traceExists(runFolder(cwd, run)),
   });
   return context;
 }
@@ -67,18 +68,18 @@ export function missingToStart(name: PhaseName, state: RunState, context: PhaseC
   return [...missing, ...(phase.start?.(context) ?? [])];
 }
 
-function update(cwd: string, planFile: string, name: PhaseName, key: "startedAt" | "doneAt", now: Date): void {
-  const state = readState(cwd, planFile);
-  if (!state) throw new RunStateError(`The run of ${planFile} does not exist.`);
+function update(cwd: string, run: string, name: PhaseName, key: "startedAt" | "doneAt", now: Date): void {
+  const state = readState(cwd, run);
+  if (!state) throw new RunStateError(`The run ${run} does not exist.`);
   state.phases[name] = { ...state.phases[name], [key]: now.toISOString() };
-  writeState(cwd, planFile, state);
+  writeState(cwd, run, state);
 }
 
-export const markStarted = (cwd: string, planFile: string, name: PhaseName, now: Date): void =>
-  update(cwd, planFile, name, "startedAt", now);
+export const markStarted = (cwd: string, run: string, name: PhaseName, now: Date): void =>
+  update(cwd, run, name, "startedAt", now);
 
-export const markDone = (cwd: string, planFile: string, name: PhaseName, now: Date): void =>
-  update(cwd, planFile, name, "doneAt", now);
+export const markDone = (cwd: string, run: string, name: PhaseName, now: Date): void =>
+  update(cwd, run, name, "doneAt", now);
 
 /** Removes the `current-run` file of this worktree. Every run folder stays. */
 export function clearCurrentRun(cwd: string): void {

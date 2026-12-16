@@ -12,6 +12,7 @@ import {
   readCurrentRun,
   readState,
   runFolder,
+  runName,
   writeCurrentRun,
   writeFileAtomic,
 } from "../src/run-state.js";
@@ -45,29 +46,29 @@ const ready = () => readPlan(readFileSync(new URL("./fixtures/plans/ready-for-re
 describe("run folder and current-run file", () => {
   it("gives one run folder to every worktree and a current-run file to each", () => {
     const { main, linked, sub } = setup();
-    const a = runFolder(main, PLAN);
-    expect(runFolder(sub, PLAN)).toBe(a);
-    expect(runFolder(linked, PLAN)).toBe(a);
-    expect(a).toBe(join(main, ".git", "cstack", "runs", "2026-11-18-13-example"));
+    const a = runFolder(main, "13");
+    expect(runFolder(sub, "13")).toBe(a);
+    expect(runFolder(linked, "13")).toBe(a);
+    expect(a).toBe(join(main, ".git", "cstack", "runs", "13"));
     const c1 = currentRunPath(main);
     const c2 = currentRunPath(linked);
     expect(c1).not.toBe(c2);
     expect(currentRunPath(sub)).toBe(c1);
-    writeCurrentRun(main, PLAN);
-    expect(readCurrentRun(main)).toBe("2026-11-18-13-example.md");
+    writeCurrentRun(main, "13");
+    expect(readCurrentRun(main)).toBe("13");
     expect(readCurrentRun(linked)).toBeUndefined();
-    writeCurrentRun(linked, "other.md");
-    expect(readCurrentRun(linked)).toBe("other.md");
-    expect(readCurrentRun(sub)).toBe("2026-11-18-13-example.md");
+    writeCurrentRun(linked, "#14");
+    expect(readCurrentRun(linked)).toBe("14");
+    expect(readCurrentRun(sub)).toBe("13");
   });
 
-  it("refuses a plan file name with a space or without .md", () => {
+  it("refuses a run name with a space, a slash or a double dot", () => {
     const { main } = setup();
-    for (const bad of ["docs/plans/a b.md", "docs/plans/a.txt", "docs/plans/a", "docs/plans/.md", "docs/plans/-a.md"]) {
+    for (const bad of ["a b", "docs/plans/a", "a.md", "-a", "../hooks"]) {
       expect(() => runFolder(main, bad)).toThrow(RunStateError);
     }
     try {
-      runFolder(main, "docs/plans/a b.md");
+      runFolder(main, "a b");
     } catch (e) {
       expect((e as RunStateError).exitCode).toBe(3);
     }
@@ -75,22 +76,22 @@ describe("run folder and current-run file", () => {
 
   it("refuses to run outside a git repository", () => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "cstack-nogit-")));
-    expect(() => runFolder(dir, PLAN)).toThrow(RunStateError);
+    expect(() => runFolder(dir, "13")).toThrow(RunStateError);
   });
 });
 
 describe("state file", () => {
   it("refuses another format and names the cstack version that wrote it", () => {
     const { main } = setup();
-    const dir = runFolder(main, PLAN);
+    const dir = runFolder(main, "13");
     mkdirSync(dir, { recursive: true });
     writeFileSync(
       join(dir, "state.json"),
-      JSON.stringify({ format: "cstack-run/2", writtenBy: "9.0.0", plan: PLAN, phases: {} }),
+      JSON.stringify({ format: "cstack-run/9", writtenBy: "9.0.0", plan: PLAN, phases: {} }),
     );
     let error: unknown;
     try {
-      readState(main, PLAN);
+      readState(main, "13");
     } catch (e) {
       error = e;
     }
@@ -102,52 +103,151 @@ describe("state file", () => {
 
   it("refuses a state file that is not valid JSON", () => {
     const { main } = setup();
-    const dir = runFolder(main, PLAN);
+    const dir = runFolder(main, "13");
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "state.json"), "{nope");
-    expect(() => readState(main, PLAN)).toThrow(RunStateError);
+    expect(() => readState(main, "13")).toThrow(RunStateError);
   });
 
   it("returns undefined when the run does not exist", () => {
     const { main } = setup();
-    expect(readState(main, PLAN)).toBeUndefined();
+    expect(readState(main, "13")).toBeUndefined();
   });
 });
 
 describe("createRun", () => {
   it("marks the five planning phases done at the approval time", () => {
     const { main } = setup();
-    const state = createRun(main, PLAN, approved());
+    const state = createRun(main, "13", "#13", PLAN, approved());
     expect(state.format).toBe(RUN_FORMAT);
     expect(state.plan).toBe(PLAN);
     expect(Object.keys(state.phases)).toEqual(["ticket", "dependencies", "code-map", "questions", "plan"]);
     for (const phase of Object.values(state.phases)) {
       expect(phase.doneAt).toBe("2026-11-18T14:32:05+01:00");
     }
-    expect(readState(main, PLAN)).toEqual(state);
+    expect(readState(main, "13")).toEqual(state);
   });
 
   it("starts with no phase done when the plan is not approved", () => {
     const { main } = setup();
     const plan = approved();
     plan.header["Approved at"] = "not yet";
-    expect(createRun(main, PLAN, plan).phases).toEqual({});
+    expect(createRun(main, "13", "#13", PLAN, plan).phases).toEqual({});
   });
 
   it("keeps a run that already exists", () => {
     const { main, linked } = setup();
-    const first = createRun(main, PLAN, approved());
-    const again = createRun(linked, PLAN, ready());
+    const first = createRun(main, "13", "#13", PLAN, approved());
+    const again = createRun(linked, "13", "#13", PLAN, ready());
     expect(again).toEqual(first);
   });
 
   it("leaves no temporary file behind", () => {
     const { main } = setup();
-    createRun(main, PLAN, approved());
-    writeCurrentRun(main, PLAN);
-    writeFileAtomic(join(runFolder(main, PLAN), "units", "1", "red.log"), "log");
-    expect(readdirSync(runFolder(main, PLAN))).toEqual(["state.json", "units"]);
-    expect(readdirSync(join(runFolder(main, PLAN), "units", "1"))).toEqual(["red.log"]);
+    createRun(main, "13", "#13", PLAN, approved());
+    writeCurrentRun(main, "13");
+    writeFileAtomic(join(runFolder(main, "13"), "units", "1", "red.log"), "log");
+    expect(readdirSync(runFolder(main, "13"))).toEqual(["state.json", "units"]);
+    expect(readdirSync(join(runFolder(main, "13"), "units", "1"))).toEqual(["red.log"]);
     expect(readdirSync(join(main, ".git", "cstack"))).toEqual(["current-run", "runs"]);
+  });
+});
+
+describe("runName", () => {
+  it("removes one leading # and keeps a key like ABC-12", () => {
+    expect(runName("#245")).toBe("245");
+    expect(runName("245")).toBe("245");
+    expect(runName("ABC-12")).toBe("ABC-12");
+  });
+
+  it.each([
+    "#1/2",
+    "../hooks",
+    "..",
+    "a..b",
+    "a b",
+    "x.md",
+    "#",
+    "##5",
+    "",
+    "https://github.com/owner/repo/issues/12",
+    "a".repeat(33),
+  ])("refuses %j with exit code 3 and a message that gives examples", (value) => {
+    let error: unknown;
+    try {
+      runName(value);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(RunStateError);
+    expect((error as RunStateError).exitCode).toBe(3);
+    expect((error as RunStateError).message).toContain("'#12', 12 or ABC-12");
+  });
+
+  it("accepts a name of 32 characters", () => {
+    expect(runName("a".repeat(32))).toBe("a".repeat(32));
+  });
+});
+
+describe("the run state of a run named after its ticket", () => {
+  it("gives the run 245 one folder in the main worktree and in a linked worktree", () => {
+    const { main, linked } = setup();
+    const folder = join(main, ".git", "cstack", "runs", "245");
+    expect(runFolder(main, "245")).toBe(folder);
+    expect(runFolder(linked, "245")).toBe(folder);
+    expect(runFolder(main, "#245")).toBe(folder);
+  });
+
+  it("writes cstack-run/2 with the run name, the ticket key and the plan path", () => {
+    const { main } = setup();
+    const state = createRun(main, "245", "#245", PLAN, approved());
+    expect(state.format).toBe("cstack-run/2");
+    expect(state.run).toBe("245");
+    expect(state.ticket).toBe("#245");
+    expect(state.plan).toBe(PLAN);
+    const onDisk = JSON.parse(readFileSync(join(runFolder(main, "245"), "state.json"), "utf8"));
+    expect(onDisk).toMatchObject({ format: "cstack-run/2", run: "245", ticket: "#245", plan: PLAN });
+    writeCurrentRun(main, "245");
+    expect(readFileSync(currentRunPath(main), "utf8")).toBe("245\n");
+    expect(readCurrentRun(main)).toBe("245");
+  });
+
+  it("refuses a state file of cstack-run/1 with exit code 3 and names the version that wrote it", () => {
+    const { main } = setup();
+    const dir = runFolder(main, "245");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "state.json"), JSON.stringify({ format: "cstack-run/1", writtenBy: "0.6.1", plan: PLAN, phases: {} }));
+    let error: unknown;
+    try {
+      readState(main, "245");
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(RunStateError);
+    expect((error as RunStateError).exitCode).toBe(3);
+    expect((error as RunStateError).message).toContain("has the format cstack-run/1, which cstack 0.6.1 wrote");
+    expect((error as RunStateError).message).toContain("Finish that run with cstack 0.6.1.");
+  });
+
+  it("names cstack 0.7.0 when a state file of cstack-run/1 has no writtenBy", () => {
+    const { main } = setup();
+    const dir = runFolder(main, "245");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "state.json"), JSON.stringify({ format: "cstack-run/1", plan: PLAN, phases: {} }));
+    expect(() => readState(main, "245")).toThrow(/which cstack 0\.7\.0 wrote/);
+  });
+
+  it("refuses a current-run file that names a plan file, as a run of version 1", () => {
+    const { main } = setup();
+    writeFileAtomic(currentRunPath(main), "x.md\n");
+    let error: unknown;
+    try {
+      readCurrentRun(main);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(RunStateError);
+    expect((error as RunStateError).exitCode).toBe(3);
+    expect((error as RunStateError).message).toContain('names the plan file "x.md", so its run comes from cstack 0.7.0 or earlier');
   });
 });

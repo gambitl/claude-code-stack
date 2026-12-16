@@ -29,19 +29,19 @@ async function load() {
   return await import("../src/commands/hook-pre-tool-use.js");
 }
 
-const PLAN = "docs/plans/p.md";
+const RUN = "p";
 
 function runRepository(): string {
   const cwd = repository();
-  writeCurrentRun(cwd, PLAN);
-  mkdirSync(runFolder(cwd, PLAN), { recursive: true });
+  writeCurrentRun(cwd, RUN);
+  mkdirSync(runFolder(cwd, RUN), { recursive: true });
   return cwd;
 }
 
 // A folder named hook-log.jsonl lets the trace be written and makes only the log fail.
 function brokenLog(): string {
   const cwd = runRepository();
-  mkdirSync(join(runFolder(cwd, PLAN), "hook-log.jsonl"));
+  mkdirSync(join(runFolder(cwd, RUN), "hook-log.jsonl"));
   return cwd;
 }
 
@@ -143,7 +143,7 @@ describe("cstack hook pre-tool-use", () => {
       expect(seen).toEqual([
         [
           { tool: "Bash", input: { command: "ls" } },
-          { cwd, gitDir, commonDir: gitDir, planFile: "p.md", folder: runFolder(cwd, PLAN) },
+          { cwd, gitDir, commonDir: gitDir, run: RUN, folder: runFolder(cwd, RUN) },
         ],
       ]);
     });
@@ -257,12 +257,22 @@ describe("cstack hook pre-tool-use", () => {
       return cwd;
     }
 
-    it("asks when the run file does not name a usable plan file", async () => {
+    const WAY_OUT =
+      "The run file of this worktree does not name a usable run. A run file that names a plan file comes from cstack 0.7.0 or earlier. Finish that run with cstack 0.7.0, or delete the file cstack/current-run in the git folder of this worktree.";
+
+    it("asks, with a way out, when the run file does not name a usable run", async () => {
       const { code, out } = await attempt(async () => input(), [], badRunFile());
       expect(code).toBe(0);
-      expect(JSON.parse(out.stdout)).toEqual(
-        answer("ask", guard("The run file of this worktree does not name a usable plan file.")),
-      );
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", guard(WAY_OUT)));
+    });
+
+    it("asks, with a way out, when the run file names a plan file of cstack 0.7.0", async () => {
+      const cwd = repository();
+      mkdirSync(join(cwd, ".git", "cstack"), { recursive: true });
+      writeFileSync(join(cwd, ".git", "cstack", "current-run"), "x.md\n");
+      const { code, out } = await attempt(async () => input(), [], cwd);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", guard(WAY_OUT)));
     });
 
     it("never ends with a silent allow after a failure", async () => {
@@ -443,7 +453,7 @@ describe("cstack hook pre-tool-use", () => {
       expect(a.hookSpecificOutput.permissionDecisionReason).toBe(
         `${PREFIX}Sure? It matched this part of the command: "git -C private-folder stash".`,
       );
-      const text = readFileSync(join(runFolder(cwd, PLAN), "hook-log.jsonl"), "utf8");
+      const text = readFileSync(join(runFolder(cwd, RUN), "hook-log.jsonl"), "utf8");
       const line = JSON.parse(text.trim()) as Record<string, string>;
       expect(line.decision).toBe("deny");
       expect(line.reason).toBe(`${PREFIX}Sure? It matched this part of the command: [masked].`);
@@ -456,7 +466,7 @@ describe("cstack hook pre-tool-use", () => {
       const { hookPreToolUse } = await load();
       const { out, io } = capture();
       await hookPreToolUse([], io, { cwd, readInput: async () => raw, rules: rules as never });
-      const file = join(runFolder(cwd, PLAN), "hook-log.jsonl");
+      const file = join(runFolder(cwd, RUN), "hook-log.jsonl");
       const lines = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : [];
       return { out, lines: lines.map((l) => JSON.parse(l) as Record<string, string>), raw: lines };
     }
@@ -559,7 +569,7 @@ describe("cstack hook pre-tool-use", () => {
       await hookPreToolUse([], io, { cwd, readInput: async () => raw, rules: rules as never });
       return out;
     }
-    const traceFile = (cwd: string) => join(runFolder(cwd, PLAN), "hook-trace.json");
+    const traceFile = (cwd: string) => join(runFolder(cwd, RUN), "hook-trace.json");
 
     it("writes hook-trace.json with the time and the version of cstack at the first call of a run, and keeps it at a later call", async () => {
       const cwd = runRepository();
@@ -586,21 +596,21 @@ describe("cstack hook pre-tool-use", () => {
 
     it("asks the main session when the trace cannot be written, and repeats the answer of the rule", async () => {
       const cwd = repository();
-      writeCurrentRun(cwd, PLAN);
+      writeCurrentRun(cwd, RUN);
       const out = await traceRun(cwd, [{ name: "r1", check: () => ({ decision: "deny", reason: "No." }) }]);
       expect(JSON.parse(out.stdout)).toEqual(answer("ask", `${SENTENCE} Its rule r1 answered "deny": No.`));
     });
 
     it("asks the main session when the trace cannot be written, even when every rule allows", async () => {
       const cwd = repository();
-      writeCurrentRun(cwd, PLAN);
+      writeCurrentRun(cwd, RUN);
       const out = await traceRun(cwd);
       expect(JSON.parse(out.stdout)).toEqual(answer("ask", SENTENCE));
     });
 
     it("denies a sub-agent in bypass mode when the trace cannot be written", async () => {
       const cwd = repository();
-      writeCurrentRun(cwd, PLAN);
+      writeCurrentRun(cwd, RUN);
       const out = await traceRun(cwd, [], { ...SUB, permission_mode: "bypassPermissions" });
       const prefix =
         "cstack cannot be sure that the user would see a prompt from this agent in its permission mode, so the guard refuses the call instead of asking. Stop and report this refusal. The guard would have asked: ";
@@ -610,7 +620,7 @@ describe("cstack hook pre-tool-use", () => {
     it("writes the failure of the trace into the log under the rule guard", async (ctx) => {
       if (process.getuid?.() === 0) return ctx.skip();
       const cwd = runRepository();
-      const folder = runFolder(cwd, PLAN);
+      const folder = runFolder(cwd, RUN);
       writeFileSync(join(folder, "hook-log.jsonl"), "");
       chmodSync(folder, 0o555);
       try {
@@ -647,7 +657,7 @@ describe("cstack hook pre-tool-use", () => {
       const { out, io } = capture();
       const raw = Buffer.from(JSON.stringify({ tool_name: tool, tool_input: toolInput, ...fields }));
       await hookPreToolUse([], io, { cwd, readInput: async () => raw, rules: RULES });
-      const file = join(runFolder(cwd, PLAN), "hook-log.jsonl");
+      const file = join(runFolder(cwd, RUN), "hook-log.jsonl");
       return {
         out,
         log: existsSync(file) ? readFileSync(file, "utf8") : "",
@@ -819,7 +829,7 @@ describe("cstack hook pre-tool-use", () => {
       const { out, io } = capture();
       const raw = Buffer.from(JSON.stringify({ tool_name: tool, tool_input: toolInput, ...fields }));
       await hookPreToolUse([], io, { cwd, readInput: async () => raw, rules: RULES });
-      const file = join(runFolder(cwd, PLAN), "hook-log.jsonl");
+      const file = join(runFolder(cwd, RUN), "hook-log.jsonl");
       return {
         log: existsSync(file) ? readFileSync(file, "utf8") : "",
         answer: out.stdout === "" ? undefined : (JSON.parse(out.stdout) as ReturnType<typeof answer>).hookSpecificOutput,
@@ -837,7 +847,7 @@ describe("cstack hook pre-tool-use", () => {
       execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qam", "init", "--allow-empty"], { cwd });
       const linked = join(realpathSync(mkdtempSync(join(tmpdir(), "cstack-hook-wt-"))), "wt");
       execFileSync("git", ["worktree", "add", "-q", "-b", "other", linked], { cwd });
-      writeCurrentRun(linked, PLAN);
+      writeCurrentRun(linked, RUN);
       const record = join(cwd, ".git", "cstack", "runs", "p", "units", "1", "green.json");
       mkdirSync(join(cwd, ".git", "cstack", "runs", "p", "units", "1"), { recursive: true });
       refused(await write(record, linked), WRITE_REASON);
@@ -858,8 +868,8 @@ describe("cstack hook pre-tool-use", () => {
     it("denies a shell command that writes a run record, and allows one cstack command", async () => {
       const cwd = runRepository();
       refused(await bash("echo {} > .git/cstack/runs/x/units/1/green.json", cwd), BASH_REASON);
-      expect((await bash("cstack next --plan docs/plans/p.md", cwd)).answer).toBeUndefined();
-      expect((await bash("cstack report submit done --plan .git/cstack/runs/p/x.md", cwd)).answer).toBeUndefined();
+      expect((await bash("cstack next --done ticket --run '#1' --plan docs/plans/p.md", cwd)).answer).toBeUndefined();
+      expect((await bash("cstack report submit done --run 1", cwd)).answer).toBeUndefined();
     });
 
     it("denies a mention of the run records in a redirection, a second command, a heredoc or after a quoted program word", async () => {
@@ -915,7 +925,7 @@ describe("cstack hook pre-tool-use", () => {
 
     it("denies a Write and a shell command that write the trace of the hook", async () => {
       const cwd = runRepository();
-      const folder = runFolder(cwd, PLAN);
+      const folder = runFolder(cwd, RUN);
       refused(await write(join(folder, "hook-trace.json"), cwd), WRITE_REASON);
       refused(await bash("touch .git/cstack/runs/p/hook-trace.json", cwd), BASH_REASON);
       expect((await write(join(cwd, "hook-trace.json"), cwd)).answer).toBeUndefined();

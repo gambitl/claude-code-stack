@@ -16,9 +16,10 @@ export interface Report {
   text: string;
 }
 
-/** `root` is the repository root. `planFile` is the plan path from that root. */
+/** `root` is the repository root. `run` is the run name. `planFile` is the plan path from that root. */
 export interface Where {
   root: string;
+  run: string;
   planFile: string;
 }
 
@@ -82,6 +83,7 @@ function checkExecutor(report: Report, where: Where, plan: PlanRead): string[] {
       doneAt: {},
       commitOnBranch: (word) => commitOnBranch(where.root, plan.header["Target branch"], word),
       planFile: where.planFile,
+      run: where.run,
       reviewerReport: () => newestReviewerReport(where),
     };
     for (const name of DONE_REPORT_SECTIONS) {
@@ -96,7 +98,7 @@ function checkExecutor(report: Report, where: Where, plan: PlanRead): string[] {
       reasons.push(`The worktree has uncommitted changes: ${listPaths(changed)}. Commit them first.`);
     }
   } else if (report.kind === "published") {
-    const publish = readPublish(runFolder(where.root, where.planFile));
+    const publish = readPublish(runFolder(where.root, where.run));
     const last = publish?.pushes?.at(-1);
     const head = git(where.root, ["rev-parse", "HEAD"]).stdout.trim();
     if (!publish) reasons.push("publish.json is missing in the run folder.");
@@ -126,7 +128,7 @@ export function checkReport(report: Report, where: Where): string[] {
   return checkExecutor(report, where, plan);
 }
 
-const reportsFolder = (where: Where) => join(runFolder(where.root, where.planFile), "reports");
+const reportsFolder = (where: Where) => join(runFolder(where.root, where.run), "reports");
 
 /** Writes `<folder>/<time>-<kind>.json` and never replaces a file that exists. Returns the path. */
 function saveInFolder(folder: string, record: { kind: string; text: string; helper?: string; commit?: string; tests?: SavedReport["tests"] }, now: Date): string {

@@ -42,17 +42,20 @@ export async function hookPreToolUse(args: string[], io: Io, deps: HookDeps): Pr
     } catch {
       return ask(io, "git cannot find the folders of this repository.");
     }
-    let planFile;
+    let name;
     try {
-      planFile = readCurrentRun(deps.cwd, folders);
-      if (planFile === undefined) return 0;
-      folder = runFolder(deps.cwd, planFile, folders);
+      name = readCurrentRun(deps.cwd, folders);
+      if (name === undefined) return 0;
+      folder = runFolder(deps.cwd, name, folders);
     } catch (error) {
       if (!(error instanceof RunStateError)) throw error;
-      return ask(io, "The run file of this worktree does not name a usable plan file.");
+      return ask(
+        io,
+        "The run file of this worktree does not name a usable run. A run file that names a plan file comes from cstack 0.7.0 or earlier. Finish that run with cstack 0.7.0, or delete the file cstack/current-run in the git folder of this worktree.",
+      );
     }
     const raw = await deps.readInput();
-    const run = { cwd: deps.cwd, ...folders, planFile, folder };
+    const run = { cwd: deps.cwd, ...folders, run: name, folder };
     const { call, role, agent, mode } = readHookInput(raw);
     const noPrompt = role !== "main session" && (mode === undefined || !PROMPT_MODES.includes(mode));
     who = { agent, tool: call.tool };

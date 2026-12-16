@@ -36,7 +36,7 @@ claude plugin eval <plugin folder> --case hook-in-trial --scaffold --trust-plugi
 
 The plugin folder that you give and the `cstack` on your PATH must come from the same version. To measure an installed release, build the plugin folder from its tag with `git archive`, and add the `evals/` folder of your checkout to it.
 
-The run records of a kept trial sit in the folder `cstack` of its git folder, under `runs/hook/`. Read them with a file reader, because the hook refuses a shell command that names that folder.
+The run records of a kept trial sit in the folder `cstack` of its git folder, under `runs/1/`. Read them with a file reader, because the hook refuses a shell command that names that folder.
 
 A trial runs in the permission mode "dontAsk". The case never runs in continuous integration, because it starts real Claude Code sessions.
 

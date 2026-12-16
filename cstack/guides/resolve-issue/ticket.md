@@ -45,7 +45,7 @@ The brief is the message that started the skill, when it sets rules for this run
 
 ## Close the phase
 
-When the plan file is ready, run `cstack next --done ticket --plan <plan file>`.
+When the plan file is ready, run `cstack next --done ticket --run '<key>' --plan <plan file>`.
 
 ## When you stop
 
