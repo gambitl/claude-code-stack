@@ -177,6 +177,9 @@ The line numbers below are those of `main` at commit `2cea3d47`, after the merge
 - `cstack page save` refuses a visual that is a symbolic link or a folder. Source: `cstack/src/commands/page-save.ts`, line 51: "kind = lstatSync(visualPath).isFile() ? "file" : "irregular";"
 - `cstack page save` writes `page.md` after every visual. Source: `cstack/src/page/store.ts`, line 48: "writeThroughTemporary(folder, PAGE_FILE, page);"
 - Each file of the stored page is written through a temporary file and a rename. Source: `cstack/src/page/store.ts`, line 27: "renameSync(temporary, join(folder, name));"
+- The verdicts of the CTO advisor are go, stop and send-back. Source: `cstack/src/run-state.ts`, line 24: "export const VERDICTS = ["go", "stop", "send-back"] as const;"
+- The HTML file shows the delivery for any verdict after the build, whatever its value. Source: `cstack/src/page/html.ts`, line 54: "else if (Array.isArray(record.verdicts) && record.verdicts.some((verdict) => isObject(verdict) && verdict.moment === "after-build")) name = "delivery";"
+- In a delivery, the place of the decisions is rebuilt from its decision lines only. Source: `cstack/src/page/html.ts`, line 105: "for (const decision of read.decisions) items.push(inlineToHtml(decision.text));"
 
 ## Decisions
 
@@ -407,7 +410,42 @@ Independent review: no fix, three judgment calls for the pull request. The revie
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The command `cstack page html` now exists. It turns the stored page of a run, its visuals and the run state into one HTML file, and prints its path. It does what the ticket asks: each of the seven negative criteria has a test, and the 66 cases of the six test files of this ticket pass when I run them again. The independent reviewer opened a hostile sample in Chrome: the SVG and the sketch show, no script runs, and no request leaves the page.
+
+Nothing needs an action from you before the merge.
+
+**What to watch.**
+
+- After the build, a `send-back` verdict still gives the banner "The ticket is delivered.". This is the rule of the ticket, but it will mislead after a send-back. The ticket that moves runs to four phases (#262) is the right place to fix it.
+- A sketch that holds a frame with an `https://` address makes Chrome look up the host name, even though no request leaves. So an outside DNS server could learn that the file was opened. The risk is low, because the agents write the sketches, and nobody tested Safari at all.
+- The existing page reader is slow on a hostile line, about 1.4 seconds for 80,000 characters of `![`, and the converter copies its image pattern. The command is never slower than the `cstack page save` that comes before it.
+
+**What changed since the plan.**
+
+- A visual on a heading line now shows, while the plan sent headings through the text converter only.
+- A test now checks that `cstack/package.json` gains no runtime package, which the plan did not foresee.
+- The independent reviewer did the browser check with headless Chrome from the shell, because the Chrome tools of Claude Code failed.
+- In a delivery, the place "Decisions taken alone" is rebuilt from its decision lines only, so a visual or a paragraph placed there disappears. The plan wanted this, and a reviewer pointed it out.
+
+#### Details
+
+The build matches the plan and the ticket. I ran `cstack/test/page/markdown.test.ts`, `cstack/test/page/html.test.ts`, `cstack/test/page-html.test.ts`, `cstack/test/manifest.test.ts`, `cstack/test/readme-removed-commands.test.ts` and `cstack/test/no-runtime-dependency.test.ts` on commit `27a0f1c8`, and the 66 cases passed. `origin/main` has not moved since the branch started, so no update of the branch is pending. The tickets that run at the same time (#256, #257, #260) do not add a command, as far as their bodies say, so the count of fifteen commands in `cstack/test/manifest.test.ts`, `README.md` and `cstack/test/readme-removed-commands.test.ts` should not conflict.
+
+The questions before the plan are all resolved. The lock question stayed answered with no lock: `cstack/src/commands/page-html.ts` reads each file once and writes `page.html` with `writeFileAtomic()` (line 65), and a visual that disappears during the read shows as missing (lines 52-59). The visuals match on the pair of line and name, through the key `${visual.line}:${visual.name}` (`cstack/src/page/html.ts`, line 81). The inline converter is linear: the review found a copy of the stack of open marks in `close()`, which made some lines take seconds, and the fix with `lastOpen()` came with three timing cases (`cstack/test/page/markdown.test.ts`, from line 57). Every value from `state.json` and `publish.json` goes through `text()` and then `escapeHtml()` (`cstack/src/page/html.ts`, lines 29-32, 88, 104, 122-123). The browser check with the hostile sketch ran in the independent review, with headless Chrome from the shell, and the test server logged no request.
+
+The `send-back` banner. The verdicts are `go`, `stop` and `send-back` (`cstack/src/run-state.ts`, line 24). `choosePageState()` gives the delivery for any verdict with the moment `after-build`, whatever its value (`cstack/src/page/html.ts`, line 54). A `stop` verdict opens a stop, so it gives the missed stop and is safe (`cstack/src/report/records.ts`, lines 54-57). A `send-back` opens no stop, and the specification says the lead session then fixes the approach (`docs/projects/agents-run-the-ticket.md`, line 129). So a file built between a send-back and the fix says "The ticket is delivered.". Scope point 6 asks for exactly this, so changing it here would change what the ticket fixes, and I do not recommend it in this branch. The better rule is to show the delivery only when the last verdict after the build is `go`. If nobody decides, the banner stays as it is, and #262, which shows the file to the maintainer, inherits it. New question, non-blocking, for the user, in English: "After the build, a `send-back` verdict still gives the banner 'The ticket is delivered.', as #255 asks. Should #262 show the delivery only when the last verdict after the build is `go`?"
+
+The host lookup. The independent reviewer reports that a nested frame with an `https://` address inside a sketch makes Chrome resolve the host, while the policy blocks the frame and no request is sent. I did not reproduce it. Before the plan, I had accepted the same kind of leak for `<link rel="dns-prefetch">`. A lookup carries no page content, but a unique host name can act as a read receipt on a DNS server that the author controls. The criterion of the specification is met as written, because the Content Security Policy forbids every script and every network access (`docs/projects/agents-run-the-ticket.md`, line 80), and a DNS lookup is outside what such a policy controls. Rewriting the HTML of a sketch to remove such frames would break the rule that the converter never parses a sketch, so I would not do it. Safari stays untested, as before the plan. New question, non-blocking, for the user, in English: "A sketch can make the browser look up a host name, with no request sent. Do you accept this for the HTML file, or do you want a later ticket to look for a fix?"
+
+The slow image pattern. `lineToHtml()` runs the pattern `!\[([^\]]*)\]\(([^)\s]*)\)` on every line that holds `![` when the page has visuals (`cstack/src/page/markdown.ts`, lines 166 and 188-192). This is the pattern of the page reader, which I measured before the plan as quadratic on hostile lines. `cstack page save` runs the same reader before any page is stored, so the command adds at most the same cost a second time. A fix belongs to the page reader, outside this ticket, as the review log says.
+
+The moved place of the decisions. In the two states of a delivery, `buildPageHtml()` leaves out every line of the place "Decisions taken alone" (`cstack/src/page/html.ts`, line 101), and rebuilds it from the decision lines only (line 105). So a paragraph, a sub-list or a visual written in that place does not appear in the file in those states. The plan asked for this, and the page template puts only decision lines there. I keep it.
+
+The pull request at the end. The independent reviewer says the link appears twice in a delivery. The place "Pull request" of the page holds the drafted title and body, not the link (`cstack/src/page/read.ts`, line 19), so what repeats is the words "Pull request", once as a heading of the page and once before the link at the end. It is cosmetic, and #262 can merge the two when it designs what the maintainer sees.
+
+I checked security and authorization, hidden coupling, failure modes and operations, and found nothing new beyond the points above. The data model, scale beyond the inline parsing, cost and reversibility do not apply, because the command only reads the run state and rebuilds one local file each time.
 
 ## Non-blocking questions
 
