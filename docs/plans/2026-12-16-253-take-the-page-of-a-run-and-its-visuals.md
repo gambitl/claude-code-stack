@@ -364,7 +364,15 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+**Impact notes.** The fact check moved from `plan/approval.ts` to `facts.ts`. Its callers are `next.ts`, `page/check.ts` and the tests, and all of them use the new place. `scan()` moved to `markdown-scan.ts`, and the plan reader and the page reader import it. `WRITE_REASON` changed, and `hook.test.ts` copies it. The command count went from 13 to 14 in `manifest.test.ts`, the README and `readme-removed-commands.test.ts`. The full `npm run typecheck && npm test` passed: 112 files, 1998 tests.
+
+**Correctness reviewer.** No finding. Each of the nine negative criteria has code that enforces it and a test that fails without it. Notes: a stored `Chart.svg` stays beside a new `chart.svg` on a case-sensitive disk, which is harmless and follows the plan. The closing fence of the pull request body is read slightly differently by `scan()` and by the pull request reader, and every difference ends in a refusal.
+
+**Security reviewer.** No finding. Visual names cannot leave `<run folder>/page/`, the writes use a temporary file with the flag `wx` and a rename, and the page folder is checked before the lock. Notes for later: a visual could be swapped for a link between its check and its read, which only a deliberate attack does, and ADR-PVL-B covers it. A plan fact may now use a ticket source. For #255, `scan()` takes a line such as a backtick followed by text as a fence start, while CommonMark does not, so #255 must show only the visuals that the page reader returns.
+
+**Conventions reviewer.** No finding. One low note: the README and two test files share the commit of unit 5, while the conventions file asks for code and documentation apart. It is declined, because the test edits only change a command count and the test would fail between two commits.
+
+**Simplicity reviewer.** Fixed: two re-exports in `plan/read.ts` that nothing imports, and the `export` of `pathProblem()` in `facts.ts` (commit `fix(cli): remove two re-exports that nothing imports and one needless export`). Declined: shrinking the check of a visual in `page-save.ts` into one `lstatSync` try, and removing the `statSync` of the page file. The `statSync` keeps a named pipe from hanging the read, and the other change saves lines without changing behaviour. Declined: merging the two `unreadable` messages in `facts.ts`, because that code is moved as it was and the gain is three lines.
 
 ## Briefing
 
