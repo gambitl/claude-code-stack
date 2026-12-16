@@ -267,7 +267,32 @@ Independent review: none. The reviewer changed nothing and raised no judgment ca
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+`cstack measure` now prints one fixed sentence on standard error when it counts the sessions of the folder of the call instead of the worktree on the branch of the run. It covers both cases: no worktree holds the branch, or the folder of that worktree is gone. Standard output and the exit code do not change, so the build does what the ticket asked. Five new tests cover each criterion, and four reviewers plus the independent review found nothing to fix.
+
+**What you need to do.** Before you merge, check in the pull request that the push proof shows the new test failing on the old code. Nobody saw it fail during the build, because the first implementer wrote the code before running the test. The proof at the push is the only place where it is shown.
+
+**What to watch.**
+
+- If you measure a run after its worktree was removed, for example after the merge, the command will warn every time. Its numbers then come from the folder of the call, often the main folder, so they are wrong for the comparison of the epic. Measure each run while its worktree still exists.
+- A worktree in the middle of a rebase that stopped on a conflict has no branch in the list of git. I checked it: `git worktree list` shows it as "detached". So a measure taken at that moment warns too. The warning is right, because the command really counts the wrong folder, and before this ticket it did so in silence.
+
+#### Details
+
+The build matches the plan. In `cstack/src/commands/measure.ts`, line 103 defines `hasBranch`, line 105 sets `fellBack` when a non-empty branch finds no listed worktree, and line 111 sets it in the `catch` around `realpathSync(worked.path)`. Lines 114 to 116 print the fixed sentence once, before the counts and after the marker warning. The command never compares the chosen folder with the folder of the call, as the user decided through the coordinator on 2026-12-16. So a call from the worktree of the run itself stays silent by construction, and the test "prints no warning when the worktree on the branch is the worktree of the call" covers it with a run state that records `main`. The README gains the two planned sentences in the paragraph "Only the sessions of one worktree count." and nothing else changes there.
+
+Both questions of the first round are resolved. The question about where the warning is raised was answered "at the two places of the fallback", and the code does exactly that. The question about the two negative criteria was answered "they are fine". The test "holds no path, branch name or run name in the warning" checks that the sentence contains none of the test paths, neither branch name and not the run name `12`. The test "prints no warning when the run state has no branch or an empty branch" checks the other negative criterion, for both a missing and an empty branch.
+
+The proof that the new cases fail on the old code is still missing from the build. The executor notes say the first implementer did not run its new cases before it changed the code. The plan already relies on `cstack publish` 0.7.0 to show that proof at the push, by running the old code against the new test file. The first new case, "warns once when no worktree is on the branch of the run state", must fail there, because the old code prints nothing on standard error. If the pull request shows that case passing on the old code, the proof is broken and the merge should wait. This needs no question, only a look at the pull request.
+
+A measure taken after a worktree was removed now warns. `parseWorktreeList()` in `cstack/src/measure/moments.ts`, line 19, keeps the branch of a worktree whose folder is gone, so that case reaches the `catch`. After `git worktree prune` or `git worktree remove`, the entry disappears and the case reaches the first fallback instead. Either way the command warns and counts the folder of the call. For the comparison of the epic, this means a run measured after its worktree was cleaned up gives numbers from the wrong folder. The warning makes that visible, which is the purpose of the ticket. The default if nobody acts is that someone sees the warning and has to measure again from a restored worktree, which may not be possible.
+
+A worktree in a stopped rebase is listed as detached. I created a worktree on a branch in a temporary repository, made a rebase stop on a conflict, and ran `git worktree list --porcelain` with git 2.55.0. The block of that worktree held a `detached` line and no `branch` line. So `entries.find()` at line 104 finds no entry, and the command warns and counts the folder of the call. That behaviour predates this ticket, and the ticket only makes it visible. No change is needed.
+
+The facts of the plan point to lines of `cstack/src/commands/measure.ts` as they were before the change. Lines 103, 108 and 125 now hold other text, because the change inserted lines above them. The installed `cstack` checks the facts only when the plan phase closes (`commands/next.js`, line 155, of the installed build), and no test reads the facts of a committed plan, so nothing breaks. A later reader of the plan should find those places by their quoted text.
+
+No new question came up after the build. I checked security, data model lock-in, scale, failure modes and rollback, operations and cost, reversibility and hidden coupling, and found nothing to raise there. No code reads the standard error of `cstack measure`, and no skill or guide mentions the command.
 
 ## Non-blocking questions
 
