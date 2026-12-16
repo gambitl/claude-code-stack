@@ -11,7 +11,7 @@ export interface MarkdownOptions {
   /** Keys are `<line>:<name>`, for the visuals that `readPage()` returned. */
   visuals?: Map<string, VisualContent>;
   /** Gets the line number and the text of a list item. It may return the inner HTML of the `<li>`. */
-  listItem?: (line: number, text: string) => string | undefined;
+  listItem?: (line: number) => string | undefined;
   /** Lines that the converter leaves out, as if they were blank. */
   omit?: Set<number>;
 }
@@ -71,16 +71,16 @@ export function inlineToHtml(text: string): string {
       open[entry.mark]--;
     }
   };
+  const lastOpen = (mark: Mark) => {
+    for (let index = stack.length - 1; index >= 0; index--) if (stack[index].mark === mark) return index;
+    return -1;
+  };
   const close = (mark: "**" | "*" | "_", tag: string) => {
-    const index = stack.map((entry) => entry.mark).lastIndexOf(mark);
+    const index = lastOpen(mark);
     const entry = stack[index];
     unwind(index);
     out[entry.at] = `<${tag}>`;
     out.push(`</${tag}>`);
-  };
-  const lastOpen = (mark: Mark) => {
-    for (let index = stack.length - 1; index >= 0; index--) if (stack[index].mark === mark) return index;
-    return -1;
   };
 
   let i = 0;
@@ -246,7 +246,7 @@ export function markdownToHtml(text: string, options: MarkdownOptions = {}): str
     const heading = headingAt.get(line);
     if (heading) {
       flush();
-      blocks.push(`<h${heading.level}>${inlineToHtml(heading.text)}</h${heading.level}>`);
+      blocks.push(`<h${heading.level}>${lineToHtml(heading.text, line)}</h${heading.level}>`);
       return;
     }
     const item = LIST_ITEM.exec(raw);
@@ -257,7 +257,7 @@ export function markdownToHtml(text: string, options: MarkdownOptions = {}): str
       if (list && (list.tag !== tag || (tag === "ul" && listMark !== kind))) flush();
       list ??= { tag, items: [] };
       listMark = kind;
-      list.items.push(options.listItem?.(line, raw) ?? lineToHtml(item[2], line));
+      list.items.push(options.listItem?.(line) ?? lineToHtml(item[2], line));
       return;
     }
     if (list || comment.length) flush();

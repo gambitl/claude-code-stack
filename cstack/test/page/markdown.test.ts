@@ -58,6 +58,9 @@ describe("inlineToHtml", () => {
     const inputs = ["*", "**", "_", "`", "[", "![", "]("].map((mark) => mark.repeat(n));
     inputs.push("*_`[](![**".repeat(n / 10));
     inputs.push("](https://x.y ".repeat(n / 14));
+    inputs.push("[".repeat(n / 2) + "*a*".repeat(n / 6));
+    inputs.push("![".repeat(n / 4) + "**a**".repeat(n / 10));
+    inputs.push("_a ".repeat(n / 6) + "*a ".repeat(n / 6) + "b* ".repeat(n / 6));
     for (const input of inputs) {
       const start = performance.now();
       inlineToHtml(input);
@@ -119,6 +122,10 @@ describe("markdownToHtml visuals", () => {
     ["4:c.svg", { kind: "missing" as const }],
   ]);
   const page = (lines: string[]) => markdownToHtml(lines.join("\n"), { visuals });
+
+  it("shows a visual on a heading line", () => {
+    expect(page(["x", "# ![A](a.svg)"])).toContain("<h1><img alt=\"A\"");
+  });
 
   it("shows an svg and a sketch on their line", () => {
     expect(page(["x", "![A <b>](a.svg)"])).toBe(

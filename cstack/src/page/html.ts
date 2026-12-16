@@ -5,9 +5,9 @@ import { readPage } from "./read.js";
 import { escapeHtml, inlineToHtml, markdownToHtml, type VisualContent } from "./markdown.js";
 import type { FactSource } from "../facts.js";
 
-export type PageStateName = "blocked" | "missed stop" | "decision" | "delivery" | "none";
+type PageStateName = "blocked" | "missed stop" | "decision" | "delivery" | "none";
 
-export const BANNERS: Record<Exclude<PageStateName, "none">, string> = {
+const BANNERS: Record<Exclude<PageStateName, "none">, string> = {
   blocked: "The ticket is blocked.",
   "missed stop": "The build is done, and a decision waits for your answer before the push.",
   decision: "A decision waits for your answer.",
