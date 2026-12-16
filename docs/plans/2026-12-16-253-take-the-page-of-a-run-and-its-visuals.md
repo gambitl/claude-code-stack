@@ -374,6 +374,8 @@ none
 
 **Simplicity reviewer.** Fixed: two re-exports in `plan/read.ts` that nothing imports, and the `export` of `pathProblem()` in `facts.ts` (commit `fix(cli): remove two re-exports that nothing imports and one needless export`). Declined: shrinking the check of a visual in `page-save.ts` into one `lstatSync` try, and removing the `statSync` of the page file. The `statSync` keeps a named pipe from hanging the read, and the other change saves lines without changing behaviour. Declined: merging the two `unreadable` messages in `facts.ts`, because that code is moved as it was and the gain is three lines.
 
+Independent review: none. The reviewer changed nothing. Judgment calls for the pull request body. First, an image with a title, such as `![a](chart.svg "t")`, is neither read as a visual nor refused, and ADR-ART-A treats it as text. Second, on a case-sensitive disk an old `Chart.svg` stays beside a new `chart.svg`, which the user chose on purpose. Third, `cstack/src/plan/read.ts` has two import lines in the middle of the file, and #263 deletes that file. Fourth, a plan fact may now use the source `the ticket <key>`, because the plan and the page share the source reader.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
