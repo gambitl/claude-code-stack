@@ -355,16 +355,13 @@ describe("the guide coordinator-questions", () => {
     expect(t).not.toContain("Open questions, not needed for this pull request");
   });
 
-  it("settled-decisions.md names the heading of the answered questions next to the heading of the open questions", () => {
+  it("settled-decisions.md keeps a question for a person outside the run out of the pull request", () => {
     const line = settled()
       .split("\n")
-      .find((l) => l.startsWith("- Blocking questions are answered before the plan"));
+      .find((l) => l.startsWith("- A question for a person outside the run never goes into the text of the pull request."));
     expect(line).toBeDefined();
-    expect(line).toContain(
-      'A non-blocking question appears in the pull request only under the heading "Open questions, not needed for this pull request"',
-    );
-    expect(line).toContain(
-      'Since 2026-12-08, an Orca worker moves a non-blocking question to a second heading, "Answered questions, not needed for this pull request", when the user answers it before the retrospective commit.',
-    );
+    expect(line).toContain("(settled 2026-10-22,");
+    expect(line).toContain("This rule is stricter on purpose, because since 2026-12-15 the pull request opens before the maintainer reads the page.");
+    expect(line).toContain("It protects the user from questions sent in their name without their knowledge.");
   });
 });
