@@ -485,7 +485,10 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Ticket #257: a comment that says what was built. It waits for the pull request link and `cstack publish` posts it once the checks are green. https://github.com/gambitl/claude-code-stack/issues/257
+- Ticket #262: a comment about the inputs of the builder, the stored page as page path, and the copy of the page before the deliver phase. https://github.com/gambitl/claude-code-stack/issues/262
+- Ticket #261: a comment about the four topics and the consistency of `settled-decisions.md`. https://github.com/gambitl/claude-code-stack/issues/261
+- Decision record, README, specification page and `settled-decisions.md`: not written, because the plan says they do not apply.
 
 ## Executor notes
 
