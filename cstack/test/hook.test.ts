@@ -820,7 +820,7 @@ describe("cstack hook pre-tool-use", () => {
   });
   describe("the run records", () => {
     const WRITE_REASON =
-      "This cstack run refuses an Edit or a Write in the folder of its run records. Only cstack writes those records, when it checks the tests, the phases and the hook. Read a record with the Read tool, and let the cstack commands change it. To store the page of the run, write your draft in a folder of its own outside the worktree, then run `cstack page save <file>`. If you cannot go on without it, stop and report the refusal, and do not try another way.";
+      "This cstack run refuses an Edit or a Write in the folder of its run records. Only cstack writes those records, when it checks the tests, the phases and the hook. Read a record with the Read tool, and let the cstack commands change it. Only the lead session and the builder store the page of the run. They write a draft in a folder of its own outside the worktree, then run `cstack page save <file>`. If you cannot go on without it, stop and report the refusal, and do not try another way.";
     const BASH_REASON =
       "This cstack run refuses a shell command that names the folder of its run records, unless the whole call is one cstack command. Only cstack writes those records, when it checks the tests, the phases and the hook. Read a record with the Read tool instead. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.";
     async function recordRun(tool: string, toolInput: unknown, cwd: string, fields: Record<string, unknown> = {}) {
@@ -937,6 +937,74 @@ describe("cstack hook pre-tool-use", () => {
       refused(await write(join(folder, "hook-trace.json"), cwd), WRITE_REASON);
       refused(await bash("touch .git/cstack/runs/p/hook-trace.json", cwd), BASH_REASON);
       expect((await write(join(cwd, "hook-trace.json"), cwd)).answer).toBeUndefined();
+    });
+  });
+  describe("who records a verdict and an answer", () => {
+    const MAIN = {};
+    const EXECUTOR = { agent_type: "resolve-issue:executor", agent_id: "a", permission_mode: "auto" };
+    const IMPLEMENTER = { agent_type: "resolve-issue:implementer", agent_id: "a", permission_mode: "auto" };
+    const HELPER = { agent_type: "resolve-issue:cto-review", agent_id: "a", permission_mode: "auto" };
+    const UNKNOWN = { agent_id: "a", permission_mode: "auto" };
+    const verdictReason = (kind: string) =>
+      `This cstack run refuses \`cstack report submit ${kind}\` from the main session, because only the CTO advisor records its own verdict. Launch the CTO advisor as the guide of the phase says. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.`;
+    const ANSWER_REASON =
+      "This cstack run refuses `cstack report submit answer` from a sub-agent, because only the main session records the answer of the user. Put the question in your final message instead. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.";
+    async function submit(command: string, fields: Record<string, unknown>) {
+      const { hookPreToolUse } = await load();
+      const { RULES } = await import("../src/hook/rules.js");
+      const { out, io } = capture();
+      const raw = Buffer.from(JSON.stringify({ tool_name: "Bash", tool_input: { command }, ...fields }));
+      await hookPreToolUse([], io, { cwd: runRepository(), readInput: async () => raw, rules: RULES });
+      return out.stdout === "" ? undefined : (JSON.parse(out.stdout) as ReturnType<typeof answer>).hookSpecificOutput;
+    }
+    const denies = (a: { permissionDecision: string; permissionDecisionReason: string } | undefined, why: string) => {
+      expect(a?.permissionDecision).toBe("deny");
+      expect(a?.permissionDecisionReason.startsWith(`${why} It matched this part of the command: `)).toBe(true);
+    };
+
+    it("refuses each verdict kind from the main session, with its reason", async () => {
+      for (const kind of ["go", "stop", "send-back"]) {
+        denies(await submit(`cstack report submit ${kind} --moment before-code --run '#1'`, MAIN), verdictReason(kind));
+      }
+    });
+
+    it("allows each verdict kind from the CTO advisor, the executor, and an implementer", async () => {
+      for (const kind of ["go", "stop", "send-back"]) {
+        for (const fields of [HELPER, EXECUTOR, IMPLEMENTER]) expect(await submit(`cstack report submit ${kind}`, fields)).toBeUndefined();
+      }
+    });
+
+    it("refuses an answer from every sub-agent and allows it from the main session", async () => {
+      for (const fields of [EXECUTOR, IMPLEMENTER, HELPER]) denies(await submit("cstack report submit answer --run '#1'", fields), ANSWER_REASON);
+      expect(await submit("cstack report submit answer --run '#1'", MAIN)).toBeUndefined();
+    });
+
+    it("finds the kind after the options with a value and after cd in a chain", async () => {
+      denies(await submit("cd x && cstack report submit --run '#1' --topic t --moment m go", MAIN), verdictReason("go"));
+      denies(await submit("cd x && cstack report submit --topic t answer", HELPER), ANSWER_REASON);
+      denies(await submit("/usr/bin/cstack report submit stop", MAIN), verdictReason("stop"));
+    });
+
+    it("refuses a chain when any command is refused, with the reason of the first such command", async () => {
+      denies(await submit("cstack report submit go && cstack report submit stop", MAIN), verdictReason("go"));
+      denies(await submit("cstack report submit question && cstack report submit send-back", MAIN), verdictReason("send-back"));
+    });
+
+    it("does not guard the other kinds and other commands", async () => {
+      for (const fields of [MAIN, HELPER, EXECUTOR]) {
+        expect(await submit("cstack report submit question --topic blocked", fields)).toBeUndefined();
+        expect(await submit("cstack report submit independent-review", fields)).toBeUndefined();
+        expect(await submit("cstack report submit no-new-behaviour", fields)).toBeUndefined();
+      }
+      expect(await submit("cstack report list go", MAIN)).toBeUndefined();
+      expect(await submit('echo "cstack report submit go"', MAIN)).toBeUndefined();
+    });
+
+    it("asks for an agent of unknown role, because the rows differ", async () => {
+      for (const kind of ["go", "answer"]) {
+        expect((await submit(`cstack report submit ${kind}`, UNKNOWN))?.permissionDecision).toBe("ask");
+      }
+      expect(await submit("cstack report submit question", UNKNOWN)).toBeUndefined();
     });
   });
 });
