@@ -422,7 +422,12 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- ADR-ART-B, the new decision record: `docs/decisions/ADR-ART-B-what-the-run-state-holds.md`, in commit "docs: write ADR-ART-B, what the run state holds".
+- ADR-SIC-B, changed in part: `docs/decisions/ADR-SIC-B-run-state.md`, line 3, in the same commit.
+- The specification page lists ADR-ART-B: `docs/projects/agents-run-the-ticket.md`, in the same commit.
+- The README no longer says that `cstack measure` warns about markers: `README.md`, fixed by the independent reviewer.
+- The comment on ticket #252 is saved as a waiting comment, and `cstack publish` posts it after the checks are green: https://github.com/gambitl/claude-code-stack/issues/252
+- The comments for the dependent tickets #253, #254 and #275 are saved the same way: https://github.com/gambitl/claude-code-stack/issues/253, https://github.com/gambitl/claude-code-stack/issues/254 and https://github.com/gambitl/claude-code-stack/issues/275.
 
 ## Executor notes
 
