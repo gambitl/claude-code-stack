@@ -347,7 +347,17 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+**Impact notes.** A search of the repository for `PlanFormatError`, `readPlan`, `PLAN_FORMAT`, `plan-repo`, `commitPlan`, `PUSH_ASK` and the executor and implementer type constants finds them only in old plans under `docs/plans/`, which stay by decision. No outside dependent of a removed symbol is left.
+
+**Correctness reviewer.** No finding at confidence 80 or above. All seven negative criteria have code that enforces them and a test that fails without it. Low-confidence notes: the third rule of `no-plan.test.ts` reads only `.md` and `.json` files, and the new publish case checks only a non-zero exit code. Both are declined, because they do not break a criterion today.
+
+**Security reviewer.** No finding. The hook is stricter than before: `git push` is denied for the main session, every plugin helper and an unknown caller, in every permission mode.
+
+**Conventions reviewer.** One finding: `README.md` line 51 still says that the hook asks when the executor pushes. It is planned work of `## Documentation duties`, so the document phase fixes it. A stale comment on `TargetBranchError` was fixed in a `fix(cli)` commit.
+
+**Simplicity reviewer.** The same README line, and the missing status lines of ADR-PVL-B and ADR-PVL-D, which are also in `## Documentation duties`. Declined as outside this ticket or cosmetic: dropping the export of `isBranchName`, narrowing the `place` parameter of `factProblems`, inlining `agent-types.ts`, and renaming `PLAN_NAME` in `run-state.ts`.
+
+**Tests after the fixes.** `npm run typecheck` and `npm test` pass in `cstack/`: 112 files, 1832 tests.
 
 ## Briefing
 
