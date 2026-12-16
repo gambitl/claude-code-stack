@@ -7,7 +7,7 @@ import type { Io } from "../io.js";
 import { buildPageHtml } from "../page/html.js";
 import type { VisualContent } from "../page/markdown.js";
 import { readPage } from "../page/read.js";
-import { PAGE_FILE, pageFolder } from "../page/store.js";
+import { pageFolder, readStoredPage } from "../page/store.js";
 import { readPublishRecord } from "../publish/record.js";
 import { locateRun } from "../run-locate.js";
 import { writeFileAtomic } from "../run-state.js";
@@ -39,12 +39,11 @@ export async function pageHtml(args: string[], io: Io, cwd: string = process.cwd
   try {
     const located = locateRun(cwd, run);
     const folder = pageFolder(located.folder);
-    const pagePath = join(folder, PAGE_FILE);
-    if (!isKind(folder, "folder") || !isKind(pagePath, "file")) {
+    const page = readStoredPage(located.folder);
+    if (page === undefined) {
       io.stderr(`${prefix}no page is stored for the run ${located.run} yet. Store one with cstack page save <file>.\n`);
       return 1;
     }
-    const page = readFileSync(pagePath, "utf8");
     const visuals = new Map<string, VisualContent>();
     for (const visual of readPage(page).visuals) {
       const path = join(folder, visual.name);
