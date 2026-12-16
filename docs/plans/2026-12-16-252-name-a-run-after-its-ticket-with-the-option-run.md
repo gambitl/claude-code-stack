@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/run-named-after-ticket
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-16T09:47:34+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-16T10:47:36+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -513,6 +513,7 @@ Fixes #252
 ## Hand-off log
 
 - 2026-12-16, executor, build phase: moved ticket #252 to "in progress" with `cstack tracker move`, committed the plan file, ran `npm ci` in `cstack/`, and built units 1 to 4 with one implementer each. All four units have a commit with their `Cstack-Unit` trailer. The implementer of unit 2 reported that `cstack next --done ticket` on an already approved plan now says "ticket is already done" and hands over to the executor, and that `warnForRun()` stays because `next` and `report submit` still call it.
+- 2026-12-16, executor, later phases: reviewed the branch with four reviewers and fixed one duplicate `repositoryRoot()`. Ran the independent review, which made two documentation fixes. Found the target branch unmoved. Saved the comments for #252, #253, #254 and #275 as waiting comments. Wrote the after-build briefing, found no open question, drafted the pull request, and closed the build with a done report.
 
 ## History
 
@@ -563,4 +564,3 @@ The user approved the plan of four units at the approval gate, through the coord
 ### Architecture options
 
 There was no real choice, so no blueprint was drawn. No new decision since the question round.
-- 2026-12-16, executor, later phases: reviewed the branch with four reviewers and fixed one duplicate `repositoryRoot()`. Ran the independent review, which made two documentation fixes. Found the target branch unmoved. Saved the comments for #252, #253, #254 and #275 as waiting comments. Wrote the after-build briefing, found no open question, drafted the pull request, and closed the build with a done report.
