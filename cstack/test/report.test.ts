@@ -472,7 +472,7 @@ describe("cstack report submit, the records of the run state", () => {
     expect(r.code).toBe(0);
     expect(r.stdout).toBe("Recorded the verdict stop of the moment before-code, and opened stop 1 on the topic architecture.\n");
     const state = readState(dir, RUN)!;
-    expect(state.verdicts).toEqual([{ moment: "before-code", value: "stop", time: expect.any(String), text: "Which layer owns this?" }]);
+    expect(state.verdicts).toEqual([{ moment: "before-code", value: "stop", time: expect.any(String), text: "Which layer owns this?", stop: 1 }]);
     expect(state.stops).toEqual([
       { number: 1, time: expect.any(String), topic: "architecture", moment: "before-code", question: "Which layer owns this?" },
     ]);
@@ -503,6 +503,13 @@ describe("cstack report submit, the records of the run state", () => {
     expect(state.stops![1]!.answer).toBeUndefined();
   });
 
+  it("keeps on the second verdict stop the number 2 of its stop", async () => {
+    const { dir } = setup();
+    await submit(dir, "question", ["--topic", "security"], "one");
+    await submit(dir, "stop", STOP, "two");
+    expect(readState(dir, RUN)!.verdicts![0]!.stop).toBe(2);
+  });
+
   it("exits with 2 for stop without --topic and go without --moment, and writes nothing", async () => {
     const { dir } = setup();
     const before = stateBytes(dir);
@@ -524,6 +531,7 @@ describe("cstack report submit, the records of the run state", () => {
     const state = readState(dir, RUN)!;
     expect(state.verdicts!.map((v) => [v.moment, v.value])).toEqual([["after-build", "go"], ["before-code", "send-back"]]);
     expect(state.stops).toBeUndefined();
+    for (const v of state.verdicts!) expect(v).not.toHaveProperty("stop");
   });
 
   it("opens a stop with no moment for a question, and refuses advisor-failed with stop", async () => {

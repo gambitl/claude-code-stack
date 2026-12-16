@@ -47,6 +47,8 @@ export interface VerdictRecord {
   value: Verdict;
   time: string;
   text: string;
+  /** The number of the stop that a verdict "stop" opens. The verdicts "go" and "send-back" have none. */
+  stop?: number;
 }
 
 /** The line "no new behaviour": the ticket adds no behaviour, and why. */
