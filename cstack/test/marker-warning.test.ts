@@ -63,7 +63,7 @@ describe("the marker warning", () => {
 
   it("cstack report submit prints the warning and goes on", async () => {
     await checkWarning("cstack report submit: ", (dir, io) =>
-      reportSubmit(["published", "--run", "1"], io, { cwd: dir, readInput: () => Buffer.from("not a real report\n") }),
+      reportSubmit(["independent-review", "--run", "1"], io, { cwd: dir, readInput: () => Buffer.from(" \n") }),
     );
   });
 });

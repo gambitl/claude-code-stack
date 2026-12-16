@@ -1,11 +1,11 @@
 // WHY: the report text is external input. It is read from standard input, checked, saved as JSON and never passed to a shell or a command line.
 import type { Io } from "../io.js";
 import { parseArgs } from "node:util";
-import { locateRun, planOfRun } from "../run-locate.js";
+import { locateRun } from "../run-locate.js";
 import { applyRecord, checkWords, isRecordKind } from "../report/records.js";
-import { changedWithoutPlan, checkReport, saveReport } from "../report/reports.js";
+import { changedPaths, checkReport, saveReport } from "../report/reports.js";
 import { redact } from "../publish/remote.js";
-import { RunStateError, type SavedReport } from "../run-state.js";
+import { RunStateError } from "../run-state.js";
 import { readSettings } from "../settings.js";
 import { lastLines, runTests, testScript } from "../test-run.js";
 import { spawnSync } from "node:child_process";
@@ -92,22 +92,19 @@ export async function reportSubmit(
       io.stdout(`${result.line}\n`);
       return 0;
     }
-    const where = { root: located.root, run: located.run, planFile: planOfRun(located).relative };
+    const where = { root: located.root, run: located.run };
     const reasons = checkReport({ kind, text }, where);
     if (reasons.length > 0) {
       io.stderr(`${reasons.join("\n")}\n`);
       return 1;
     }
-    if (kind === "independent-review") return await submitReview(where, text, io, options.testTimeoutMs ?? REVIEW_TEST_TIMEOUT_MS);
-    saveReport(where, { kind: kind as SavedReport["kind"], text });
-    io.stdout(`The ${kind} report was accepted and saved.\n`);
-    return 0;
+    return await submitReview(where, text, io, options.testTimeoutMs ?? REVIEW_TEST_TIMEOUT_MS);
   } catch (error) {
     return failWith(error, io);
   }
 }
 
-async function submitReview(where: { root: string; run: string; planFile: string }, text: string, io: Io, timeoutMs: number): Promise<number> {
+async function submitReview(where: { root: string; run: string }, text: string, io: Io, timeoutMs: number): Promise<number> {
   const settings = readSettings(where.root).values;
   const head = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: where.root, encoding: "utf8" });
   if (head.status !== 0) throw new RunStateError(`git rev-parse HEAD failed: ${head.stderr.trim()}`);
@@ -123,7 +120,7 @@ async function submitReview(where: { root: string; run: string; planFile: string
   const run = await runTests(where.root, script, undefined, timeoutMs);
   const output = redact(lastLines(run.output));
   const exitCode = run.timedOut ? null : (run.exitCode ?? null);
-  const changed = changedWithoutPlan(where);
+  const changed = changedPaths(where.root);
   const path = saveReport(where, {
     kind: "independent-review",
     text,

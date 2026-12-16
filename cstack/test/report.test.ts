@@ -10,7 +10,7 @@ import {
   saveReport,
 } from "../src/report/reports.js";
 import { readPlan } from "../src/plan/read.js";
-import { createRun, readState, runFolder, writeState } from "../src/run-state.js";
+import { RUN_FORMAT, createRun, readState, runFolder, writeState } from "../src/run-state.js";
 import { collect, commitFiles, commitPlan, git, makeRepo } from "./helpers/plan-repo.js";
 
 const full = readFileSync(new URL("./fixtures/plans/full.md", import.meta.url), "utf8");
@@ -46,119 +46,27 @@ function setup(options: { text?: string; units?: number[] } = {}) {
   return { dir, where: { root: dir, run: RUN, planFile: PLAN } };
 }
 
-const done = { kind: "done", text: "" } as const;
 const joined = (reasons: string[]) => reasons.join("\n");
 
-describe("checkReport, executor done", () => {
-  it("accepts a clean and complete repository", () => {
+describe("checkReport", () => {
+  it("accepts an independent-review report with a text in a clean repository", () => {
     const { where } = setup();
-    expect(checkReport(done, where)).toEqual([]);
+    expect(checkReport({ kind: "independent-review", text: "r" }, where)).toEqual([]);
   });
 
-  it("names the Briefing section when it holds only its placeholder", () => {
-    const text = full.replace("The build is done. Every unit has its commit.", "<what was built>");
-    const { where } = setup({ text });
-    const reasons = checkReport(done, where);
-    expect(joined(reasons)).toContain("Briefing");
-  });
-
-  it("names a unit without a commit, and gives both reasons when both fail", () => {
-    const { where } = setup({ units: [1, 2, 4, 5, 6, 7, 8, 9, 10] });
-    expect(joined(checkReport(done, where))).toContain("Unit 3");
-    const text = full.replace("The build is done. Every unit has its commit.", "<what was built>");
-    const both = setup({ text, units: [1, 2, 4, 5, 6, 7, 8, 9, 10] });
-    const reasons = joined(checkReport(done, both.where));
-    expect(reasons).toContain("Briefing");
-    expect(reasons).toContain("Unit 3");
-  });
-
-  it("accepts a blocked unit with no commit", () => {
-    const text = full.replace("- Depends on: 2\n", "- Depends on: 2\n- Blocked: waits for a decision\n");
-    const { where } = setup({ text, units: [1, 2, 4, 5, 6, 7, 8, 9, 10] });
-    expect(checkReport(done, where)).toEqual([]);
-  });
-
-  it("refuses an open blocking question", () => {
-    const text = full.replace("- Answer: Yes, long. The maintainer, 2026-11-18.", "- Answer: open");
-    const { where } = setup({ text });
-    expect(joined(checkReport(done, where))).toContain("Blocking question 1");
-  });
-
-  it("refuses Ready for review at: not yet", () => {
-    const text = full.replace("Ready for review at: 2026-11-18T18:05:40+01:00", "Ready for review at: not yet");
-    const { where } = setup({ text });
-    expect(joined(checkReport(done, where))).toContain("Ready for review at");
-  });
-
-  it("refuses an uncommitted change to the plan file", () => {
-    const { dir, where } = setup();
-    writeFileSync(join(dir, PLAN), `${full}\nmore\n`);
-    expect(joined(checkReport(done, where))).toContain(PLAN);
-  });
-
-  it("refuses a staged change and an untracked plan file", () => {
-    const { dir, where } = setup();
-    writeFileSync(join(dir, PLAN), `${full}\nmore\n`);
-    git(dir, "add", PLAN);
-    expect(joined(checkReport(done, where))).toContain(PLAN);
-    git(dir, "reset", "--hard");
-    writeFileSync(join(dir, "docs/plans/other.md"), "x\n");
-    expect(joined(checkReport(done, where))).toContain("docs/plans/other.md");
-  });
-
-  it("refuses an untracked file elsewhere, but not an ignored one", () => {
-    const { dir, where } = setup();
-    writeFileSync(join(dir, "scratch.txt"), "x\n");
-    expect(joined(checkReport(done, where))).toContain("scratch.txt");
-    git(dir, "reset", "--hard");
-    git(dir, "clean", "-fd");
-    writeFileSync(join(dir, ".gitignore"), "ignored.txt\n");
-    git(dir, "add", ".gitignore");
-    git(dir, "commit", "-m", "chore: ignore");
-    writeFileSync(join(dir, "ignored.txt"), "x\n");
-    expect(checkReport(done, where)).toEqual([]);
-  });
-});
-
-describe("checkReport, other kinds", () => {
-  it("refuses the kind complete and lists the allowed kinds", () => {
+  it("refuses the removed kinds and an unknown kind, and lists only independent-review", () => {
     const { where } = setup();
-    const reason = joined(checkReport({ kind: "complete", text: "" }, where));
-    for (const kind of ["done", "needs-decision", "failed", "published"]) expect(reason).toContain(kind);
-  });
-
-  it("refuses needs-decision and failed with a blank text", () => {
-    const { where } = setup();
-    for (const kind of ["needs-decision", "failed"]) {
-      expect(checkReport({ kind, text: "" }, where)).not.toEqual([]);
-      expect(checkReport({ kind, text: " \n " }, where)).not.toEqual([]);
-      expect(checkReport({ kind, text: "Why." }, where)).toEqual([]);
+    for (const kind of ["done", "needs-decision", "failed", "published", "complete"]) {
+      const reason = joined(checkReport({ kind, text: "x" }, where));
+      expect(reason).toBe(`The kind ${kind} is not allowed. Allowed kinds: independent-review.`);
     }
   });
 
-  it("refuses an unknown kind, lists the five kinds and names no role", async () => {
-    const { checkReport: check } = await import("../src/report/reports.js");
-    const { where } = setup();
-    const reason = joined(check({ kind: "complete", text: "" }, where));
-    for (const kind of ["done", "needs-decision", "failed", "published", "independent-review"]) expect(reason).toContain(kind);
-    expect(reason).not.toContain("role");
-  });
-
-  it("checks published against publish.json and HEAD", () => {
+  it("refuses a blank text, and any uncommitted change, the plan file included", () => {
     const { dir, where } = setup();
-    const published = { kind: "published", text: "" } as const;
-    expect(checkReport(published, where)).not.toEqual([]);
-    const head = git(dir, "rev-parse", "HEAD");
-    const file = join(runFolder(dir, RUN), "publish.json");
-    mkdirSync(runFolder(dir, RUN), { recursive: true });
-    writeFileSync(file, JSON.stringify({ pullRequest: "https://example.com/pr/1", pushes: [{ commit: "0".repeat(40), time: "2026-11-18T10:00:00Z" }] }));
-    expect(checkReport(published, where)).not.toEqual([]);
-    writeFileSync(file, JSON.stringify({ pullRequest: "", pushes: [{ commit: head, time: "2026-11-18T10:00:00Z" }] }));
-    expect(checkReport(published, where)).not.toEqual([]);
-    writeFileSync(file, JSON.stringify({ pullRequest: "https://example.com/pr/1", pushes: [{ commit: head, time: "2026-11-18T10:00:00Z" }] }));
-    expect(checkReport(published, where)).toEqual([]);
-    writeFileSync(file, "not json");
-    expect(() => checkReport(published, where)).toThrow(/JSON/);
+    expect(checkReport({ kind: "independent-review", text: " \n " }, where)).not.toEqual([]);
+    writeFileSync(join(dir, PLAN), `${full}\nmore\n`);
+    expect(joined(checkReport({ kind: "independent-review", text: "r" }, where))).toContain(PLAN);
   });
 });
 
@@ -246,24 +154,25 @@ describe("cstack report submit", () => {
     return { code, ...out };
   };
 
-  it("refuses done when the Briefing holds only its placeholder", async () => {
-    const text = full.replace("The build is done. Every unit has its commit.", "<what was built>");
-    const { dir } = setup({ text });
-    const r = await submit("done", dir, Buffer.from(""));
-    expect(r.code).toBe(1);
-    expect(r.stderr).toContain("Briefing");
+  it("refuses each removed kind with exit code 2 and the list of the allowed kinds", async () => {
+    const { dir } = setup();
+    for (const kind of ["done", "needs-decision", "failed", "published"]) {
+      const r = await submit(kind, dir, Buffer.from("x"));
+      expect(r.code).toBe(2);
+      expect(r.stderr).toContain(`The kind ${kind} is not allowed. Allowed kinds: independent-review, go, stop, send-back, question, answer, no-new-behaviour.`);
+    }
   });
 
-  it("refuses an unknown kind with exit code 2 and lists the eleven kinds", async () => {
+  it("refuses an unknown kind with exit code 2 and lists the seven kinds", async () => {
     const { dir } = setup();
     const r = await submit("complete", dir, Buffer.from("x"));
     expect(r.code).toBe(2);
-    for (const kind of ["done", "needs-decision", "failed", "published", "independent-review", "go", "stop", "send-back", "question", "answer", "no-new-behaviour"]) expect(r.stderr).toContain(kind);
+    for (const kind of ["independent-review", "go", "stop", "send-back", "question", "answer", "no-new-behaviour"]) expect(r.stderr).toContain(kind);
   });
 
   it("refuses more than 64 KB of input and stops reading the stream early", async () => {
     const { dir } = setup();
-    const big = await submit("failed", dir, Buffer.alloc(300_000, "a"));
+    const big = await submit("independent-review", dir, Buffer.alloc(300_000, "a"));
     expect(big.code).toBe(1);
     expect(big.stderr).toBe("The report text is more than 65536 bytes, which is the limit.\n");
     let pulled = 0;
@@ -279,46 +188,45 @@ describe("cstack report submit", () => {
     stream.destroy();
   });
 
-  it("refuses an empty needs-decision, a text over 65536 bytes and invalid UTF-8", async () => {
+  it("refuses a text over 65536 bytes and invalid UTF-8, and takes a text of exactly 65536 bytes", async () => {
     const { dir } = setup();
-    expect((await submit("needs-decision", dir, Buffer.from(""))).code).toBe(1);
-    expect((await submit("failed", dir, Buffer.alloc(65537, "a"))).code).toBe(1);
-    expect((await submit("failed", dir, Buffer.alloc(65536, "a"))).code).toBe(0);
-    expect((await submit("failed", dir, Buffer.from([0xff, 0xfe, 0x41]))).code).toBe(1);
+    expect((await submit("independent-review", dir, Buffer.alloc(65537, "a"))).code).toBe(1);
+    expect((await submit("independent-review", dir, Buffer.alloc(65536, "a"))).code).toBe(0);
+    expect((await submit("independent-review", dir, Buffer.from([0xff, 0xfe, 0x41]))).code).toBe(1);
   });
 
   it("exits with 2 for --plan, which this command no longer takes", async () => {
     const { dir } = setup();
     const { io, out } = collect();
-    expect(await reportSubmit(["done", "--plan", PLAN], io, { cwd: dir, readInput: async () => Buffer.from("x") })).toBe(2);
+    expect(await reportSubmit(["independent-review", "--plan", PLAN], io, { cwd: dir, readInput: async () => Buffer.from("x") })).toBe(2);
     expect(out.stderr).toContain("Usage: cstack report submit <kind> [--moment <moment>] [--topic <topic>] [--run <name>]");
   });
 
   it("exits with 2 when there is no input, and on an unknown flag or a missing kind", async () => {
     const { dir } = setup();
-    expect((await submit("done", dir, undefined)).code).toBe(2);
-    expect((await submit("done", dir, Buffer.from(""), ["--nope"])).code).toBe(2);
+    expect((await submit("independent-review", dir, undefined)).code).toBe(2);
+    expect((await submit("independent-review", dir, Buffer.from(""), ["--nope"])).code).toBe(2);
     const { io } = collect();
     expect(await reportSubmit(["--run", RUN], io, { cwd: dir, readInput: async () => Buffer.from("") })).toBe(2);
-  });
-
-  it("accepts a report and saves it", async () => {
-    const { dir } = setup();
-    const r = await submit("done", dir, Buffer.from("all good\n"));
-    expect(r.code).toBe(0);
-    expect(r.stdout.trim().split("\n")).toHaveLength(1);
-    expect(readdirSync(join(runFolder(dir, RUN), "reports"))).toHaveLength(1);
   });
 
   it("saves shell text byte for byte and runs nothing", async () => {
     const { dir } = setup();
     const text = "$(touch pwned) `touch pwned` ; rm -rf ~\n";
-    expect((await submit("done", dir, Buffer.from(text))).code).toBe(0);
+    expect((await submit("independent-review", dir, Buffer.from(text))).code).toBe(0);
     const folder = join(runFolder(dir, RUN), "reports");
     const [name] = readdirSync(folder);
     expect(JSON.parse(readFileSync(join(folder, name), "utf8")).text).toBe(text);
     expect(existsSync(join(dir, "pwned"))).toBe(false);
     expect(existsSync(join(process.cwd(), "pwned"))).toBe(false);
+  });
+
+  it("saves an independent-review report in a run that has no plan file", async () => {
+    const dir = makeRepo();
+    writeState(dir, RUN, { format: RUN_FORMAT, writtenBy: "0.8.0", run: RUN, ticket: "#10", phases: {} } as never);
+    const r = await submit("independent-review", dir, Buffer.from("r\n"));
+    expect(r.code).toBe(0);
+    expect(readdirSync(join(runFolder(dir, RUN), "reports")).filter((n) => n.endsWith(".json"))).toHaveLength(1);
   });
 });
 
@@ -409,7 +317,7 @@ describe("cstack report submit independent-review", () => {
     expect(r.stdout).toContain(saved[0].path);
   });
 
-  it("refuses a change other than the plan file before any test, saves nothing, and accepts a change of the plan file alone", async () => {
+  it("refuses any uncommitted change before any test, saves nothing, and accepts a clean worktree", async () => {
     const { dir } = setup();
     const outside = mkdtempSync(join(tmpdir(), "cstack-outside-"));
     const marker = join(outside, "ran");
@@ -418,11 +326,11 @@ describe("cstack report submit independent-review", () => {
     const refused = await submit(dir);
     expect(refused.code).toBe(1);
     expect(refused.stderr).toContain("src/extra.ts");
+    expect(refused.stderr).toContain("The worktree has uncommitted changes: src/extra.ts.");
     expect(refused.stderr).toContain("Commit them, then submit the report again. Nothing was saved.");
     expect(records(dir)).toEqual([]);
     expect(existsSync(marker)).toBe(false);
     rmSync(join(dir, "src", "extra.ts"));
-    writeFileSync(join(dir, PLAN), `${readFileSync(join(dir, PLAN), "utf8")}\nA note.\n`);
     const accepted = await submit(dir);
     expect(accepted.code).toBe(0);
     expect(existsSync(marker)).toBe(true);
@@ -586,9 +494,9 @@ describe("cstack report submit, the records of the run state", () => {
     const cases: [string, string[], string][] = [
       ["stop", ["--moment", "before-code", "--topic", "naming"], "The topic naming is not allowed. Allowed topics: architecture, shared-structure, complexity, security, blocked, advisor-failed."],
       ["go", ["--moment", "during-build"], "The moment during-build is not allowed. Allowed moments: before-code, after-build."],
-      ["maybe", ["--moment", "before-code"], "The kind maybe is not allowed. Allowed kinds: done, needs-decision, failed, published, independent-review, go, stop, send-back, question, answer, no-new-behaviour."],
+      ["maybe", ["--moment", "before-code"], "The kind maybe is not allowed. Allowed kinds: independent-review, go, stop, send-back, question, answer, no-new-behaviour."],
       ["question", ["--moment", "before-code", "--topic", "blocked"], "The kind question does not take --moment."],
-      ["done", ["--moment", "before-code"], "The kind done does not take --moment."],
+      ["independent-review", ["--moment", "before-code"], "The kind independent-review does not take --moment."],
       ["go", ["--moment", "before-code", "--topic", "blocked"], "The kind go does not take --topic."],
       ["answer", ["--topic", "blocked"], "The kind answer does not take --topic."],
     ];
