@@ -485,11 +485,11 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+Nothing this time.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+2026-12-16: The executor moved ticket #258 to "in progress", committed the plan file, ran `npm ci` in `cstack/`, and built unit 1 with one implementer (commit b9954c6). The full test suite and the type check passed.
 
 ## History
 
