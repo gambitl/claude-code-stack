@@ -342,7 +342,32 @@ Independent review: none. The reviewer changed nothing and raised no judgment ca
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The 20 blocks of the old test file of `cstack publish` now live in six files, and the old file is gone. Each block is an exact copy, byte for byte. I checked it again with my own script, and each of the 20 blocks appears exactly once. The full suite passes, so the work does what the ticket asked, except for one point that only the CI can prove.
+
+**What you need to do.** Wait for the comment with the CI times before you merge. The ticket asks that no new file take more than about 60 seconds in the CI, and the pull request description cannot hold that figure yet.
+
+**What to watch.**
+
+- The file of the GitHub tests (`publish-github.test.ts`) took 60 seconds alone on this busy machine, against about 41 seconds expected in the CI. If the CI shows it above 60 seconds, move the block on the waiting comments or the block on the section of the checks into the GitLab file, which takes about 23 seconds.
+- The whole `npm test` should go from about 207 seconds to about 170 or 180, not to 60. A smaller gain than the ticket suggests is expected, and it is not a failure.
+
+#### Details
+
+The build matches the plan. Commit 5f833edd creates six files with 6, 4, 1, 5, 1 and 3 top-level blocks: refusals, GitHub, GitLab, update, old tests and new tests, in that order. That makes 20 blocks, as in the old file. The change to `cstack/test/helpers/publish-env.ts` only adds lines. It imports `publish` and `collect` (lines 5 and 8), and it adds `run()` and `NO_E2E_LINE` at the end of the file (lines 221 to 227). No existing export changed. I extracted the 20 top-level blocks of `cstack/test/publish.test.ts` from `origin/main`, and each one appears exactly once, unchanged, in the new files. The review log records the full `npm test` passing, with 113 files and 1956 tests, and 160 lines of `npx vitest list` on both sides. The comparison of the 165 case names of a real run, which `## Decisions` asks for, is not in the review log. It follows from the byte comparison, because the same blocks build the same cases. The pull request should still give it, or say that the byte comparison stands in for it.
+
+The wait before the merge comes from the acceptance of the ticket: "No new test file takes more than about 60 seconds in the CI." `## Decisions` says that the pull request body gives the time before, and that a comment adds the times after the CI run. If you merge on green checks before that comment, the criterion stays unproven. The harm would be small, because the fix is a follow-up move of one block.
+
+The point on the GitHub file comes from `## Executor notes`. That file took 60.16 seconds alone, while #253 ran on the same machine. The code mapping estimated 40.7 seconds in the CI for that file, from the time of each case in the old file. The local figure is not the reference, so I rejected moving a block now. If the CI time of that file is over 60 seconds, the cheapest fix is to move "posts the waiting comments" (5.3 seconds) or "updates the section of the checks at every push" (7.9 seconds) into `publish-gitlab.test.ts` (23.0 seconds). `NO_E2E_LINE` and `run()` now come from the shared helper, so such a move needs no other change.
+
+The point on the total time repeats what the first block of History measured. Vitest runs one worker less than the number of cores, so the sum of all files, about 330 seconds, sets the floor more than the longest file. Read the figure that the CI prints.
+
+The earlier questions are resolved as follows. Blocking question 1, about six files running at the same time, holds in practice: the full suite passed with the six files in parallel. The rule on the exports of the shared helper holds: the diff only adds exports, so the old file still finds `PLAN_PATH`, `RUN_NAME` and `makePublishEnv` when `cstack publish` runs it at the push. The point on the file filter of vitest holds, because the six names are the ones I checked. The point on the CI time stays open until the CI comment.
+
+I checked for hidden coupling on 2026-12-16. `main` has not moved since the branch started. No pull request is open. No remote branch changes `cstack/test/publish.test.ts` or the shared helper, so no branch will meet a conflict between a deleted file and a changed one. The bodies of #259, #262 and #263 already name the new files.
+
+No new question came up after the build. I checked security, the data model, scale, user-facing edge cases, operations and cost, and reversibility, and found nothing, because no source code changed and a revert of the merge undoes the move.
 
 ## Non-blocking questions
 
