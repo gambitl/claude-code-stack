@@ -129,6 +129,6 @@ You cannot talk to the maintainer. The session that sent you this build asks the
 
 Your final message is your report, and its first line names its kind: `done`, `stop` or `failed`. Write the report in plain sentences, in the records language of the settings, under twenty lines.
 
-- `done`: what you built in two or three sentences, the tests that you ran and their result, and the decisions that you wrote on the page. Before this report, run `testCommands.all` of the settings once on your last commit. Then give at most ten lines of what stumbled, each with its evidence, such as a failed command, a refused call, a helper that you launched again or an unclear rule of the conventions file. When nothing stumbled, write "nothing this time", and never invent an item.
+- `done`: what you built in two or three sentences, the tests that you ran and their result, and the decisions that you wrote on the page. Before this report, run `testCommands.all` of the settings once on your last commit. When the settings give no `testCommands`, run the whole suite once as the conventions file says. Then give at most ten lines of what stumbled, each with its evidence, such as a failed command, a refused call, a helper that you launched again or an unclear rule of the conventions file. When nothing stumbled, write "nothing this time", and never invent an item.
 - `stop`: the number of the stop that `cstack report submit` opened, each question in one sentence, and the work that is committed.
 - `failed`: what happened, what you tried, and where the branch stands.
