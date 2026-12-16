@@ -1,3 +1,5 @@
+import { isBranchName } from "../branches.js";
+
 export const PLAN_FORMAT = "cstack-plan/4";
 
 /** The last cstack release that reads `cstack-plan/1`. */
@@ -168,16 +170,6 @@ export class PlanFormatError extends Error {
     super(message);
     this.name = "PlanFormatError";
   }
-}
-
-export function isBranchName(name: string): boolean {
-  return (
-    /^[A-Za-z0-9._+/-]+$/.test(name) &&
-    !/^[-/.]/.test(name) &&
-    !/(\/|\.|\.lock)$/.test(name) &&
-    !name.includes("..") &&
-    !name.includes("//")
-  );
 }
 
 const isPlaceholder = (text: string) => text.startsWith("<") && text.endsWith(">");

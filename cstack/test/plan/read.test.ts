@@ -6,7 +6,6 @@ import {
   PLAN_FORMAT,
   PlanFormatError,
   SECTION_NAMES,
-  isBranchName,
   readPlan,
 } from "../../src/plan/read.js";
 
@@ -442,29 +441,6 @@ describe("the negative criteria", () => {
     expect(error.message).toContain("The word `none` cannot sit next to a negative criterion");
   });
 
-});
-
-describe("isBranchName", () => {
-  it.each(["main", "gambitl/plan-format", "release/1.2+x", "a_b"])("accepts %s", (name) => {
-    expect(isBranchName(name)).toBe(true);
-  });
-
-  it.each([
-    "",
-    "-x",
-    "/x",
-    ".x",
-    "x/",
-    "x.",
-    "x.lock",
-    "a..b",
-    "a//b",
-    "a b",
-    "café",
-    "--upload-pack=x",
-  ])("refuses %j", (name) => {
-    expect(isBranchName(name)).toBe(false);
-  });
 });
 
 describe("Windows line endings", () => {

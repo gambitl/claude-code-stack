@@ -1,5 +1,6 @@
 // WHY: the four plan and report commands end the same way when the plan or the run cannot be used. One helper keeps their messages and exit codes the same.
 import type { Io } from "../io.js";
+import { TargetBranchError } from "../branches.js";
 import { RunLocationError } from "../run-locate.js";
 import { PlanFormatError } from "../plan/read.js";
 import { RunStateError } from "../run-state.js";
@@ -12,7 +13,7 @@ export function failWith(error: unknown, io: Io, prefix = ""): number {
     io.stderr(`${prefix}${error.message}\n`);
     return error.exitCode;
   }
-  if (error instanceof SettingsError) {
+  if (error instanceof SettingsError || error instanceof TargetBranchError) {
     io.stderr(`${prefix}${error.message}\n`);
     return 3;
   }

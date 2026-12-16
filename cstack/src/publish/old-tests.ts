@@ -6,7 +6,7 @@ import type { TestCommands } from "../settings.js";
 import { fileList, runTemporaryPatch } from "../temporary-patch.js";
 import { DEFAULT_TEST_TIMEOUT_MS, testScript, usesReport } from "../test-run.js";
 import { join } from "node:path";
-import { targetRef } from "../plan/commits.js";
+import { targetRef } from "../branches.js";
 import { caseName, isTestFile } from "../test-files.js";
 import { PublishFailure, readHead } from "./branch.js";
 import { homeForms, hideHome } from "./home-folder.js";

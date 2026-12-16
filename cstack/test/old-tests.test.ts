@@ -57,6 +57,13 @@ describe("listOldTests", () => {
     rmSync(dir, { recursive: true });
   });
 
+  it("throws an error that holds the message about a target branch that does not exist", async () => {
+    const { listOldTests } = await load();
+    const { dir } = repoWith({ "test/a.test.ts": "a0\n" });
+    expect(() => listOldTests(dir, "nope")).toThrow('The target branch "nope" does not exist.');
+    rmSync(dir, { recursive: true });
+  });
+
   it("counts a renamed test file as deleted at its old path", async () => {
     const { listOldTests } = await load();
     const { dir } = repoWith({ "test/c.test.ts": "c0\n", "test/keep.test.ts": "k0\n" });

@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { PlanFormatError } from "../plan/read.js";
-import { targetRef } from "../plan/commits.js";
+import { TargetBranchError, targetRef } from "../branches.js";
 import { MAX_BUFFER, plain } from "./home-folder.js";
 import type { ProgramResult } from "./program.js";
 
@@ -14,7 +13,7 @@ export function commitSubjectProblems(git: Git, root: string, target: string, pa
     base = targetRef(root, target);
   } catch (error) {
     // The rule about the target branch reports this problem.
-    if (error instanceof PlanFormatError) return [];
+    if (error instanceof TargetBranchError) return [];
     throw error;
   }
   // A random separator cannot occur in a commit message, so a message cannot fake a record.
