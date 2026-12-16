@@ -479,7 +479,29 @@ Independent review: no change and no fix. Judgment calls for the pull request bo
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The prompt of the independent reviewer, `pr-reviewer.md`, now covers correctness, security, conventions and simplicity in one pass. I compared it with the text approved in the plan, and it is the same, word for word. It reads the ticket with `cstack tracker read`, reads the page only after it forms its own view, checks the reason of a "no new behaviour" line, and records only its own report. Nine new tests guard these points, and the six old ones still pass. So the ticket does what it asked. You have nothing special to do, apart from merging the pull request.
+
+**What to watch**
+
+- Until the ticket that moves the run to four phases (#262) merges, `main` is half moved. The guide that starts the review still gives the reviewer the plan file path. The prompt now expects the page path, the ticket key, the tracker name and the target branch. No version ships before A3, so nobody is affected. The comment left on #262 asks for these four inputs.
+- The first real review with this prompt comes after #262. Check then that one reviewer finds what four found before, and that its report stays under twenty lines without dropping the simplicity findings. The results of step 3 will tell.
+- The security list comes from the old review guide and talks about endpoints and SQL queries. It names neither shell injection nor file paths, which are the real risks of a command-line tool like `cstack`. The list was a decision, so I do not reopen it. When the first review looks at a change that builds a shell command, check that it covers this.
+
+#### Details
+
+The build matches the plan. Commit c72ec56 writes `cstack/skills/resolve-issue/agents/pr-reviewer.md`, and a `diff` between that file and the fenced text of "Implementation units" in this plan prints nothing. In `cstack/test/prompts.test.ts`, the only removed line is the old title "takes the run name as an input, after the plan file path", which the plan renamed. The nine new cases sit in the block "the independent reviewer prompt", and the other blocks are untouched, as the decision about #257 required. The review log says that the type check and the full suite passed, and the independent review changed nothing.
+
+The half-moved `main`. `cstack/guides/resolve-issue/independent-review.md` line 18 still says "Give the reviewer only the repository path, the branch name, the run name, the plan file path and the conventions file path." The new prompt lists seven inputs, among them the target branch, the page path, the ticket key and the tracker name, and holds no "plan file". Between this merge and #262, a reviewer started from a build of `main` would get neither the ticket key nor the page path. It would then fail at step 1 or guess. Decision 9 of epic #245 accepts this state, and no version is released before A3, so no user meets it. The comment on #262 (https://github.com/gambitl/claude-code-stack/issues/262#issuecomment-7776226141) asks for the four missing inputs and for the body of the prompt to be given to a reviewer that is not Claude. If #262 forgot them, the first run of A3 would show it at once, because the reviewer could not read the ticket.
+
+The one review that replaces four. ADR-ART-D, section "One required review", locks this choice, and I do not reopen it. The risk to watch is quality, not correctness. One Opus reviewer at a high level now carries four checklists, the weakened-test check and the "no new behaviour" check, and its report is capped at twenty lines (section "Report" of the prompt). Under that cap, the simplicity findings are the first ones a reviewer would drop. Runs 9 and 10 of step 3 and ADR-ART-E, which #266 writes, are the place to compare what the single review found with what the four reviewers found before.
+
+The security list. The angle "Security" of the prompt copies the list of `cstack/guides/resolve-issue/review.md` line 18: authorization on endpoints, parameterised queries, transactions and idempotency, secrets and stack traces. That list fits a web service. `cstack` is a command-line tool whose real risks are a shell command built from outside input and a path that leaves its folder. The review log records that this was declined as a recorded decision, so it stays as it is. Default if nobody acts: the reviewer of a `cstack` change may skip these two risks unless it thinks of them itself. A widening of the list, if the maintainer wants one, belongs to a later ticket, not to this pull request.
+
+The earlier questions. The weakened-test check covers every test file that the branch adds or changes, as the CTO advisor recommended and the user accepted. It is in the angle "Correctness" of the prompt, and it has its own test. The rule that the reviewer submits only the kind `independent-review`, and reads the page and `state.json` with the Read tool only, is in the prompt and has its own test. The comment on #262 about a reviewer that is not Claude is posted, at the link above. The two negative criteria were kept by the user, and each has its enforcing sentence and its test. The question about a wrong "no new behaviour" line stays open and non-blocking, under `## Non-blocking questions`, because the record cannot be removed and `cstack publish` still skips the proof of the tests. No part of this ticket can close it.
+
+No new question came up after the build. I checked data model lock-in, scale, failure modes and rollback, user experience edge cases, operations and cost, and reversibility, and found nothing: the change is one prompt and one test block, and `git revert` undoes it.
 
 ## Non-blocking questions
 
