@@ -332,7 +332,14 @@ none
 
 ## Executor notes
 
+- Unit 1: the implementer wrote the code and tests together, so it never saw the new cases fail first, which the brief asked for.
+- Unit 2: the implementer changed `README.md`, which the unit does not name, so the old sentence would not become wrong. Unit 3 then replaced that item with the planned text.
+- `cstack/node_modules` was missing in the worktree, so I ran `npm ci` in `cstack/` before the first unit. It worked.
+- The built `cstack/dist` is older than the source, so an implementer read the plan with the installed binary or straight from the file.
+
 ## Hand-off log
+
+- 2026-12-16: the executor moved ticket #254 to "in progress" with `cstack tracker move`, committed the plan file, and built units 1 to 3 with fresh implementers (commits 771fc42, 2b95cfc, c3047ddf). The full test suite and the type check passed after unit 2.
 
 ## History
 
