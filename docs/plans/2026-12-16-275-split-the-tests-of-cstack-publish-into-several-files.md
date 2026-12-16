@@ -338,6 +338,8 @@ none
 
 **Tests.** The implementer ran the typecheck and the full `npm test` (113 files, 1956 tests) on the commit that was reviewed, and the review changed no file.
 
+Independent review: none. The reviewer changed nothing and raised no judgment call that needs a change. It compared each block with the old file with its own script, and it found the same 160 lines in `npx vitest list`. It left two points for after the push: the CI time of each file, and the bodies of #259, #262 and #263.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
