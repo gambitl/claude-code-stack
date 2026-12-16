@@ -9,17 +9,12 @@ import {
   writeTestMarker,
 } from "../src/publish/record.js";
 import { runFolder } from "../src/run-state.js";
-import { commitPlan, git, makeRepo } from "./helpers/plan-repo.js";
-import { readFileSync } from "node:fs";
-
-const full = readFileSync(new URL("./fixtures/plans/full.md", import.meta.url), "utf8");
-const PLAN = "docs/plans/full.md";
+import { git, makeRepo } from "./helpers/plan-repo.js";
 
 function setup() {
   const dir = makeRepo();
-  commitPlan(dir, full);
   const folder = runFolder(dir, "full");
-  return { dir, folder, head: git(dir, "rev-parse", "HEAD"), where: { root: dir, run: "full", planFile: PLAN } };
+  return { dir, folder, head: git(dir, "rev-parse", "HEAD"), where: { root: dir, run: "full" } };
 }
 
 describe("publish.json", () => {
