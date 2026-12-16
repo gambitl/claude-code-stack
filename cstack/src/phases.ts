@@ -1,7 +1,6 @@
 import { defaultBranch } from "./branches.js";
 import { pageFactProblems } from "./page/check.js";
 import { readPage } from "./page/read.js";
-import { readStoredPage } from "./page/store.js";
 import type { ReviewerReport } from "./report/reports.js";
 import type { RunState, StopRecord, VerdictRecord } from "./run-state.js";
 import { waitingStop } from "./run-state.js";
