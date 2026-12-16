@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/run-state-records
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-16T13:35:33+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-16T13:59:18+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -360,6 +360,43 @@ I checked security and authorization, data model lock-in, scale and performance,
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
+Title: feat(cli): record stops, verdicts and answers in the run state
+
+````markdown
+## What this adds
+
+The run state of `cstack` can now remember every stop, every answer and every verdict of a run. A stop is a moment when the run waits for the maintainer. A verdict is the decision of the CTO advisor: go on, stop, or send back. The state also holds the two branches of the run and the note that a ticket adds no new behaviour. The format stays `cstack-run/2`, and an older state file without these fields still reads as a run with no stop, no verdict and no branch.
+
+The agents write these records with six new kinds of `cstack report submit`: `go`, `stop`, `send-back`, `question`, `answer` and `no-new-behaviour`. The options `--moment` and `--topic` carry the words that ADR-ART-B fixes. None of these kinds reads the plan file, so they work in a run that has no plan.
+
+## Key decisions
+
+- `state.json` has no lock. Each record reads the file fresh and writes it back at once, as `cstack next` already does. The maintainer decided this.
+- Every wrong word on the command line exits with 2 and writes nothing, and this now includes an unknown kind, which exited with 1 before.
+- A refusal of a record, such as an `answer` when no stop waits or a second `no-new-behaviour`, exits with 1 and leaves the file as it was.
+- `recordBranches()` exists, but no command calls it yet. #262 makes `cstack next` call it.
+
+## Files touched
+
+`cstack/src/run-state.ts`, `cstack/src/report/records.ts` (new), `cstack/src/commands/report-submit.ts`, `cstack/src/manifest.ts`, `README.md`, and the tests `report.test.ts`, `run-state.test.ts` and `manifest.test.ts`. The plan is `docs/plans/2026-12-16-254-record-stops-verdicts-and-answers-in-the-run-state.md`.
+
+## What to expect from the check of old tests
+
+The old `report.test.ts` expects exit code 1 for an unknown kind, and the old `manifest.test.ts` expects the old usage line. Both fail on the new code, and both changes are on purpose. The results of `cstack publish` are in the section of the checks below.
+
+## Review
+
+Four reviewers and an independent reviewer found no bug. One finding was fixed: the `answer` kind now uses `waitingStop()`, and the empty-text check runs once. Judgment calls from the independent review: `readState()` does not check the shape of the new fields, so a hand-edited `stops` that is not a list ends in a raw error instead of exit code 3. Any agent can record any kind, because ADR-ART-B adds no hook rule.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without an answer to this question.
+
+- For the maintainer: Should a verdict `stop` hold the number of the stop that it opens, so that the ticket that switches the run to four phases (#262) can pair them without comparing times? I recommend leaving this choice to #262. It can add the field and update ADR-ART-B before A3, with no migration.
+
+Fixes #254
+````
+
 ## Documentation
 
 - `README.md`: the item of `cstack report submit` describes the new kinds and options (commit c3047ddf).
@@ -372,11 +409,13 @@ I checked security and authorization, data model lock-in, scale and performance,
 - Unit 1: the implementer wrote the code and tests together, so it never saw the new cases fail first, which the brief asked for.
 - Unit 2: the implementer changed `README.md`, which the unit does not name, so the old sentence would not become wrong. Unit 3 then replaced that item with the planned text.
 - `cstack/node_modules` was missing in the worktree, so I ran `npm ci` in `cstack/` before the first unit. It worked.
+- The first full run of the independent reviewer hit two five-second timeouts on a busy machine; both files passed alone and a second full run passed.
 - The built `cstack/dist` is older than the source, so an implementer read the plan with the installed binary or straight from the file.
 
 ## Hand-off log
 
 - 2026-12-16: the executor moved ticket #254 to "in progress" with `cstack tracker move`, committed the plan file, and built units 1 to 3 with fresh implementers (commits 771fc42, 2b95cfc, c3047ddf). The full test suite and the type check passed after unit 2.
+- 2026-12-16: the executor ran review, independent review, documentation (comments on #254 to #260), briefing and the pull request draft. The branch needed no update from `main`. The fix commit is the one after unit 3 (`fix(cli): reuse waitingStop ...`).
 
 ## History
 
