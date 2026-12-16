@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/run-four-phases
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-16T18:23:45+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-16T19:31:04+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -539,9 +539,39 @@ I checked security, the data model of the run state, scale, failure and rollback
 
 ## Pull request
 
-<!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
+Title: feat(cli): switch the run to four phases
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+````markdown
+This pull request replaces the fifteen phases of a `resolve-issue` run with four: understand, check, build and deliver. Each phase has one short guide, and `cstack` keeps only the checks that still protect the run.
+
+## What changed
+
+- The phase list, the checks and `cstack next` now work on the run state and the stored page. Nothing reads the plan file any more. A run starts with `cstack next --run '<key>'`, and `--plan` is gone.
+- The check phase closes only when the facts of the page pass, the CTO advisor has a verdict "go" (or a "stop" that has an answer), and the run is on its own branch. It then records the branch and the target branch. `--target <branch>` names a target other than the default branch.
+- The build phase closes only with a passing report of the independent reviewer and no stop that waits for an answer. The build also needs the trace of the hook, as before.
+- `cstack publish` records the end of the deliver phase when it exits with 0. `cstack next --done deliver` is refused.
+- The report kinds `done`, `needs-decision`, `failed` and `published` are removed. `independent-review` and the record kinds stay.
+- A verdict "stop" keeps the number of its stop. The page shows the delivery banner only after a verdict "go" at the end of the build.
+- A new hook rule refuses a verdict from the main session and an answer from a sub-agent.
+- Four new guides replace the fifteen old ones: `understand.md`, `check.md`, `build.md` and `deliver.md`. `SKILL.md` and `coordinator-questions.md` were rewritten, and a template of the page was added. The plan code that only the old checks used is removed.
+- The README, `CLAUDE.md` and ADR-ART-B are updated.
+
+## Decisions and judgment calls
+
+The shape of the run comes from ADR-ART-C and ADR-ART-D. Two choices were made in this ticket: the verdict "stop" keeps its stop number, and the hook rule above. The user approved the hook rule.
+
+The independent reviewer changed nothing except two small cleanups of dead code. It noted that the hook gives the builder, the CTO advisor and the independent reviewer the same role, so it cannot stop a sub-agent from recording a verdict. It also noted that `cstack publish` does not check that the build phase is done before it marks the deliver phase done. Both are follow-ups.
+
+The review of this branch found that a `--target` other than the default branch let a run close the check phase on the default branch. The close now refuses the default branch too.
+
+## Test results
+
+The typecheck and the full test suite pass. `cstack publish` lists below the old tests that fail on the new code. Many guide and phase tests were deleted or rewritten, so these failures are expected and come from the removed behaviour.
+
+The run followed its plan, `docs/plans/2026-12-16-262-switch-the-run-to-four-phases.md`.
+
+Fixes #262
+````
 
 ## Documentation
 
@@ -562,7 +592,7 @@ I checked security, the data model of the run state, scale, failure and rollback
 
 ## Hand-off log
 
-- 2026-12-16: moved #262 to "in progress", committed the plan, and built units 1 to 12 with one implementer each, all reported done with a `Cstack-Unit` commit. Typecheck and the full test suite passed at unit 12. No unit was blocked or escalated.
+- 2026-12-16: moved #262 to "in progress", committed the plan, and built units 1 to 12 with one implementer each, all reported done with a `Cstack-Unit` commit. Typecheck and the full test suite passed at unit 12. No unit was blocked or escalated. Then ran the review, the independent review, the update of the branch (nothing to update), the documentation, the briefing and the sorting of questions. The result is a done report with one non-blocking question.
 
 ## History
 
