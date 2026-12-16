@@ -263,6 +263,8 @@ Impact notes. The only changed symbol is the body of `measure()` in `cstack/src/
 
 Review. Four reviewers found nothing at confidence 80 or above. Correctness and security each tied both negative criteria to code and to a test that fails without it. The correctness reviewer proved it by mutating a scratch copy. Conventions only noted that the new `io.stderr` line is long, and no rule forbids that. Simplicity found nothing to cut. No fix commit was needed.
 
+Independent review: none. The reviewer changed nothing and raised no judgment call that needs the pull request. It noted two harmless points: the first new test checks "printed once" twice, and the new `io.stderr` line is long.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
