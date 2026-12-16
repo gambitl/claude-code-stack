@@ -27,8 +27,11 @@ describe("choosePageState", () => {
     expect(choosePageState({ stops: [stop(1, "architecture", "q"), stop(2, "blocked", "b")] }).state).toBe("blocked");
     expect(choosePageState({ stops: [stop(1, "architecture", "q"), stop(2, "security", "s", { moment: "after-build" })] }).state).toBe("missed stop");
     expect(choosePageState({ stops: [stop(1, "architecture", "q")] }).state).toBe("decision");
-    expect(choosePageState({ verdicts: [{ moment: "after-build" }] }).state).toBe("delivery");
+    expect(choosePageState({ verdicts: [{ moment: "after-build", value: "go" }] }).state).toBe("delivery");
     expect(choosePageState({ verdicts: [{ moment: "before-code" }] }).state).toBe("none");
+    expect(choosePageState({ verdicts: [{ moment: "after-build", value: "send-back" }, { moment: "after-build", value: "go" }] }).state).toBe("delivery");
+    expect(choosePageState({ verdicts: [{ moment: "after-build", value: "go" }, { moment: "after-build", value: "stop" }] }).state).toBe("none");
+    expect(choosePageState({ verdicts: [{ moment: "after-build", value: "go" }, { moment: "after-build", value: "send-back" }] }).state).toBe("none");
     expect(choosePageState({}).state).toBe("none");
   });
   it("ignores an answered stop and sorts the waiting ones by number", () => {
@@ -50,7 +53,7 @@ describe("buildPageHtml banners", () => {
     expect(blocked).toContain("What now?");
     expect(build({ stops: [stop(2, "security", "Late?", { moment: "after-build" })] })).toContain("The build is done, and a decision waits for your answer before the push.");
     expect(build({ stops: [stop(1, "complexity", "Why?")] })).toContain("A decision waits for your answer.");
-    expect(build({ verdicts: [{ moment: "after-build" }] })).toContain("The ticket is delivered.");
+    expect(build({ verdicts: [{ moment: "after-build", value: "go" }] })).toContain("The ticket is delivered.");
   });
   it("shows no banner with no waiting stop and no verdict", () => {
     expect(build({})).not.toContain('class="banner"');
@@ -65,7 +68,7 @@ describe("buildPageHtml banners", () => {
 
 describe("buildPageHtml decisions taken alone", () => {
   it("puts them right after the banner in a delivery, with no new behaviour first and no repeat", () => {
-    const html = build({ verdicts: [{ moment: "after-build" }], noNewBehaviour: { reason: "only **docs**", time: "t" } });
+    const html = build({ verdicts: [{ moment: "after-build", value: "go" }], noNewBehaviour: { reason: "only **docs**", time: "t" } });
     expect(html).toContain("<h2>Decisions taken alone</h2>\n<ul><li>No new behaviour: only <strong>docs</strong></li><li>Use a flat list.</li></ul>");
     expect(html.indexOf("Decisions taken alone")).toBeLessThan(html.indexOf("Sourced facts"));
     expect(html.split("Use a flat list.").length).toBe(2);
@@ -73,7 +76,7 @@ describe("buildPageHtml decisions taken alone", () => {
   });
   it("says that no decision was taken alone", () => {
     const page = PAGE.replace("- Use a flat list.", "none");
-    expect(build({ verdicts: [{ moment: "after-build" }] }, { page })).toContain("<p>The agents took no decision alone.</p>");
+    expect(build({ verdicts: [{ moment: "after-build", value: "go" }] }, { page })).toContain("<p>The agents took no decision alone.</p>");
   });
   it("leaves the place where the page has it in a stop for a decision", () => {
     const html = build({ stops: [stop(1, "complexity", "Why?")] });
@@ -146,7 +149,7 @@ describe("buildPageHtml with hostile text", () => {
     run: evil,
     page,
     state: {
-      verdicts: [{ moment: "after-build" }],
+      verdicts: [{ moment: "after-build", value: "go" }],
       noNewBehaviour: { reason: evil, time: "t" },
       stops: [stop(1, evil, evil, { moment: "after-build" })],
     },
