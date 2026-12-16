@@ -30,7 +30,7 @@ describe("commandsOf", () => {
     expect(commandsOf("cstack publish >out.txt", ["cstack"])).toEqual([["publish"]]);
   });
   it("finds a command inside $(...)", () => {
-    expect(commandsOf("P=$(cstack plan section Decisions)", ["cstack"])).toEqual([["plan", "section", "Decisions"]]);
+    expect(commandsOf("P=$(cstack guide plan)", ["cstack"])).toEqual([["guide", "plan"]]);
   });
   it("ignores comments", () => {
     expect(commandsOf("# cstack next", ["cstack"])).toEqual([]);

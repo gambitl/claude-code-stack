@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { measure } from "../src/commands/measure.js";
 import { next } from "../src/commands/next.js";
-import { planSection } from "../src/commands/plan-section.js";
-import { planStatus } from "../src/commands/plan-status.js";
 import { reportSubmit } from "../src/commands/report-submit.js";
 import { runFolder } from "../src/run-state.js";
 import { collect, commitPlan, makeRepo } from "./helpers/plan-repo.js";
@@ -72,32 +70,21 @@ describe("the marker warning", () => {
     });
   });
 
-  it("cstack plan status prints the warning and goes on", async () => {
-    await checkWarning("cstack plan status: ", (dir, io) => planStatus(["--plan", PLAN], io, { cwd: dir }));
-  });
-
-  it("cstack plan section prints the warning and goes on", async () => {
-    await checkWarning("cstack plan section: ", (dir, io) => planSection(["--plan", PLAN, "Scope"], io, { cwd: dir }));
-  });
-
   it("cstack report submit prints the warning and goes on", async () => {
     await checkWarning("cstack report submit: ", (dir, io) =>
       reportSubmit(["published", "--plan", PLAN], io, { cwd: dir, readInput: () => Buffer.from("not a real report\n") }),
     );
   });
 
-  it("cstack plan section still works for a plan file name that has no run folder", async () => {
+  it("cstack measure still works for a plan file name that has no run folder", async () => {
     const dir = repo();
     commitPlan(dir, approved, "docs/plans/_draft.md");
-    for (const command of [
-      (io: ReturnType<typeof collect>["io"]) => planSection(["--plan", "docs/plans/_draft.md", "Ticket"], io, { cwd: dir }),
-    ]) {
-      const { out, io } = collect();
-      const code = await command(io);
-      expect(out.stderr).toBe("");
-      expect(code).toBe(0);
-      expect(out.stdout).not.toBe("");
-      expect(out.stderr).toBe("");
-    }
+    const home = mkdtempSync(join(tmpdir(), "cstack-home-"));
+    made.push(home);
+    mkdirSync(join(home, ".claude", "projects"), { recursive: true });
+    const { out, io } = collect();
+    await measure([join(dir, "docs/plans/_draft.md"), "--home", home], io);
+    expect(out.stderr).not.toContain("Warning: An earlier temporary patch did not finish");
+    expect(out.stderr).not.toContain("run folder");
   });
 });

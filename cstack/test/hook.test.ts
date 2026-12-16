@@ -858,14 +858,14 @@ describe("cstack hook pre-tool-use", () => {
     it("denies a shell command that writes a run record, and allows one cstack command", async () => {
       const cwd = runRepository();
       refused(await bash("echo {} > .git/cstack/runs/x/units/1/green.json", cwd), BASH_REASON);
-      expect((await bash("cstack plan status --plan docs/plans/p.md", cwd)).answer).toBeUndefined();
-      expect((await bash("cstack plan section Decisions --plan .git/cstack/runs/p/x.md", cwd)).answer).toBeUndefined();
+      expect((await bash("cstack next --plan docs/plans/p.md", cwd)).answer).toBeUndefined();
+      expect((await bash("cstack report submit done --plan .git/cstack/runs/p/x.md", cwd)).answer).toBeUndefined();
     });
 
     it("denies a mention of the run records in a redirection, a second command, a heredoc or after a quoted program word", async () => {
       const cwd = runRepository();
       for (const c of [
-        "cstack plan status --json > .git/cstack/runs/x/units/1/green.json",
+        "cstack next --json > .git/cstack/runs/x/units/1/green.json",
         "cstack next && cat .git/cstack/current-run",
         "cat <<EOF\n.git/cstack\nEOF",
         '"rm" -rf .git/cstack && cstack next',

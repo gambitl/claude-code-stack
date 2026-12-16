@@ -190,10 +190,10 @@ describe("the check of the markers", () => {
     const back = join(a.runDir, "units/2/break-pending");
     mkdirSync(back, { recursive: true });
     const { out, io } = capture();
-    expect(warnForMarkers(io, "cstack plan status: ", a.root, a.runDir)).toBeUndefined();
+    expect(warnForMarkers(io, "cstack next: ", a.root, a.runDir)).toBeUndefined();
     expect(out.stdout).toBe("");
     expect(out.stderr).toBe(
-      `cstack plan status: Warning: An earlier break of unit 1 did not finish, and these files of the unit differ from its saved passing run:\n  src/a.ts\nIts patch may still be on disk. ${advice(a.folder)}\n`,
+      `cstack next: Warning: An earlier break of unit 1 did not finish, and these files of the unit differ from its saved passing run:\n  src/a.ts\nIts patch may still be on disk. ${advice(a.folder)}\n`,
     );
     expect(existsSync(back)).toBe(true);
     expect(existsSync(a.folder)).toBe(true);

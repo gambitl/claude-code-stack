@@ -15,8 +15,10 @@ describe("the review guide and the negative criteria", () => {
     expect(part).toContain(
       "Give the reviewer of correctness and the reviewer of security the negative criteria of the ticket too.",
     );
-    expect(part).toContain('`cstack plan section "Negative criteria" --plan <plan file>`');
-    expect(part).toContain("paste the lines of the section, word for word, into the brief of each of them.");
+    expect(part).toContain("Find the line of the heading `## Negative criteria` with `grep -n '^##' <plan file>`.");
+    expect(part).toContain(
+      "Read the section with the Read tool, with an offset and a limit, and paste the lines of the section, word for word, into the brief of each of them.",
+    );
     expect(part).toContain("When the section holds the word `none`, tell them that the ticket has no negative criterion.");
   });
 

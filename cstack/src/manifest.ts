@@ -97,23 +97,6 @@ export const COMMANDS: CommandEntry[] = [
     ticket: 15,
     built: true,
   }),
-  planCommand({
-    usage: "cstack plan status [--plan <file>] [--json]",
-    summary: "Print the status of each unit, taken from the commits.",
-    flags: ["--json"],
-    exitCodes: { 0: OK, 1: "Git and the plan disagree: a commit names a unit that the plan does not have, or a Cstack-Unit value is not a unit number.", 2: USAGE, 3: INVALID },
-    file: "plan-status.ts",
-    ticket: 16,
-    built: true,
-  }),
-  planCommand({
-    usage: "cstack plan section <name> [--plan <file>]",
-    summary: "Print exactly one section of the plan file.",
-    exitCodes: { 0: OK, 2: "No heading matches the name.", 3: "Two headings match, or the plan file is invalid." },
-    file: "plan-section.ts",
-    ticket: 16,
-    built: true,
-  }),
   {
     usage: "cstack hook pre-tool-use",
     summary: "Answer Claude Code before a tool call during a run.",
