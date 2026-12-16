@@ -378,11 +378,41 @@ Independent review: none. The reviewer changed nothing. Judgment calls for the p
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The branch adds `cstack page save`, which checks the page of a run and its pictures, then stores them in the run folder. It also moves the fact check into a module of its own, so that the plan and the page share it, and it writes the decision record ADR-ART-A. It does what the ticket asked. Each of the nine negative criteria has a test, the full suite passed at review, and I ran the 60 page and fact tests again myself: they pass. Nothing needs your decision before you merge.
+
+**What to watch**
+
+- A picture written with a title, such as `![Chart](chart.svg "t")`, is neither stored nor refused. The save succeeds, and the picture is just missing from the HTML page that the ticket for the HTML file (#255) builds. The guides that #256 to #259 rewrite should show the exact form `![<title>](<file name>)`.
+- A source `the ticket <key>` is never checked, so any key passes, in the page and now in the plan too. The check of the sources is one of the five protections of the project. The ticket that checks the sources (#262) should decide whether that is enough.
+- When `cstack publish` runs the old `approval.test.ts` and `hook.test.ts` on the new code, some of their cases fail. That is expected: the fact check left `approval.ts`, and the refusal text of the hook gained a sentence.
+
+**What changed since the plan**
+
+- After the review, two re-exports that the plan kept in `plan/read.ts` were removed, because nothing imports them. `scan()` also gained the list of fenced lines, so that the page reader skips a picture inside a code block.
+
+#### Details
+
+The build matches the plan. The six units each have their commit, and the review found no correctness or security problem. The review log records a full `npm run typecheck && npm test` run with 112 files and 1998 tests passing. I ran `npx vitest run test/page test/page-save.test.ts test/facts.test.ts` in `cstack/` on 2026-12-16, and the 4 files and 60 tests passed.
+
+The blocking question of the question round, two saves at once, is resolved as the user decided. `cstack/src/commands/page-save.ts` checks that `<run folder>/page` is a real folder with `lstatSync` (lines 73-81) before it calls `withCommitLock()` (line 84), so the recursive `mkdirSync` of the lock never follows a link. It passes the unit 0, writes its own refusal messages from the returned process id (lines 85-91), and carries the `WHY:` comment that cites ADR-PVL-B (lines 82-83). The four defaults of the question round are resolved too. The removal of old visuals compares names in lower case (`cstack/src/page/store.ts`, lines 50-56). The writes go visuals first, then `page.md`, then the removals (`store.ts`, lines 44-56). ADR-ART-A says that each run writes its draft in a folder of its own, named after the run. ADR-ART-A and the comment posted on #255 say that the HTML file shows only the visuals that `readPage()` returns.
+
+An image with a title is silently skipped. The visual pattern in `cstack/src/page/read.ts` (line 135) is `!\[([^\]]*)\]\(([^)\s]*)\)`. A target with a space, such as `chart.svg "t"`, does not match, and neither does a title that holds a `]`. So such a line is neither a visual nor a problem. `cstack page save` then succeeds without storing the file, and the maintainer sees no picture and no error. The independent review listed this as a judgment call for the pull request body, and the comment on #255 tells that ticket to treat it as text, which is safe. The risk is only a missing picture. I rejected asking for a fix in this branch, because it is not a security or architecture point and the guides of A2 can show the exact form. A later option is to refuse every `![...](...)` outside a code block that is not a valid visual. If nobody decides, an agent that writes a title loses its picture without a message.
+
+The ticket source is unchecked. `factProblems()` in `cstack/src/facts.ts` skips a source of the form `the ticket <key>`, and `readSource()` accepts any key without spaces. Scope point 1 of the ticket asked for this third kind, so the form itself is locked. But the check of sourced facts is one of the five protections of epic #245, and an agent can now give any fact the source `the ticket X` and pass the check. Because the plan and the page share `readSource()`, a plan fact may use it too, which the independent review noted. This is a new question, non-blocking for this ticket, because the work is complete and correct whatever the answer. It is for the user, and it fits the ticket that checks the sources (#262). Word for word: "Should the check of the sources in #262 accept a source `the ticket <key>` only when the key is the ticket of the run, or one that the tracker knows, instead of any key as today?" If nobody decides, any key keeps passing.
+
+The old test files fail on the new code, as the code mapping foresaw. `cstack/test/plan/approval.test.ts` lost its two blocks on `factProblems()`, and its old version imports `factProblems` from `approval.ts`, which no longer exports it. The old `cstack/test/hook.test.ts` copies the old `WRITE_REASON` word for word. The brief of the run says that this is information for the pull request and never blocks the push.
+
+Two small departures from the plan. The simplicity review removed the re-exports of `FactSource` and `realDate` from `cstack/src/plan/read.ts`, which the plan kept "so that no importer changes", because no file imports them (commit `d0e0c07f`). Unit 2 added a `fenced` set to `scan()` in `cstack/src/markdown-scan.ts`, and unit 3 exported `VISUAL_NAME` from `page/read.ts` for the removal in `store.ts`. None of these changes behaviour. The commit of unit 5 mixes `README.md` and two test files, and the conventions review declined to split it, because the test would fail between the two commits. The executor posted the seven comments on the dependent tickets with one shell loop. That is a matter for the retrospective, not for the code.
+
+Three more facts are for later readers. The new `WRITE_REASON` names `cstack page save`, which the installed `cstack` 0.7.0 does not have, so a run on a released version would point to a missing command. That is acceptable because decision 9 of the epic releases nothing before A3. On a disk that tells case apart, an old `Chart.svg` stays beside a new `chart.svg`, which the user chose on purpose. `scan()` takes a line of three backticks followed by text as a fence start where CommonMark does not, and the comment on #255 warns about it.
+
+I checked security, data model lock-in, scale, failure and rollback, user experience edge cases, operations and cost, reversibility and hidden coupling. Beyond the points above, I found nothing in data model lock-in, scale and performance, operations and cost, and reversibility.
 
 ## Non-blocking questions
 
-none
+Should the check of the sources in #262 accept a source `the ticket <key>` only when the key is the ticket of the run, or one that the tracker knows, instead of any key as today?
 
 ## Pull request
 
