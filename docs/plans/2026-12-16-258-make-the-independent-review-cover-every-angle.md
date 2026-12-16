@@ -472,6 +472,10 @@ Declined, because the prompt text is fixed word for word by the maintainer's dec
 - The security list is the one of the old review guide and names no shell injection or path traversal. The list is a recorded decision.
 - The prompt does not say that fixes come after reading the page. The sentence "Never make a fix that goes against a decision of the page" covers it.
 - The test of "plan file" is case sensitive, and `text.split("---")[1]` relies on no earlier `---`. Both work today.
+Independent review: no change and no fix. Judgment calls for the pull request body:
+- The guide `independent-review.md` on `main` still gives the reviewer the plan file path, not the page path, the ticket key, the tracker name and the target branch. #262 rewrites it.
+- The prompt asks the reviewer to check that no later commit weakened a test, but does not say in one sentence to restore it. The general rule to fix a real bug probably covers it.
+- When the reviewer says the line "no new behaviour" is wrong, the record stays and `cstack publish` still skips the proof of the new tests. This is the non-blocking question below.
 
 ## Briefing
 
