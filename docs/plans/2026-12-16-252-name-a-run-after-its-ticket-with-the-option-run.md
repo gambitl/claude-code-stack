@@ -386,7 +386,15 @@ Scope point 6 of the ticket fixes the start of the run in `ticket.md` as `cstack
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+**Impact notes.** A search of the whole repository found no remaining use of `locatePlan`, `planFileName`, `planCommand` or `cstack/src/plan/locate`. The only `--plan` mentions left in the guides and skills are the start line of `ticket.md` and the eval script `setup.sh`, as planned. `warnForRun()` stays, because `next` and `report submit` still call it with the run name. `cstack next --done ticket` on an already approved plan now says "ticket is already done", which the unit 2 implementer reported and updated its test for.
+
+**Correctness reviewer.** No finding at confidence 80 or above. All six negative criteria have enforcing code and a test that fails without it. Two notes below the threshold need no action: the conflict message could say "undefined" for a state without `plan`, which no code writes today, and a state of `cstack-run/1` is rarely reached because the `current-run` refusal comes first.
+
+**Security reviewer.** No finding at confidence 80 or above. All six criteria are covered. One note at confidence 50: `--plan` on `cstack next` now accepts any readable file inside the repository, not only a `.md` file. The file must still parse as a plan, so it is declined as not exploitable.
+
+**Conventions reviewer.** One finding at confidence 80: `next.ts` kept its own copy of `repositoryRoot()`. Fixed in the commit "fix(cli): reuse the shared repositoryRoot() in cstack next". A second note says that ADR-ART-C line 16 still says ADR-ART-B has no link. It was there before this branch and is declined as outside the ticket.
+
+**Simplicity reviewer.** Three small cuts. The duplicate `repositoryRoot()` is fixed as above. Reading the state three times in `next.ts` and merging the two error branches in `readState()` are declined: they save two to four lines and would touch the messages that the plan fixes word for word.
 
 ## Briefing
 
