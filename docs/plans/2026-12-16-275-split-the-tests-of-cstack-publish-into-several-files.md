@@ -326,7 +326,17 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+**Impact notes.** The branch deletes `cstack/test/publish.test.ts` and adds `run()` and `NO_E2E_LINE` to `cstack/test/helpers/publish-env.ts`. No code, guide, prompt or test outside `docs/plans/` and `docs/retros/` names the old file. `cstack/test/publish-gone-commits.test.ts` imports four names of the helper and keeps its own local `run()`, so it does not clash. The helper changes most often together with `cstack/test/publish.test.ts` and `cstack/src/commands/publish.ts`, and neither source file changed here. No `WHY:` or `DECISION:` comment conflicts with the change.
+
+**Reviewers.** The four reviewers (correctness, security, conventions, simplicity) found nothing at confidence 80 or above, so no fix commit was needed.
+- Correctness: a script compared the 20 `describe` blocks byte for byte with the old file, and all match. `npx vitest list` gives 160 lines on both sides.
+- Security: no secret, private name or home path. The credential-looking strings are test inputs that the cases assert are hidden.
+- Conventions: two commits, docs and tests separate, scope `tests`, no-reply address.
+- Simplicity: no unused import, helper or export.
+- Negative criterion 1: no test in the repository enforces it for good, because the old file is gone. Both the correctness and security reviewers re-checked it with their own scripts and it holds. The proof goes in the pull request, as the plan says.
+- Low-confidence note (about 40, not acted on): `publish-gone-commits.test.ts` could use the shared `run()`, but the ticket says not to change that file.
+
+**Tests.** The implementer ran the typecheck and the full `npm test` (113 files, 1956 tests) on the commit that was reviewed, and the review changed no file.
 
 ## Briefing
 
