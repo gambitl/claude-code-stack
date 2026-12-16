@@ -49,9 +49,8 @@ test("npm pack lists the build, the skills and the guides", async () => {
     "skills/resolve-issue/SKILL.md",
     "skills/resolve-issue/writing.md",
     "skills/resolve-issue/settled-decisions.md",
-    "guides/resolve-issue/ticket.md",
-    "guides/resolve-issue/dependencies.md",
-    "guides/resolve-issue/code-map.md",
+    "guides/resolve-issue/understand.md",
+    "skills/resolve-issue/templates/page.md",
     "guides/resolve-issue/questions.md",
     "guides/resolve-issue/plan.md",
   ]) {

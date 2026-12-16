@@ -6,20 +6,23 @@ const template = readFileSync(
   new URL("../../skills/resolve-issue/templates/plan.md", import.meta.url),
   "utf8",
 );
+const understand = readFileSync(new URL("../../guides/resolve-issue/understand.md", import.meta.url), "utf8");
+const move = understand.slice(understand.indexOf("## Start the work"), understand.indexOf("## Explore the code"));
 const start = build.slice(build.indexOf("## Start"), build.indexOf("## Build the units"));
 
-describe("the Start section of the build guide", () => {
+describe("the Start work section of the understand guide", () => {
   it("moves the ticket with cstack tracker move", () => {
-    expect(start).toContain(`cstack tracker move '<key>' --to "in progress" --tracker <name>`);
+    expect(move).toContain(`cstack tracker move '<key>' --to "in progress" --tracker <name>`);
   });
 
   it("explains the refused state name, the missing label and exit code 4", () => {
-    expect(start).toContain("exit code `4`");
-    expect(start).toContain("own connection");
-    expect(start).toMatch(/never create (a|the) label/i);
-    expect(start).toContain("Hand-off log");
+    expect(move).toContain("exit code `4`");
+    expect(move).toContain("own connection");
+    expect(move).toMatch(/never create (a|the) label/i);
   });
+});
 
+describe("the Start section of the build guide", () => {
   it("keeps the current branch when git rev-list shows no commit that the target branch lacks", () => {
     expect(start).toContain("git rev-list --count <target branch>..HEAD");
     expect(start).not.toContain("cstack wave");

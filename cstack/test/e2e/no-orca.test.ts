@@ -8,7 +8,7 @@ import { createChain, type Chain } from "./chain.js";
 const CSTACK = join(import.meta.dirname, "..", "..");
 const GUIDES = join(CSTACK, "guides", "resolve-issue");
 const read = (...parts: string[]) => readFileSync(join(...parts), "utf8");
-const TICKET_GUIDE = read(GUIDES, "ticket.md");
+const TICKET_GUIDE = read(GUIDES, "understand.md");
 const DOCUMENT_GUIDE = read(GUIDES, "document.md");
 const PUBLISH_GUIDE = read(GUIDES, "publish.md");
 

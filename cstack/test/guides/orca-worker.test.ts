@@ -16,16 +16,6 @@ function section(text: string, heading: string): string {
   return next < 0 ? rest : rest.slice(0, next);
 }
 
-/** The part of a guide between the line that starts with `from` and the next line that starts with `to`. */
-function between(text: string, from: string, to: string): string {
-  const lines = text.split("\n");
-  const start = lines.findIndex((l) => l.startsWith(from));
-  expect(start, `no line starts with "${from}"`).toBeGreaterThanOrEqual(0);
-  const end = lines.findIndex((l, i) => i > start && l.startsWith(to));
-  expect(end, `no line after "${from}" starts with "${to}"`).toBeGreaterThan(start);
-  return lines.slice(start, end).join("\n");
-}
-
 const DEFINES =
   "A session is an Orca worker when its prompt opens with Orca's preamble, which gives a task ID and a dispatch ID.";
 const OLD_FIRST = "The user answers in this chat, also when this session is an Orca worker.";
@@ -43,12 +33,6 @@ const PLACES = [
     part: (text: string) => section(text, "The approval gate"),
     sends:
       "An Orca worker sends the gate and every question of this guide to the coordinator as `cstack guide coordinator-questions` says, never with the harness's question tool.",
-  },
-  {
-    file: "dependencies.md",
-    part: (text: string) => between(text, "- Stop.", "When the user goes on anyway"),
-    sends:
-      "An Orca worker sends the open blockers and the three answers to the coordinator as `cstack guide coordinator-questions` says, never with the harness's question tool.",
   },
 ];
 
