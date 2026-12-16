@@ -386,7 +386,16 @@ Should `cstack publish` refuse the push when the run state records the line "no 
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes. The removed symbols (`lineInApprovedPlan`, `approved.ts`, `headerValue`, `late`, the `planFile` option, the unit group of `listOldTests()`) have no caller left in `cstack/src` or `cstack/test`. `noGoneCommit`, `buildDone`, `commitOnBranch`, `listUnitCommits` and `listCommitFiles` stay, because `cstack next` and `run-progress` use them. The body of ADR-PTP-A still describes the late notice, and only its Status line changed, as the decisions say. The publish guide still mentions the plan file outside the parts that this ticket changes, and #262 follows.
+
+Correctness reviewer: no finding. It checked all 15 negative criteria against code and tests, and ran a mutation on the `git log` failure that the test caught.
+Security reviewer: no finding. The title and body reach the forge as arguments without a shell, and the page is read through `lstat` from the git folder.
+Conventions reviewer: one stale comment on `noNewBehaviour` in `new-tests.ts`. Fixed in a `fix(cli)` commit. Its two other notes are below.
+Simplicity reviewer: three cuts of about 14 lines in total.
+- Making `listOldTests()` return the list without the `{ target }` object: declined, because `## Decisions` says it returns `{ target }`.
+- Letting `brokenRules()` return the parsed pull request, to remove the casts, and merging the `targetUsable` flag: declined as follow-ups. They work and are tested, and the rewrite risks the rule order that the decisions fix.
+- A stronger test that `cstack publish` never opens the plan file: declined, because the source scan already covers it.
+Notes below the bar, with no change: `readStoredPage()` hides a read error as "no page", and the guide paragraph on the no-new-behaviour record does not say that a new review is needed, though the refusal says it.
 
 ## Briefing
 
