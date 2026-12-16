@@ -365,7 +365,9 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on ticket #256: https://github.com/gambitl/claude-code-stack/issues/256
+- Comment on the dependent ticket #262: https://github.com/gambitl/claude-code-stack/issues/262
+- No decision record, README, specification or release note change, as the "Documentation duties" say.
 
 ## Executor notes
 
