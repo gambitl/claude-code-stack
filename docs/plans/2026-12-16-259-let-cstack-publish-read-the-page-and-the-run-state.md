@@ -493,8 +493,7 @@ Fixes #259
 - The implementer of unit 5 did not run `check-wording.ts` on its new guide sentences. The guide tests and `skill-size.test.ts` passed on the real file.
 
 ## Hand-off log
-
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-16: executor run built units 1 to 7, ran the four reviews and the independent review (one fix), rebased onto main without conflict, documented the ticket, and drafted the pull request. Returned a done report.
 
 ## History
 
@@ -546,4 +545,3 @@ The user answered through the coordinator on 2026-12-16. They chose to add the r
 <phase plan: the architecture blueprints, with the recommendation marked and the approach the user chose, or nothing when there was no real choice>
 
 - 2026-12-16: executor run started the build. Moved the ticket to "in progress" with cstack tracker move. Ran npm ci in cstack/.
-- 2026-12-16: executor run built units 1 to 7, ran the four reviews and the independent review (one fix), rebased onto main without conflict, documented the ticket, and drafted the pull request. Returned a done report.
