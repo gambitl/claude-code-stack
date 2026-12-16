@@ -318,6 +318,8 @@ none
 
 ## Review log
 
+Impact notes (2026-12-16): the changed symbols are `RunState` (new optional fields), the new lists and types in `run-state.ts`, `waitingStop()`, `recordBranches()`, the usage line and the options of `report submit`, and the new module `report/records.ts`. Dependents found: `report-submit.ts`, `manifest.ts`, `checkReport()` (unchanged, still refuses an unknown kind by itself), the tests `report.test.ts`, `run-state.test.ts`, `manifest.test.ts`, `cli.test.ts`, `manifest-implemented.test.ts`, `marker-warning.test.ts`, and the guides and prompts that mention `report submit` with `--run` only (they stay right, since the new options are optional). The full suite and the type check passed after unit 2.
+
 ## Briefing
 
 ## Non-blocking questions
