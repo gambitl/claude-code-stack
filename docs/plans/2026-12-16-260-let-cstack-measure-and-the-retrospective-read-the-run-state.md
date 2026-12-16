@@ -399,7 +399,10 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Unit 1 implementer: the full `npm test` showed one 5-second timeout in `test/next.test.ts` on a busy machine. The file passed alone (60 of 60).
+- Units 2 and 3 needed no new source code, because unit 1 already built the branch-worktree root and the marker warning. Unit 2 became an empty commit with its trailer.
+- Unit 3 did not reuse `leaveMarker()`, because its warning text names the marker folder and the measure sentence must not.
+- Unit 1 left `README.md` alone, as its text named no README. Unit 5 did it.
 
 ## Hand-off log
 
@@ -462,3 +465,4 @@ At the first approval gate, on 2026-12-16, the user asked through the coordinato
 <phase plan: the architecture blueprints, with the recommendation marked and the approach the user chose, or nothing when there was no real choice>
 
 - 2026-12-16, executor run 1, phase build: moved ticket #260 to "in progress" with `cstack tracker move`. It printed "Moved" and exited with 0.
+- 2026-12-16, executor run 1, phase build: built units 1 to 5 with fresh implementers, one at a time. Each has a commit with its `Cstack-Unit` trailer.
