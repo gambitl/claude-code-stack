@@ -403,7 +403,10 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- README section "Measure a run" and the list of commands: `README.md`, commit 08ea0d9b, corrected in eb007f5c and 56edd3b0.
+- Comment on #262 about the phase names, the start times, the end of the deliver phase and the branch: https://github.com/gambitl/claude-code-stack/issues/262 (posted).
+- Closing comment on #260: saved as a waiting comment, which `cstack publish` posts with the link of the pull request once the checks are green.
+- No decision record, because ticket #260 and ADR-ART-B already hold the decisions.
 
 ## Executor notes
 
