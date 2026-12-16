@@ -1,3 +1,4 @@
+import { defaultBranch } from "./branches.js";
 import { pageFactProblems } from "./page/check.js";
 import { readPage } from "./page/read.js";
 import { readStoredPage } from "./page/store.js";
@@ -100,15 +101,19 @@ const advisorBeforeCode: PhaseCheck = ({ state, run }) => {
   return stop.answer ? [] : [waitingLine(stop, run)];
 };
 
-const branchProblems: PhaseCheck = ({ branch, targetBranch }) => {
+const branchProblems: PhaseCheck = ({ root, branch, targetBranch }) => {
   const current = branch();
   if (current === undefined) return ["No branch is checked out. Check out the branch of the run, then close the check phase again."];
   const target = targetBranch();
   if (target === undefined) {
     return ["cstack cannot find the default branch, because `refs/remotes/origin/HEAD` is missing. Name the target branch with `--target <branch>`."];
   }
-  return current === target
-    ? [`The checked-out branch \`${current}\` is the target branch. Create the branch of the run, then close the check phase again.`]
+  if (current === target) {
+    return [`The checked-out branch \`${current}\` is the target branch. Create the branch of the run, then close the check phase again.`];
+  }
+  // WHY: a target other than the default branch must not let the run push the default branch itself.
+  return current === defaultBranch(root)
+    ? [`The checked-out branch \`${current}\` is the default branch of the repository. Create the branch of the run, then close the check phase again.`]
     : [];
 };
 

@@ -333,6 +333,25 @@ describe("cstack next", () => {
       expect(state(dir).targetBranch).toBeUndefined();
     });
 
+    it("refuses when the checked-out branch is the default branch, even with another --target", async () => {
+      const dir = makeRepo();
+      passing(dir);
+      git(dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+      const result = await run(dir, "--done", "check", "--run", "1", "--target", "develop");
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain("The checked-out branch `main` is the default branch of the repository. Create the branch of the run, then close the check phase again.\n");
+      expect(state(dir).branch).toBeUndefined();
+    });
+
+    it("refuses a --target that git accepts but that is not a plain branch name", async () => {
+      const dir = makeRepo();
+      passing(dir);
+      onRunBranch(dir);
+      const result = await run(dir, "--done", "check", "--run", "1", "--target", "@{-1}");
+      expect(result.code).toBe(2);
+      expect(result.stderr).toContain("The target branch `@{-1}` is not a valid branch name.");
+    });
+
     it("refuses with no --target and no default branch", async () => {
       const dir = makeRepo();
       passing(dir);

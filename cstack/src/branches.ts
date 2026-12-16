@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { isBranchName } from "./plan/read.js";
 
 function git(cwd: string, args: string[]): string | undefined {
   const result = spawnSync("git", args, { cwd, encoding: "utf8" });
@@ -16,5 +17,5 @@ export function defaultBranch(cwd: string): string | undefined {
 
 /** Says whether git accepts the name as a branch name. A name that starts with `-` is refused too. */
 export function isValidBranchName(cwd: string, name: string): boolean {
-  return !name.startsWith("-") && spawnSync("git", ["check-ref-format", "--branch", name], { cwd }).status === 0;
+  return isBranchName(name) && !name.startsWith("-") && spawnSync("git", ["check-ref-format", "--branch", name], { cwd }).status === 0;
 }
