@@ -415,7 +415,11 @@ Independent review: one fix, in commit f6be0e11. `listCommitFiles()` in `cstack/
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Ticket comment on #259: https://github.com/gambitl/claude-code-stack/issues/259. It waits for the pull request link and is posted by `cstack publish` once the checks are green.
+- Comment on #262, the ticket that this one feeds: https://github.com/gambitl/claude-code-stack/issues/262
+- Comment on #258, the ticket that rewrites the prompt of the independent reviewer: https://github.com/gambitl/claude-code-stack/issues/258
+- `docs/decisions/ADR-PVL-C-which-old-tests-the-publish-step-runs.md` and `docs/decisions/ADR-PTP-A-what-proves-a-ticket-at-the-push.md`: Status lines updated in commit cfde6c20.
+- `README.md`: the line about `cstack publish` and the line about the commit of an implementer.
 
 ## Executor notes
 
