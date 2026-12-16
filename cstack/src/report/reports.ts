@@ -16,11 +16,11 @@ export interface Report {
   text: string;
 }
 
-/** `root` is the repository root. `run` is the run name. `planFile` is the plan path from that root. */
+/** `root` is the repository root. `run` is the run name. `planFile` is the plan path from that root, when the caller has one. */
 export interface Where {
   root: string;
   run: string;
-  planFile: string;
+  planFile?: string;
 }
 
 const MAX_PATHS = 10;
@@ -124,6 +124,7 @@ export function checkReport(report: Report, where: Where): string[] {
       ? [`The worktree has changes other than the plan file: ${listPaths(changed)}. Commit them, then submit the report again. Nothing was saved.`]
       : [];
   }
+  if (where.planFile === undefined) throw new RunStateError("This report needs the plan file of the run.");
   const plan = readPlan(readFileSync(join(where.root, where.planFile), "utf8"));
   return checkExecutor(report, where, plan);
 }

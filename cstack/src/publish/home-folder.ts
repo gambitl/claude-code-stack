@@ -91,7 +91,7 @@ function addedLines(patch: string): { file: string; line: number; text: string }
 
 /** Gives the refusals for a push that would make a path of the home folder public. The list is empty when the push is fine. */
 export function homeFolderProblems(git: Git, home: string | undefined, target: string, pullRequest?: { title: string; body: string }): string[] {
-  // brokenRules() refuses a checked-out branch that differs from the plan, so HEAD names the branch.
+  // brokenRules() refuses a checked-out branch that differs from the run state, so HEAD names the branch.
   const branch = git(["symbolic-ref", "--short", "-q", "HEAD"]).stdout.trim();
   const forms = homeForms(home);
   if (forms.length === 0) return [];

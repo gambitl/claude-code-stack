@@ -231,8 +231,8 @@ describe("cstack publish runs the old tests before the push", () => {
   const SNAP = "test/snap.test.ts";
   const SNAP_FILE = "test/__snapshots__/snap.test.ts.snap";
   const SNAP_LINE = "snapshot prints the value: src/value.txt\n";
-  const snapEnv = (plan?: (text: string) => string) => {
-    const env = makePublishEnv({ onMain: { ...onMain, [SNAP]: SNAP_LINE, [SNAP_FILE]: "prints the value = good\n" }, ...(plan === undefined ? {} : { plan }) });
+  const snapEnv = () => {
+    const env = makePublishEnv({ onMain: { ...onMain, [SNAP]: SNAP_LINE, [SNAP_FILE]: "prints the value = good\n" } });
     commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
     proves(env);
     env.scenario(scenario);

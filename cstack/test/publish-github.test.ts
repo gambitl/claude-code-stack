@@ -1,9 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { readPlan } from "../src/plan/read.js";
 import { runFolder } from "../src/run-state.js";
-import { PLAN_PATH, RUN_NAME, makePublishEnv, run, NO_E2E_LINE, type Answer, type PublishEnv } from "./helpers/publish-env.js";
+import { RUN_NAME, makePublishEnv, run, NO_E2E_LINE, storedPullRequest, type Answer, type PublishEnv } from "./helpers/publish-env.js";
 import { commitFiles, commitPlan, git } from "./helpers/plan-repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
@@ -24,18 +23,39 @@ describe("cstack publish pushes once and opens the pull request on GitHub", () =
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(0);
     expect(env.pushes()).toEqual([`${branchRef} ${head(env)}`]);
-    const plan = readPlan(readFileSync(join(env.repo, PLAN_PATH), "utf8"));
+    const pullRequest = storedPullRequest(env);
     expect(creates(env)).toHaveLength(1);
     const args = creates(env)[0].args;
-    expect(args).toEqual(expect.arrayContaining(["--base", "main", "--head", "gambitl/units", `--title=${plan.pullRequest!.title}`]));
+    expect(args).toEqual(expect.arrayContaining(["--base", "main", "--head", "gambitl/units", `--title=${pullRequest.title}`]));
     expect(env.bodies()).toHaveLength(1);
-    expect(env.bodies()[0].startsWith(`${plan.pullRequest!.body}\n\n`)).toBe(true);
+    expect(env.bodies()[0].startsWith(`${pullRequest.body}\n\n`)).toBe(true);
     expect(env.bodies()[0]).toContain(NO_E2E_LINE);
     for (const c of env.calls().filter((c) => c.program === "gh" && c.args[0] === "pr")) {
       expect(c.args.join(" ")).toContain("--repo github.com/o/r");
     }
     expect(record(env)).toMatchObject({ pullRequest: LINK, pushes: [{ commit: head(env) }] });
     expect(out.stdout).toContain(LINK);
+  });
+
+  it("pushes a branch whose commits carry no Cstack-Unit trailer", async () => {
+    const env = makePublishEnv();
+    env.scenario(created);
+    expect(git(env.repo, "log", "--format=%B", "main..HEAD")).not.toContain("Cstack-Unit");
+    const { code } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(env.pushes()).toEqual([`${branchRef} ${head(env)}`]);
+  });
+
+  it("pushes the run of a stop once the answer is recorded", async () => {
+    const stop = { number: 1, time: "2026-12-01T10:00:00.000Z", topic: "architecture" as const, question: "Which flag?", moment: "after-build" as const };
+    const open = makePublishEnv({ state: (state) => ({ ...state, stops: [stop] }) });
+    open.scenario(created);
+    expect((await run(open, ["--grace", "0"])).code).toBe(1);
+    expect(open.pushes()).toEqual([]);
+    const answered = makePublishEnv({ state: (state) => ({ ...state, stops: [{ ...stop, answer: { time: "2026-12-01T11:00:00.000Z", text: "Use the flag." } }] }) });
+    answered.scenario(created);
+    expect((await run(answered, ["--grace", "0"])).code).toBe(0);
+    expect(answered.pushes()).toEqual([`${branchRef} ${head(answered)}`]);
   });
 
   it("opens no second pull request after a new commit, and pushes once more", async () => {
@@ -100,7 +120,7 @@ describe("cstack publish pushes once and opens the pull request on GitHub", () =
 
   it("passes a hostile title and a body with backticks byte for byte, and runs no shell", async () => {
     const env = makePublishEnv({
-      plan: (t) => t.replace("Title: feat(cli): read the plan file", "Title: x $(touch pwned) `id`").replace("It reads the plan.", "Body `touch pwned2` $(touch pwned3)"),
+      page: (t) => t.replace("Title: feat(cli): read the page", "Title: x $(touch pwned) `id`").replace("It reads the page.", "Body `touch pwned2` $(touch pwned3)"),
     });
     env.scenario(created);
     const { code } = await run(env, ["--grace", "0"]);
@@ -360,9 +380,9 @@ describe("cstack publish updates the section of the checks at every push", () =>
     env.scenario({ "gh pr create": { stdout: `${LINK}\n` } });
     const { code } = await run(env, ["--grace", "0"]);
     expect(code).toBe(0);
-    const plan = readPlan(readFileSync(join(env.repo, PLAN_PATH), "utf8"));
+    const pullRequest = storedPullRequest(env);
     const body = env.bodies()[0];
-    expect(body.startsWith(`${plan.pullRequest!.body}\n\n${START}\n## Checks at the push\n`)).toBe(true);
+    expect(body.startsWith(`${pullRequest.body}\n\n${START}\n## Checks at the push\n`)).toBe(true);
     // The line about the integration and end-to-end tests is inside the section, before its closing marker.
     expect(body.endsWith(`\n\n${NO_E2E_LINE}\n${END}`)).toBe(true);
     expect(count(body, START)).toBe(1);

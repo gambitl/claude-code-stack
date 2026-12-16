@@ -5,7 +5,8 @@ import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runFolder } from "../src/run-state.js";
 import { publish } from "../src/commands/publish.js";
-import { PLAN_PATH, RUN_NAME, makePublishEnv, run, type PublishEnv } from "./helpers/publish-env.js";
+import { RUN_NAME, makePublishEnv, run, type PublishEnv } from "./helpers/publish-env.js";
+import type { RunState } from "../src/run-state.js";
 import { collect, commitPlan, git } from "./helpers/plan-repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
@@ -138,11 +139,10 @@ describe("cstack publish runs the new tests on the old code before the push", ()
     expect(code).toBe(1);
   });
 
-  const LINE = "No new behaviour: the change only moves code";
-  const withLine = (text: string) => text.replace(/^(## Implementation units\n)/m, `$1\n${LINE}\n`);
+  const withLine = (state: RunState): RunState => ({ ...state, noNewBehaviour: { reason: "the change only moves code", time: "2026-01-01T00:00:00.000Z" } });
 
-  it("skips the check when the plan has the line No new behaviour, and gives its reason in the summary", async () => {
-    const env = makePublishEnv({ onMain, plan: withLine });
+  it("skips the check when the run state has the line no new behaviour, and gives its reason in the summary", async () => {
+    const env = makePublishEnv({ onMain, state: withLine });
     commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
     env.scenario(scenario);
     change(env, { "src/value.txt": "bad\n", [NEW]: "case value changed: src/value.txt holds bad\n" });
@@ -151,11 +151,11 @@ describe("cstack publish runs the new tests on the old code before the push", ()
     expect(env.runner.log()).not.toContain(NEW);
     expect(out.stdout).toContain("publish: new tests: no new behaviour on commit ");
     expect(out.stdout).toContain(": the change only moves code");
-    expect(out.stdout).not.toContain("after the approval of the plan");
+    expect(out.stdout).not.toContain("after the approval");
     expect(pushedUnits(env)).toHaveLength(1);
     expect(record(env).newTests.result).toBe("no new behaviour");
     expect(env.bodies()[0]).toContain("This check did not run, because the run state says that this ticket adds no new behaviour: the change only moves code");
-    expect(env.bodies()[0]).not.toContain("after the approval of the plan");
+    expect(env.bodies()[0]).not.toContain("after the approval");
   });
 
   it("does not run the check when the settings have no testCommands, says so, and pushes", async () => {
@@ -231,7 +231,7 @@ describe("cstack publish --checks-only", () => {
   it("exits with 2 for --plan, which this command no longer takes", async () => {
     const env = envWith();
     const { io } = collect();
-    expect(await publish(["--plan", PLAN_PATH], io, env.deps)).toBe(2);
+    expect(await publish(["--plan", "docs/plans/ready.md"], io, env.deps)).toBe(2);
   });
 
   it("prints the usage line of the manifest for an unknown flag", async () => {
