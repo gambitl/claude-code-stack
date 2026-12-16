@@ -386,11 +386,15 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- `cstack/node_modules` was missing in the worktree, so I ran `npm ci` in `cstack/` before the first unit. It worked.
+- `cstack tracker move '#253' --to "in progress" --tracker github` printed "Moved" but the tool call showed exit code 1 once. The label move looked done, so I went on.
+- The implementers ran only the tests of their own units, never the full `npm test`. The full run is left to the review phases.
+- Unit 2 added a `fenced` field to `scan()`, which the unit did not name. Unit 3 exported `VISUAL_NAME` from `page/read.ts`, also not named. Both are small and change no behaviour.
+- Unit 6 did not run `check-wording.ts` on the ADR text, and it did not check the ticket number on the ADR's Ticket line.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-16, executor run 1: moved ticket #253 to "in progress" with `cstack tracker move`, committed the plan file, ran `npm ci`, and built units 1 to 6 with one implementer each, in order. Every unit has its commit with its `Cstack-Unit` trailer. No report yet; the run goes on to the review phases.
 
 ## History
 
