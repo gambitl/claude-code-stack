@@ -187,36 +187,59 @@ describe("the CTO advisor prompt", () => {
     expect(sentences.some((s) => s === "Otherwise, read it once.")).toBe(true);
   });
 
-  it("no longer says that it reads the three files in full", () => {
-    expect(text).not.toContain("Read the three files in full");
+  it("lists the page path and the run name once each among its inputs", () => {
+    const inputs = text.split("## Inputs")[1]!.split("\n## ")[0]!.split("\n").filter((l) => l.startsWith("- "));
+    expect(inputs.filter((l) => l.startsWith("- The page path."))).toHaveLength(1);
+    expect(inputs.filter((l) => l.startsWith("- The run name."))).toHaveLength(1);
   });
 
-  it("reads the plan file and the writing guide in full, the History part included", () => {
-    expect(sentences.some((s) => s.includes("Read the plan file and the writing guide in full") && s.includes("History part"))).toBe(true);
+  it("names the moments before-code and after-build, and neither before-plan nor plan-delta", () => {
+    expect(text).toContain("`before-code`");
+    expect(text).toContain("`after-build`");
+    expect(text).not.toContain("before-plan");
+    expect(text).not.toContain("plan-delta");
   });
 
-  it("has the section Facts and their sources before What to look for", () => {
-    const facts = text.indexOf("## Facts and their sources");
-    expect(facts).toBeGreaterThan(-1);
-    expect(facts).toBeLessThan(text.indexOf("## What to look for"));
+  it("names the three verdicts, the four topic words and the four topic names", () => {
+    for (const word of ["go", "stop", "send-back", "architecture", "shared-structure", "complexity", "security"]) {
+      expect(text, word).toContain(`\`${word}\``);
+    }
+    for (const name of ["architecture decision", "shared structure", "algorithmic complexity", "strong security decision"]) {
+      expect(text, name).toContain(name);
+    }
   });
 
-  it("asks for the file and the line of every fact, in the detailed version", () => {
-    expect(sentences.some((s) => s.includes("Every fact about the code") && s.includes("the file and the line") && s.includes("detailed version"))).toBe(true);
+  it("says that a choice outside the four topics is never a stop", () => {
+    expect(sentences.some((s) => s === "A choice outside the four topics is never a stop.")).toBe(true);
   });
 
-  it("writes the facts of the plan under its Facts section, with nothing after the source", () => {
-    expect(sentences.some((s) => s.includes("`## Facts` section") && s.includes("template comment"))).toBe(true);
-    expect(sentences.some((s) => s === "Nothing may follow the source.")).toBe(true);
+  it("holds a cstack report submit call with --run for each verdict kind", async () => {
+    const { VERDICTS } = await import("../src/run-state.js");
+    expect([...VERDICTS]).toEqual(["go", "stop", "send-back"]);
+    for (const kind of VERDICTS) {
+      const line = text.split("\n").find((l) => l.includes(`cstack report submit ${kind} `));
+      expect(line, kind).toBeDefined();
+      expect(line!.slice(line!.indexOf(`cstack report submit ${kind} `))).toContain("--run <run name>");
+    }
   });
 
-  it("puts a fact that no file shows in the first group", () => {
-    expect(sentences.some((s) => s.includes("fact that no file shows") && s.includes("answer from a person") && s.includes("first group"))).toBe(true);
+  it("keeps model opus and effort high, and names two moments in its description", () => {
+    const header = text.split("---")[1];
+    expect(header).toContain("model: opus");
+    expect(header).toContain("effort: high");
+    const description = header.split("\n").find((l) => l.startsWith("description:"))!;
+    expect(description).toContain("two moments");
+    expect(description).not.toContain("three moments");
   });
 
-  it("puts a change to something that the ticket fixes in the first group", () => {
-    expect(sentences.some((s) => s.includes("change to something that the ticket fixes") && s.includes("function signature") && s.includes("first group"))).toBe(true);
-    expect(text).toContain("a change to the ticket's acceptance criteria or to anything else that the ticket fixes");
+  it("forbids writing the page or any file of the run folder", () => {
+    expect(sentences.some((s) => s.includes("Never write the page or any file of the run folder"))).toBe(true);
+  });
+
+  it("names neither the plan file, History, Facts nor page save", () => {
+    for (const banned of ["plan file", "History", "## Facts", "page save"]) {
+      expect(text.includes(banned), banned).toBe(false);
+    }
   });
 });
 
