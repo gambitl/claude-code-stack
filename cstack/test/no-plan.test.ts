@@ -11,6 +11,12 @@ function sourceFiles(dir: string): string[] {
   );
 }
 
+function textFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? textFiles(join(dir, entry.name)) : /\.(md|json)$/.test(entry.name) ? [join(dir, entry.name)] : [],
+  );
+}
+
 describe("the plan file is gone", () => {
   it("has no file under src that imports from a folder named plan", () => {
     const importsPlan = /from\s+["'](?:\.\.?\/)+(?:[\w-]+\/)*plan\/[^"']*["']/;
@@ -20,5 +26,17 @@ describe("the plan file is gone", () => {
 
   it("has no command with the flag --plan", () => {
     expect(COMMANDS.filter((command) => command.flags.includes("--plan")).map((command) => command.usage)).toEqual([]);
+  });
+
+  it("has no skill or guide that names docs/plans/, templates/plan.md or the plan file", () => {
+    const words = ["docs/plans/", "templates/plan.md", "the plan file"];
+    const root = join(src, "..");
+    const offenders = [join(root, "skills"), join(root, "guides")]
+      .flatMap((dir) => textFiles(dir))
+      .flatMap((file) => {
+        const text = readFileSync(file, "utf8").toLowerCase();
+        return words.filter((word) => text.includes(word)).map((word) => `${file.slice(root.length + 1)} names ${word}`);
+      });
+    expect(offenders).toEqual([]);
   });
 });

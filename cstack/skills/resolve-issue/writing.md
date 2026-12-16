@@ -1,6 +1,6 @@
 # Writing guide
 
-Read this guide before you write anything a person will read. That covers your messages in the conversation, the blocks of the plan file that the user sees, the pull request, ticket comments and decision records. A helper that only reports to another agent, such as an implementer or a code reviewer, does not need it.
+Read this guide before you write anything a person will read. That covers your messages in the conversation, the blocks of the page that the user sees, the pull request, ticket comments and decision records. A helper that only reports to another agent, such as the builder or the independent reviewer, does not need it.
 
 The team that uses this skill likes its workflow. What they complain about is how it writes. Its texts are so long and so formal that nobody reads them to the end. A question that nobody reads is a question nobody answered, so this guide matters as much as the tests.
 
@@ -12,9 +12,9 @@ So do not explain what a developer already knows, such as what a merge commit, a
 
 ## Language
 
-Write your messages in the conversation in the language the user writes in. Match their tone too: if they say "tu" in French, say "tu". The plan file header records this language under "Conversation language".
+Write your messages in the conversation in the language the user writes in. Match their tone too: if they say "tu" in French, say "tu".
 
-Everything that stays is written in the records language that `cstack next` prints from the settings, which is English by default. That means the plan file, commits, the pull request, ticket comments, decision records and the retrospective. A question drafted for someone outside the conversation is written in the language of the place where it will be sent, and the user sees it in that language.
+Everything that stays is written in the records language that `cstack next` prints from the settings, which is English by default. That means commits, the pull request, ticket comments, decision records and the retrospective. A question drafted for someone outside the conversation is written in the language of the place where it will be sent, and the user sees it in that language.
 
 ## Talk like a colleague
 
@@ -25,7 +25,7 @@ Write the way a senior colleague explains things out loud at their desk. Before 
 - Write prose by default. Use a list only for several items of the same kind, such as questions to answer.
 - Never put a label in front of each paragraph, such as "What this is about." or "Why it matters here.". Say it in the sentence instead.
 - Name a ticket by what it does, followed by its id, the first time you mention it: "the ticket that deletes the old tenants (ABC-123)". Put at most two ids in one sentence.
-- Say "I" when you talk about yourself. Never mention "the main agent", "the executor", "the advisor" or "the run": the reader does not know these roles.
+- Say "I" when you talk about yourself. Never mention "the main agent", "the builder", "the advisor" or "the run": the reader does not know these roles.
 - Do not announce what you are about to say, and do not sum up what you just said.
 - Never write "Note that", "It is worth noting", "Importantly", "Crucially" or "Let me".
 
@@ -45,7 +45,7 @@ The skill uses its own words so that its agents understand each other. The reade
 
 ## Length
 
-The reader has to read all of your text. If it takes more than two minutes to read, it is too long. Put the detail in the plan file and tell the reader where it is.
+The reader has to read all of your text. If it takes more than two minutes to read, it is too long. Put the detail in the page and tell the reader where it is.
 
 ## Example
 

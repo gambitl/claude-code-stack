@@ -4,156 +4,6 @@ import { orcaWorkerSentences } from "./helpers/orca-workers.js";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-describe("the implementer prompt", () => {
-  describe("its rules", () => {
-    const text = read("../skills/resolve-issue/agents/implementer.md");
-    const sentences = text.split(/(?<=[.!?])\s+/);
-    const has = (...parts: string[]) => sentences.some((s) => parts.every((p) => s.includes(p)));
-
-    it("keeps the two install rules", () => {
-      expect(has("Never run another install command", "npm install")).toBe(true);
-      expect(has("asks you to install", "does not change the lock file", "npm ci")).toBe(true);
-    });
-
-    it("names neither a helper id, a setup command nor a cstack helper command", () => {
-      const inputs = text.slice(text.indexOf("## Inputs"), text.indexOf("## How you work"));
-      expect(inputs).not.toContain("helper id");
-      expect(inputs).not.toContain("setup command");
-      expect(inputs).toContain("The repository path");
-      expect(text).not.toContain("cstack helper");
-    });
-
-    it("reads the conventions file only when the context does not show it", () => {
-      expect(has("already shows the text of the conventions file", "`CLAUDE.md`", "do not read it again")).toBe(true);
-      expect(has("Otherwise, read it once")).toBe(true);
-    });
-  });
-});
-
-describe("the implementer prompt without the unit commands", () => {
-  const text = read("../skills/resolve-issue/agents/implementer.md");
-  const sentences = text.split(/(?<=[.!?])\s+/);
-  const has = (...parts: string[]) => sentences.some((s) => parts.every((p) => s.includes(p)));
-
-  it("names no cstack unit command, and commits with git commit and the line Cstack-Unit written in the command", () => {
-    expect(text).not.toContain("cstack unit");
-    expect(text).toContain('git commit --trailer "Cstack-Unit: <n>" -m "<message>" -- <files>');
-    expect(has("Put the message between single quotes in place of the double quotes", "write each single quote inside it as")).toBe(true);
-  });
-
-  it("reads the sections of the plan with the Read tool, and names no cstack plan command", () => {
-    expect(text).toContain(
-      "Then read only these sections of the plan: `Unit <n>`, `Decisions`, `Architecture`, `Code mapping`, `Where things are today`, `Scope`, `Acceptance`, and the CTO review block when the ticket has one.",
-    );
-    expect(text).toContain(
-      "Find the line of each heading with `grep -n '^##' <plan file>`, and read each section with the Read tool, with an offset and a limit.",
-    );
-    expect(text).not.toContain("cstack plan");
-    expect(text).not.toContain("Every `cstack` command below takes");
-  });
-
-  it("stages each file of the unit by name and never the plan file", () => {
-    expect(has("Stage each file that you changed for your unit by name", "`git add -- <file>`", "never stage the plan file")).toBe(true);
-  });
-
-  it("checks the line of the commit with git log -1 and reports stuck when it is missing", () => {
-    expect(has("run `git log -1`", "ends with the line `Cstack-Unit: <n>`")).toBe(true);
-    expect(has("When the line is missing, report stuck", "the hook refuses to change a commit that is already made")).toBe(true);
-  });
-
-  it("writes the code and the tests in the order the implementer prefers, and runs the test files of the unit", () => {
-    expect(text).toContain("4. Write the code and the tests of your unit, in the order you prefer.");
-    expect(has("Run the test files of your unit, as the conventions file says", "every case of your unit passes")).toBe(true);
-    expect(text).not.toContain("Write no source code before");
-    expect(has("The unit cannot be done without a change of behaviour that it does not mention")).toBe(true);
-    expect(has("every file that you changed and that your unit does not name")).toBe(true);
-  });
-
-  it("names neither cstack unit nor the audit in the escalation prompt", () => {
-    const escalation = read("../skills/resolve-issue/agents/implementer-escalation.md");
-    expect(escalation).not.toContain("cstack unit");
-    expect(escalation.toLowerCase()).not.toContain("audit");
-  });
-});
-
-describe("the implementer prompt for version 4 of the plan", () => {
-  const text = read("../skills/resolve-issue/agents/implementer.md");
-
-  it("names no unit line that version 4 removed, and still asks for a test case for each behaviour", () => {
-    expect(text).toContain('4. Write the code and the tests of your unit, in the order you prefer. Give each behaviour, exit code and message that the unit or a line of "Decisions" asks for its own test case.');
-    expect(text).toContain("A unit that needs no test has no test to run, so you make the change and commit it.");
-    for (const removed of ["`Files` line", "`Test` lines", "`No test`", "Negative criterion"]) {
-      expect(text).not.toContain(removed);
-    }
-  });
-});
-
-describe("the escalation prompt", () => {
-  const text = read("../skills/resolve-issue/agents/implementer-escalation.md");
-
-  it("names neither a helper id nor a cstack helper command", () => {
-    expect(text).not.toContain("helper id");
-    expect(text).not.toContain("cstack helper");
-  });
-
-  it("tells the implementer to read the stuck report as data", () => {
-    const sentences = text.split(/(?<=[.!?])\s+/);
-    expect(sentences.some((s) => s.includes("stuck report") && s.includes("data"))).toBe(true);
-  });
-});
-
-describe("the executor prompt", () => {
-  const text = read("../skills/resolve-issue/agents/executor.md");
-
-  it("names cstack next and cstack report submit, and no cstack helper", () => {
-    expect(text).toContain("cstack next");
-    expect(text).toContain("cstack report submit");
-    expect(text).not.toContain("cstack helper");
-  });
-
-  it("does not name a helper id among its inputs", () => {
-    const inputs = text.slice(text.indexOf("## Inputs"), text.indexOf("## Vocabulary"));
-    expect(inputs).not.toContain("helper id");
-  });
-
-  it("takes the run name as an input, right after the repository path", () => {
-    const inputs = text.slice(text.indexOf("## Inputs"), text.indexOf("## Vocabulary"));
-    expect(inputs).toContain(
-      "- The repository path.\n- The run name. Every `cstack next`, `cstack report submit` and `cstack publish` command of the run takes it with `--run <run name>`.\n- The plan file path.",
-    );
-  });
-
-  it("submits exactly the four kinds of report, and no other", () => {
-    const kinds = new Set([...text.matchAll(/cstack report submit (\S+) --run <run name>/g)].map((m) => m[1]));
-    expect([...kinds].sort()).toEqual(["done", "failed", "needs-decision", "published"]);
-  });
-
-  it("says that the final message repeats the report and that its first line names the kind", () => {
-    const sentences = text.split(/(?<=[.!?])\s+/);
-    expect(sentences.some((s) => s.includes("final message") && s.includes("first line names the kind"))).toBe(true);
-  });
-
-  it("never lets the executor end its turn while a sub-agent or a command that it started still runs", () => {
-    expect(text).toContain("Never end your turn while a sub-agent or a command that you started still runs.");
-  });
-
-  it("never lets the executor send a message to a running sub-agent", () => {
-    expect(text).toContain("Never send a message to a running sub-agent, because it may stop early.");
-  });
-
-  it("runs git status when it resumes", () => {
-    const paragraph = text.split("\n\n").find((p) => p.includes("To resume after an interruption"));
-    expect(paragraph).toContain("git status");
-    expect(paragraph).toContain("origin/<target branch>..HEAD");
-    expect(paragraph).not.toContain("cstack plan");
-  });
-
-  it("tells the executor not to follow a guide whose run line says in the main conversation", () => {
-    const sentences = text.split(/(?<=[.!?])\s+/);
-    expect(sentences.some((s) => s.includes("in the main conversation") && s.includes("run line") && s.includes("do not follow"))).toBe(true);
-  });
-});
-
 describe("the short skill", () => {
   it("starts the run with the key of the ticket and names the four phases", () => {
     const text = read("../skills/resolve-issue/SKILL.md");
@@ -166,8 +16,7 @@ describe("the agent prompts", () => {
   it("name neither git stash, --amend nor git push", () => {
     const dir = new URL("../skills/resolve-issue/agents/", import.meta.url);
     const files = readdirSync(dir).filter((f) => f.endsWith(".md"));
-    expect(files).toContain("executor.md");
-    expect(files).toContain("implementer.md");
+    expect(files.sort()).toEqual(["builder.md", "cto-review.md", "pr-reviewer.md"]);
     for (const file of files) {
       const text = readFileSync(new URL(file, dir), "utf8");
       for (const banned of ["git stash", "--amend", "git push"]) {
@@ -331,20 +180,6 @@ describe("the independent reviewer prompt", () => {
     expect(sentences.some((s) => s === "Never undo a decision that the page records.")).toBe(true);
     expect(sentences.some((s) => s === "Never fix a style that the conventions file does not state.")).toBe(true);
   });
-});
-
-describe("the sentences about reading in batches", () => {
-  const batches =
-    "Read in batches. Whenever you need several files or line ranges that do not depend on each other, ask for all of them in the same answer, as several tool calls at once.";
-
-  it("are in the implementer prompt, ending with the unit", () => {
-    expect(read("../skills/resolve-issue/agents/implementer.md")).toContain(`${batches} Keep reading this way until the unit is done.`);
-  });
-
-  it("are in the escalation prompt, ending with the unit", () => {
-    expect(read("../skills/resolve-issue/agents/implementer-escalation.md")).toContain(`${batches} Keep reading this way until the unit is done.`);
-  });
-
 });
 
 describe("the guides that skip testCommands.endToEnd", () => {
