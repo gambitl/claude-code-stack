@@ -437,7 +437,7 @@ I checked security and authorization, the data model, scale, failure modes and r
 
 ## Non-blocking questions
 
-<phase plan: the non-blocking questions of the question round that stay open. Phase after-build-questions: the questions raised by the reviews or the briefing that do not stop the pull request. Each one word for word, with who it is for, or "none". They go into the pull request body under "Open questions, not needed for this pull request", after the user has seen them.>
+- For the maintainer, as owner of #262: "On `main`, `cstack report submit independent-review` still calls `planOfRun()` in `cstack/src/commands/report-submit.ts` (line 95), so it exits with code 3 for a run whose state holds no plan path. Since #259, `cstack publish` refuses a run with no saved report of the independent reviewer. Should #262 make `cstack report submit independent-review` pass no `planFile` to `checkReport()`, which `Where.planFile` now allows, so that a run of four phases can save its review?"
 
 ## Pull request
 
