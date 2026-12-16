@@ -490,7 +490,48 @@ Independent review: two small cleanups of dead code that this branch added, with
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+`cstack` now runs a ticket in four phases: understand, check, build and deliver. The fifteen phase guides are gone, and four guides replace them, which brings the guides from about 12,600 words to about 5,700. The build does what the ticket asks. On 2026-12-16 I ran `npm run typecheck` and `npm test` again on the final branch, and both passed: 116 files and 1,973 tests.
+
+**What you need to do**
+
+- Install a build of `main` only once every run of `cstack` 0.7.0 has finished, this one included. The new `cstack` no longer knows `--plan`, so it cannot continue a run that 0.7.0 started.
+- The pull request will list many old tests that fail on the new code. That is expected, because the push runs the old version of each test file that this branch changed or deleted. It does not block the merge.
+
+**What to watch**
+
+- The hook stops the main session from recording a verdict, but it gives every sub-agent the same role. So the builder or the independent reviewer could still record a verdict "go" itself. Only the guides prevent that.
+- `cstack publish` records the end of the deliver phase at its first success, even with `--checks-only`. `cstack measure` stops counting the minutes of a run there. If someone runs `--checks-only` before the real push in runs 9 and 10, the minutes measured for those runs will be too short.
+- No test runs a whole ticket from start to end any more. The four guides have only been checked sentence by sentence. The first real run with a build of `main` is their true test, so watch the save of the page and the hook trace at the start of the build.
+
+**What changed since the plan**
+
+- A report kind that was removed exits with 2, not 3, because the check of the kind runs first.
+- After the review, closing the check phase also refuses the default branch, and not only the target branch. `--target` also refuses odd names such as `@{-1}`.
+- A new test checks that no guide and no line of `SKILL.md` names the plan file.
+
+#### Details
+
+The build matches the twelve units of the plan, with the fixes of the review on top. I ran `npm run typecheck` and `npm test` in `cstack/` on commit beac9dcc. Both exited with 0, with 116 test files and 1,973 tests passing in 81 seconds, and the worktree stayed clean on `gambitl/run-four-phases`. The guides of `cstack/guides/resolve-issue/` now hold 5,740 words in five files, against 12,583 words in sixteen files before (`wc -w`). `SKILL.md` and `understand.md` hold 669 and 768 words, 1,437 together, which leaves 14 words under the limit of `cstack/test/skill-size.test.ts`.
+
+The new `cstack` cannot finish a run that 0.7.0 started. `--plan` has left `cstack next`, and `createRun()` writes no plan field. The run state of `main` has been `cstack-run/2` since #252, while 0.7.0 writes `cstack-run/1`. `README.md`, line 31, already tells the reader to finish every run before an update. This run uses the installed 0.7.0 on purpose, as `## Decisions` says, so the maintainer has to choose when to install a build of `main`. A good moment is after #263 merges, because that ticket also runs on 0.7.0. If nobody decides, the next run simply keeps using 0.7.0 and the old fifteen phases. That run would not test this ticket's work.
+
+The many old test failures that the pull request will list come from the way `cstack publish` 0.7.0 proves a ticket. It runs the old version of each changed or deleted test file on the new code, and this ticket deletes or rewrites dozens of them. `## Decisions` already says that such failures never block the push, and that the pull request copies the line that `cstack publish` prints, word for word. I mention it only so that the maintainer does not read those lines as a regression when merging.
+
+The hook rule of Blocking question 1 is built as answered, in `cstack/src/hook/report-roles.ts` (commit 4380c030). It refuses `go`, `stop` and `send-back` from the main session, and `answer` from every sub-agent. It skips `--moment`, `--topic` and `--run` with their values, and it also handles the `--name=value` form. The limit that the review log names stays. `cstack/src/hook/input.ts`, line 37, gives one role, "plugin helper", to the builder, the CTO advisor and the independent reviewer. So a builder that records `go` itself goes through. This is a guard against a mistake of the lead session, as the earlier block said, not a full split of the roles. Telling the sub-agents apart would need the hook to read `agent_type` beyond its prefix, which is a later change, if ever.
+
+The end of the deliver phase is written by `cstack publish` at its first exit with 0, in `cstack/src/commands/publish.ts`, lines 72-75, and later runs never move it. `cstack/src/measure/moments.ts`, line 68, ends the minutes of a run at `phases.deliver.doneAt`. `deliver.md` does not tell the run to use `--checks-only`, so a normal run is not affected. A run where someone runs `--checks-only` by hand before the push, though, would stop its measured minutes too early, and runs 9 and 10 are the runs that step 3 of the roadmap measures. The plan chose this behaviour on purpose (`## Decisions`, the line about `cstack publish`, and the conventions reviewer's point in the review log). The same review log records the follow-up that `cstack publish` does not check that the build phase is done.
+
+A0 removed the end-to-end test of a whole run. Since then, the guides have been checked only by the tests of `cstack/test/guides/`, which look for exact sentences. These tests cannot show that the steps follow each other well. For example, they cannot show that the lead session stores the page before `--done understand`, or that the hook trace exists before `--phase build`. So the first real run on a build of `main` is the first full test of this ticket's work. Two places deserve a look in that run: the save of the page in `understand.md`, and the start of the build, which `buildStart` refuses without the trace of the hook.
+
+The build differs from the plan in three ways. First, unit 3 planned exit code 3 for a removed report kind, but `checkWords()` runs first and exits with 2, so the unit kept 2 (`## Executor notes`). `README.md`, line 91, says "A wrong kind, moment or topic exits with 2", which matches. Second, after the security review, commit a28e4875 also refuses to close the check phase on the default branch of the repository when `--target` names another branch (`cstack/src/phases.ts`, lines 113-115). It also checks `--target` with the stricter branch rule of `cstack/src/plan/read.ts`, and `cae32acd` tells `check.md` about it. Third, commit 549fd44c adds `cstack/test/guides/no-plan-words.test.ts`, which checks every guide and `SKILL.md` for the words of the plan file. Unit 9 also has two commits, 50bdfe0a and 7c0055f0, because of a staging slip.
+
+The earlier questions were resolved as follows. Blocking question 1, about the hook rule, was answered yes by the user and built in `report-roles.ts`. The safeguard about running the CTO advisor again after it failed is in `cstack/guides/resolve-issue/check.md`, line 52. The default branch comes from `refs/remotes/origin/HEAD`, and the close refuses with a request for `--target` when that reference is missing (`cstack/src/phases.ts`, line 108). The size limit holds with 14 words of margin. The sentence about checking the code against an answer is in `cstack/skills/resolve-issue/agents/cto-review.md`, line 86.
+
+One new question can wait, because the work is correct whatever the answer. It is for the maintainer, in English: "Should a follow-up ticket make `cstack publish` refuse to run while the build phase of the run is not done, and stop `--checks-only` from recording the end of the deliver phase?" It is non-blocking. The review log already lists the first half as a follow-up. The second half only matters for the minutes that `cstack measure` counts.
+
+I checked security, the data model of the run state, scale, failure and rollback, edge cases of the command line, operations and cost, reversibility and hidden coupling. Beyond the points above, I found nothing. The new optional field `stop` on a verdict needs no migration before milestone A3, and the way back is to install 0.7.0 again.
 
 ## Non-blocking questions
 
