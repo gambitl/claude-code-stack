@@ -337,7 +337,15 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes: only the advisor prompt, one row of `writing.md` and one test block changed. No symbol of `cstack/src/` changed. The guides `questions.md`, `plan.md` and `briefing.md`, `settled-decisions.md` and `templates/plan.md` still name the old moments on purpose (#262, #261 and #263 replace them), and no test ties them to the prompt.
+
+Findings and what was done:
+
+- Correctness and security, same finding: an unquoted run name that starts with `#` would turn the submit call into a comment. Fixed: the prompt now says to write the run name without a leading `#`. Quoting it was not chosen, because `## Decisions` fixes the form `--run <run name>` and a test checks it.
+- Conventions: some sentences of the topic definitions were too long. Fixed by splitting the architecture and complexity sentences.
+- Simplicity: four small cuts were proposed. Declined, because `## Decisions` and the plan ask for them: the extra line "Never stop the run for a choice outside the four topics", the statement that only the four topics make a stop in "How you look", and the rule about the first line of the final message at each moment.
+- Not counted (below the threshold): topic words and moment names are hard-coded in the tests, and ticket text copied onto the page is not marked as data. Left as follow-ups.
+- The negative criteria are enforced by prompt text and by a test that fails on the old prompt, as both deep reviewers checked.
 
 ## Briefing
 
