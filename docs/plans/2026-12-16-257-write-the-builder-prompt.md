@@ -467,6 +467,8 @@ none
 - Simplicity: three suggestions to remove checks (the Orca worker scan, the `advisor-failed` and run folder guards, and the "exists" case). Declined, because the plan, in Unit 1 and in the acceptance, lists each of these cases.
 - Not fixed, below the bar: the check for the three banned names is case-sensitive, and a sentence that starts with "ask" in lower case is not caught.
 
+Independent review: one fix, commit 2224934. The prompt told the builder to run `testCommands.all` before a `done` report, but gave no step for a repository without that setting. It now says to run the whole suite once as the conventions file says, and a new case checks the sentence. Judgment calls for the pull request body: (1) a decision of this plan says the builder runs every command of `testCommands`, while the prompt runs only `testCommands.all`, which fits the other guides, because `cstack publish` runs the end-to-end command. (2) The helper on Opus has no prompt file, so the hook gives it the role "unknown" and may ask before a call that the roles treat differently. It never pushes, so this does no harm, and #262 can check it. (3) `git log origin/<target branch>..HEAD` may list extra commits when the local copy of the remote branch is old. This is minor.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
