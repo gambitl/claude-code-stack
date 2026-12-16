@@ -397,6 +397,8 @@ Simplicity reviewer: three cuts of about 14 lines in total.
 - A stronger test that `cstack publish` never opens the plan file: declined, because the source scan already covers it.
 Notes below the bar, with no change: `readStoredPage()` hides a read error as "no page", and the guide paragraph on the no-new-behaviour record does not say that a new review is needed, though the refusal says it.
 
+Independent review: one fix, in commit 8a6e10cf. `listCommitFiles()` in `cstack/src/plan/commits.ts` had no caller left once `listOldTests()` lost its unit group, so the reviewer removed it with its two test cases. This corrects the impact note above, which said it stays. Judgment calls for the pull request body: `readStoredPage()` reports any read error as "no page is stored". The part "Exit code 1" of the publish guide does not name the two new refusals about the independent reviewer, but their messages say what to do. The first paragraphs of the guide still mention the plan file, and #262 changes them.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
