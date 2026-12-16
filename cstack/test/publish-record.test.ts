@@ -19,8 +19,8 @@ const PLAN = "docs/plans/full.md";
 function setup() {
   const dir = makeRepo();
   commitPlan(dir, full);
-  const folder = runFolder(dir, PLAN);
-  return { dir, folder, head: git(dir, "rev-parse", "HEAD"), where: { root: dir, planFile: PLAN } };
+  const folder = runFolder(dir, "full");
+  return { dir, folder, head: git(dir, "rev-parse", "HEAD"), where: { root: dir, run: "full", planFile: PLAN } };
 }
 
 describe("publish.json", () => {

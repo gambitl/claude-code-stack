@@ -4,14 +4,13 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { withCommitLock } from "../commit-lock.js";
 import type { Io } from "../io.js";
-import { locatePlan } from "../plan/locate.js";
-import { runFolder } from "../run-state.js";
+import { locateRun } from "../run-locate.js";
 import { differingFiles, fileList, filesUnder, fingerprintsOf, putBack, markerState, markersOfRun, real, type MarkerState } from "../temporary-patch.js";
 import { unitFileHashes } from "../temporary-patch.js";
 import { failWith } from "./errors.js";
 import { commitLockPath, DEFAULT_LOCK_WAIT_MS } from "../commit-lock.js";
 
-const USAGE = "Usage: cstack marker fix [--plan <file>]";
+const USAGE = "Usage: cstack marker fix [--run <name>]";
 const prefix = "cstack marker fix: ";
 
 const git = (root: string, args: string[]) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
@@ -90,9 +89,9 @@ function fixOne(io: Io, root: string, folder: string): boolean {
 // WHY: ADR-PVL-B. The hook refuses a change of the run records by hand, so a leftover marker is fixed by this cstack command.
 /** Puts the files of each leftover marker of the run back, then removes the marker. */
 export async function markerFix(args: string[], io: Io, cwd: string = process.cwd(), lockWaitMs: number = DEFAULT_LOCK_WAIT_MS): Promise<number> {
-  let plan: string | undefined;
+  let run: string | undefined;
   try {
-    plan = parseArgs({ args, options: { plan: { type: "string" } }, strict: true, allowPositionals: false }).values.plan;
+    run = parseArgs({ args, options: { run: { type: "string" } }, strict: true, allowPositionals: false }).values.run;
   } catch (error) {
     io.stderr(`${prefix}${error instanceof Error ? error.message : String(error)}\n${USAGE}\n`);
     return 2;
@@ -100,9 +99,9 @@ export async function markerFix(args: string[], io: Io, cwd: string = process.cw
   let root: string;
   let runDir: string;
   try {
-    const located = locatePlan(cwd, plan);
+    const located = locateRun(cwd, run);
     root = located.root;
-    runDir = runFolder(root, located.relative);
+    runDir = located.folder;
   } catch (error) {
     return failWith(error, io, prefix);
   }

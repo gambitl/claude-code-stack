@@ -38,12 +38,12 @@ const USAGE = "Usage error: the command line is wrong.";
 const INVALID = "Invalid input: the plan file, the settings file or the run state cannot be used.";
 const NO_TOOL = "Missing tool: a tool that the command needs is not installed or not logged in.";
 const TOOL_FAILED = "A tool that cstack ran failed.";
-const PLAN = "--plan";
+const RUN = "--run";
 
-function planCommand(
+function runCommand(
   entry: Omit<CommandEntry, "flags" | "built"> & { flags?: string[]; built?: boolean },
 ): CommandEntry {
-  return { ...entry, flags: [...(entry.flags ?? []), PLAN], built: entry.built ?? false };
+  return { ...entry, flags: [...(entry.flags ?? []), RUN], built: entry.built ?? false };
 }
 
 export const COMMANDS: CommandEntry[] = [
@@ -88,10 +88,10 @@ export const COMMANDS: CommandEntry[] = [
     ticket: 9,
     built: true,
   },
-  planCommand({
-    usage: "cstack next [--done <phase>] [--phase <phase>] [--plan <file>] [--new]",
+  runCommand({
+    usage: "cstack next [--done <phase>] [--phase <phase>] [--run <name>] [--plan <file>] [--new]",
     summary: "Print the guide of the next phase and record that it started.",
-    flags: ["--done", "--phase", "--new"],
+    flags: ["--done", "--phase", "--plan", "--new"],
     exitCodes: { 0: OK, 1: REFUSED, 2: USAGE, 3: INVALID },
     file: "next.ts",
     ticket: 15,
@@ -109,16 +109,16 @@ export const COMMANDS: CommandEntry[] = [
     ticket: 145,
     built: true,
   },
-  planCommand({
-    usage: "cstack report submit <kind> [--plan <file>]",
+  runCommand({
+    usage: "cstack report submit <kind> [--run <name>]",
     summary: "Check and save the report of the executor or of the independent reviewer.",
     exitCodes: { 0: OK, 1: REFUSED, 2: USAGE, 3: INVALID },
     file: "report-submit.ts",
     ticket: 16,
     built: true,
   }),
-  planCommand({
-    usage: "cstack marker fix",
+  runCommand({
+    usage: "cstack marker fix [--run <name>]",
     summary: "Put back the files of each leftover marker of the run, then remove the marker.",
     exitCodes: {
       0: OK,
@@ -130,8 +130,8 @@ export const COMMANDS: CommandEntry[] = [
     ticket: 176,
     built: true,
   }),
-  planCommand({
-    usage: "cstack publish [--timeout <minutes>] [--poll <seconds>] [--grace <seconds>] [--checks-only]",
+  runCommand({
+    usage: "cstack publish [--timeout <minutes>] [--poll <seconds>] [--grace <seconds>] [--checks-only] [--run <name>]",
     summary: "Push once, open the pull request and wait for its checks.",
     flags: ["--timeout", "--poll", "--grace", "--checks-only"],
     exitCodes: {
@@ -177,9 +177,9 @@ export const COMMANDS: CommandEntry[] = [
     built: true,
   },
   {
-    usage: "cstack tracker comment <key> --body-file <path> [--tracker <name>] [--after-publish] [--plan <file>]",
+    usage: "cstack tracker comment <key> --body-file <path> [--tracker <name>] [--after-publish] [--run <name>]",
     summary: "Add a comment to a ticket, or keep it for cstack publish to post once the checks are green.",
-    flags: ["--body-file", "--tracker", "--after-publish", "--plan"],
+    flags: ["--body-file", "--tracker", "--after-publish", "--run"],
     exitCodes: { 0: OK, 1: REFUSED, 2: USAGE, 3: INVALID, 4: NO_TOOL, 5: TOOL_FAILED },
     file: "tracker-comment.ts",
     ticket: [25, 26, 168],

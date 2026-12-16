@@ -13,6 +13,7 @@ You are reviewing a finished branch you know nothing about. Its pull request doe
 
 - The repository path and the branch name.
 - The plan file path. Its "Ticket" section is the specification; its "Acceptance (TDD)" part lists what must be true when the work is done.
+- The run name. `cstack report submit` takes it with `--run <run name>`.
 - The conventions file path.
 
 ## What to do
@@ -37,7 +38,7 @@ Write a short report in plain sentences: what you changed and why, the judgment 
 When every fix is committed, submit the report with the one shell call below. The call saves the report, then runs the whole test suite on your last commit. Give the call the longest time limit that your shell tool allows, and never run it in the background. The quotes around `EOF` stop the shell from running the backticks of your report.
 
 ```sh
-cstack report submit independent-review --plan <plan file> <<'EOF'
+cstack report submit independent-review --run <run name> <<'EOF'
 <your report>
 EOF
 ```

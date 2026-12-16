@@ -48,7 +48,7 @@ describe("publish guide: the new tests", () => {
     const part = section(guide(), "Exit code 1");
     for (const sentence of [
       "A reason can say that the new and changed tests prove no change, because none of their cases fails on the old code or because the branch adds or changes no test file.",
-      "Write or fix a test that fails without the code of the branch, in a fix commit, and run `cstack publish --plan <plan file>` again.",
+      "Write or fix a test that fails without the code of the branch, in a fix commit, and run `cstack publish --run <run name>` again.",
       "When the ticket adds no new behaviour, such as a refactoring or a change of documentation, add the line `No new behaviour: <the reason>` to `## Implementation units` instead, above the first unit, in a fix commit.",
       "The summary and the pull request show this line and its reason, and they say when the approved plan did not hold it.",
     ])
@@ -81,7 +81,7 @@ describe("publish guide: the new tests", () => {
     expect(part).toContain(
       "When the reason says that the section of the checks in the pull request is out of date, the push is done and the pull request is open.",
     );
-    expect(part).toContain("Run `cstack publish --plan <plan file>` once more.");
+    expect(part).toContain("Run `cstack publish --run <run name>` once more.");
     expect(part).toContain("When it fails again, submit the `published` report, and say that the section is out of date.");
   });
 });
@@ -109,7 +109,7 @@ describe("publish guide: every cause of code 5", () => {
   it("the part on exit codes 4 and 5 says to run cstack publish once more when git could not read HEAD after the push", () => {
     const part = section(guide(), "Exit codes 4 and 5");
     expect(part).toContain(
-      "When the reason says that git could not read `HEAD` after the push, the push is done and the pull request is open. Run `cstack publish --plan <plan file>` once more. When it fails again, submit a failed report that names the problem.",
+      "When the reason says that git could not read `HEAD` after the push, the push is done and the pull request is open. Run `cstack publish --run <run name>` once more. When it fails again, submit a failed report that names the problem.",
     );
   });
 });
@@ -118,7 +118,7 @@ describe("publish guide: a git command that runs out of time", () => {
   it("the part on exit codes 4 and 5 says to run cstack publish once more when a git command did not end within its time limit", () => {
     const part = section(guide(), "Exit codes 4 and 5");
     expect(part).toContain(
-      "When the reason says that a git command did not end within its time limit, cstack stopped that command. When every file is back, run `cstack publish --plan <plan file>` once more. When it stops again, submit a failed report that names the git command.",
+      "When the reason says that a git command did not end within its time limit, cstack stopped that command. When every file is back, run `cstack publish --run <run name>` once more. When it stops again, submit a failed report that names the git command.",
     );
   });
 });

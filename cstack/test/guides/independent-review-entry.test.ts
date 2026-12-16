@@ -8,6 +8,12 @@ function guideText(): string {
 }
 
 describe("the entry of the independent review", () => {
+  it("independent-review.md gives the reviewer the run name next to the plan file path", () => {
+    expect(guideText()).toContain(
+      "Give the reviewer only the repository path, the branch name, the run name, the plan file path and the conventions file path.",
+    );
+  });
+
   it("independent-review.md gives the fixed first line of the entry", () => {
     const text = guideText();
     expect(text).toContain("The first line of the entry starts with `Independent review:`, word for word.");
@@ -21,13 +27,13 @@ describe("the entry of the independent review", () => {
 
   it("independent-review.md tells the executor to read the saved report when the message of the reviewer does not reach it", () => {
     expect(guideText()).toContain(
-      "1. Read its report. When its message does not reach you, read its saved report with the Read tool, at the path that the refusal of `cstack next --done independent-review --plan <plan file>` prints.",
+      "1. Read its report. When its message does not reach you, read its saved report with the Read tool, at the path that the refusal of `cstack next --done independent-review --run <run name>` prints.",
     );
   });
 
   it("independent-review.md gives the submit command to a reviewer that is not Claude", () => {
     expect(guideText()).toContain(
-      "A reviewer that is not Claude does not read the prompt of `resolve-issue:pr-reviewer`. Tell it in its task to end by piping its report into `cstack report submit independent-review --plan <plan file>`, in a shell call with the longest time limit it has.",
+      "A reviewer that is not Claude does not read the prompt of `resolve-issue:pr-reviewer`. Tell it in its task to end by piping its report into `cstack report submit independent-review --run <run name>`, in a shell call with the longest time limit it has.",
     );
   });
 
@@ -40,7 +46,7 @@ describe("the entry of the independent review", () => {
 
   it("independent-review.md says that the close needs a passing run of the reviewer on the current code", () => {
     expect(guideText()).toContain(
-      "It also refuses until the newest saved report of the reviewer holds a passing run of the whole test suite. A run counts only when no file other than the plan file changed since its commit. When the settings have no `testCommands`, the saved report alone is enough. When the run failed, fix the cause, commit the fix, and submit the report of the reviewer again with `cstack report submit independent-review --plan <plan file>`.",
+      "It also refuses until the newest saved report of the reviewer holds a passing run of the whole test suite. A run counts only when no file other than the plan file changed since its commit. When the settings have no `testCommands`, the saved report alone is enough. When the run failed, fix the cause, commit the fix, and submit the report of the reviewer again with `cstack report submit independent-review --run <run name>`.",
     );
   });
 });

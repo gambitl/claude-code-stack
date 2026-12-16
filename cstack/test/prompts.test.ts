@@ -115,8 +115,15 @@ describe("the executor prompt", () => {
     expect(inputs).not.toContain("helper id");
   });
 
+  it("takes the run name as an input, right after the repository path", () => {
+    const inputs = text.slice(text.indexOf("## Inputs"), text.indexOf("## Vocabulary"));
+    expect(inputs).toContain(
+      "- The repository path.\n- The run name. Every `cstack next`, `cstack report submit` and `cstack publish` command of the run takes it with `--run <run name>`.\n- The plan file path.",
+    );
+  });
+
   it("submits exactly the four kinds of report, and no other", () => {
-    const kinds = new Set([...text.matchAll(/cstack report submit (\S+) --plan <plan file>/g)].map((m) => m[1]));
+    const kinds = new Set([...text.matchAll(/cstack report submit (\S+) --run <run name>/g)].map((m) => m[1]));
     expect([...kinds].sort()).toEqual(["done", "failed", "needs-decision", "published"]);
   });
 
@@ -226,8 +233,12 @@ describe("the independent reviewer prompt", () => {
     expect(text).not.toContain("Read the conventions file.");
   });
 
+  it("takes the run name as an input, after the plan file path", () => {
+    expect(text).toContain("- The run name. `cstack report submit` takes it with `--run <run name>`.\n- The conventions file path.");
+  });
+
   it("submits its report with cstack report submit independent-review and no longer runs the suite on its own", () => {
-    expect(text).toContain("cstack report submit independent-review --plan <plan file> <<'EOF'");
+    expect(text).toContain("cstack report submit independent-review --run <run name> <<'EOF'");
     expect(text).not.toContain("in the foreground, and wait for its result before you end your turn");
     expect(text).toContain("The whole suite runs when you submit your report.");
   });

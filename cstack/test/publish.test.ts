@@ -11,7 +11,7 @@ import { detectForge } from "../src/publish/forge.js";
 import { publish } from "../src/commands/publish.js";
 import { isTestFile } from "../src/test-files.js";
 import { commitLockPath } from "../src/commit-lock.js";
-import { PLAN_PATH, makePublishEnv, type Answer, type PublishEnv } from "./helpers/publish-env.js";
+import { PLAN_PATH, RUN_NAME, makePublishEnv, type Answer, type PublishEnv } from "./helpers/publish-env.js";
 import { collect, commitFiles, commitPlan, git } from "./helpers/plan-repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
@@ -19,7 +19,7 @@ vi.setConfig({ testTimeout: 30_000 });
 
 async function run(env: PublishEnv, args: string[] = []) {
   const { out, io } = collect();
-  const code = await publish(["--plan", PLAN_PATH, ...args], io, env.deps);
+  const code = await publish(["--run", RUN_NAME, ...args], io, env.deps);
   return { code, out };
 }
 
@@ -97,7 +97,7 @@ describe("cstack publish refusals before any push", () => {
 
   it("refuses while a marker of the run differs, and pushes nothing", async () => {
     const env = makePublishEnv({ plan: (t) => t.replace("Status: ready for review", "Status: review") });
-    const marker = join(runFolder(env.repo, PLAN_PATH), "patch-pending");
+    const marker = join(runFolder(env.repo, RUN_NAME), "patch-pending");
     mkdirSync(marker, { recursive: true });
     writeFileSync(join(marker, "marker.json"), JSON.stringify({ pid: 2 ** 31 - 2, fingerprints: { "README.md": "0".repeat(64) } }));
     const { code, out } = await run(env);
@@ -113,7 +113,7 @@ describe("cstack publish refusals before any push", () => {
 
   it("keeps a leftover marker whose files are back and pushes nothing while another process holds the commit lock", async () => {
     const env = makePublishEnv();
-    const marker = join(runFolder(env.repo, PLAN_PATH), "patch-pending");
+    const marker = join(runFolder(env.repo, RUN_NAME), "patch-pending");
     mkdirSync(marker, { recursive: true });
     const fingerprint = createHash("sha256").update(readFileSync(join(env.repo, "README.md"))).digest("hex");
     writeFileSync(join(marker, "marker.json"), JSON.stringify({ time: new Date().toISOString(), root: env.repo, fingerprints: { "README.md": fingerprint } }));
@@ -122,7 +122,7 @@ describe("cstack publish refusals before any push", () => {
       mkdirSync(dirname(commitLockPath(env.repo)), { recursive: true });
       writeFileSync(commitLockPath(env.repo), JSON.stringify({ unit: 7, pid: child.pid, time: new Date().toISOString() }));
       const { out, io } = collect();
-      const code = await publish(["--plan", PLAN_PATH], io, { ...env.deps, lockWaitMs: 300 });
+      const code = await publish(["--run", RUN_NAME], io, { ...env.deps, lockWaitMs: 300 });
       expect(code).toBe(1);
       expect(out.stderr).toContain(
         `- Another unit commit holds the lock: unit 7, process ${child.pid}. cstack removes a leftover marker only while it holds this lock, so it removed nothing. Run this command again when that process ends.\n`,
@@ -233,7 +233,7 @@ describe("cstack publish input errors", () => {
   it("gives 3 for a missing plan file", async () => {
     const env = makePublishEnv();
     const { out, io } = collect();
-    expect(await publish(["--plan", "docs/plans/none.md"], io, env.deps)).toBe(3);
+    expect(await publish(["--run", "404"], io, env.deps)).toBe(3);
     expect(out.stderr).not.toBe("");
   });
 
@@ -335,7 +335,7 @@ describe("cstack publish pushes once and opens the pull request on GitHub", () =
   const branchRef = "refs/heads/gambitl/units";
   const head = (env: PublishEnv) => git(env.repo, "rev-parse", "HEAD");
   const record = (env: PublishEnv) =>
-    JSON.parse(readFileSync(join(runFolder(env.repo, PLAN_PATH), "publish.json"), "utf8"));
+    JSON.parse(readFileSync(join(runFolder(env.repo, RUN_NAME), "publish.json"), "utf8"));
   const creates = (env: PublishEnv) => env.calls().filter((c) => c.program === "gh" && c.args.slice(0, 2).join(" ") === "pr create");
   const created = { "gh pr create": { stdout: `Creating pull request\n${LINK}\n` } };
 
@@ -466,7 +466,7 @@ describe("cstack publish brings the branch up to date and runs the tests", () =>
   const scenario = { "gh pr create": { stdout: `${LINK}\n` } };
   const head = (env: PublishEnv) => git(env.repo, "rev-parse", "HEAD");
   const branchPushes = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith(branchRef));
-  const marker = (env: PublishEnv) => join(runFolder(env.repo, PLAN_PATH), "publish-tests.json");
+  const marker = (env: PublishEnv) => join(runFolder(env.repo, RUN_NAME), "publish-tests.json");
   const settings = (env: PublishEnv, value: object) => commitPlan(env.repo, JSON.stringify({ version: 1, ...value }), ".cstack/settings.json");
   /** Puts a new commit on main of the bare remote, then goes back to the feature branch. */
   const moveMain = (env: PublishEnv, file = "main.txt") => {
@@ -594,7 +594,7 @@ describe("cstack publish waits for the checks of the pushed commit on GitHub", (
   const LINK = "https://github.com/o/r/pull/7";
   const head = (env: PublishEnv) => git(env.repo, "rev-parse", "HEAD");
   const record = (env: PublishEnv) =>
-    JSON.parse(readFileSync(join(runFolder(env.repo, PLAN_PATH), "publish.json"), "utf8"));
+    JSON.parse(readFileSync(join(runFolder(env.repo, RUN_NAME), "publish.json"), "utf8"));
   const view = (oid: string) => ({ stdout: JSON.stringify({ headRefOid: oid }) });
   const check = (name: string, bucket: string) => ({ name, state: bucket.toUpperCase(), bucket, link: `https://ci.example/${name}` });
   const checks = (...list: ReturnType<typeof check>[]) => ({ stdout: JSON.stringify(list), code: list.some((c) => c.bucket === "pending") ? 8 : 0 });
@@ -717,7 +717,7 @@ describe("cstack publish on GitLab", () => {
   const LINK = "https://gitlab.example.org/group/sub/r/-/merge_requests/12";
   const head = (env: PublishEnv) => git(env.repo, "rev-parse", "HEAD");
   const record = (env: PublishEnv) =>
-    JSON.parse(readFileSync(join(runFolder(env.repo, PLAN_PATH), "publish.json"), "utf8"));
+    JSON.parse(readFileSync(join(runFolder(env.repo, RUN_NAME), "publish.json"), "utf8"));
   const glabCalls = (env: PublishEnv, sub: string) =>
     env.calls().filter((c) => c.program === "glab" && c.args.slice(0, 2).join(" ") === sub);
   const pipeline = (sha: string, status: string, jobs: { name: string; status: string }[] = []) => ({
@@ -1207,7 +1207,7 @@ describe("cstack publish runs the old tests before the push", () => {
     `if [ -f src/feature.txt ]; then ${command}; else ${onOldCode}; fi`.replaceAll("{file}", '"$1"').replaceAll("{report}", '"$2"') + " # {file} {report}";
   const weaken = (env: PublishEnv, value: string) =>
     change(env, { [OLD]: "case keeps working: README.md holds start\n", "src/value.txt": value });
-  const record = (env: PublishEnv) => JSON.parse(readFileSync(join(runFolder(env.repo, PLAN_PATH), "publish.json"), "utf8"));
+  const record = (env: PublishEnv) => JSON.parse(readFileSync(join(runFolder(env.repo, RUN_NAME), "publish.json"), "utf8"));
   const pushedUnits = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"));
 
   it("pushes a branch whose old test case fails on the new code, and prints an information line for the case", async () => {
@@ -1246,7 +1246,7 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(ran(env)).toEqual([OLD, OLD]);
     expect(readFileSync(join(env.repo, OLD), "utf8")).toBe(before);
     expect(git(env.repo, "status", "--porcelain", "--untracked-files=no")).toBe("");
-    expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(false);
+    expect(existsSync(join(runFolder(env.repo, RUN_NAME), "publish-pending"))).toBe(false);
   });
 
   it("records that there was nothing to check when no old test changed, and pushes", async () => {
@@ -1310,7 +1310,7 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(pushedUnits(env)).toHaveLength(1);
     expect(record(env).oldTests.result).toBe("failed");
     expect(readFileSync(join(env.repo, UNIT_TEST), "utf8")).toBe("case guards the value: README.md holds start\n");
-    expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(false);
+    expect(existsSync(join(runFolder(env.repo, RUN_NAME), "publish-pending"))).toBe(false);
   });
 
   it("runs the version of unit 1 of a test that a review fix deleted, and prints an information line for its failing case", async () => {
@@ -1356,7 +1356,7 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(out.stderr).toContain(`cstack publish: the old version of ${OLD} could not run, because it wrote no report that cstack can read:`);
     expect(out.stderr).toContain("Every file is back. Nothing was pushed.");
     expect(readFileSync(join(env.repo, OLD), "utf8")).toBe(before);
-    expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(false);
+    expect(existsSync(join(runFolder(env.repo, RUN_NAME), "publish-pending"))).toBe(false);
     expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
     expect(record(env).oldTests.result).toBe("stopped");
   });
@@ -1369,7 +1369,7 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(first.code).toBe(5);
     expect(first.out.stderr).toContain("These test files do not match the branch after cstack removed the old versions:");
     expect(first.out.stderr).toContain(OLD);
-    expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(true);
+    expect(existsSync(join(runFolder(env.repo, RUN_NAME), "publish-pending"))).toBe(true);
     expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
     expect(record(env).oldTests.result).toBe("stopped");
     const second = await run(env, ["--grace", "0"]);
@@ -1384,7 +1384,7 @@ describe("cstack publish runs the old tests before the push", () => {
     withCommands(env, except(env, `echo changed >> "$1" && ${env.runner.commands.file}`));
     const first = await run(env, ["--grace", "0"]);
     expect(first.code).toBe(5);
-    const marker = join(runFolder(env.repo, PLAN_PATH), "publish-pending");
+    const marker = join(runFolder(env.repo, RUN_NAME), "publish-pending");
     expect(first.out.stderr).toContain(OLD);
     expect(first.out.stderr).toContain(
       `Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Until then, \`cstack publish\` refuses to run. Nothing was pushed.\n`,
@@ -1440,7 +1440,7 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(ran(env)).toEqual([SNAP, SNAP]);
     expect(readFileSync(join(env.repo, SNAP_FILE), "utf8")).toBe(before);
     expect(git(env.repo, "status", "--porcelain", "--untracked-files=no")).toBe("");
-    expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(false);
+    expect(existsSync(join(runFolder(env.repo, RUN_NAME), "publish-pending"))).toBe(false);
   });
 
   const TWO = "test/two.test.ts";
@@ -1463,7 +1463,7 @@ describe("cstack publish runs the old tests before the push", () => {
       expect(out.stdout).toContain(`publish: old test ${owner}: "second" fails on the new code, in the version on the target branch`);
       expect(readFileSync(join(env.repo, TWO_FILE), "utf8")).toBe(before);
       expect(git(env.repo, "status", "--porcelain", "--untracked-files=no")).toBe("");
-      expect(existsSync(join(runFolder(env.repo, PLAN_PATH), "publish-pending"))).toBe(false);
+      expect(existsSync(join(runFolder(env.repo, RUN_NAME), "publish-pending"))).toBe(false);
     } finally {
       vi.unstubAllEnvs();
     }
@@ -1662,11 +1662,11 @@ describe("cstack publish posts the waiting comments", () => {
   const passing = { stdout: JSON.stringify([{ name: "build", state: "PASS", bucket: "pass", link: "https://ci.example/build" }]), code: 0 };
   const failing = { stdout: JSON.stringify([{ name: "lint", state: "FAIL", bucket: "fail", link: "https://ci.example/lint" }]), code: 0 };
   const waiting = (env: PublishEnv, number: string, text = `The pull request is {pull-request}.`) => {
-    const folder = join(runFolder(env.repo, PLAN_PATH), "comments");
+    const folder = join(runFolder(env.repo, RUN_NAME), "comments");
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, `${number}.json`), JSON.stringify({ key: `#${number}`, tracker: "github", text, time: "2026-11-19T12:00:00.000Z" }));
   };
-  const record = (env: PublishEnv) => JSON.parse(readFileSync(join(runFolder(env.repo, PLAN_PATH), "publish.json"), "utf8"));
+  const record = (env: PublishEnv) => JSON.parse(readFileSync(join(runFolder(env.repo, RUN_NAME), "publish.json"), "utf8"));
   const posts = (env: PublishEnv) => env.calls().filter((c) => c.program === "gh" && c.args.slice(0, 3).join(" ").startsWith("issue comment 12"));
 
   it("posts a waiting comment once after green checks, with the link of the pull request in place of {pull-request}", async () => {
@@ -1685,7 +1685,7 @@ describe("cstack publish posts the waiting comments", () => {
     const env = makePublishEnv();
     waiting(env, "12");
     waiting(env, "13", "Other {pull-request}.");
-    const folder = runFolder(env.repo, PLAN_PATH);
+    const folder = runFolder(env.repo, RUN_NAME);
     writeFileSync(join(folder, "publish.json"), JSON.stringify({ pullRequest: "", pushes: [], comments: [{ key: "#12", time: "2026-11-19T12:30:00.000Z" }] }));
     env.scenario({ "gh pr create": { stdout: `${LINK}\n` }, "gh pr checks": passing, "gh issue comment": { stdout: "" } });
     const { code } = await run(env, ["--grace", "0"]);
@@ -1742,7 +1742,7 @@ describe("cstack publish runs the integration and end-to-end tests", () => {
     git(env.repo, "commit", "-m", "chore: change");
     commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: { ...env.runner.commands, ...value.testCommands } }), ".cstack/settings.json");
   };
-  const record = (env: PublishEnv) => JSON.parse(readFileSync(join(runFolder(env.repo, PLAN_PATH), "publish.json"), "utf8"));
+  const record = (env: PublishEnv) => JSON.parse(readFileSync(join(runFolder(env.repo, RUN_NAME), "publish.json"), "utf8"));
   const branchPushes = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith(branchRef));
 
   it("refuses the push with 1 when testCommands.endToEnd fails, and pushes nothing", async () => {
@@ -1834,9 +1834,9 @@ describe("cstack publish runs the new tests on the old code before the push", ()
     git(env.repo, "add", ...Object.keys(files));
     git(env.repo, "commit", "-m", "chore: change");
   };
-  const record = (env: PublishEnv) => JSON.parse(readFileSync(join(runFolder(env.repo, PLAN_PATH), "publish.json"), "utf8"));
+  const record = (env: PublishEnv) => JSON.parse(readFileSync(join(runFolder(env.repo, RUN_NAME), "publish.json"), "utf8"));
   const pushedUnits = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"));
-  const marker = (env: PublishEnv) => join(runFolder(env.repo, PLAN_PATH), "publish-pending");
+  const marker = (env: PublishEnv) => join(runFolder(env.repo, RUN_NAME), "publish-pending");
   const WAYS_OUT =
     "Write or fix a test that fails without the code of this branch. When the ticket adds no new behaviour, such as a refactoring or a change of documentation, add the line `No new behaviour: <the reason>` to `## Implementation units` in the plan, above the first unit.";
 
@@ -1911,7 +1911,7 @@ describe("cstack publish runs the new tests on the old code before the push", ()
     const env = envWith();
     change(env, { "src/value.txt": "bad\n", [NEW]: "case value changed: src/value.txt holds bad\n" });
     commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: { ...env.runner.commands, file: `echo changed >> src/value.txt && ${env.runner.commands.file}` } }), ".cstack/settings.json");
-    const file = join(runFolder(env.repo, PLAN_PATH), "publish.json");
+    const file = join(runFolder(env.repo, RUN_NAME), "publish.json");
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify({ pullRequest: "", pushes: [], oldTests: { time: "2026-01-01T00:00:00.000Z", commit: "abc", result: "passed", runs: [] } }));
     const { code, out } = await run(env, ["--grace", "0"]);
@@ -1936,7 +1936,7 @@ describe("cstack publish runs the new tests on the old code before the push", ()
     expect(existsSync(join(env.repo, PLAN_PATH))).toBe(true);
     const { markerFix } = await import("../src/commands/marker-fix.js");
     const { out, io } = collect();
-    expect(await markerFix(["--plan", PLAN_PATH], io, env.repo, 200)).toBe(0);
+    expect(await markerFix(["--run", RUN_NAME], io, env.repo, 200)).toBe(0);
     expect(out.stderr).toBe("");
     expect(existsSync(marker(env))).toBe(false);
     expect(readFileSync(join(env.repo, "src/value.txt"), "utf8")).toBe("bad\n");
@@ -2136,7 +2136,7 @@ describe("cstack publish --checks-only", () => {
     git(env.repo, "add", ...Object.keys(files));
     git(env.repo, "commit", "-m", "chore: change");
   };
-  const record = (env: PublishEnv) => JSON.parse(readFileSync(join(runFolder(env.repo, PLAN_PATH), "publish.json"), "utf8"));
+  const record = (env: PublishEnv) => JSON.parse(readFileSync(join(runFolder(env.repo, RUN_NAME), "publish.json"), "utf8"));
   const noForgeCalls = (env: PublishEnv) => env.calls().filter((c) => c.program === "gh" || c.program === "glab");
 
   it("runs both checks, prints their lines and stops, without a forge call and without a push", async () => {
@@ -2178,6 +2178,12 @@ describe("cstack publish --checks-only", () => {
     expect(noForgeCalls(env)).toEqual([]);
   });
 
+  it("exits with 2 for --plan, which this command no longer takes", async () => {
+    const env = envWith();
+    const { io } = collect();
+    expect(await publish(["--plan", PLAN_PATH], io, env.deps)).toBe(2);
+  });
+
   it("prints the usage line of the manifest for an unknown flag", async () => {
     const env = envWith();
     const { code, out } = await run(env, ["--checks-only", "--nope"]);
@@ -2185,7 +2191,7 @@ describe("cstack publish --checks-only", () => {
     const { COMMANDS: MANIFEST } = await import("../src/manifest.js");
     const entry = MANIFEST.find((c) => c.usage.startsWith("cstack publish"))!;
     expect(entry.usage).toContain("[--checks-only]");
-    expect(out.stderr).toContain(`Usage: ${entry.usage} [--plan <file>]`);
+    expect(out.stderr).toContain(`Usage: ${entry.usage}`);
   });
 });
 
@@ -2308,7 +2314,7 @@ describe("cstack publish exits with 5 when git cannot read HEAD", () => {
     expect(second.code).toBe(5);
     expect(second.out.stderr).toContain("cstack publish: The tests failed. Then git could not read HEAD, so nothing was pushed.");
     expect(second.out.stderr).toContain("boom-line");
-    const file = join(runFolder(env.repo, PLAN_PATH), "publish-tests.json");
+    const file = join(runFolder(env.repo, RUN_NAME), "publish-tests.json");
     expect(existsSync(file)).toBe(true);
     expect(JSON.parse(readFileSync(file, "utf8")).commit).toBe("");
     expect(branchPushes(env)).toEqual([]);
@@ -2482,7 +2488,7 @@ describe("cstack publish stops a git apply that does not end", () => {
     git(env.repo, "commit", "-m", "chore: change");
     return env;
   };
-  const marker = (env: PublishEnv) => join(runFolder(env.repo, PLAN_PATH), "publish-pending");
+  const marker = (env: PublishEnv) => join(runFolder(env.repo, RUN_NAME), "publish-pending");
   const pushedUnits = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"));
   // Puts a fake git first in PATH, because the checks start git with the environment of the process.
   const publishWithFakeGit = async (env: PublishEnv, second: string) => {
@@ -2493,7 +2499,7 @@ describe("cstack publish stops a git apply that does not end", () => {
     try {
       const { out, io } = collect();
       const started = Date.now();
-      const code = await publish(["--plan", PLAN_PATH, "--grace", "0"], io, { ...env.deps, gitTimeoutMs: 500 });
+      const code = await publish(["--run", RUN_NAME, "--grace", "0"], io, { ...env.deps, gitTimeoutMs: 500 });
       return { code, out, seconds: (Date.now() - started) / 1000 };
     } finally {
       vi.unstubAllEnvs();
@@ -2511,7 +2517,7 @@ describe("cstack publish stops a git apply that does not end", () => {
     expect(readFileSync(join(env.repo, "src/value.txt"), "utf8")).toBe("bad\n");
     expect(existsSync(marker(env))).toBe(false);
     expect(pushedUnits(env)).toEqual([]);
-    expect(JSON.parse(readFileSync(join(runFolder(env.repo, PLAN_PATH), "publish.json"), "utf8")).newTests.result).toBe("stopped");
+    expect(JSON.parse(readFileSync(join(runFolder(env.repo, RUN_NAME), "publish.json"), "utf8")).newTests.result).toBe("stopped");
   });
 
   it("exits with 5 and keeps the marker when git apply -R does not end", async () => {

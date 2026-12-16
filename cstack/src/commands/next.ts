@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import type { Io } from "../io.js";
@@ -7,10 +7,10 @@ import { localTime } from "../local-time.js";
 import { PHASES, type PhaseName } from "../phases.js";
 import { setHeaderValues } from "../plan/header-write.js";
 import { factProblems } from "../plan/approval.js";
-import { locatePlan } from "../plan/locate.js";
 import { readPlan } from "../plan/read.js";
 import { clearCurrentRun, isDone, markDone, markStarted, missingToStart, nextPhase, phaseContext } from "../run-progress.js";
-import { createRun, cstackVersion, readCurrentRun, readState, runFolder, RunStateError, writeCurrentRun, writeFileAtomic } from "../run-state.js";
+import { locateRun, planOfFlag, planOfRun } from "../run-locate.js";
+import { createRun, cstackVersion, readCurrentRun, readState, runFolder, runName, RunStateError, writeCurrentRun, writeFileAtomic } from "../run-state.js";
 import { traceExists } from "../hook/trace.js";
 import { readSettings } from "../settings.js";
 import { settingsBlock } from "../settings-block.js";
@@ -18,7 +18,7 @@ import { warnForRun } from "../temporary-patch.js";
 import { failWith } from "./errors.js";
 import { readGuide } from "./guide.js";
 
-const USAGE = "Usage: cstack next [--done <phase>] [--phase <phase>] [--plan <file>] [--new]\n";
+const USAGE = "Usage: cstack next [--done <phase>] [--phase <phase>] [--run <name>] [--plan <file>] [--new]\n";
 const SKILL = "resolve-issue";
 
 export interface NextOptions {
@@ -95,6 +95,7 @@ export function next(args: string[], io: Io, options: NextOptions): number {
         done: { type: "string" },
         phase: { type: "string" },
         new: { type: "boolean" },
+        run: { type: "string" },
         plan: { type: "string" },
       },
       strict: true,
@@ -112,8 +113,9 @@ export function next(args: string[], io: Io, options: NextOptions): number {
       return usageError(io, `unknown phase "${name}". The phases are: ${PHASES.map((p) => p.name).join(", ")}`);
     }
   }
-  if (values.done === "ticket" && values.plan === undefined) {
-    return usageError(io, "--done ticket needs --plan <file>");
+  if (values.plan !== undefined && values.done !== "ticket") return usageError(io, "--plan works only with --done ticket");
+  if (values.done === "ticket" && (values.run === undefined || values.plan === undefined)) {
+    return usageError(io, "--done ticket needs --run <key> and --plan <file>");
   }
 
   const now = options.now ?? (() => new Date());
@@ -125,29 +127,44 @@ export function next(args: string[], io: Io, options: NextOptions): number {
       return printGuide(io, options.packageRoot, undefined, "ticket", block);
     }
     const wantsRun =
-      values.plan !== undefined ||
+      values.run !== undefined ||
       values.phase !== undefined ||
       values.done !== undefined ||
       readCurrentRun(options.cwd) !== undefined;
     if (!wantsRun) return printGuide(io, options.packageRoot, undefined, "ticket", block);
 
-    const located = locatePlan(options.cwd, values.plan);
-    const planText = readFileSync(located.path, "utf8");
-    const plan = readPlan(planText);
-    let state = readState(located.root, located.relative);
-    const ticketWasDone = state !== undefined && isDone(state, "ticket");
-    if (values.plan !== undefined) {
-      state = createRun(located.root, located.relative, plan);
-      writeCurrentRun(located.root, located.relative);
+    const root = realpathSync(repositoryRoot(options.cwd));
+    let runFlag = values.run;
+    let ticketWasDone = false;
+    if (values.done === "ticket" && values.run !== undefined && values.plan !== undefined) {
+      // WHY: the run name and the plan path are checked before any file is written, so a refused call leaves nothing behind.
+      const name = runName(values.run);
+      const given = planOfFlag(options.cwd, root, values.plan);
+      const existing = readState(root, name);
+      if (existing !== undefined && existing.plan !== given.relative) {
+        io.stderr(
+          `cstack: the run ${name} already exists, and its state names the plan file ${existing.plan}, not ${given.relative}. Nothing was written. Resume that run with cstack next --run ${name}, or delete its folder ${runFolder(root, name)} yourself to start again.\n`,
+        );
+        return 1;
+      }
+      ticketWasDone = existing !== undefined && isDone(existing, "ticket");
+      createRun(root, name, values.run, given.relative, readPlan(readFileSync(given.path, "utf8")));
+      runFlag = name;
     }
-    if (!state) state = createRun(located.root, located.relative, plan);
-    warnForRun(io, "cstack next: ", located.root, located.relative);
-    if (ticketWasDone && !traceExists(runFolder(located.root, located.relative))) {
+    const located = locateRun(options.cwd, runFlag);
+    const planPlace = planOfRun(located);
+    const planText = readFileSync(planPlace.path, "utf8");
+    const plan = readPlan(planText);
+    let state = located.state;
+    if (values.run !== undefined) writeCurrentRun(located.root, located.run);
+    if (values.plan === undefined) ticketWasDone = isDone(state, "ticket");
+    warnForRun(io, "cstack next: ", located.root, located.run);
+    if (ticketWasDone && !traceExists(located.folder)) {
       io.stderr(
         "cstack next: the hook of the resolve-issue plugin has not run in this run yet, so the build will not start. Tell the user now, so that they can turn the hook on before the plan is approved.\n",
       );
     }
-    const context = phaseContext(located.root, located.relative, plan, state);
+    const context = phaseContext(located.root, located.run, planPlace.relative, plan, state);
 
     let notice = "";
     let after: PhaseName | undefined;
@@ -166,10 +183,10 @@ export function next(args: string[], io: Io, options: NextOptions): number {
         }
         // WHY: the header lines are written first and the phase is marked done second. A crash in between leaves the phase open, and the next --done writes the same lines again.
         if (phase?.writes?.length) {
-          writeFileAtomic(located.path, setHeaderValues(planText, headerValues(phase.writes, now())));
+          writeFileAtomic(planPlace.path, setHeaderValues(planText, headerValues(phase.writes, now())));
         }
-        markDone(located.root, located.relative, closed, now());
-        state = readState(located.root, located.relative) ?? state;
+        markDone(located.root, located.run, closed, now());
+        state = readState(located.root, located.run) ?? state;
         closedNow = true;
       }
       after = closed;
@@ -184,11 +201,11 @@ export function next(args: string[], io: Io, options: NextOptions): number {
     }
     if (name === undefined) {
       clearCurrentRun(options.cwd);
-      if (after !== undefined) io.stdout("The run is finished. Submit your published report with cstack report submit published --plan <plan file>.\n");
-      else io.stdout(`Run: ${located.relative}. The run is finished.\n`);
+      if (after !== undefined) io.stdout(`The run is finished. Submit your published report with cstack report submit published --run ${located.run}.\n`);
+      else io.stdout(`Run: ${planPlace.relative}. The run is finished.\n`);
       return 0;
     }
-    const missing = missingToStart(name, state, phaseContext(located.root, located.relative, plan, state));
+    const missing = missingToStart(name, state, phaseContext(located.root, located.run, planPlace.relative, plan, state));
     if (missing.length > 0) {
       if (closedNow) io.stdout(`${after} is done.\n`);
       io.stderr(`cstack: the phase ${name} cannot start.\n${missing.map((m) => `${m}\n`).join("")}`);
@@ -197,14 +214,14 @@ export function next(args: string[], io: Io, options: NextOptions): number {
     if (after !== undefined && placeOf(name) !== placeOf(after)) {
       io.stdout(
         placeOf(name) === "executor"
-          ? `The next phase, ${name}, runs in the executor. Launch the executor with the plan file path.\n`
+          ? `The next phase, ${name}, runs in the executor. Launch the executor with the run name and the plan file path.\n`
           : `The next phase, ${name}, runs in the main conversation. Finish this guide, then submit your report.\n`,
       );
       io.stdout(notice);
       return 0;
     }
-    const code = printGuide(io, options.packageRoot, located.relative, name, block);
-    if (code === 0) markStarted(located.root, located.relative, name, now());
+    const code = printGuide(io, options.packageRoot, planPlace.relative, name, block);
+    if (code === 0) markStarted(located.root, located.run, name, now());
     io.stdout(notice);
     return code;
   } catch (error) {

@@ -1,7 +1,7 @@
 // WHY: the report text is external input. It is read from standard input, checked, saved as JSON and never passed to a shell or a command line.
 import type { Io } from "../io.js";
 import { parseArgs } from "node:util";
-import { locatePlan } from "../plan/locate.js";
+import { locateRun, planOfRun } from "../run-locate.js";
 import { changedWithoutPlan, checkReport, saveReport } from "../report/reports.js";
 import { redact } from "../publish/remote.js";
 import { RunStateError, type SavedReport } from "../run-state.js";
@@ -14,7 +14,7 @@ import { warnForRun } from "../temporary-patch.js";
 export const MAX_BYTES = 65_536;
 // WHY: the Bash tool of Claude Code stops a shell call after ten minutes. cstack stops the tests first, so that it saves the failing run before the tool ends the call (ticket #166, ADR-RLC-B).
 export const REVIEW_TEST_TIMEOUT_MS = 540_000;
-const USAGE = "Usage: cstack report submit <kind> [--plan <file>]";
+const USAGE = "Usage: cstack report submit <kind> [--run <name>]";
 
 /** Reads standard input, and stops as soon as more than the limit has arrived. Returns nothing when standard input is a terminal. */
 export async function readStdin(
@@ -39,12 +39,12 @@ export async function reportSubmit(
 ): Promise<number> {
   let parsed;
   try {
-    parsed = parseArgs({ args, options: { plan: { type: "string" } }, strict: true, allowPositionals: true });
+    parsed = parseArgs({ args, options: { run: { type: "string" } }, strict: true, allowPositionals: true });
   } catch (error) {
     io.stderr(`${(error as Error).message}. ${USAGE}\n`);
     return 2;
   }
-  const planFlag = parsed.values.plan;
+  const runFlag = parsed.values.run;
   if (parsed.positionals.length !== 1) {
     io.stderr(`${USAGE}\n`);
     return 2;
@@ -70,9 +70,9 @@ export async function reportSubmit(
   }
 
   try {
-    const located = locatePlan(options.cwd, planFlag);
-    warnForRun(io, "cstack report submit: ", located.root, located.relative);
-    const where = { root: located.root, planFile: located.relative };
+    const located = locateRun(options.cwd, runFlag);
+    warnForRun(io, "cstack report submit: ", located.root, located.run);
+    const where = { root: located.root, run: located.run, planFile: planOfRun(located).relative };
     const reasons = checkReport({ kind, text }, where);
     if (reasons.length > 0) {
       io.stderr(`${reasons.join("\n")}\n`);
@@ -87,7 +87,7 @@ export async function reportSubmit(
   }
 }
 
-async function submitReview(where: { root: string; planFile: string }, text: string, io: Io, timeoutMs: number): Promise<number> {
+async function submitReview(where: { root: string; run: string; planFile: string }, text: string, io: Io, timeoutMs: number): Promise<number> {
   const settings = readSettings(where.root).values;
   const head = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: where.root, encoding: "utf8" });
   if (head.status !== 0) throw new RunStateError(`git rev-parse HEAD failed: ${head.stderr.trim()}`);

@@ -21,7 +21,7 @@ const T = (n: number) => `2026-11-19T0${n}:00:00.000Z`;
 function state(done: Partial<Record<PhaseName, string>>): RunState {
   const phases: RunState["phases"] = {};
   for (const [name, doneAt] of Object.entries(done)) phases[name as PhaseName] = { doneAt };
-  return { format: RUN_FORMAT, writtenBy: "0.0.0", plan: "docs/plans/full.md", phases };
+  return { format: RUN_FORMAT, writtenBy: "0.0.0", run: "x", ticket: "#1", plan: "docs/plans/full.md", phases };
 }
 
 const PLANNING = { ticket: T(1), dependencies: T(1), "code-map": T(1), questions: T(1), plan: T(1) };
@@ -96,21 +96,21 @@ describe("state.json writes", () => {
   it("marks started and done, keeping the other phases", () => {
     const repo = makeRepo();
     const planFile = commitPlan(repo, fixture("approved.md"));
-    createRun(repo, planFile, readPlan(fixture("approved.md")));
-    markStarted(repo, planFile, "build", new Date(T(2)));
-    markDone(repo, planFile, "build", new Date(T(3)));
-    const saved = JSON.parse(readFileSync(join(runFolder(repo, planFile), "state.json"), "utf8")) as RunState;
+    createRun(repo, "x", "#1", planFile, readPlan(fixture("approved.md")));
+    markStarted(repo, "x", "build", new Date(T(2)));
+    markDone(repo, "x", "build", new Date(T(3)));
+    const saved = JSON.parse(readFileSync(join(runFolder(repo, "x"), "state.json"), "utf8")) as RunState;
     expect(saved.phases.build).toEqual({ startedAt: T(2), doneAt: T(3) });
     expect(saved.phases.ticket?.doneAt).toBeDefined();
   });
   it("clearCurrentRun removes current-run and keeps the run folder", () => {
     const repo = makeRepo();
     const planFile = commitPlan(repo, fixture("approved.md"));
-    createRun(repo, planFile, readPlan(fixture("approved.md")));
-    writeCurrentRun(repo, planFile);
+    createRun(repo, "x", "#1", planFile, readPlan(fixture("approved.md")));
+    writeCurrentRun(repo, "x");
     clearCurrentRun(repo);
     expect(existsSync(currentRunPath(repo))).toBe(false);
-    expect(existsSync(runFolder(repo, planFile))).toBe(true);
+    expect(existsSync(runFolder(repo, "x"))).toBe(true);
   });
 });
 
@@ -119,8 +119,8 @@ describe("phaseContext", () => {
     const repo = makeRepo();
     const plan = readPlan(fixture("approved.md"));
     const planFile = commitPlan(repo, fixture("approved.md"));
-    const s = createRun(repo, planFile, { ...plan, header: { ...plan.header, "Target branch": "no-such-branch" } });
-    const context = phaseContext(repo, planFile, { ...plan, header: { ...plan.header, "Target branch": "no-such-branch" } }, s);
+    const s = createRun(repo, "x", "#1", planFile, { ...plan, header: { ...plan.header, "Target branch": "no-such-branch" } });
+    const context = phaseContext(repo, "x", planFile, { ...plan, header: { ...plan.header, "Target branch": "no-such-branch" } }, s);
     expect(context.doneAt.ticket).toBeDefined();
     expect(() => context.commits).toThrow(/does not exist/);
     expect(context.lastAcceptedDoneReportAt).toBeUndefined();
@@ -133,7 +133,7 @@ describe("the target branch check of the phase context", () => {
     const plan = readPlan(fixture("approved.md"));
     git(repo, "switch", "-c", "work");
     const planFile = commitPlan(repo, fixture("approved.md"));
-    return { repo, plan, planFile, s: createRun(repo, planFile, plan) };
+    return { repo, plan, planFile, s: createRun(repo, "x", "#1", planFile, plan) };
   };
 
   it("says through the phase context whether a word names a commit that the branch or its target holds", () => {
@@ -142,7 +142,7 @@ describe("the target branch check of the phase context", () => {
     git(repo, "add", "extra.txt");
     git(repo, "commit", "-m", "extra");
     const hash = git(repo, "rev-parse", "HEAD").trim();
-    const context = phaseContext(repo, planFile, plan, s);
+    const context = phaseContext(repo, "x", planFile, plan, s);
     expect(context.commitOnBranch(hash)).toEqual({ ref: "main", state: "kept" });
     expect(context.commitOnBranch("ffaa0099")).toEqual({ ref: "main", state: "not-a-commit" });
   });

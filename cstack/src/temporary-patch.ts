@@ -199,12 +199,12 @@ export function warnForMarkers(io: Io, prefix: string, root: string, runDir: str
 }
 
 /**
- * Warns for the markers of the run of a plan file.
- * WHY: some commands accept any plan file name, and a name that has no run folder has no marker to warn about.
+ * Warns for the markers of a run.
+ * WHY: a name that has no run folder has no marker to warn about.
  */
-export function warnForRun(io: Io, prefix: string, root: string, planFile: string): void {
+export function warnForRun(io: Io, prefix: string, root: string, run: string): void {
   try {
-    warnForMarkers(io, prefix, root, runFolder(root, planFile));
+    warnForMarkers(io, prefix, root, runFolder(root, run));
   } catch (error) {
     if (!(error instanceof RunStateError)) throw error;
   }

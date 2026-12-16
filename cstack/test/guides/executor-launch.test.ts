@@ -15,7 +15,7 @@ function section(text: string, heading: string): string {
 
 const SENTENCES = [
   "Then start a fresh sub-agent of type `resolve-issue:executor`.",
-  "Give it these four inputs and nothing from the conversation: the repository path, the plan file path, the conventions file path, and the path of `writing.md` in the skill folder.",
+  "Give it these five inputs and nothing from the conversation: the repository path, the run name, the plan file path, the conventions file path, and the path of `writing.md` in the skill folder.",
   "Wait until the executor returns, and never start a second executor while one still runs.",
   "Its final message is its report: the first line names the kind of the report, and the report follows.",
   "When the result of a sub-agent that the executor started reaches you instead of the executor, send it to the executor in a message.",
@@ -35,10 +35,14 @@ describe("how the guides start the executor and read its report", () => {
     expect(text).not.toContain("cstack report check");
   });
 
-  it("the section Hand off to the executor names the sub-agent type, the four inputs and nothing from the conversation", () => {
+  it("the section Hand off to the executor says how the run name is made", () => {
+    expect(section(read("plan.md"), "Hand off to the executor")).toContain("The run name is the ticket key without its leading `#`, such as `252` for the ticket `#252`.");
+  });
+
+  it("the section Hand off to the executor names the sub-agent type, the five inputs and nothing from the conversation", () => {
     const text = section(read("plan.md"), "Hand off to the executor");
     expect(text).toContain("resolve-issue:executor");
-    expect(text).toContain("four inputs");
+    expect(text).toContain("five inputs");
     expect(text).toContain("nothing from the conversation");
   });
 
@@ -48,7 +52,7 @@ describe("how the guides start the executor and read its report", () => {
 
   it("says that a failed resume starts a fresh executor once, and that a second failure stops the run", () => {
     const text = section(read("plan.md"), "Hand off to the executor");
-    expect(text).toMatch(/fresh executor with the same four inputs, once/);
+    expect(text).toMatch(/fresh executor with the same five inputs, once/);
     expect(text).toMatch(/stop and tell the user/);
   });
 
@@ -59,13 +63,13 @@ describe("how the guides start the executor and read its report", () => {
   });
 
   it("the ready guide names cstack report submit done", () => {
-    expect(read("ready.md")).toContain("cstack report submit done --plan <plan file>");
+    expect(read("ready.md")).toContain("cstack report submit done --run <run name>");
   });
 
   it("the publish guide names cstack report submit published and failed", () => {
     const text = read("publish.md");
-    expect(text).toContain("cstack report submit published --plan <plan file>");
-    expect(text).toContain("cstack report submit failed --plan <plan file>");
+    expect(text).toContain("cstack report submit published --run <run name>");
+    expect(text).toContain("cstack report submit failed --run <run name>");
   });
 
   it("the bullet Order of the plan guide runs the units one after the other", () => {

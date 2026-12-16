@@ -36,13 +36,13 @@ describe("the bookkeeping rules of the executor prompt", () => {
 
 const CLOSE_SENTENCES = [
   "Each answer that you give makes the model read your whole context again, so never spend an answer only on closing a phase.",
-  "Run the close in the same shell call as a command of the phase, joined with `&&`, for example `git add <plan file> && git commit -m \"<message>\" && cstack next --done <phase> --plan <plan file>`.",
+  "Run the close in the same shell call as a command of the phase, joined with `&&`, for example `git add <plan file> && git commit -m \"<message>\" && cstack next --done <phase> --run <run name>`.",
   "The close then runs only when the command before it succeeds.",
   "Never put a pipe in a command that you join to the close, because a pipe keeps only the exit code of its last part.",
   "For example, `<test command> | tail -5 && cstack next --done review` closes the phase even when the tests fail.",
   "When the phase ends with an edit of the plan file, send the close in the same answer, as a second tool call right after the edit.",
   "The close then runs even when the edit fails, so read the result of the edit, and redo the edit in your next answer when it failed.",
-  "When the output of a joined call is cut, run `cstack next --plan <plan file>` to print the guide again, and never read the saved output in full.",
+  "When the output of a joined call is cut, run `cstack next --run <run name>` to print the guide again, and never read the saved output in full.",
 ];
 
 describe("the close rules of the executor prompt", () => {
@@ -70,7 +70,7 @@ const PHASE_GUIDES = [
 describe("the end of each executor guide points to the close rule", () => {
   it.each(PHASE_GUIDES)("%s: holds the new close sentence", (phase) => {
     expect(guideText(phase)).toContain(
-      `Run \`cstack next --done ${phase} --plan <plan file>\` in the same shell call as the last command of the phase, or in the same answer as its last edit, as your prompt says.`,
+      `Run \`cstack next --done ${phase} --run <run name>\` in the same shell call as the last command of the phase, or in the same answer as its last edit, as your prompt says.`,
     );
   });
 
@@ -95,7 +95,7 @@ describe("the end of each executor guide points to the close rule", () => {
 
   it("publish: step 3 joins the close to the submit", () => {
     expect(guideText("publish")).toContain(
-      "Run `cstack next --done publish --plan <plan file>` in the same shell call as the submit of step 4, joined before it with `&&`.",
+      "Run `cstack next --done publish --run <run name>` in the same shell call as the submit of step 4, joined before it with `&&`.",
     );
   });
 

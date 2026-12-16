@@ -108,6 +108,6 @@ git config commit.gpgsign false
 git add .
 git commit -q -m "chore: start the project"
 
-cstack next --done ticket --plan docs/plans/hook.md >/dev/null
+cstack next --done ticket --run '#1' --plan docs/plans/hook.md >/dev/null
 git add .
 git commit -q -m "docs: add the plan"

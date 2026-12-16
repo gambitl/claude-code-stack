@@ -2,12 +2,15 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { readPlan } from "../../src/plan/read.js";
+import { createRun } from "../../src/run-state.js";
 import { commitFiles, commitPlan, git, makeRepo } from "./plan-repo.js";
 
 const FIXTURE = join(import.meta.dirname, "..", "fixtures", "plans", "ready-for-review.md");
 
 export const REMOTE_URL = "https://github.com/o/r.git";
 export const PLAN_PATH = "docs/plans/ready.md";
+export const RUN_NAME = "7";
 export const BRANCH = "gambitl/units";
 
 /** What a fake program answers. `stdout`, `stderr` and `code` are optional. */
@@ -167,7 +170,9 @@ export function makePublishEnv(options: { plan?: (text: string, home: string) =>
   chmodSync(hook, 0o755);
 
   git(repo, "checkout", "-b", BRANCH);
-  commitPlan(repo, options.plan ? options.plan(readFileSync(FIXTURE, "utf8"), home) : readFileSync(FIXTURE, "utf8"), PLAN_PATH);
+  const planText = options.plan ? options.plan(readFileSync(FIXTURE, "utf8"), home) : readFileSync(FIXTURE, "utf8");
+  commitPlan(repo, planText, PLAN_PATH);
+  createRun(repo, RUN_NAME, "#7", PLAN_PATH, readPlan(planText));
   // Units 1 and 2 of the fixture are done. Unit 3 stays blocked with no commit, so a blocked unit never stops the push.
   commitFiles(repo, ["src/a1.ts"], 1);
   commitFiles(repo, ["docs/x.md"], 2);

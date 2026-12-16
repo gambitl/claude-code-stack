@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { withCommitLock } from "../src/commit-lock.js";
-import { runFolder } from "../src/run-state.js";
+import { readPlan } from "../src/plan/read.js";
+import { createRun, runFolder } from "../src/run-state.js";
 import { collect, commitPlan, git, makeRepo } from "./helpers/plan-repo.js";
 
 const made: string[] = [];
@@ -27,10 +28,11 @@ function repo(): string {
   git(dir, "add", "src");
   git(dir, "commit", "-m", "chore: files");
   commitPlan(dir, approved, PLAN);
+  createRun(dir, "1", "#1", PLAN, readPlan(approved));
   return dir;
 }
 
-const markerFolder = (dir: string) => join(runFolder(dir, PLAN), "units", "1", "break-pending");
+const markerFolder = (dir: string) => join(runFolder(dir, "1"), "units", "1", "break-pending");
 
 /** Writes a marker whose break.patch changes src/a.ts to "broken", and applies that patch to the files when asked. */
 function leaveMarker(dir: string, o: { apply: boolean; root?: string; fingerprints?: Record<string, string | null> }): string {
@@ -45,7 +47,7 @@ function leaveMarker(dir: string, o: { apply: boolean; root?: string; fingerprin
   return marker;
 }
 
-async function fix(dir: string, args: string[] = ["--plan", PLAN], lockWaitMs = 200) {
+async function fix(dir: string, args: string[] = ["--run", "1"], lockWaitMs = 200) {
   const { markerFix } = await import("../src/commands/marker-fix.js");
   const { out, io } = collect();
   const code = await markerFix(args, io, dir, lockWaitMs);
@@ -59,9 +61,12 @@ describe("cstack marker fix", () => {
     const dir = repo();
     const r = await fix(dir);
     expect(r).toEqual({ code: 0, stdout: `${P}The run has no leftover marker.\n`, stderr: "" });
+    const plan = await fix(dir, ["--plan", PLAN]);
+    expect(plan.code).toBe(2);
+    expect(plan.stderr).toContain("Usage: cstack marker fix [--run <name>]");
     const bad = await fix(dir, ["--nope"]);
     expect(bad.code).toBe(2);
-    expect(bad.stderr).toContain("Usage: cstack marker fix [--plan <file>]");
+    expect(bad.stderr).toContain("Usage: cstack marker fix [--run <name>]");
   });
 
   it("removes a leftover marker whose files are already back", async () => {
@@ -111,7 +116,7 @@ describe("cstack marker fix", () => {
     const dir = repo();
     const marker = leaveMarker(dir, { apply: true });
     const { commitLockPath } = await import("../src/commit-lock.js");
-    const locked = await withCommitLock(commitLockPath(dir), 3, 1000, () => fix(dir, ["--plan", PLAN], 50));
+    const locked = await withCommitLock(commitLockPath(dir), 3, 1000, () => fix(dir, ["--run", "1"], 50));
     if (!locked.ok) throw new Error("the test could not take the lock");
     const r = locked.value;
     expect(r.code).toBe(1);

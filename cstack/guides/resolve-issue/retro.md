@@ -22,4 +22,4 @@ Commit the file on the current branch with a `docs` commit. If the run stopped b
 
 ## Hand over
 
-Run `cstack next --done retro --plan <plan file>`. When it says that `publish` comes next, start a fresh sub-agent of type `resolve-issue:executor`, as the `plan` guide says in "Hand off to the executor". The plan file now says "ready for review", so the executor runs only the `publish` phase. Handle its report as the `plan` guide says.
+Run `cstack next --done retro --run <run name>`. When it says that `publish` comes next, start a fresh sub-agent of type `resolve-issue:executor`, as the `plan` guide says in "Hand off to the executor". The plan file now says "ready for review", so the executor runs only the `publish` phase. Handle its report as the `plan` guide says.
