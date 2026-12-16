@@ -51,10 +51,9 @@ describe("listOldTests", () => {
     expect(names(found.target)).toEqual(["test/a.test.ts", "test/b.test.ts"]);
     const a = found.target.find((e) => e.file === "test/a.test.ts")!;
     const b = found.target.find((e) => e.file === "test/b.test.ts")!;
-    expect(a).toMatchObject({ from: base, units: [], atHead: true });
-    expect(b).toMatchObject({ from: base, units: [], atHead: false });
+    expect(a).toMatchObject({ from: base, atHead: true });
+    expect(b).toMatchObject({ from: base, atHead: false });
     expect(a.patch.toString()).toContain("a0");
-    expect(found.units).toEqual([]);
     rmSync(dir, { recursive: true });
   });
 
@@ -69,56 +68,12 @@ describe("listOldTests", () => {
     rmSync(dir, { recursive: true });
   });
 
-  it("lists a test file that a later commit changed in its version from the newest unit commit that touched it", async () => {
+  it("does not list a unit test that a later commit changed, because its version is not on the target branch", async () => {
     const { listOldTests } = await load();
     const { dir } = repoWith({ "README.md": "x\n" });
     commit(dir, { "test/u.test.ts": "v1\n" }, 1);
-    const first = commit(dir, { "test/u.test.ts": "v2\n" }, 2);
-    commit(dir, { "test/u.test.ts": "v3\n" });
-    const found = listOldTests(dir, "main");
-    expect(found.units).toHaveLength(1);
-    expect(found.units[0]).toMatchObject({ file: "test/u.test.ts", from: first, units: [2], atHead: true });
-    expect(found.units[0].patch.toString()).toContain("v2");
-    rmSync(dir, { recursive: true });
-  });
-
-  it("leaves out a unit test whose version equals HEAD and a test file that its newest unit commit deleted", async () => {
-    const { listOldTests } = await load();
-    const { dir } = repoWith({ "README.md": "x\n" });
-    commit(dir, { "test/same.test.ts": "s1\n", "test/gone.test.ts": "g1\n", "test/live.test.ts": "l1\n" }, 1);
-    commit(dir, { "test/gone.test.ts": null }, 2);
-    commit(dir, { "test/live.test.ts": "l2\n" });
-    commit(dir, { "test/same.test.ts": "s2\n" }, 3);
-    const found = listOldTests(dir, "main");
-    expect(names(found.units)).toEqual(["test/live.test.ts"]);
-    rmSync(dir, { recursive: true });
-  });
-
-  it("lists a unit test that a later commit deleted, as a file that HEAD lacks", async () => {
-    const { listOldTests } = await load();
-    const { dir } = repoWith({ "README.md": "x\n" });
-    commit(dir, { "test/h.test.ts": "h1\n" }, 1);
-    commit(dir, { "test/h.test.ts": null });
-    const found = listOldTests(dir, "main");
-    expect(found.units).toHaveLength(1);
-    expect(found.units[0]).toMatchObject({ file: "test/h.test.ts", units: [1], atHead: false });
-    expect(found.units[0].patch.toString()).toContain("h1");
-    rmSync(dir, { recursive: true });
-  });
-
-  it("leaves out a unit test that differs from HEAD only because a merge of the target branch changed it", async () => {
-    const { listOldTests } = await load();
-    const { dir } = repoWith({ "test/m.test.ts": "1\n2\n3\n4\n5\n6\n7\n8\n9\n" });
-    commit(dir, { "test/m.test.ts": "one\n2\n3\n4\n5\n6\n7\n8\n9\n" }, 1);
-    commit(dir, { "test/q.test.ts": "q1\n" }, 2);
-    commit(dir, { "test/q.test.ts": "q2\n" });
-    git(dir, "checkout", "-q", "main");
-    commit(dir, { "test/m.test.ts": "1\n2\n3\n4\n5\n6\n7\n8\nnine\n" });
-    git(dir, "checkout", "-q", "feature");
-    git(dir, "merge", "-q", "--no-edit", "main");
-    expect(readFileSync(join(dir, "test/m.test.ts"), "utf8")).toBe("one\n2\n3\n4\n5\n6\n7\n8\nnine\n");
-    const found = listOldTests(dir, "main");
-    expect(names(found.units)).toEqual(["test/q.test.ts"]);
+    commit(dir, { "test/u.test.ts": "v2\n" });
+    expect(Object.values(listOldTests(dir, "main")).flat()).toEqual([]);
     rmSync(dir, { recursive: true });
   });
 
@@ -184,17 +139,6 @@ describe("listOldTests", () => {
     rmSync(dir, { recursive: true });
   });
 
-  it("marks a snapshot of a unit commit with the test file that owns it", async () => {
-    const { listOldTests } = await load();
-    const { dir } = repoWith({ "README.md": "x\n" });
-    commit(dir, { "test/u.test.ts": "u\n", "test/__snapshots__/u.test.ts.snap": "v1\n" }, 1);
-    commit(dir, { "test/__snapshots__/u.test.ts.snap": "v2\n" });
-    const found = listOldTests(dir, "main");
-    const snap = found.units.find((e) => e.file === "test/__snapshots__/u.test.ts.snap")!;
-    expect(snap).toMatchObject({ owner: "test/u.test.ts", units: [1], atHead: true });
-    expect(found.units.find((e) => e.file === "test/u.test.ts")?.owner).toBeUndefined();
-    rmSync(dir, { recursive: true });
-  });
 });
 
 describe("oldTestRuns", () => {
@@ -202,7 +146,6 @@ describe("oldTestRuns", () => {
     file,
     version,
     from: "abc",
-    units: [],
     atHead: true,
     patch: Buffer.alloc(0),
     ...(owner === undefined ? {} : { owner }),

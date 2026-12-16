@@ -6,7 +6,7 @@ import type { TestCommands } from "../settings.js";
 import { fileList, runTemporaryPatch } from "../temporary-patch.js";
 import { DEFAULT_TEST_TIMEOUT_MS, testScript, usesReport } from "../test-run.js";
 import { join } from "node:path";
-import { listCommitFiles, listUnitCommits, targetRef } from "../plan/commits.js";
+import { targetRef } from "../plan/commits.js";
 import { caseName, isTestFile } from "../test-files.js";
 import { PublishFailure, readHead } from "./branch.js";
 import { homeForms, hideHome } from "./home-folder.js";
@@ -17,12 +17,10 @@ import { compareRuns } from "./old-test-verdict.js";
 /** One test file in the version that an old run puts back. */
 export interface OldTestFile {
   file: string;
-  /** The words that name the version: the target branch, or the units of the commit. */
+  /** The words that name the version. */
   version: string;
   /** The full hash of the commit whose version runs. */
   from: string;
-  /** The unit numbers of that commit. Empty for the target branch. */
-  units: number[];
   /** False when HEAD lacks the file. */
   atHead: boolean;
   /** Turns the HEAD version of the file into the old one. */
@@ -61,7 +59,6 @@ export function oldTestRuns(group: OldTestFile[]): OldTestRun[] {
 
 export interface OldTests {
   target: OldTestFile[];
-  units: OldTestFile[];
 }
 
 function git(root: string, args: string[]): Buffer {
@@ -82,13 +79,13 @@ const patchOf = (root: string, commit: string, file: string): Buffer =>
 
 /**
  * Lists the test files whose old version must run on the new code: the files that the branch changed or
- * deleted since the merge base, and the files of unit commits that a later commit of the branch changed.
+ * deleted since the merge base.
  */
 export function listOldTests(root: string, targetBranch: string): OldTests {
   const ref = targetRef(root, targetBranch);
   const base = text(root, ["merge-base", "HEAD", ref]);
   const atHead = (file: string) => has(root, `HEAD:${file}`);
-  const result: OldTests = { target: [], units: [] };
+  const result: OldTests = { target: [] };
   const ownerOf = (file: string) => {
     const owner = snapshotOwner(file);
     return owner !== undefined && isTestFile(owner) && atHead(owner) ? { owner } : {};
@@ -97,27 +94,7 @@ export function listOldTests(root: string, targetBranch: string): OldTests {
   const changed = names(root, ["diff-tree", "-r", "-z", "--name-only", "--no-renames", "--diff-filter=MDT", base, "HEAD"]);
   for (const file of changed.filter((f) => isTestFile(f) && has(root, `${base}:${f}`))) {
     const patch = patchOf(root, base, file);
-    if (patch.length > 0) result.target.push({ file, version: "the version on the target branch", from: base, units: [], atHead: atHead(file), patch, ...ownerOf(file) });
-  }
-
-  const unitsOf = new Map<string, number[]>();
-  for (const [unit, hashes] of Object.entries(listUnitCommits(root, targetBranch).units)) {
-    for (const hash of hashes) unitsOf.set(hash, [...(unitsOf.get(hash) ?? []), Number(unit)].sort((a, b) => a - b));
-  }
-  const order = text(root, ["rev-list", "--topo-order", `${ref}..HEAD`]).split("\n").filter((h) => unitsOf.has(h));
-  const files = listCommitFiles(root, order);
-  const seen = new Set<string>();
-  for (const hash of order) {
-    for (const file of files[hash].filter((f) => isTestFile(f) && !seen.has(f))) {
-      seen.add(file);
-      if (!has(root, `${hash}:${file}`)) continue;
-      if (text(root, ["rev-list", "--no-merges", "HEAD", `^${hash}`, `^${ref}`, "--", file]) === "") continue;
-      const patch = patchOf(root, hash, file);
-      if (patch.length === 0) continue;
-      const numbers = unitsOf.get(hash)!;
-      const version = `the version of unit${numbers.length > 1 ? "s" : ""} ${numbers.join(" and ")} (commit ${hash.slice(0, 7)})`;
-      result.units.push({ file, version, from: hash, units: numbers, atHead: atHead(file), patch, ...ownerOf(file) });
-    }
+    if (patch.length > 0) result.target.push({ file, version: "the version on the target branch", from: base, atHead: atHead(file), patch, ...ownerOf(file) });
   }
   return result;
 }
@@ -159,7 +136,7 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
   const head = start.commit;
   const base = { time: new Date(o.now()).toISOString(), commit: head };
   const listed = listOldTests(root, o.targetBranch);
-  const files = [...listed.target, ...listed.units];
+  const files = listed.target;
   if (files.length === 0) {
     io.stdout(`${PREFIX}no old test changed, so there was nothing to check.\n`);
     return { exitCode: 0, record: { ...base, result: "nothing to check", runs: [] } };
@@ -180,9 +157,9 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     );
   }
   const marker = join(o.runDir, "publish-pending");
-  // The second pass puts back the versions of the unit commits, with a patch of its own.
   let ran = 0;
-  for (const { group, file } of [listed.target, listed.units].flatMap((group) => oldTestRuns(group).map((file) => ({ group, file })))) {
+  const group = listed.target;
+  for (const file of oldTestRuns(group)) {
     ran++;
     const patch = Buffer.concat(group.map((f) => f.patch));
     const patchFiles = group.filter((f) => f.atHead).map((f) => f.file);
