@@ -590,6 +590,7 @@ Fixes #262
 - Unit 9: a first `git add` slip staged only the deletions, so the unit has two commits, 50bdfe0 and 7c0055f. `SKILL.md` and `understand.md` hold 1437 words, 14 under the limit.
 - Units 4 to 11: tests that tie phases to guides failed on purpose until unit 12, as the plan said. The full suite passed only at unit 12.
 - `cstack plan section` printed nothing for one implementer, which read the plan file with sed instead.
+- `cstack publish` failed twice at `gh pr create`: first HTTP 499, then "Body is too long" because the lists of old test cases passed 65536 characters. The fix caps each list by characters too.
 
 ## Hand-off log
 
