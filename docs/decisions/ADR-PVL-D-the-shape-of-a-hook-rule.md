@@ -1,6 +1,6 @@
 # ADR-PVL-D: The shape of a hook rule
 
-Status: accepted, 2026-12-05.
+Status: accepted, 2026-12-05. Ticket #263 changed it in part on 2026-12-16. The known roles are now the main session and a helper of the plugin, and the rule about `git push` gives one answer to every caller.
 Ticket: https://github.com/gambitl/claude-code-stack/issues/145
 
 ## Context
