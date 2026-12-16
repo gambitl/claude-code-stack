@@ -391,7 +391,14 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes: all the code is new, so no outside caller of the new modules exists. The edits to existing files are one entry in `cstack/src/manifest.ts`, one in `cstack/src/cli.ts`, the count in `cstack/test/manifest.test.ts`, the README with its test, and a paragraph in ADR-ART-A. Those files are checked by their own tests, which pass.
+
+Four reviewers ran.
+
+- Correctness and security, both found: `close()` in `cstack/src/page/markdown.ts` copied the stack of open marks for each closing mark, so some lines took seconds. Fixed by using `lastOpen()`, with three new timing cases. Fixed: negative criterion 7 had no test, so `cstack/test/no-runtime-dependency.test.ts` now checks it. Fixed: a visual on a heading line showed as text, so headings now go through the line converter.
+- Declined, with the reason: a visual inside a fact or inside the moved place "Decisions taken alone" still shows as text or disappears. This fits `## Decisions`, which says the converter shows a visual only where the page reader found it, and it is not a safety risk. The image pattern of the page reader is slow on 50,000 `![`, and the converter copies it. A fix belongs to the page reader, outside this ticket, so it goes in the pull request as one sentence.
+- Conventions: no finding above the threshold. The copied image pattern and the literal `page.html` name were noted and left as they are.
+- Simplicity: removed the unused second argument of `listItem` and the `export` of `BANNERS` and `PageStateName`. Declined: the pointer tables of `inlineToHtml`, because `## Decisions` asks for linear time. Declined: the `pre` helper, which saves two lines only.
 
 ## Briefing
 
