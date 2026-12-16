@@ -324,6 +324,7 @@ Security review: no finding. Text is stored as JSON only and never run. Words ar
 Conventions review: one finding. The answer branch found the waiting stop by its own `find` instead of `waitingStop()`. Fixed in the fix commit.
 Simplicity review: the same reuse finding (fixed), and the empty-text check that ran twice (the copy in `applyRecord` removed, fixed). Declined: turning `VERDICTS` into a plain type, because the plan asks for the list; making `ALL_KINDS` private, too small to matter.
 Test-strength notes, not changed: the "state does not change" cases compare bytes and cannot see a needless rewrite of equal bytes; the plan-not-read case uses a missing file, not a malformed one.
+Independent review: no change made. Judgment calls for the pull request: an unknown kind now exits with 2 instead of 1, so the old `report.test.ts` and `manifest.test.ts` fail on the new code in the old-test check of `cstack publish`; `state.json` has no lock, as the user decided; `readState()` does not check the shape of the new fields, so a hand-edited `stops` that is not a list ends in a raw error instead of exit code 3; `recordBranches()` has no caller until #262.
 
 ## Briefing
 
