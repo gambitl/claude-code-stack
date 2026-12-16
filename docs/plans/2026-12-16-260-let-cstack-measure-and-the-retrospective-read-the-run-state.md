@@ -429,7 +429,7 @@ I checked security and authorization, data model lock-in, scale, the UX of the r
 
 ## Non-blocking questions
 
-none
+For the maintainer: When the run state names a branch that no worktree holds any more, should `cstack measure` print a fixed warning that it counts the sessions of the folder of the call instead? Today it falls back silently.
 
 ## Pull request
 
