@@ -319,6 +319,11 @@ none
 ## Review log
 
 Impact notes (2026-12-16): the changed symbols are `RunState` (new optional fields), the new lists and types in `run-state.ts`, `waitingStop()`, `recordBranches()`, the usage line and the options of `report submit`, and the new module `report/records.ts`. Dependents found: `report-submit.ts`, `manifest.ts`, `checkReport()` (unchanged, still refuses an unknown kind by itself), the tests `report.test.ts`, `run-state.test.ts`, `manifest.test.ts`, `cli.test.ts`, `manifest-implemented.test.ts`, `marker-warning.test.ts`, and the guides and prompts that mention `report submit` with `--run` only (they stay right, since the new options are optional). The full suite and the type check passed after unit 2.
+Correctness review: no finding. Each of the five negative criteria has code that enforces it and a test that fails without it.
+Security review: no finding. Text is stored as JSON only and never run. Words are checked against fixed lists before stdin and git. Noted, not changed: any agent can record any kind, which ADR-ART-B decides on purpose (no hook rule).
+Conventions review: one finding. The answer branch found the waiting stop by its own `find` instead of `waitingStop()`. Fixed in the fix commit.
+Simplicity review: the same reuse finding (fixed), and the empty-text check that ran twice (the copy in `applyRecord` removed, fixed). Declined: turning `VERDICTS` into a plain type, because the plan asks for the list; making `ALL_KINDS` private, too small to matter.
+Test-strength notes, not changed: the "state does not change" cases compare bytes and cannot see a needless rewrite of equal bytes; the plan-not-read case uses a missing file, not a malformed one.
 
 ## Briefing
 
