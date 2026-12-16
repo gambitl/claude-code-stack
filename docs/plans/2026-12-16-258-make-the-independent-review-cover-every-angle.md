@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/independent-review-angles
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-16T16:21:18+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-16T16:33:34+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -511,7 +511,44 @@ No new question came up after the build. I checked data model lock-in, scale, fa
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(skill): make the independent review cover every angle
+
+````markdown
+## What this changes
+
+The independent reviewer is now the one required review of a branch. Its prompt, `cstack/skills/resolve-issue/agents/pr-reviewer.md`, checks four angles in one pass: correctness, security, conventions and simplicity. It no longer needs the plan file.
+
+The reviewer reads the ticket with `cstack tracker read` first and forms its own view of the code. It reads the page only afterwards. For each negative criterion of the ticket, it looks for the code that enforces it and a test that fails without that code. It also checks that no later commit weakened a test that the branch wrote.
+
+When the run state holds a "no new behaviour" record, the reviewer checks its reason against the diff. If the branch does add a behaviour, the first line of its report says so and names it. The reviewer records only the kind `independent-review`.
+
+## Key decisions
+
+- The header keeps `model: opus` and `effort: high`. A new test compares the header with the default of the `review` setting.
+- The reviewer never undoes a decision that the page records, and never fixes a style that the conventions file does not state. A test checks the sentence for each.
+- The prompt names none of the three focused reviewer prompts, so #263 can delete them.
+
+## Files
+
+- `cstack/skills/resolve-issue/agents/pr-reviewer.md`: rewritten.
+- `cstack/test/prompts.test.ts`: nine new cases in the block "the independent reviewer prompt", and one case title renamed.
+
+## Judgment calls from the independent review
+
+- The guide `independent-review.md` on `main` still gives the reviewer the plan file path, not the page path, the ticket key, the tracker name and the target branch. #262 rewrites it, and a comment on #262 asks for this.
+- The prompt does not say in one sentence that a weakened test must be restored. The general rule to fix a real bug probably covers it.
+- The security list comes from the old review guide. It names no shell injection or path traversal.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+- For the maintainer: "When the independent reviewer says that the line 'no new behaviour' is wrong, the record stays in the run state and `cstack publish` still skips the proof of the new tests. Do you want a follow-up ticket that lets the lead session withdraw the record, or that makes `cstack publish` refuse the push after such a verdict?"
+
+Plan file: `docs/plans/2026-12-16-258-make-the-independent-review-cover-every-angle.md`
+
+Fixes #258
+````
 
 ## Documentation
 
@@ -526,7 +563,7 @@ Nothing this time.
 
 ## Hand-off log
 
-2026-12-16: The executor moved ticket #258 to "in progress", committed the plan file, ran `npm ci` in `cstack/`, and built unit 1 with one implementer (commit c72ec56). The full test suite and the type check passed.
+2026-12-16: The executor moved ticket #258 to "in progress", committed the plan file, ran `npm ci` in `cstack/`, and built unit 1 with one implementer (commit c72ec56). The full test suite and the type check passed. It ran the four reviewers and the independent review, which changed nothing, rebased the branch onto main (34 commits), posted the three ticket comments, and drafted the pull request. It returned a done report.
 
 ## History
 
