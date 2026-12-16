@@ -355,6 +355,7 @@ I checked security and authorization, data model lock-in, scale and performance,
 ## Non-blocking questions
 
 - For the user: Should a verdict `stop` hold the number of the stop that it opens, so that the ticket that switches the run to four phases (#262) can pair them without comparing times? I recommend leaving this choice to #262. It can add the field and update ADR-ART-B before A3, with no migration.
+  Answer: leave this choice to #262, the recommended option. The user, through the coordinator, on 2026-12-16.
 
 ## Pull request
 
@@ -382,17 +383,16 @@ The agents write these records with six new kinds of `cstack report submit`: `go
 
 ## What to expect from the check of old tests
 
-The old `report.test.ts` expects exit code 1 for an unknown kind, and the old `manifest.test.ts` expects the old usage line. Both fail on the new code, and both changes are on purpose. The results of `cstack publish` are in the section of the checks below.
+The old `report.test.ts` expects exit code 1 for an unknown kind, and the old `manifest.test.ts` expects the old usage line. This branch changes both on purpose. The section of the checks below gives what `cstack publish` really printed.
 
 ## Review
 
 Four reviewers and an independent reviewer found no bug. One finding was fixed: the `answer` kind now uses `waitingStop()`, and the empty-text check runs once. Judgment calls from the independent review: `readState()` does not check the shape of the new fields, so a hand-edited `stops` that is not a list ends in a raw error instead of exit code 3. Any agent can record any kind, because ADR-ART-B adds no hook rule.
 
-## Open questions, not needed for this pull request
-
-This pull request can be merged without an answer to this question.
+## Answered questions, not needed for this pull request
 
 - For the maintainer: Should a verdict `stop` hold the number of the stop that it opens, so that the ticket that switches the run to four phases (#262) can pair them without comparing times? I recommend leaving this choice to #262. It can add the field and update ADR-ART-B before A3, with no migration.
+  Answer: the maintainer chose to leave this choice to #262, on 2026-12-16.
 
 Fixes #254
 ````
