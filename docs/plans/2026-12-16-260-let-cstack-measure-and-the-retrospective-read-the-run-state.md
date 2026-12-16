@@ -381,13 +381,13 @@ none
 
 Impact notes: the removed symbols (readMoments, MomentsError, the Moments type, planned) have no caller left outside old plans in docs/plans. headerValue and GIT_OPTIONS stay for cstack/src/plan/approved.ts until #259. The plan reader option acceptOlderFormats stays until #263. The companions (manifest.ts, README.md, the cli and manifest tests, the retro template and its tests) all changed with the code.
 
-Correctness reviewer: one finding, fixed in commit eb007f5c. The README said the command computes the project folder name for every worktree, but it does so for one. Declined with the line of `## Decisions` that says so: an unanswered stop opened before the end of the check phase waits until the end of the window, because each wait is clipped to the window and a stop with no answer counts until the end. The reviewer agreed that the code follows the decision.
-Security reviewer: two findings, fixed in commit d24e0868. First, no test showed that the command ignores the `plan` field of a run state, and the source scan did not refuse `planOfRun`, `readPlan` or `.state.plan`. Both are added. Second, an unreadable file listed by a marker could make `reviewMarkers` throw and print a path, so the call is in a try/catch that prints the fixed warning. The observation that the retrospective now reads private sources stays covered by the rule to quote the page or a commit, never a person.
+Correctness reviewer: one finding, fixed in commit dcb7e307. The README said the command computes the project folder name for every worktree, but it does so for one. Declined with the line of `## Decisions` that says so: an unanswered stop opened before the end of the check phase waits until the end of the window, because each wait is clipped to the window and a stop with no answer counts until the end. The reviewer agreed that the code follows the decision.
+Security reviewer: two findings, fixed in commit b1819fde. First, no test showed that the command ignores the `plan` field of a run state, and the source scan did not refuse `planOfRun`, `readPlan` or `.state.plan`. Both are added. Second, an unreadable file listed by a marker could make `reviewMarkers` throw and print a path, so the call is in a try/catch that prints the fixed warning. The observation that the retrospective now reads private sources stays covered by the rule to quote the page or a commit, never a person.
 Conventions reviewer: no finding.
 Simplicity reviewer: three small cuts of about 15 lines (the separate runName and repositoryRoot checks, and the sentinel start date). Declined: the first two keep the fixed sentences apart for the tests, and the third is a documented choice that gives an empty window.
 Tests: `npm run typecheck` passes, and the full `npm test` passes with 118 files and 2040 cases.
 
-Independent review: one fix, commit 56edd3b0. The README said that the command lists the folders it searched when it finds no session, but it prints one fixed sentence and exits with 1. The sentence now says that. Judgment calls for the pull request body: the comment above `readPlan` in `cstack/src/plan/read.ts` still says that `acceptOlderFormats` serves `cstack measure`, and the option stays until #263 removes the plan reader. When git lists the worktree of the run's branch but its folder is gone, the command counts the sessions of the folder of the call and gives no warning.
+Independent review: one fix, commit 32c043ae. The README said that the command lists the folders it searched when it finds no session, but it prints one fixed sentence and exits with 1. The sentence now says that. Judgment calls for the pull request body: the comment above `readPlan` in `cstack/src/plan/read.ts` still says that `acceptOlderFormats` serves `cstack measure`, and the option stays until #263 removes the plan reader. When git lists the worktree of the run's branch but its folder is gone, the command counts the sessions of the folder of the call and gives no warning.
 
 ## Briefing
 
@@ -423,7 +423,7 @@ The silent fallback when the worktree is gone. When the run state names a branch
 
 Unanswered stops at delivery. A stop with no answer waits until the end of the window, as scope point 2 of the ticket says. ADR-ART-C says that `cstack publish` refuses the push while a stop waits (`docs/decisions/ADR-ART-C-when-a-run-stops-for-the-maintainer.md`, line 72), so a delivered run should hold no waiting stop. Today only `cstack report submit` reads `waitingStop()` (`cstack/src/report/records.ts`, line 64), so that refusal of `cstack publish` is still to be built by a later ticket. Until it exists, a run that delivers with a waiting stop loses that time from its minutes. This follows the locked decision of the ticket, so I did not reopen it.
 
-What changed since the plan. The implementer of unit 1 built the root from the branch of the run and the marker warning together with the rest of the command. Unit 2 is therefore an empty commit with its trailer (bbbbdde0), and unit 3 only adds cases to `cstack/test/marker-warning.test.ts` (09f37ea9). Unit 3 did not reuse `leaveMarker()`, because its text names the marker folder. The security review added a test that the command ignores the `plan` field of a run state, a source scan that refuses `planOfRun`, `readPlan` and `.state.plan`, and a try/catch around `reviewMarkers()` that prints the fixed warning instead of a path (d24e0868). The simplicity reviewer's three small cuts were declined with reasons in the review log. The plan said to ignore a bare worktree when it matches the branch, and the code does not check `bare`. This is harmless, because `git worktree list --porcelain` gives a bare entry no `branch` line.
+What changed since the plan. The implementer of unit 1 built the root from the branch of the run and the marker warning together with the rest of the command. Unit 2 is therefore an empty commit with its trailer (82866525), and unit 3 only adds cases to `cstack/test/marker-warning.test.ts` (d7206983). Unit 3 did not reuse `leaveMarker()`, because its text names the marker folder. The security review added a test that the command ignores the `plan` field of a run state, a source scan that refuses `planOfRun`, `readPlan` and `.state.plan`, and a try/catch around `reviewMarkers()` that prints the fixed warning instead of a path (b1819fde). The simplicity reviewer's three small cuts were declined with reasons in the review log. The plan said to ignore a bare worktree when it matches the branch, and the code does not check `bare`. This is harmless, because `git worktree list --porcelain` gives a bare entry no `branch` line.
 
 I checked security and authorization, data model lock-in, scale, the UX of the refusals, operations and cost, reversibility and hidden coupling with the parallel tickets, and found nothing more there.
 
@@ -477,7 +477,7 @@ Fixes #260
 
 ## Documentation
 
-- README section "Measure a run" and the list of commands: `README.md`, commit 08ea0d9b, corrected in eb007f5c and 56edd3b0.
+- README section "Measure a run" and the list of commands: `README.md`, commit e9558a3b, corrected in dcb7e307 and 32c043ae.
 - Comment on #262 about the phase names, the start times, the end of the deliver phase and the branch: https://github.com/gambitl/claude-code-stack/issues/262 (posted).
 - Closing comment on #260: saved as a waiting comment, which `cstack publish` posts with the link of the pull request once the checks are green.
 - No decision record, because ticket #260 and ADR-ART-B already hold the decisions.
@@ -492,7 +492,7 @@ Fixes #260
 
 ## Hand-off log
 
-- 2026-12-16, executor run 1: moved ticket #260 to "in progress" with `cstack tracker move`. Built units 1 to 5 with fresh implementers, reviewed the branch with four reviewers and fixed their findings (commits eb007f5c and d24e0868), ran the independent review (fix 56edd3b0), posted the comment on #262, saved the closing comment on #260 for `cstack publish`, and wrote the briefing. The run returns a done report.
+- 2026-12-16, executor run 1: moved ticket #260 to "in progress" with `cstack tracker move`. Built units 1 to 5 with fresh implementers, reviewed the branch with four reviewers and fixed their findings (commits dcb7e307 and b1819fde), ran the independent review (fix 32c043ae), posted the comment on #262, saved the closing comment on #260 for `cstack publish`, and wrote the briefing. The run returns a done report.
 
 ## History
 
