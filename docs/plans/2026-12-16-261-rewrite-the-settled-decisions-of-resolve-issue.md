@@ -375,7 +375,16 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+**Impact notes.** No source code reads settled-decisions.md. The tests that read it are settled-decisions.test.ts, guides/orca-worker.test.ts, no-graphify.test.ts, pack.test.ts and skills-package.test.ts, and they all pass. The old prompts in `agents/` stay on disk until ticket #263 removes them.
+
+**Correctness reviewer.** No bug. Two test gaps. The tests did not guard a reversed decision that comes back in other words, and the role pattern missed "implementation unit". Both fixed in the commit "fix(skill): check that no reversed decision comes back in other words".
+
+**Security reviewer.** Nothing found. No secret, no private name, and all commits use the no-reply address. The full suite passed (2114 tests).
+
+**Conventions reviewer.** Nothing at confidence 80 or above. Old prompts still on disk is for #263. Long sentences in the new lines follow the surrounding style, so declined.
+
+**Simplicity reviewer.** Nothing to cut.
+
 
 ## Briefing
 
