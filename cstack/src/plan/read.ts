@@ -83,16 +83,9 @@ export const STATUS_VALUES = [
 export type HeaderKey = (typeof HEADER_KEYS)[number];
 export type SectionName = (typeof SECTION_NAMES)[number];
 
-export interface PlanProblem {
-  line: number;
-  rule: string;
-}
+export type PlanProblem = MarkdownProblem;
 
-export interface PlanHeading {
-  level: number;
-  line: number;
-  text: string;
-}
+export type PlanHeading = MarkdownHeading;
 
 export interface PlanSection {
   name: SectionName;
@@ -136,6 +129,7 @@ export interface NegativeCriterion {
   text: string;
 }
 
+import { scan, type MarkdownHeading, type MarkdownProblem } from "../markdown-scan.js";
 import { readFactLine, realDate, type Fact, type FactSource } from "../facts.js";
 
 export type PlanFact = Fact;
@@ -189,58 +183,6 @@ export function isBranchName(name: string): boolean {
 }
 
 const isPlaceholder = (text: string) => text.startsWith("<") && text.endsWith(">");
-
-interface Scanned {
-  headings: PlanHeading[];
-  // Lines of HTML comments (1-based). Fenced lines are not in this set, because they are content.
-  comments: Set<number>;
-  problems: PlanProblem[];
-}
-
-function scan(lines: string[]): Scanned {
-  const headings: PlanHeading[] = [];
-  const comments = new Set<number>();
-  const problems: PlanProblem[] = [];
-  let fence: { char: string; size: number; line: number } | undefined;
-  let inComment = false;
-
-  lines.forEach((text, index) => {
-    const line = index + 1;
-    if (fence) {
-      const close = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(text);
-      if (close && close[1][0] === fence.char && close[1].length >= fence.size) fence = undefined;
-      return;
-    }
-    if (inComment) {
-      comments.add(line);
-      if (text.includes("-->")) inComment = false;
-      return;
-    }
-    const open = /^ {0,3}(`{3,}|~{3,})/.exec(text);
-    if (open) {
-      fence = { char: open[1][0], size: open[1].length, line };
-      return;
-    }
-    if (text.trimStart().startsWith("<!--")) {
-      comments.add(line);
-      if (!text.includes("-->", text.indexOf("<!--") + 4)) inComment = true;
-      return;
-    }
-    const heading = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$/.exec(text);
-    if (heading) {
-      const title = (heading[2] ?? "").replace(/(?:^|[ \t]+)#+$/, "").trim();
-      headings.push({ level: heading[1].length, line, text: title });
-    }
-  });
-
-  if (fence) {
-    problems.push({
-      line: fence.line,
-      rule: "A code fence opened here is never closed. Close it with the same fence characters.",
-    });
-  }
-  return { headings, comments, problems };
-}
 
 // WHY: ADR-SIC-B (docs/decisions/ADR-SIC-B-run-state.md). An unknown format version is refused, and the message names the cstack version that can read the file.
 // ADR-RLC-A (docs/decisions/ADR-RLC-A-plan-format-version-3.md) adds the refusal of version 2 for a run.
