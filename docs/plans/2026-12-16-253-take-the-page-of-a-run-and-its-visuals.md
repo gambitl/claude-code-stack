@@ -412,7 +412,7 @@ I checked security, data model lock-in, scale, failure and rollback, user experi
 
 ## Non-blocking questions
 
-Should the check of the sources in #262 accept a source `the ticket <key>` only when the key is the ticket of the run, or one that the tracker knows, instead of any key as today?
+Should the check of the sources in #262 accept a source `the ticket <key>` only when the key is the ticket of the run, or one that the tracker knows, instead of any key as today? For: the user.
 
 ## Pull request
 
