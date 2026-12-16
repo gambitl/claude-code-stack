@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/cto-advisor-moments
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-16T14:58:55+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-16T15:22:36+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -394,7 +394,49 @@ I checked security, data model lock-in, scale, failure modes and rollback, user 
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(skill): give the CTO advisor its two new moments
+
+````markdown
+This change rewrites the prompt of the CTO advisor for two moments, `before-code` and `after-build`. The prompt no longer reads or writes the plan file. It is the second ticket of the milestone "The new resolve-issue" of epic #245.
+
+## What was built
+
+Before the code, the advisor reads the page and the ticket and gives one verdict: `go`, `stop` or `send-back`. After the build, it reads the diff against the target branch with three dots. It states the real complexity and the scalability, and it flags each decision on the four topics that the agents took alone. It records each result with `cstack report submit` and `--run <run name>`, and it never writes the page.
+
+The prompt holds the four topics with their limits, because the skill ships to repositories that have no copy of the specification. It says that a choice outside the four topics is never a stop, and that a locked decision is never a stop. The old parts that no longer hold are removed: the two versions of each block, the five groups, the labels blocking and non-blocking, the facts section, the moment `plan-delta` and every mention of the plan file.
+
+## Key decisions
+
+- The test reads the three verdict kinds from `VERDICTS` in `cstack/src/run-state.ts`. The ticket said `REPORT_KINDS`, but #254 put the kinds in `VERDICTS` and in `RECORD_KINDS`.
+- The prompt tells the advisor to write the run name without a leading `#`. The shell reads an unquoted `#256` as the start of a comment, which would swallow the heredoc. Quoting the name was the other option, but the decisions of the plan fix the form `--run <run name>`, and a test checks it.
+- The header keeps `model: opus` and `effort: high`, because #261 rewrites `settled-decisions.md`.
+
+## Files touched
+
+- `cstack/skills/resolve-issue/agents/cto-review.md`: rewritten.
+- `cstack/skills/resolve-issue/writing.md`: one row, with the new names of the moments.
+- `cstack/test/prompts.test.ts`: only the block "the CTO advisor prompt". The old cases about the plan file are replaced by new cases.
+- `docs/plans/2026-12-16-256-give-the-cto-advisor-its-two-new-moments.md`: the plan file of this run.
+
+No guide and no command changed.
+
+## Review
+
+Four reviewers read the branch. Their two fixes are in the branch: the run name without `#`, and shorter sentences in the topic definitions. The independent review found one bug of an earlier fix, where the page path had dropped out of the list of inputs. It fixed it and added a test that checks that each input appears once.
+
+Judgment calls: the guides `questions.md`, `plan.md` and `briefing.md`, `settled-decisions.md` and `templates/plan.md` still name the old moments until #262, #261 and #263 replace them. So `main` is half moved, as the specification accepts. Follow-ups left open: the tests hard-code the topic words, and ticket text copied onto the page is not marked as data in the prompt.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+1. For the author of #262: When the build guide launches the CTO advisor after the build for a second time, because the answer to a missed stop changed a decision, should its launch prompt ask it to check that the code now follows that answer? The prompt of #256 treats the answer as a locked decision, so it will not flag that decision again, but it does not ask for this check. The other option is one sentence in the section on the moment `after-build` of `cto-review.md`, mirroring the sentence on a repeated call before the code.
+2. For the author of #262: The hook's refusal of an Edit or a Write in the run records folder tells every agent to run `cstack page save`, including the CTO advisor, whose prompt must never name that command. Should the refusal shown to the CTO advisor leave out that sentence, or should the build phase guide tell the lead session to check that only the lead session and the builder saved the page?
+
+Plan file: `docs/plans/2026-12-16-256-give-the-cto-advisor-its-two-new-moments.md`
+
+Fixes #256
+````
 
 ## Documentation
 
@@ -404,11 +446,14 @@ I checked security, data model lock-in, scale, failure modes and rollback, user 
 
 ## Executor notes
 
-Nothing this time. The `ready` phase reads the section again, so I add nothing yet.
+- The hook refused `git reset --hard HEAD~1`, which I used to undo a bad edit of the plan file. I restored the file with `git restore --source=HEAD~1` and committed it. The refusal was right.
+- My script that wrote "Non-blocking questions" matched the text "## Pull request" quoted inside the Facts section, and it copied the plan file into itself. `cstack next --done after-build-questions` exited with 3 and listed the repeated sections. Searching for the heading at the start of a line fixed it.
+- My own review fix replaced the line "The page path." in the prompt instead of the duplicate run name line. The independent reviewer found it, and commit e175fa07 repaired it.
 
 ## Hand-off log
 
 - 2026-12-16: executor run 1 started the build. Moved #256 to "in progress" with cstack tracker move. Built unit 1 (commit 809ea87) with one implementer; the full suite passed.
+- 2026-12-16: executor run 1 finished the phases build to ready: review with four reviewers, independent review (one fix), no update of the branch needed, comments on #256 and #262, briefing, two questions that can wait. It returned a done report.
 
 ## History
 
