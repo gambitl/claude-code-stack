@@ -31,6 +31,12 @@ describe("the settled decisions of resolve-issue", () => {
     expect(lines.filter((l) => REVERSED.some((r) => l.startsWith(r)))).toEqual([]);
   });
 
+  it("does not bring a reversed decision back under other words", () => {
+    for (const l of decisions()) {
+      expect(l).not.toMatch(/approval gate|copied verbatim|before the plan/i);
+    }
+  });
+
   it("keeps the opening words of the decisions that still hold", () => {
     const lines = decisions();
     for (const opening of [
@@ -88,7 +94,7 @@ describe("the settled decisions of resolve-issue", () => {
     }
     for (const row of rows) {
       const role = row.split("|")[1].trim();
-      expect(role).not.toMatch(/executor|implementer|code review|explor|architect/i);
+      expect(role).not.toMatch(/executor|implement|code review|explor|architect/i);
     }
   });
 
