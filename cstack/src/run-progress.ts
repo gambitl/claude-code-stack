@@ -1,4 +1,5 @@
 import { rmSync } from "node:fs";
+import { checkedOutBranch, defaultBranch } from "./branches.js";
 import { traceExists } from "./hook/trace.js";
 import { PHASES, type PhaseContext, type PhaseName } from "./phases.js";
 import { readStoredPage } from "./page/store.js";
@@ -17,14 +18,16 @@ export function nextPhase(state: RunState): PhaseName | undefined {
   )?.name;
 }
 
-/** The check context of a run. The page, the reviewer report and the hook trace are read only when a check asks for them. */
-export function phaseContext(cwd: string, run: string, state: RunState): PhaseContext {
+/** The check context of a run. The page, the reviewer report, the hook trace and the branches are read only when a check asks for them. */
+export function phaseContext(cwd: string, run: string, state: RunState, target?: string): PhaseContext {
   const context = {
     root: cwd,
     run,
     state,
     page: () => readStoredPage(runFolder(cwd, run)),
     reviewerReport: () => newestReviewerReport({ root: cwd, run }),
+    branch: () => checkedOutBranch(cwd),
+    targetBranch: () => target ?? defaultBranch(cwd),
   } as PhaseContext;
   Object.defineProperty(context, "hookTraced", {
     enumerable: true,

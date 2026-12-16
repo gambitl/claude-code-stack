@@ -43,7 +43,7 @@ describe("isDone and nextPhase", () => {
 });
 
 describe("missingToStart", () => {
-  const context = { root: "/none", run: "x", state: state({}), page: () => undefined, reviewerReport: () => undefined, hookTraced: true } as PhaseContext;
+  const context = { root: "/none", run: "x", state: state({}), page: () => undefined, reviewerReport: () => undefined, hookTraced: true, branch: () => undefined, targetBranch: () => undefined } as PhaseContext;
 
   it("names a dependency that is not done", () => {
     expect(missingToStart("build", state({ understand: T(1) }), context)).toEqual(["The phase check is not done."]);
@@ -103,7 +103,7 @@ describe("phaseContext", () => {
     expect(context.root).toBe(repo);
     expect(context.run).toBe("x");
     expect(context.state).toBe(s);
-    expect(Object.keys(context).sort()).toEqual(["hookTraced", "page", "reviewerReport", "root", "run", "state"]);
+    expect(Object.keys(context).sort()).toEqual(["branch", "hookTraced", "page", "reviewerReport", "root", "run", "state", "targetBranch"]);
   });
   it("reads the stored page, the reviewer report and the trace of the hook when asked", () => {
     const repo = makeRepo();

@@ -20,6 +20,10 @@ export interface PhaseContext {
   reviewerReport: () => ReviewerReport | undefined;
   /** Says whether the hook wrote its trace in the run folder. A context without it counts as a missing trace. */
   hookTraced?: boolean;
+  /** The checked-out branch, or nothing when `HEAD` is detached. */
+  branch: () => string | undefined;
+  /** The target branch of the run: the one named with `--target`, or else the default branch of the repository. */
+  targetBranch: () => string | undefined;
 }
 
 /** A check returns the missing parts. An empty list means it passes. */
@@ -96,7 +100,19 @@ const advisorBeforeCode: PhaseCheck = ({ state, run }) => {
   return stop.answer ? [] : [waitingLine(stop, run)];
 };
 
-const checkDone: PhaseCheck = (context) => [...pageProblems(context), ...advisorBeforeCode(context)];
+const branchProblems: PhaseCheck = ({ branch, targetBranch }) => {
+  const current = branch();
+  if (current === undefined) return ["No branch is checked out. Check out the branch of the run, then close the check phase again."];
+  const target = targetBranch();
+  if (target === undefined) {
+    return ["cstack cannot find the default branch, because `refs/remotes/origin/HEAD` is missing. Name the target branch with `--target <branch>`."];
+  }
+  return current === target
+    ? [`The checked-out branch \`${current}\` is the target branch. Create the branch of the run, then close the check phase again.`]
+    : [];
+};
+
+const checkDone: PhaseCheck = (context) => [...pageProblems(context), ...advisorBeforeCode(context), ...branchProblems(context)];
 
 const buildDone: PhaseCheck = (context) => {
   const lines = reviewerRunPassed(context);

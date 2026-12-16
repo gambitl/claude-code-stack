@@ -2,10 +2,11 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import type { Io } from "../io.js";
+import { isValidBranchName } from "../branches.js";
 import { PHASES, type PhaseName } from "../phases.js";
 import { clearCurrentRun, isDone, markDone, markStarted, missingToStart, nextPhase, phaseContext } from "../run-progress.js";
 import { locateRun, repositoryRoot } from "../run-locate.js";
-import { createRun, readCurrentRun, readState, runName, writeCurrentRun } from "../run-state.js";
+import { createRun, readCurrentRun, readState, recordBranches, runName, writeCurrentRun } from "../run-state.js";
 import { traceExists } from "../hook/trace.js";
 import { readSettings } from "../settings.js";
 import { settingsBlock } from "../settings-block.js";
@@ -13,7 +14,7 @@ import { warnForRun } from "../temporary-patch.js";
 import { failWith } from "./errors.js";
 import { readGuide } from "./guide.js";
 
-const USAGE = "Usage: cstack next [--done <phase>] [--phase <phase>] [--run <name>] [--new]\n";
+const USAGE = "Usage: cstack next [--done <phase>] [--phase <phase>] [--run <name>] [--target <branch>] [--new]\n";
 const SKILL = "resolve-issue";
 
 export interface NextOptions {
@@ -70,6 +71,7 @@ export function next(args: string[], io: Io, options: NextOptions): number {
         phase: { type: "string" },
         new: { type: "boolean" },
         run: { type: "string" },
+        target: { type: "string" },
       },
       strict: true,
       allowPositionals: false,
@@ -84,6 +86,13 @@ export function next(args: string[], io: Io, options: NextOptions): number {
   for (const name of [values.done, values.phase]) {
     if (name !== undefined && !PHASES.some((p) => p.name === name)) {
       return usageError(io, `unknown phase "${name}". The phases are: ${PHASES.map((p) => p.name).join(", ")}`);
+    }
+  }
+
+  if (values.target !== undefined) {
+    if (values.done !== "check") return usageError(io, "--target works only with --done check.");
+    if (!isValidBranchName(options.cwd, values.target)) {
+      return usageError(io, `The target branch \`${values.target}\` is not a valid branch name.`);
     }
   }
 
@@ -113,7 +122,7 @@ export function next(args: string[], io: Io, options: NextOptions): number {
         "cstack next: the hook of the resolve-issue plugin has not run in this run yet, so the build will not start. Tell the user now, so that they can turn the hook on before the build starts.\n",
       );
     }
-    const context = phaseContext(located.root, located.run, state);
+    const context = phaseContext(located.root, located.run, state, values.target);
 
     let closedNow = false;
     let after: PhaseName | undefined;
@@ -127,6 +136,10 @@ export function next(args: string[], io: Io, options: NextOptions): number {
         if (missing.length > 0) {
           io.stderr(`cstack: the phase ${closed} cannot be closed.\n${missing.map((m) => `${m}\n`).join("")}`);
           return 1;
+        }
+        if (closed === "check") {
+          // WHY: the check passed, so both branches are known and differ (scope point 8 of ticket #262).
+          recordBranches(located.root, located.run, context.branch() as string, context.targetBranch() as string);
         }
         markDone(located.root, located.run, closed, now());
         state = readState(located.root, located.run) ?? state;

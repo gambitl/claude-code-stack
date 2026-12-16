@@ -23,7 +23,7 @@ function root(): string {
 const state = (extra: Partial<RunState> = {}): RunState => ({ format: RUN_FORMAT, writtenBy: "0.0.0", run: "7", ticket: "#7", phases: {}, ...extra });
 
 function context(overrides: Partial<PhaseContext> = {}): PhaseContext {
-  return { root: root(), run: "7", state: state(), page: () => PAGE, reviewerReport: () => PASSING_REVIEWER_REPORT, hookTraced: true, ...overrides };
+  return { root: root(), run: "7", state: state(), page: () => PAGE, reviewerReport: () => PASSING_REVIEWER_REPORT, hookTraced: true, branch: () => "run-branch", targetBranch: () => "main", ...overrides };
 }
 const phase = (name: PhaseName) => PHASES.find((p) => p.name === name)!;
 
@@ -103,6 +103,19 @@ describe("the close of the check phase", () => {
     const message = "The CTO advisor has recorded no verdict of the moment `before-code`. Launch it as the guide of the check phase says.";
     expect(done()).toEqual([message]);
     expect(done(withRecords({ verdicts: [verdict("go", "2026-12-16T10:00:00Z", { moment: "after-build" })] }))).toEqual([message]);
+  });
+
+  it("refuses a detached HEAD, a missing target branch and a checked-out target branch, each with its own line", () => {
+    const go = withRecords({ verdicts: [verdict("go", "2026-12-16T10:00:00Z")] });
+    expect(done({ ...go, branch: () => undefined })).toEqual([
+      "No branch is checked out. Check out the branch of the run, then close the check phase again.",
+    ]);
+    expect(done({ ...go, targetBranch: () => undefined })).toEqual([
+      "cstack cannot find the default branch, because `refs/remotes/origin/HEAD` is missing. Name the target branch with `--target <branch>`.",
+    ]);
+    expect(done({ ...go, branch: () => "main" })).toEqual([
+      "The checked-out branch `main` is the target branch. Create the branch of the run, then close the check phase again.",
+    ]);
   });
 
   it("passes with a verdict go", () => {

@@ -42,6 +42,11 @@ function storePage(dir: string, text = PAGE): void {
   mkdirSync(join(runFolder(dir, RUN), PAGE_FOLDER), { recursive: true });
   writeFileSync(join(runFolder(dir, RUN), PAGE_FOLDER, PAGE_FILE), text);
 }
+/** Checks out a branch of the run, and gives the repository the default branch `main` that `git init` does not write. */
+function onRunBranch(dir: string, name = "run-branch"): void {
+  git(dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+  git(dir, "checkout", "-b", name);
+}
 const goBefore = { moment: "before-code", value: "go", time: "2026-11-19T07:30:00.000Z", text: "ok" } as const;
 const markers = (text: string) => text.match(/marker-[a-z-]+/g) ?? [];
 
@@ -111,7 +116,7 @@ describe("cstack next", () => {
     const dir = makeRepo();
     const result = await run(dir, "--plan", "x");
     expect(result.code).toBe(2);
-    expect(result.stderr).toContain("Usage: cstack next [--done <phase>] [--phase <phase>] [--run <name>] [--new]");
+    expect(result.stderr).toContain("Usage: cstack next [--done <phase>] [--phase <phase>] [--run <name>] [--target <branch>] [--new]");
     expect(existsSync(join(dir, ".git", "cstack"))).toBe(false);
   });
 
@@ -184,6 +189,7 @@ describe("cstack next", () => {
       const dir = makeRepo();
       begin(dir, ["understand"]);
       writeTrace(dir);
+      onRunBranch(dir);
       const result = await close(dir);
       expect(result.code).toBe(1);
       expect(result.stderr).toBe(
@@ -199,6 +205,7 @@ describe("cstack next", () => {
       begin(dir, ["understand"], { verdicts: [goBefore] });
       storePage(dir, PAGE.replace("none", '- A fact. Source: `README.md`, line 1: "not there"'));
       writeTrace(dir);
+      onRunBranch(dir);
       const result = await close(dir);
       expect(result.code).toBe(1);
       expect(refusal(result.stderr)).toBe("The fact at line 5 of the page: line 1 of `README.md` does not hold the quoted text.\n");
@@ -217,6 +224,7 @@ describe("cstack next", () => {
       const dir = makeRepo();
       const stop = { number: 1, time: "2026-11-19T07:30:00.000Z", topic: "architecture", question: "q", moment: "before-code" } as const;
       begin(dir, ["understand"], { verdicts: [{ ...goBefore, value: "stop", time: "2026-11-19T07:31:00.000Z", stop: 1 }], stops: [stop] });
+      onRunBranch(dir);
       storePage(dir);
       writeTrace(dir);
       const refused = await close(dir);
@@ -234,6 +242,7 @@ describe("cstack next", () => {
       begin(dir, ["understand"], {
         stops: [{ number: 1, time: "2026-11-19T07:30:00.000Z", topic: "advisor-failed", question: "q", answer: { time: "2026-11-19T08:00:00.000Z", text: "go on" } }],
       });
+      onRunBranch(dir);
       storePage(dir);
       writeTrace(dir);
       const result = await close(dir);
@@ -256,6 +265,7 @@ describe("cstack next", () => {
 
     it("closes with a verdict go, then refuses to start the build without the trace of the hook", async () => {
       const dir = makeRepo();
+      onRunBranch(dir);
       begin(dir, ["understand"], { verdicts: [goBefore] });
       storePage(dir);
       const result = await close(dir);
@@ -263,6 +273,98 @@ describe("cstack next", () => {
       expect(result.stdout).toBe("check is done.\n");
       expect(result.stderr).toContain("cstack: the phase build cannot start.\nThe hook of the resolve-issue plugin has not run in this run, so nothing guards the build.\n");
       expect(closed(dir)).toBe("2026-11-19T09:00:00.000Z");
+    });
+  });
+
+  describe("the branches at the close of the check phase", () => {
+    const passing = (dir: string) => {
+      begin(dir, ["understand"], { verdicts: [goBefore] });
+      storePage(dir);
+      writeTrace(dir);
+    };
+    const close = (dir: string, ...extra: string[]) => run(dir, "--done", "check", ...extra);
+    const state = (dir: string) => readState(dir, RUN)!;
+
+    it("records the checked-out branch and the default branch when the close passes", async () => {
+      const dir = makeRepo();
+      passing(dir);
+      onRunBranch(dir);
+      expect((await close(dir)).code).toBe(0);
+      expect(state(dir).branch).toBe("run-branch");
+      expect(state(dir).targetBranch).toBe("main");
+    });
+
+    it("lets --target win over the default branch", async () => {
+      const dir = makeRepo();
+      passing(dir);
+      onRunBranch(dir);
+      expect((await close(dir, "--target", "develop")).code).toBe(0);
+      expect(state(dir).targetBranch).toBe("develop");
+    });
+
+    it("accepts --target when the repository has no default branch", async () => {
+      const dir = makeRepo();
+      passing(dir);
+      git(dir, "checkout", "-b", "run-branch");
+      expect((await close(dir, "--target", "main")).code).toBe(0);
+      expect(state(dir).targetBranch).toBe("main");
+    });
+
+    it("refuses a detached HEAD and records no branch", async () => {
+      const dir = makeRepo();
+      passing(dir);
+      onRunBranch(dir);
+      git(dir, "checkout", "--detach");
+      const result = await close(dir);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain("No branch is checked out. Check out the branch of the run, then close the check phase again.\n");
+      expect(state(dir).branch).toBeUndefined();
+      expect(state(dir).phases.check?.doneAt).toBeUndefined();
+    });
+
+    it("refuses when the checked-out branch is the target branch", async () => {
+      const dir = makeRepo();
+      passing(dir);
+      git(dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+      const result = await close(dir);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain("The checked-out branch `main` is the target branch. Create the branch of the run, then close the check phase again.\n");
+      expect(state(dir).branch).toBeUndefined();
+      expect(state(dir).targetBranch).toBeUndefined();
+    });
+
+    it("refuses with no --target and no default branch", async () => {
+      const dir = makeRepo();
+      passing(dir);
+      git(dir, "checkout", "-b", "run-branch");
+      const result = await close(dir);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain(
+        "cstack cannot find the default branch, because `refs/remotes/origin/HEAD` is missing. Name the target branch with `--target <branch>`.\n",
+      );
+      expect(state(dir).branch).toBeUndefined();
+    });
+
+    it("exits with 2 for a target that git refuses or that starts with a dash", async () => {
+      const dir = makeRepo();
+      passing(dir);
+      onRunBranch(dir);
+      for (const bad of ["a..b", "-x"]) {
+        const result = await close(dir, `--target=${bad}`);
+        expect(result.code).toBe(2);
+        expect(result.stderr).toContain(`The target branch \`${bad}\` is not a valid branch name.`);
+      }
+      expect(state(dir).branch).toBeUndefined();
+    });
+
+    it("exits with 2 for --target without --done check, with the usage line", async () => {
+      const dir = makeRepo();
+      for (const args of [["--target", "main"], ["--done", "understand", "--target", "main"], ["--phase", "check", "--target", "main"]]) {
+        const result = await run(dir, ...args);
+        expect(result.code).toBe(2);
+        expect(result.stderr).toContain("--target works only with --done check.");
+        expect(result.stderr).toContain("Usage: cstack next [--done <phase>] [--phase <phase>] [--run <name>] [--target <branch>] [--new]");
+      }
     });
   });
 
