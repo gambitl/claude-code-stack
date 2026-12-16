@@ -421,7 +421,10 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on ticket #255: waiting, posted by `cstack publish` once the checks are green. It carries the link of the pull request.
+- Comment on ticket #262, which builds on this one: posted. It gives the usage line, the output and the exit codes.
+- ADR-ART-A, `docs/decisions/ADR-ART-A-the-page-replaces-the-plan-file.md`: new subsection "The HTML file", committed in 7d71b88c. The `WHY:` comments of the three new modules name it.
+- README, `README.md`: item for `cstack page html`, and the count of fifteen commands, committed in 5863763.
 
 ## Executor notes
 
