@@ -11,9 +11,10 @@ function sourceFiles(dir: string): string[] {
   );
 }
 
+// Every file counts, not only the markdown: the setup script of an eval once wrote a plan in docs/plans/.
 function textFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
-    entry.isDirectory() ? textFiles(join(dir, entry.name)) : /\.(md|json)$/.test(entry.name) ? [join(dir, entry.name)] : [],
+    entry.isDirectory() ? textFiles(join(dir, entry.name)) : entry.isFile() ? [join(dir, entry.name)] : [],
   );
 }
 
