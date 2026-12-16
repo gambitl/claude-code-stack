@@ -6,7 +6,7 @@ In this phase you push the branch once, open the pull request, and wait for the 
 
 In this phase, write to the plan file only inside a fix commit that you push. Any other edit would stay unpushed after the run.
 
-Run `cstack publish --run <run name>`. It refuses before a push when something is wrong, brings the branch up to date, pushes, opens the pull request with the title and body of the plan file, and waits for the checks. Act on its exit code.
+Run `cstack publish --run <run name>`. It refuses before a push when something is wrong, brings the branch up to date, pushes, opens the pull request with the title and body of the page, and waits for the checks. Act on its exit code.
 
 ## Exit code 0
 
@@ -34,11 +34,9 @@ The target branch moved and the update conflicts. You did not read the `update-b
 
 ## Exit code 1
 
-Read the reasons. A blocking question that is still open leads to a needs-decision report that lists it. A reason about commit subjects that do not match `commitSubjectPattern` leads to a needs-decision report that lists those commits, because only the user may rewrite them. Fix any other reason, and run the command again.
+Read the reasons. A stop that still waits for an answer leads to a needs-decision report that names it. A reason about commit subjects that do not match `commitSubjectPattern` leads to a needs-decision report that lists those commits, because only the user may rewrite them. Fix any other reason, and run the command again.
 
-A reason can say that the new and changed tests prove no change, because none of their cases fails on the old code or because the branch adds or changes no test file. Write or fix a test that fails without the code of the branch, in a fix commit, and run `cstack publish --run <run name>` again. When the ticket adds no new behaviour, such as a refactoring or a change of documentation, add the line `No new behaviour: <the reason>` to `## Implementation units` instead, above the first unit, in a fix commit. The summary and the pull request show this line and its reason, and they say when the approved plan did not hold it.
-
-A reason can say that a unit has no commit with its trailer and no Blocked line. Then the plan has a unit that nobody built or blocked. Read `## Decisions`, `## Implementation units`, "Review log" and "Briefing" in the plan file. Build that unit with an implementer, as `cstack guide build` says. Run the reviews that the change calls for on the new commits only, as `cstack guide review` says. Write them into the "Review log". Correct the body under `## Pull request` and the "Briefing", because both were written before the unit existed. In one more commit, add one line about the unit to "Executor notes". In the same commit, add one item to the "Improve" heading of the retrospective, following the rules of the retrospective template. Then run `cstack publish --run <run name>` again. If you cannot build the unit, return a needs-decision report. Name the unit in it, and ask the user whether to block it.
+A reason can say that the new and changed tests prove no change, because none of their cases fails on the old code or because the branch adds or changes no test file. Write or fix a test that fails without the code of the branch, in a fix commit, and run `cstack publish --run <run name>` again. When the ticket adds no new behaviour, such as a refactoring or a change of documentation, record it instead with `cstack report submit no-new-behaviour --run <run name>`, with the reason on standard input. The summary and the pull request show this reason.
 
 ## Exit codes 4 and 5
 

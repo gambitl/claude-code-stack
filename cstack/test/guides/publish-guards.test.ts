@@ -38,7 +38,7 @@ describe("publish guide: the commit subjects", () => {
       "A reason about commit subjects that do not match `commitSubjectPattern` leads to a needs-decision report that lists those commits, because only the user may rewrite them.",
     );
     expect(part).toContain(
-      "A blocking question that is still open leads to a needs-decision report that lists it. A reason about commit subjects",
+      "A stop that still waits for an answer leads to a needs-decision report that names it. A reason about commit subjects",
     );
   });
 });
@@ -49,8 +49,8 @@ describe("publish guide: the new tests", () => {
     for (const sentence of [
       "A reason can say that the new and changed tests prove no change, because none of their cases fails on the old code or because the branch adds or changes no test file.",
       "Write or fix a test that fails without the code of the branch, in a fix commit, and run `cstack publish --run <run name>` again.",
-      "When the ticket adds no new behaviour, such as a refactoring or a change of documentation, add the line `No new behaviour: <the reason>` to `## Implementation units` instead, above the first unit, in a fix commit.",
-      "The summary and the pull request show this line and its reason, and they say when the approved plan did not hold it.",
+      "When the ticket adds no new behaviour, such as a refactoring or a change of documentation, record it instead with `cstack report submit no-new-behaviour --run <run name>`, with the reason on standard input.",
+      "The summary and the pull request show this reason.",
     ])
       expect(part).toContain(sentence);
   });
@@ -60,6 +60,9 @@ describe("publish guide: the new tests", () => {
     expect(part).not.toContain("an old test case fails on the new code");
     expect(part).not.toContain("When the plan does not declare the case at all");
     expect(part).not.toContain("- Changes test:");
+    expect(part).not.toContain("## Implementation units");
+    expect(part).not.toContain("No new behaviour: <the reason>");
+    expect(part).not.toContain("has no commit with its trailer");
     expect(part).toContain(
       "A reason about commit subjects that do not match `commitSubjectPattern` leads to a needs-decision report that lists those commits, because only the user may rewrite them.",
     );
