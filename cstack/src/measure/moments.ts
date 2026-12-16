@@ -57,7 +57,7 @@ const parsed = (value: unknown): number | undefined => {
 
 /**
  * The moments of a run, from its run state only.
- * The phase names are plain keys, because `PhaseName` does not list understand, check and deliver yet.
+ * The phase names are plain keys, so a run state with another phase name still gives its moments.
  */
 export function runMoments(state: RunState, now: Date): RunMoments {
   const phases = (state.phases ?? {}) as Record<string, { startedAt?: unknown; doneAt?: unknown } | undefined>;

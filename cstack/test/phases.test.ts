@@ -1,19 +1,10 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  PHASES,
-  PLANNING_PHASES,
-  checkPhaseList,
-  type Phase,
-  type PhaseContext,
-  type PhaseName,
-  noGoneCommit,
-} from "../src/phases.js";
-import { readPlan } from "../src/plan/read.js";
+import { PHASES, PLANNING_PHASES, checkPhaseList, type Phase, type PhaseContext, type PhaseName } from "../src/phases.js";
 import type { ReviewerReport } from "../src/report/reports.js";
-
-const fixture = (name: string) =>
-  readFileSync(new URL(`./fixtures/plans/${name}.md`, import.meta.url), "utf8");
+import { RUN_FORMAT, type RunState } from "../src/run-state.js";
 
 const PASSING_REVIEWER_REPORT: ReviewerReport = {
   path: "/run/reports/passing.json",
@@ -21,49 +12,45 @@ const PASSING_REVIEWER_REPORT: ReviewerReport = {
   changedSince: [],
 };
 
-function context(text: string, overrides: Partial<PhaseContext> = {}): PhaseContext {
-  return { plan: readPlan(text), commits: { units: {}, invalid: [] }, doneAt: {}, commitOnBranch: () => ({ ref: "main", state: "kept" }), reviewerReport: () => PASSING_REVIEWER_REPORT, ...overrides };
+const PAGE = ["# Page: a page", "", "## Sourced facts", "", "none", "", "## Decisions taken alone", "", "none", "", "## Pull request", "", "not yet", ""].join("\n");
+
+function root(): string {
+  const dir = mkdtempSync(join(tmpdir(), "cstack-phases-"));
+  writeFileSync(join(dir, "notes.txt"), "the first line\n");
+  return dir;
+}
+
+const state = (extra: Partial<RunState> = {}): RunState => ({ format: RUN_FORMAT, writtenBy: "0.0.0", run: "7", ticket: "#7", phases: {}, ...extra });
+
+function context(overrides: Partial<PhaseContext> = {}): PhaseContext {
+  return { root: root(), run: "7", state: state(), page: () => PAGE, reviewerReport: () => PASSING_REVIEWER_REPORT, hookTraced: true, ...overrides };
 }
 const phase = (name: PhaseName) => PHASES.find((p) => p.name === name)!;
-const answered = (text: string) => text.replace("- Answer: open", "- Answer: Yes. The maintainer, 2026-11-19.");
 
 describe("the phase list", () => {
-  it("has the fifteen phases in order, with their places and dependencies", () => {
-    expect(PHASES.map((p) => [p.name, p.today, p.runsIn, p.dependsOn])).toEqual([
-      ["ticket", "0 and 1", "main conversation", []],
-      ["dependencies", "2", "main conversation", ["ticket"]],
-      ["code-map", "3", "main conversation", ["dependencies"]],
-      ["questions", "4", "main conversation", ["code-map"]],
-      ["plan", "5", "main conversation", ["questions"]],
-      ["build", "6", "executor", ["plan"]],
-      ["review", "7", "executor", ["build"]],
-      ["independent-review", "8", "executor", ["review"]],
-      ["update-branch", "9", "executor", ["independent-review"]],
-      ["document", "10.3", "executor", ["update-branch"]],
-      ["briefing", "10.1", "executor", ["document"]],
-      ["after-build-questions", "10.2", "executor", ["briefing"]],
-      ["ready", "10.4", "executor", ["after-build-questions"]],
-      ["retro", "11", "main conversation", []],
-      ["publish", "12", "executor", ["ready", "retro"]],
+  it("has the four phases in order, with their places and dependencies", () => {
+    expect(PHASES.map((p) => [p.name, p.runsIn, p.dependsOn])).toEqual([
+      ["understand", "lead session", []],
+      ["check", "lead session", ["understand"]],
+      ["build", "builder and lead session", ["check"]],
+      ["deliver", "lead session", ["build"]],
     ]);
   });
 
-  it("names the five planning phases", () => {
-    expect(PLANNING_PHASES).toEqual(["ticket", "dependencies", "code-map", "questions", "plan"]);
+  it("names the two planning phases", () => {
+    expect(PLANNING_PHASES).toEqual(["understand", "check"]);
+  });
+
+  it("gives the phases no field that the old list had", () => {
+    expect(PHASES.some((p) => "writes" in p || "today" in p)).toBe(false);
   });
 
   it("passes its own checks", () => {
     expect(checkPhaseList(PHASES)).toEqual([]);
   });
 
-  it("fails when briefing does not depend on document", () => {
-    const list = PHASES.map((p) => (p.name === "briefing" ? { ...p, dependsOn: ["update-branch" as PhaseName] } : p));
-    expect(checkPhaseList(list).join("\n")).toContain("briefing");
-  });
-
   it("fails on an unknown dependency, a wrong order, a cycle and a bad name", () => {
-    const base = (name: string, dependsOn: string[]) =>
-      ({ name, today: "x", runsIn: "executor", dependsOn }) as unknown as Phase;
+    const base = (name: string, dependsOn: string[]) => ({ name, runsIn: "lead session", dependsOn }) as unknown as Phase;
     expect(checkPhaseList([base("a", ["zzz"])]).join()).toContain("zzz");
     expect(checkPhaseList([base("a", ["b"]), base("b", [])]).join()).toContain("before");
     expect(checkPhaseList([base("a", ["b"]), base("b", ["a"])]).join()).toContain("cycle");
@@ -71,233 +58,147 @@ describe("the phase list", () => {
   });
 });
 
-describe("the done checks and start conditions", () => {
-  it("plan fails while a blocking question is open and passes when answered", () => {
-    const text = fixture("approved");
-    expect(phase("plan").start).toBeUndefined();
-    expect(phase("plan").done!(context(text))).not.toEqual([]);
-    expect(phase("plan").done!(context(answered(text)))).toEqual([]);
+describe("the understand phase", () => {
+  it("has no start check and no end check", () => {
+    expect(phase("understand").start).toBeUndefined();
+    expect(phase("understand").done).toBeUndefined();
   });
+});
 
-  const withAnswer = (answer: string) => fixture("approved").replace(/(### Question 2: Which name[\s\S]*?- Answer: )open/, `$1${answer}`);
-  const refusal = "Blocking question 2 (Which name) is still open.";
-  const check = (answer: string) => phase("questions").done!(context(withAnswer(answer))).filter((m) => m.includes("Blocking question 2"));
-
-  it("questions refuses an answer without a real date and names its question", () => {
-      for (const answer of ["open", "open, sent to the data team", "Yes, long. The maintainer.", "", "Yes, long. The maintainer, 2026-02-30."]) {
-        expect(check(answer).join("\n"), answer).toContain(refusal);
-      }
-      expect(check("Yes, long. The maintainer, 2026-11-18.")).toEqual([]);
-    });
-
-  it("questions closes when the answer holds a real date anywhere, and refuses the same answer without it", () => {
-      const dated: Array<[string, string]> = [
-        ["Yes, long. The maintainer, 2026-11-18.", "Yes, long. The maintainer."],
-        ["Yes (decided on 2026-11-18), long.", "Yes (decided), long."],
-        ["Open the file read-only. The user, 2026-12-08.", "Open the file read-only. The user."],
-        ["open, sent to the data team on 2026-12-07.", "open, sent to the data team."],
-      ];
-      for (const [withDate, without] of dated) {
-        expect(check(withDate), withDate).toEqual([]);
-        expect(check(without).join("\n"), without).toContain(refusal);
-      }
-    });
-
-  describe("the changes to what the ticket fixes", () => {
-    const withChanges = (text: string, lines: string[]) =>
-      text.replace("## Changes to what the ticket fixes\n\nnone", `## Changes to what the ticket fixes\n\n${lines.join("\n")}`);
-    const lineOf = (text: string, needle: string) => text.split("\n").findIndex((l) => l === needle) + 1;
-    const doneOf = (text: string) => phase("plan").done!(context(text));
-
-    it("plan refuses a change whose blocking question does not exist", () => {
-      const change = "- The flag is long. Blocking question: 3";
-      const text = withChanges(answered(fixture("approved")), [change]);
-      expect(doneOf(text)).toContain(
-        `The change at line ${lineOf(text, change)} of the plan: blocking question 3 does not exist.`,
-      );
-    });
-
-    it("plan refuses a change whose blocking question is still open", () => {
-      const change = "- The name is short. Blocking question: 2";
-      const text = withChanges(fixture("approved"), [change]);
-      expect(doneOf(text)).toContain(
-        `The change at line ${lineOf(text, change)} of the plan: blocking question 2 has no answer yet.`,
-      );
-    });
-
-    it("plan refuses a change whose blocking question has an empty answer", () => {
-      const change = "- The name is short. Blocking question: 2";
-      const text = withChanges(fixture("approved").replace("- Answer: open", "- Answer: "), [change]);
-      expect(doneOf(text)).toContain(
-        `The change at line ${lineOf(text, change)} of the plan: blocking question 2 has no answer yet.`,
-      );
-    });
-
-    it("plan passes a change whose blocking question is answered", () => {
-      const one = "- The flag is long. Blocking question: 1";
-      const two = "- The name is short. Blocking question: 2";
-      const base = answered(fixture("approved"));
-      expect(doneOf(withChanges(base, [one]))).toEqual([]);
-      const text = withChanges(fixture("approved"), [one, two]);
-      const messages = doneOf(text).filter((m) => m.startsWith("The change at line"));
-      expect(messages).toEqual([
-        `The change at line ${lineOf(text, two)} of the plan: blocking question 2 has no answer yet.`,
-      ]);
-    });
+describe("the close of the check phase", () => {
+  const done = (overrides: Partial<PhaseContext> = {}) => phase("check").done!(context(overrides));
+  const verdict = (value: "go" | "stop" | "send-back", time: string, extra: { stop?: number; moment?: "before-code" | "after-build" } = {}) => ({
+    moment: extra.moment ?? ("before-code" as const),
+    value,
+    time,
+    text: "t",
+    ...(extra.stop === undefined ? {} : { stop: extra.stop }),
   });
-
-  describe("the negative criteria", () => {
-    const withRule = (status: string) =>
-      answered(fixture("approved"))
-        .replace("## Negative criteria\n\nnone", "## Negative criteria\n\n1. The first rule holds.")
-        .replace("Status: approved", `Status: ${status}`);
-    const doneOf = (text: string) => phase("plan").done!(context(text));
-
-    it("plan closes when no unit names a negative criterion, and still refuses a draft", () => {
-      expect(doneOf(withRule("approved"))).toEqual([]);
-      expect(doneOf(withRule("draft"))).toEqual(["Status is not `approved`."]);
-    });
+  const stop = (number: number, time: string, topic: "architecture" | "advisor-failed", answerAt?: string) => ({
+    number,
+    time,
+    topic,
+    question: "q",
+    ...(answerAt === undefined ? {} : { answer: { time: answerAt, text: "yes" } }),
   });
+  const withRecords = (records: Pick<RunState, "verdicts" | "stops">) => ({ state: state(records) });
+  const WAITS = (n: number, topic: string) => `Stop ${n} (topic ${topic}) waits for an answer. Record the answer of the user with \`cstack report submit answer --run 7\`.`;
 
-  it("plan fails when the status is not approved", () => {
-    const text = answered(fixture("approved")).replace("Status: approved", "Status: draft");
-    expect(phase("plan").done!(context(text))).not.toEqual([]);
-  });
-
-  it("build fails for a unit without a commit and passes with a commit or a Blocked line", () => {
-    const text = fixture("approved");
-    expect(phase("build").done!(context(text, { commits: { units: { 1: ["a"] }, invalid: [] } }))).toEqual([
-      expect.stringContaining("Unit 2"),
+  it("refuses a run with no stored page, and names the command that stores it", () => {
+    expect(done({ page: () => undefined, ...withRecords({ verdicts: [verdict("go", "2026-12-16T10:00:00Z")] }) })).toEqual([
+      "The run has no stored page. Write the page in a folder of its own outside the worktree, then run `cstack page save <file> --run 7`.",
     ]);
-    // Unit 3 has a Blocked line, so it needs no commit.
-    const all = { units: { 1: ["a"], 2: ["b"] }, invalid: [] };
-    expect(phase("build").done!(context(text, { commits: all }))).toEqual([]);
   });
 
-  it("ready needs the Pull request, Executor notes and Hand-off log sections", () => {
-    expect(phase("ready").done!(context(fixture("approved"))).length).toBe(3);
-    expect(phase("ready").done!(context(fixture("ready-for-review")))).toEqual([]);
+  it("prints a page fact whose quoted text differs from its line, with the line of the fact", () => {
+    const page = PAGE.replace("none", '- A fact. Source: `notes.txt`, line 1: "another line"');
+    const dir = root();
+    expect(done({ root: dir, page: () => page, ...withRecords({ verdicts: [verdict("go", "2026-12-16T10:00:00Z")] }) })).toEqual([
+      "The fact at line 5 of the page: line 1 of `notes.txt` does not hold the quoted text.",
+    ]);
+    expect(done({ root: dir, page: () => PAGE.replace("none", '- A fact. Source: `notes.txt`, line 1: "first line"'), ...withRecords({ verdicts: [verdict("go", "2026-12-16T10:00:00Z")] }) })).toEqual([]);
   });
 
-  it("publish needs the retro to be done after the last accepted done report", () => {
-    const text = fixture("approved");
-    const at = (retro: string | undefined) =>
-      context(text, { doneAt: retro ? { retro } : {}, lastAcceptedDoneReportAt: "2026-11-18T10:00:00+01:00" });
-    expect(phase("publish").start!(at("2026-11-18T09:00:00+01:00"))).not.toEqual([]);
-    expect(phase("publish").start!(at(undefined))).not.toEqual([]);
-    expect(phase("publish").start!(at("2026-11-18T11:00:00+01:00"))).toEqual([]);
+  it("refuses with neither a verdict before the code nor a stop advisor-failed, and ignores a verdict of the other moment", () => {
+    const message = "The CTO advisor has recorded no verdict of the moment `before-code`. Launch it as the guide of the check phase says.";
+    expect(done()).toEqual([message]);
+    expect(done(withRecords({ verdicts: [verdict("go", "2026-12-16T10:00:00Z", { moment: "after-build" })] }))).toEqual([message]);
   });
 
-  describe("the independent review entry", () => {
-    const MESSAGE =
-      'Review log has no line that starts with "Independent review:". Add that line to the Review log, followed by the findings of the independent review or by the word none.';
-    const PATH_LINE = `The newest report of the independent reviewer is saved in ${PASSING_REVIEWER_REPORT.path}. Read it with the Read tool.`;
-    const withLog = (lines: string[], text = fixture("approved")) =>
-      text.replace("## Review log\n\n<!-- later -->", "## Review log\n\n" + lines.join("\n"));
-
-    it("independent-review refuses a Review log that holds only the entries of the review phase", () => {
-      const text = withLog(["The review found nothing to change."]);
-      expect(phase("independent-review").done?.(context(text)) ?? []).toEqual([MESSAGE, PATH_LINE]);
-    });
-
-    it("independent-review closes with the line Independent review: none", () => {
-      const text = withLog(["The review found nothing to change.", "", "Independent review: none"]);
-      expect(phase("independent-review").done!(context(text))).toEqual([]);
-    });
-
-    it("independent-review closes with the findings below the line", () => {
-      const text = withLog([
-        "The review found nothing to change.",
-        "",
-        "Independent review:",
-        "- Fixed the refusal message in commit abc1234.",
-      ]);
-      expect(phase("independent-review").done!(context(text))).toEqual([]);
-    });
-
-    it("independent-review refuses the older forms of the entry", () => {
-      const text = withLog(["Independent review (phase 8): none", "- Independent review: none"]);
-      expect(phase("independent-review").done?.(context(text)) ?? []).toEqual([MESSAGE, PATH_LINE]);
-    });
-
-    it("independent-review does not count the line inside a comment", () => {
-      const text = withLog(["The review found nothing to change.", "<!-- Independent review: none -->"]);
-      expect(phase("independent-review").done?.(context(text)) ?? []).toEqual([MESSAGE, PATH_LINE]);
-    });
-
-    it("independent-review does not count the line in another section", () => {
-      const text = withLog(["The review found nothing to change."]).replace(
-        "## Executor notes\n\n<!-- later -->",
-        "## Executor notes\n\nIndependent review: none",
-      );
-      expect(phase("independent-review").done?.(context(text)) ?? []).toEqual([MESSAGE, PATH_LINE]);
-    });
+  it("passes with a verdict go", () => {
+    expect(done(withRecords({ verdicts: [verdict("go", "2026-12-16T10:00:00Z")] }))).toEqual([]);
   });
 
-  describe("the commits that the logs name", () => {
-    const withLogs = (review: string[], handOff: string[], briefing: string[] = []) =>
-      fixture("approved")
-        .replace("## Review log\n\n<!-- later -->", "## Review log\n\n" + review.join("\n"))
-        .replace("## Briefing\n\n<!-- later -->", "## Briefing\n\n" + briefing.join("\n"))
-        .replace("## Hand-off log\n\n<!-- later -->", "## Hand-off log\n\n" + handOff.join("\n"));
-    const ask = (text: string, answers: Record<string, "kept" | "gone" | "not-a-commit" | "unreadable"> = {}) => {
-      const asked: string[] = [];
-      const problems = noGoneCommit(
-        context(text, {
-          commitOnBranch: (word) => {
-            asked.push(word);
-            return { ref: "origin/main", state: answers[word] ?? "kept" };
-          },
-        }),
-      );
-      return { asked, problems };
-    };
-
-    it("refuses a gone commit of the Review log with the words that say how to fix it", () => {
-      const { problems } = ask(withLogs(["Fixed in abc1234."], []), { abc1234: "gone" });
-      expect(problems).toEqual([
-        "Review log names the commit `abc1234`, which is on neither the branch nor `origin/main`. Under `## Review log`, replace `abc1234` with the hash that the same commit has after the rebase, or delete it when the rebase dropped that commit. `git log --oneline origin/main..HEAD` lists the commits of the branch.",
-      ]);
-    });
-
-    it("says when it cannot read the target branch", () => {
-      const { problems } = ask(withLogs([], ["Done in abc1234."]), { abc1234: "unreadable" });
-      expect(problems).toEqual([
-        "Hand-off log names the commit `abc1234`, which is not on the branch, and cstack cannot read the target branch `origin/main` to check it. Check the `Target branch` line of the plan, fetch the branch, and run the same command again.",
-      ]);
-    });
-
-    it("names each gone word once per section, the Review log first, in the order of first appearance", () => {
-      const text = withLogs(["bbbbbbb then aaaaaaa then bbbbbbb"], ["aaaaaaa and ccccccc and aaaaaaa"]);
-      const { asked, problems } = ask(text, { aaaaaaa: "gone", bbbbbbb: "gone", ccccccc: "gone" });
-      expect(asked).toEqual(["bbbbbbb", "aaaaaaa", "aaaaaaa", "ccccccc"]);
-      expect(problems.map((line) => line.split("`")[1] + "@" + line.split(" ")[0])).toEqual([
-        "bbbbbbb@Review",
-        "aaaaaaa@Review",
-        "aaaaaaa@Hand-off",
-        "ccccccc@Hand-off",
-      ]);
-    });
-
-    it("asks only about the words of 7 to 40 hexadecimal characters of the two logs, outside comments", () => {
-      const seven = "1234567";
-      const forty = "a".repeat(40);
-      const text = withLogs(
-        [`${seven} ${forty}`, "```", "fedcba9 in a fence", "```", "abcdef 6chars", "b".repeat(41), "abc1234x glued", "<!-- 9999999 -->"],
-        ["ABCDEF1 upper"],
-        ["8888888 in the briefing"],
-      );
-      expect(ask(text).asked).toEqual([seven, forty, "fedcba9", "ABCDEF1"]);
-    });
-
-    it("passes kept commits and words that are not commits", () => {
-      const text = withLogs(["abc1234 and deadbee"], ["cafe123"]);
-      expect(ask(text, { abc1234: "kept", deadbee: "not-a-commit", cafe123: "kept" }).problems).toEqual([]);
-    });
+  it("refuses a newest verdict send-back, and passes when a later verdict go follows it", () => {
+    const sendBack = "The newest verdict of the moment `before-code` is `send-back`. Fix the approach on the page, store it again, then launch the CTO advisor again.";
+    const first = verdict("send-back", "2026-12-16T10:00:00Z");
+    expect(done(withRecords({ verdicts: [first] }))).toEqual([sendBack]);
+    expect(done(withRecords({ verdicts: [first, verdict("go", "2026-12-16T11:00:00Z")] }))).toEqual([]);
+    expect(done(withRecords({ verdicts: [verdict("go", "2026-12-16T10:00:00Z"), verdict("send-back", "2026-12-16T11:00:00Z")] }))).toEqual([sendBack]);
   });
 
-  it("the section checks follow the filled sections", () => {
-    expect(phase("ticket").done!(context(fixture("approved")))).toEqual([]);
-    expect(phase("review").done!(context(fixture("approved")))).not.toEqual([]);
+  it("compares the times of the verdicts as dates, not as strings", () => {
+    const earlier = verdict("go", "2026-12-16T10:30:00+02:00");
+    const later = verdict("send-back", "2026-12-16T09:00:00Z");
+    expect(done(withRecords({ verdicts: [later, earlier] })).join()).toContain("`send-back`");
+  });
+
+  it("refuses a verdict stop whose stop waits, and passes once the stop has an answer", () => {
+    const v = verdict("stop", "2026-12-16T10:00:00Z", { stop: 1 });
+    expect(done(withRecords({ verdicts: [v], stops: [stop(1, "2026-12-16T10:00:00Z", "architecture")] }))).toEqual([WAITS(1, "architecture")]);
+    expect(done(withRecords({ verdicts: [v], stops: [stop(1, "2026-12-16T10:00:00Z", "architecture", "2026-12-16T12:00:00Z")] }))).toEqual([]);
+  });
+
+  it("counts a verdict stop that names no stop of the run as a stop without an answer", () => {
+    const message = "The newest verdict of the moment `before-code` is `stop`, and it names no stop of the run, so it counts as a stop without an answer.";
+    expect(done(withRecords({ verdicts: [verdict("stop", "2026-12-16T10:00:00Z")] }))).toEqual([message]);
+    expect(done(withRecords({ verdicts: [verdict("stop", "2026-12-16T10:00:00Z", { stop: 4 })], stops: [stop(1, "2026-12-16T10:00:00Z", "architecture", "2026-12-16T12:00:00Z")] }))).toEqual([message]);
+  });
+
+  it("lets an answered stop advisor-failed pass, with no verdict at all", () => {
+    expect(done(withRecords({ stops: [stop(1, "2026-12-16T10:00:00Z", "advisor-failed", "2026-12-16T11:00:00Z")] }))).toEqual([]);
+  });
+
+  it("refuses a stop advisor-failed that waits, even after a verdict go", () => {
+    expect(
+      done(withRecords({ verdicts: [verdict("go", "2026-12-16T10:00:00Z")], stops: [stop(1, "2026-12-16T11:00:00Z", "advisor-failed")] })),
+    ).toEqual([WAITS(1, "advisor-failed")]);
+  });
+
+  it("lets an answered stop advisor-failed that is newer than a send-back pass", () => {
+    expect(
+      done(withRecords({ verdicts: [verdict("send-back", "2026-12-16T10:00:00Z")], stops: [stop(1, "2026-12-16T11:00:00Z", "advisor-failed", "2026-12-16T12:00:00Z")] })),
+    ).toEqual([]);
+  });
+
+  it("refuses a verdict send-back that comes after an answered stop advisor-failed", () => {
+    expect(
+      done(withRecords({ verdicts: [verdict("send-back", "2026-12-16T13:00:00Z")], stops: [stop(1, "2026-12-16T11:00:00Z", "advisor-failed", "2026-12-16T12:00:00Z")] })).join(),
+    ).toContain("`send-back`");
+  });
+});
+
+describe("the start and the close of the build phase", () => {
+  it("refuses the start without the trace of the hook, and passes with it", () => {
+    expect(phase("build").start!(context({ hookTraced: false }))[0]).toBe("The hook of the resolve-issue plugin has not run in this run, so nothing guards the build.");
+    expect(phase("build").start!(context({ hookTraced: undefined }))).not.toEqual([]);
+    expect(phase("build").start!(context({ hookTraced: true }))).toEqual([]);
+  });
+
+  const done = (overrides: Partial<PhaseContext> = {}) => phase("build").done!(context(overrides));
+
+  it("passes with a passing review and no waiting stop", () => {
+    expect(done()).toEqual([]);
+  });
+
+  it("refuses without a saved report of the reviewer and names the run", () => {
+    expect(done({ reviewerReport: () => undefined })).toEqual([
+      "No report of the independent reviewer is saved. Pipe the text of its report into `cstack report submit independent-review --run 7`, which saves it and runs the whole test suite.",
+    ]);
+  });
+
+  it("says Files changed, names the run and never the plan file when code changed after the review", () => {
+    const lines = done({ reviewerReport: () => ({ ...PASSING_REVIEWER_REPORT, changedSince: ["src/a.ts"] }) });
+    expect(lines[0]).toContain("Files changed after the test run of the newest report of the independent reviewer: src/a.ts.");
+    expect(lines.join("\n")).not.toContain("plan file");
+    expect(lines.join("\n")).toContain("--run 7");
+  });
+
+  it("names the path of the newest report when the review check fails", () => {
+    const failing: ReviewerReport = { ...PASSING_REVIEWER_REPORT, report: { ...PASSING_REVIEWER_REPORT.report, tests: { command: "x", exitCode: 1, timedOut: false, changed: [], output: "" } } };
+    expect(done({ reviewerReport: () => failing }).at(-1)).toBe("The newest report of the independent reviewer is saved in /run/reports/passing.json. Read it with the Read tool.");
+  });
+
+  it("refuses while a stop waits and names its number and topic", () => {
+    const waiting = state({ stops: [{ number: 2, time: "2026-12-16T10:00:00Z", topic: "blocked", question: "q" }] });
+    expect(done({ state: waiting })).toEqual([
+      "Stop 2 (topic blocked) waits for an answer. Record the answer of the user with `cstack report submit answer --run 7`.",
+    ]);
+  });
+});
+
+describe("the deliver phase", () => {
+  it("has no start check", () => {
+    expect(phase("deliver").start).toBeUndefined();
   });
 });

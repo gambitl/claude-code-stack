@@ -1,40 +1,22 @@
-import type { CommitOnBranch, UnitCommits } from "./plan/commits.js";
-import { changeProblems } from "./plan/approval.js";
-import type { PlanRead, SectionName } from "./plan/read.js";
+import { pageFactProblems } from "./page/check.js";
+import { readPage } from "./page/read.js";
+import { readStoredPage } from "./page/store.js";
 import type { ReviewerReport } from "./report/reports.js";
+import type { RunState, StopRecord, VerdictRecord } from "./run-state.js";
+import { waitingStop } from "./run-state.js";
 
-export type PhaseName =
-  | "ticket"
-  | "dependencies"
-  | "code-map"
-  | "questions"
-  | "plan"
-  | "build"
-  | "review"
-  | "independent-review"
-  | "update-branch"
-  | "document"
-  | "briefing"
-  | "after-build-questions"
-  | "ready"
-  | "retro"
-  | "publish";
+export type PhaseName = "understand" | "check" | "build" | "deliver";
 
-/** What a start condition or a done check can see. */
+/** What a start condition or a done check can see. Git, the run folder and the page are read only when a check asks for them. */
 export interface PhaseContext {
-  plan: PlanRead;
-  commits: UnitCommits;
-  /** ISO time at which each phase was last marked done. */
-  doneAt: Partial<Record<PhaseName, string>>;
-  /** ISO time of the last accepted done report of the executor. */
-  lastAcceptedDoneReportAt?: string;
-  /** Says whether a word of the plan names a commit that HEAD or the target branch holds. Git runs only when it is called. */
-  commitOnBranch: (word: string) => CommitOnBranch;
-  /** The path of the plan file from the repository root. A context without it names `<plan file>` in messages. */
-  planFile?: string;
+  /** The repository root. */
+  root: string;
   /** The run name. A context without it names `<run name>` in messages. */
   run?: string;
-  /** The newest saved report of the independent reviewer. The run folder and git are read only when it is called. */
+  state: RunState;
+  /** The stored page of the run, or nothing when none is stored. */
+  page: () => string | undefined;
+  /** The newest saved report of the independent reviewer. */
   reviewerReport: () => ReviewerReport | undefined;
   /** Says whether the hook wrote its trace in the run folder. A context without it counts as a missing trace. */
   hookTraced?: boolean;
@@ -45,55 +27,11 @@ export type PhaseCheck = (context: PhaseContext) => string[];
 
 export interface Phase {
   name: PhaseName;
-  /** The phase of today's skill that this phase replaces. */
-  today: string;
-  runsIn: "main conversation" | "executor";
+  runsIn: "lead session" | "builder and lead session";
   dependsOn: PhaseName[];
   start?: PhaseCheck;
   done?: PhaseCheck;
-  /** What cstack writes in the plan file when the phase is done. #15 performs the writes. */
-  writes?: string[];
 }
-
-const filled =
-  (...names: SectionName[]): PhaseCheck =>
-  ({ plan }) =>
-    names
-      .filter((name) => !plan.sections.find((section) => section.name === name)?.filled)
-      .map((name) => `${name} is not filled.`);
-
-// The Ticket section always holds the heading "Decisions already taken upstream",
-// so a heading alone must not count as a copied ticket.
-export const ticketCopied: PhaseCheck = ({ plan }) =>
-  (plan.sections.find((section) => section.name === "Ticket")?.bodyLines ?? 0) > 0
-    ? []
-    : ["Ticket is not filled."];
-
-// WHY: since #107 the executor may close a phase in the same answer as its last edit, so a failed edit of the Review log must not let the close pass (ticket #132).
-export const independentReviewLogged: PhaseCheck = ({ plan }) =>
-  (plan.sections.find((section) => section.name === "Review log")?.contentLines ?? []).some((line) =>
-    line.startsWith("Independent review:"),
-  )
-    ? []
-    : [
-        'Review log has no line that starts with "Independent review:". Add that line to the Review log, followed by the findings of the independent review or by the word none.',
-      ];
-
-// WHY: the runs of #163, #186 and #190 closed the ready phase with an empty "Hand-off log" or with the placeholder of the template left in it (ticket #164).
-export const handOffLogged: PhaseCheck = ({ plan }) => {
-  const section = plan.sections.find((s) => s.name === "Hand-off log");
-  const empty = section?.filled
-    ? []
-    : [
-        "Hand-off log is not filled. Under `## Hand-off log`, write a dated entry that says what this executor run did and which report it returns. The section ends at `## History`, so an entry at the end of the file does not count.",
-      ];
-  return [
-    ...empty,
-    ...(section?.placeholderLines ?? []).map(
-      (line) => `Hand-off log still holds a placeholder at line ${line}. Delete that line, which starts with \`<\`.`,
-    ),
-  ];
-};
 
 // WHY: in the runs of #104 and #134 the independent reviewer ended its turn while its tests still ran, and its report reached the main conversation instead of the executor. The close now needs a report that cstack saved and a run of the whole suite that passed on the final code (ticket #166, ADR-RLC-B).
 export const reviewerRunPassed = ({ reviewerReport, run }: Pick<PhaseContext, "reviewerReport" | "run">): string[] => {
@@ -115,60 +53,61 @@ export const reviewerRunPassed = ({ reviewerReport, run }: Pick<PhaseContext, "r
   if (record.changedSince.length > 0) {
     const shown = record.changedSince.slice(0, 10).join(", ");
     const more = record.changedSince.length > 10 ? `, and ${record.changedSince.length - 10} more` : "";
-    return [`Files other than the plan file changed after the test run of the newest report of the independent reviewer: ${shown}${more}. Submit the report again with \`${submit}\`, so that the tests run on the current commit.`];
+    return [`Files changed after the test run of the newest report of the independent reviewer: ${shown}${more}. Submit the report again with \`${submit}\`, so that the tests run on the current commit.`];
   }
   return [];
 };
 
-// WHY: after the rebase of the update-branch phase, the logs of the runs of #65, #66, #141, #163 and #173 named commits that were no longer on the branch (ticket #165).
-export const noGoneCommit = ({ plan, commitOnBranch }: Pick<PhaseContext, "plan" | "commitOnBranch">): string[] =>
-  (["Review log", "Hand-off log"] as const).flatMap((name) => {
-    const lines = plan.sections.find((s) => s.name === name)?.contentLines ?? [];
-    const words = [...new Set(lines.join("\n").match(/(?<![0-9A-Za-z_])[0-9A-Fa-f]{7,40}(?![0-9A-Za-z_])/g) ?? [])];
-    return words.flatMap((word) => {
-      const { ref, state } = commitOnBranch(word);
-      if (state === "gone") {
-        return [
-          `${name} names the commit \`${word}\`, which is on neither the branch nor \`${ref}\`. Under \`## ${name}\`, replace \`${word}\` with the hash that the same commit has after the rebase, or delete it when the rebase dropped that commit. \`git log --oneline ${ref}..HEAD\` lists the commits of the branch.`,
-        ];
-      }
-      if (state === "unreadable") {
-        return [
-          `${name} names the commit \`${word}\`, which is not on the branch, and cstack cannot read the target branch \`${ref}\` to check it. Check the \`Target branch\` line of the plan, fetch the branch, and run the same command again.`,
-        ];
-      }
-      return [];
-    });
-  });
+const waitingLine = (stop: StopRecord, run: string | undefined): string =>
+  `Stop ${stop.number} (topic ${stop.topic}) waits for an answer. Record the answer of the user with \`cstack report submit answer --run ${run ?? "<run name>"}\`.`;
 
-export const allOf =
-  (...checks: PhaseCheck[]): PhaseCheck =>
-  (context) =>
-    checks.flatMap((check) => check(context));
+const noStoredPage = (run: string | undefined): string =>
+  `The run has no stored page. Write the page in a folder of its own outside the worktree, then run \`cstack page save <file> --run ${run ?? "<run name>"}\`.`;
 
-export const noOpenQuestion: PhaseCheck = ({ plan }) => {
-  const lines = plan.blockingQuestions.filter((q) => q.open).map((q) => `Blocking question ${q.number} (${q.title}) is still open.`);
-  if (lines.length > 0) {
-    lines.push(
-      "Only the person on the `- For:` line of a question can answer it. Write that answer after `- Answer:`, with its source and its date in the form YYYY-MM-DD.",
-    );
+const pageProblems: PhaseCheck = ({ root, run, page }) => {
+  const text = page();
+  return text === undefined ? [noStoredPage(run)] : pageFactProblems(root, readPage(text));
+};
+
+const time = (value: string): number => Date.parse(value);
+
+// WHY: ADR-ART-C. The CTO advisor must have spoken before the code. A newer stop "advisor-failed" replaces its verdict, and cstack never counts the verdicts "send-back".
+const advisorBeforeCode: PhaseCheck = ({ state, run }) => {
+  const verdict = (state.verdicts ?? [])
+    .filter((v) => v.moment === "before-code")
+    .reduce<VerdictRecord | undefined>((newest, v) => (newest === undefined || time(v.time) >= time(newest.time) ? v : newest), undefined);
+  const failed = (state.stops ?? [])
+    .filter((stop) => stop.topic === "advisor-failed")
+    .reduce<StopRecord | undefined>((newest, stop) => (newest === undefined || time(stop.time) >= time(newest.time) ? stop : newest), undefined);
+  if (failed !== undefined && (verdict === undefined || time(failed.time) > time(verdict.time))) {
+    return failed.answer ? [] : [waitingLine(failed, run)];
   }
-  return lines;
+  if (verdict === undefined) {
+    return ["The CTO advisor has recorded no verdict of the moment `before-code`. Launch it as the guide of the check phase says."];
+  }
+  if (verdict.value === "go") return [];
+  if (verdict.value === "send-back") {
+    return ["The newest verdict of the moment `before-code` is `send-back`. Fix the approach on the page, store it again, then launch the CTO advisor again."];
+  }
+  const stop = (state.stops ?? []).find((s) => s.number === verdict.stop);
+  if (stop === undefined) {
+    return ["The newest verdict of the moment `before-code` is `stop`, and it names no stop of the run, so it counts as a stop without an answer."];
+  }
+  return stop.answer ? [] : [waitingLine(stop, run)];
 };
 
-const planDone: PhaseCheck = (context) => {
-  const { plan } = context;
-  const missing = noOpenQuestion(context);
-  if (plan.header.Status !== "approved") missing.push("Status is not `approved`.");
-  if (plan.units.length === 0) missing.push("The plan has no unit.");
-  missing.push(...changeProblems(plan));
-  return missing;
-};
+const checkDone: PhaseCheck = (context) => [...pageProblems(context), ...advisorBeforeCode(context)];
 
-export const buildDone = ({ plan, commits }: Pick<PhaseContext, "plan" | "commits">): string[] =>
-  plan.units
-    .filter((unit) => unit.blocked === undefined && !commits.units[unit.number]?.length)
-    .map((unit) => `Unit ${unit.number} has no commit with its trailer and no Blocked line.`);
+const buildDone: PhaseCheck = (context) => {
+  const lines = reviewerRunPassed(context);
+  const record = lines.length > 0 ? context.reviewerReport() : undefined;
+  const stop = waitingStop(context.state);
+  return [
+    ...lines,
+    ...(record ? [`The newest report of the independent reviewer is saved in ${record.path}. Read it with the Read tool.`] : []),
+    ...(stop ? [waitingLine(stop, context.run)] : []),
+  ];
+};
 
 const buildStart: PhaseCheck = ({ hookTraced }) =>
   hookTraced === true
@@ -183,54 +122,14 @@ const buildStart: PhaseCheck = ({ hookTraced }) =>
         "Then run the same cstack next command again.",
       ];
 
-const publishStart: PhaseCheck = ({ doneAt, lastAcceptedDoneReportAt }) => {
-  if (!doneAt.retro) return ["The retro phase is not done."];
-  if (lastAcceptedDoneReportAt && Date.parse(doneAt.retro) <= Date.parse(lastAcceptedDoneReportAt)) {
-    return ["The retro phase was done before the last accepted done report. Do it again."];
-  }
-  return [];
-};
-
-const phase = (
-  name: PhaseName,
-  today: string,
-  runsIn: Phase["runsIn"],
-  dependsOn: PhaseName[],
-  extra: Partial<Pick<Phase, "start" | "done" | "writes">> = {},
-): Phase => ({ name, today, runsIn, dependsOn, ...extra });
-
-const MAIN = "main conversation";
-const EXEC = "executor";
-
 export const PHASES: readonly Phase[] = [
-  phase("ticket", "0 and 1", MAIN, [], { done: ticketCopied, writes: ["Written by"] }),
-  phase("dependencies", "2", MAIN, ["ticket"], { done: filled("Dependencies") }),
-  phase("code-map", "3", MAIN, ["dependencies"], { done: filled("Code mapping") }),
-  phase("questions", "4", MAIN, ["code-map"], { done: allOf(filled("Blocking questions"), noOpenQuestion) }),
-  phase("plan", "5", MAIN, ["questions"], { done: planDone, writes: ["Approved at"] }),
-  phase("build", "6", EXEC, ["plan"], { start: buildStart, done: buildDone }),
-  phase("review", "7", EXEC, ["build"], { done: filled("Review log") }),
-  phase("independent-review", "8", EXEC, ["review"], {
-    done: (context) => {
-      const lines = allOf(independentReviewLogged, reviewerRunPassed)(context);
-      const record = lines.length > 0 ? context.reviewerReport() : undefined;
-      return record ? [...lines, `The newest report of the independent reviewer is saved in ${record.path}. Read it with the Read tool.`] : lines;
-    },
-  }),
-  phase("update-branch", "9", EXEC, ["independent-review"], { done: allOf(noGoneCommit) }),
-  phase("document", "10.3", EXEC, ["update-branch"], { done: filled("Documentation") }),
-  phase("briefing", "10.1", EXEC, ["document"], { done: filled("Briefing") }),
-  phase("after-build-questions", "10.2", EXEC, ["briefing"], { done: filled("Non-blocking questions") }),
-  phase("ready", "10.4", EXEC, ["after-build-questions"], {
-    start: noOpenQuestion,
-    done: allOf(filled("Pull request", "Executor notes"), handOffLogged),
-    writes: ["Status: ready for review", "Ready for review at"],
-  }),
-  phase("retro", "11", MAIN, []),
-  phase("publish", "12", EXEC, ["ready", "retro"], { start: publishStart }),
+  { name: "understand", runsIn: "lead session", dependsOn: [] },
+  { name: "check", runsIn: "lead session", dependsOn: ["understand"], done: checkDone },
+  { name: "build", runsIn: "builder and lead session", dependsOn: ["check"], start: buildStart, done: buildDone },
+  { name: "deliver", runsIn: "lead session", dependsOn: ["build"] },
 ];
 
-export const PLANNING_PHASES: readonly PhaseName[] = ["ticket", "dependencies", "code-map", "questions", "plan"];
+export const PLANNING_PHASES: readonly PhaseName[] = ["understand", "check"];
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -257,9 +156,5 @@ export function checkPhaseList(phases: readonly Phase[]): string[] {
     return cyclic;
   };
   if (phases.some((p) => visit(p.name))) problems.push("The dependencies of the phases make a cycle.");
-  const briefing = phases.find((p) => p.name === "briefing");
-  if (briefing && !briefing.dependsOn.includes("document")) {
-    problems.push('"briefing" must depend on "document", so that the briefing can say where the work was documented.');
-  }
   return problems;
 }

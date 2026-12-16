@@ -79,7 +79,7 @@ function setup(branch?: string): { repo: string; home: string; child: string; ot
       understand: done("2026-03-01T10:00:00+00:00"),
       check: done("2026-03-01T10:00:00+00:00"),
       deliver: done("2026-03-01T12:00:00+00:00"),
-    } as unknown as RunState["phases"],
+    },
     ...(branch === undefined ? {} : { branch }),
   };
   writeState(repo, "12", state);

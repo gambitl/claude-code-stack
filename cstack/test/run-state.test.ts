@@ -3,7 +3,6 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeF
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { readPlan } from "../src/plan/read.js";
 import {
   RUN_FORMAT,
   RunStateError,
@@ -43,8 +42,10 @@ function setup() {
   return { main, linked, sub: join(main, "sub") };
 }
 
-const approved = () => readPlan(readFileSync(new URL("./fixtures/plans/approved.md", import.meta.url), "utf8"));
-const ready = () => readPlan(readFileSync(new URL("./fixtures/plans/ready-for-review.md", import.meta.url), "utf8"));
+const markFirst = (cwd: string) => {
+  const state = readState(cwd, "13")!;
+  writeState(cwd, "13", { ...state, phases: { understand: { startedAt: "2026-11-18T14:32:05+01:00" } } });
+};
 
 describe("run folder and current-run file", () => {
   it("gives one run folder to every worktree and a current-run file to each", () => {
@@ -119,35 +120,27 @@ describe("state file", () => {
 });
 
 describe("createRun", () => {
-  it("marks the five planning phases done at the approval time", () => {
+  it("starts with no phase done, and writes no plan field", () => {
     const { main } = setup();
-    const state = createRun(main, "13", "#13", PLAN, approved());
+    const state = createRun(main, "13", "#13");
     expect(state.format).toBe(RUN_FORMAT);
-    expect(state.plan).toBe(PLAN);
-    expect(Object.keys(state.phases)).toEqual(["ticket", "dependencies", "code-map", "questions", "plan"]);
-    for (const phase of Object.values(state.phases)) {
-      expect(phase.doneAt).toBe("2026-11-18T14:32:05+01:00");
-    }
+    expect(state.phases).toEqual({});
+    expect("plan" in state).toBe(false);
     expect(readState(main, "13")).toEqual(state);
-  });
-
-  it("starts with no phase done when the plan is not approved", () => {
-    const { main } = setup();
-    const plan = approved();
-    plan.header["Approved at"] = "not yet";
-    expect(createRun(main, "13", "#13", PLAN, plan).phases).toEqual({});
   });
 
   it("keeps a run that already exists", () => {
     const { main, linked } = setup();
-    const first = createRun(main, "13", "#13", PLAN, approved());
-    const again = createRun(linked, "13", "#13", PLAN, ready());
-    expect(again).toEqual(first);
+    const first = createRun(main, "13", "#13");
+    markFirst(main);
+    const again = createRun(linked, "13", "#13");
+    expect(again).toEqual(readState(main, "13"));
+    expect(again).not.toEqual(first);
   });
 
   it("leaves no temporary file behind", () => {
     const { main } = setup();
-    createRun(main, "13", "#13", PLAN, approved());
+    createRun(main, "13", "#13");
     writeCurrentRun(main, "13");
     writeFileAtomic(join(runFolder(main, "13"), "units", "1", "red.log"), "log");
     expect(readdirSync(runFolder(main, "13"))).toEqual(["state.json", "units"]);
@@ -201,15 +194,14 @@ describe("the run state of a run named after its ticket", () => {
     expect(runFolder(main, "#245")).toBe(folder);
   });
 
-  it("writes cstack-run/2 with the run name, the ticket key and the plan path", () => {
+  it("writes cstack-run/2 with the run name and the ticket key", () => {
     const { main } = setup();
-    const state = createRun(main, "245", "#245", PLAN, approved());
+    const state = createRun(main, "245", "#245");
     expect(state.format).toBe("cstack-run/2");
     expect(state.run).toBe("245");
     expect(state.ticket).toBe("#245");
-    expect(state.plan).toBe(PLAN);
     const onDisk = JSON.parse(readFileSync(join(runFolder(main, "245"), "state.json"), "utf8"));
-    expect(onDisk).toMatchObject({ format: "cstack-run/2", run: "245", ticket: "#245", plan: PLAN });
+    expect(onDisk).toMatchObject({ format: "cstack-run/2", run: "245", ticket: "#245" });
     writeCurrentRun(main, "245");
     expect(readFileSync(currentRunPath(main), "utf8")).toBe("245\n");
     expect(readCurrentRun(main)).toBe("245");

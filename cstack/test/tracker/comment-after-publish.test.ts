@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Io } from "../../src/io.js";
 import type { Runner } from "../../src/orca/run.js";
-import { readPlan } from "../../src/plan/read.js";
 import { createRun, runFolder } from "../../src/run-state.js";
 
 const PLAN = "docs/plans/2026-12-09-1-sample.md";
@@ -15,7 +14,7 @@ function setup(options: { auth?: boolean; text?: string } = {}) {
   execFileSync("git", ["init", "-q"], { cwd: repo });
   mkdirSync(join(repo, "docs/plans"), { recursive: true });
   writeFileSync(join(repo, PLAN), "# plan\n");
-  createRun(repo, "77", "#77", PLAN, readPlan(readFileSync(new URL("../fixtures/plans/approved.md", import.meta.url), "utf8")));
+  createRun(repo, "77", "#77");
   const body = join(repo, "comment.md");
   writeFileSync(body, options.text ?? "Opened: {pull-request}\n");
   const calls: { command: string; args: string[] }[] = [];

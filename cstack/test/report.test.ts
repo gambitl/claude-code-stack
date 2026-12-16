@@ -6,15 +6,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { readStdin, reportSubmit } from "../src/commands/report-submit.js";
 import {
   checkReport,
-  lastAcceptedDoneReportAt,
   saveReport,
 } from "../src/report/reports.js";
-import { readPlan } from "../src/plan/read.js";
 import { RUN_FORMAT, createRun, readState, runFolder, writeState } from "../src/run-state.js";
-import { collect, commitFiles, commitPlan, git, makeRepo } from "./helpers/plan-repo.js";
+import { collect, commitFiles, git, makeRepo } from "./helpers/plan-repo.js";
 
-const full = readFileSync(new URL("./fixtures/plans/full.md", import.meta.url), "utf8");
-const PLAN = "docs/plans/full.md";
 const RUN = "10";
 
 const ALL_UNITS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -41,9 +37,8 @@ function setup(options: { text?: string; units?: number[] } = {}) {
   if (source === undefined) throw new Error(`No repository is prepared for the units [${units.join(", ")}]`);
   const dir = mkdtempSync(join(tmpdir(), "cstack-plan-"));
   cpSync(source, dir, { recursive: true });
-  commitPlan(dir, options.text ?? full);
-  createRun(dir, RUN, "#10", PLAN, readPlan(options.text ?? full));
-  return { dir, where: { root: dir, run: RUN, planFile: PLAN } };
+  createRun(dir, RUN, "#10");
+  return { dir, where: { root: dir, run: RUN } };
 }
 
 const joined = (reasons: string[]) => reasons.join("\n");
@@ -62,11 +57,11 @@ describe("checkReport", () => {
     }
   });
 
-  it("refuses a blank text, and any uncommitted change, the plan file included", () => {
+  it("refuses a blank text, and any uncommitted change", () => {
     const { dir, where } = setup();
     expect(checkReport({ kind: "independent-review", text: " \n " }, where)).not.toEqual([]);
-    writeFileSync(join(dir, PLAN), `${full}\nmore\n`);
-    expect(joined(checkReport({ kind: "independent-review", text: "r" }, where))).toContain(PLAN);
+    writeFileSync(join(dir, "notes.md"), "more\n");
+    expect(joined(checkReport({ kind: "independent-review", text: "r" }, where))).toContain("notes.md");
   });
 });
 
@@ -75,8 +70,8 @@ describe("saving and reading reports", () => {
 
   it("never replaces a report saved at the same time", () => {
     const { dir, where } = setup();
-    saveReport(where, { kind: "done", text: "a" }, at);
-    saveReport(where, { kind: "done", text: "b" }, at);
+    saveReport(where, { kind: "independent-review", text: "a" }, at);
+    saveReport(where, { kind: "independent-review", text: "b" }, at);
     expect(readdirSync(join(runFolder(dir, RUN), "reports")).filter((n) => n.endsWith(".json"))).toHaveLength(2);
     const folder = join(runFolder(dir, RUN), "reports");
     const texts = readdirSync(folder)
@@ -85,25 +80,15 @@ describe("saving and reading reports", () => {
       .sort();
     expect(texts).toEqual(["a", "b"]);
   });
-
-  it("returns the time of the latest done report", () => {
-    const { where } = setup();
-    expect(lastAcceptedDoneReportAt(where)).toBeUndefined();
-    saveReport(where, { kind: "done", text: "" }, new Date("2026-11-18T10:00:00Z"));
-    saveReport(where, { kind: "failed", text: "x" }, new Date("2026-11-18T12:00:00Z"));
-    saveReport(where, { kind: "done", text: "" }, new Date("2026-11-18T11:00:00Z"));
-    expect(lastAcceptedDoneReportAt(where)).toBe("2026-11-18T11:00:00.000Z");
-  });
 });
 
 describe("the newest report of the independent reviewer", () => {
   const run = (exitCode: number) => ({ command: "all", exitCode, timedOut: false, changed: [], output: "" });
-  const newest = async (where: { root: string; run: string; planFile: string }) =>
+  const newest = async (where: { root: string; run: string }) =>
     (await import("../src/report/reports.js")).newestReviewerReport(where);
 
-  it("gives nothing when no report of the reviewer is saved, and leaves out the reports of the executor", async () => {
+  it("gives nothing when no report of the reviewer is saved", async () => {
     const { where } = setup();
-    saveReport(where, { kind: "done", text: "x" }, new Date("2026-11-18T10:00:00Z"));
     expect(await newest(where)).toBeUndefined();
     saveReport(where, { kind: "independent-review", text: "review" }, new Date("2026-11-18T11:00:00Z"));
     expect((await newest(where))?.report.text).toBe("review");
@@ -121,12 +106,10 @@ describe("the newest report of the independent reviewer", () => {
     expect((await newest(where))?.report.text).toBe("tested");
   });
 
-  it("lists the files other than the plan file that changed between the commit of the record and HEAD", async () => {
+  it("lists the files that changed between the commit of the record and HEAD", async () => {
     const { dir, where } = setup();
     const commit = git(dir, "rev-parse", "HEAD");
     saveReport(where, { kind: "independent-review", text: "r", commit }, new Date("2026-11-18T10:00:00Z"));
-    expect((await newest(where))?.changedSince).toEqual([]);
-    commitPlan(dir, `${full}\nmore\n`);
     expect((await newest(where))?.changedSince).toEqual([]);
     commitFiles(dir, ["src/x.ts"]);
     expect((await newest(where))?.changedSince).toEqual(["src/x.ts"]);
@@ -198,7 +181,7 @@ describe("cstack report submit", () => {
   it("exits with 2 for --plan, which this command no longer takes", async () => {
     const { dir } = setup();
     const { io, out } = collect();
-    expect(await reportSubmit(["independent-review", "--plan", PLAN], io, { cwd: dir, readInput: async () => Buffer.from("x") })).toBe(2);
+    expect(await reportSubmit(["independent-review", "--plan", "docs/plans/x.md"], io, { cwd: dir, readInput: async () => Buffer.from("x") })).toBe(2);
     expect(out.stderr).toContain("Usage: cstack report submit <kind> [--moment <moment>] [--topic <topic>] [--run <name>]");
   });
 

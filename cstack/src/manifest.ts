@@ -89,9 +89,9 @@ export const COMMANDS: CommandEntry[] = [
     built: true,
   },
   runCommand({
-    usage: "cstack next [--done <phase>] [--phase <phase>] [--run <name>] [--plan <file>] [--new]",
+    usage: "cstack next [--done <phase>] [--phase <phase>] [--run <name>] [--new]",
     summary: "Print the guide of the next phase and record that it started.",
-    flags: ["--done", "--phase", "--plan", "--new"],
+    flags: ["--done", "--phase", "--new"],
     exitCodes: { 0: OK, 1: REFUSED, 2: USAGE, 3: INVALID },
     file: "next.ts",
     ticket: 15,

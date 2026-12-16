@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import { run as cli } from "../src/cli.js";
 import { pageHtml } from "../src/commands/page-html.js";
 import { pageSave } from "../src/commands/page-save.js";
-import { readPlan } from "../src/plan/read.js";
 import { createRun, runFolder } from "../src/run-state.js";
 
 const git = (cwd: string, ...args: string[]) =>
@@ -22,8 +21,7 @@ function setup() {
   writeFileSync(join(repo, PLAN), "# plan\n");
   git(repo, "add", ".");
   git(repo, "commit", "-m", "chore: start");
-  const plan = readPlan(readFileSync(new URL("./fixtures/plans/approved.md", import.meta.url), "utf8"));
-  createRun(repo, "12", "#12", PLAN, plan);
+  createRun(repo, "12", "#12");
   const draft = join(base, "draft");
   mkdirSync(draft);
   const folder = runFolder(repo, "12");

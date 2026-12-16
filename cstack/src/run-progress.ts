@@ -1,21 +1,13 @@
 import { rmSync } from "node:fs";
 import { traceExists } from "./hook/trace.js";
 import { PHASES, type PhaseContext, type PhaseName } from "./phases.js";
-import { commitOnBranch, listUnitCommits } from "./plan/commits.js";
-import type { PlanRead } from "./plan/read.js";
-import { lastAcceptedDoneReportAt, newestReviewerReport } from "./report/reports.js";
+import { readStoredPage } from "./page/store.js";
+import { newestReviewerReport } from "./report/reports.js";
 import { RunStateError, currentRunPath, readState, runFolder, writeState, type RunState } from "./run-state.js";
 
-/**
- * A phase is done when `state.json` holds a done time for it.
- * WHY: a retrospective done before `ready` was done at an earlier stop of the run. After `ready`, it must be done again, so that `publish` waits for a fresh one. The times are compared as dates, never as strings.
- */
+/** A phase is done when `state.json` holds a done time for it. */
 export function isDone(state: RunState, name: PhaseName): boolean {
-  const doneAt = state.phases[name]?.doneAt;
-  if (!doneAt) return false;
-  const readyAt = state.phases.ready?.doneAt;
-  if (name === "retro" && readyAt) return Date.parse(doneAt) > Date.parse(readyAt);
-  return true;
+  return Boolean(state.phases[name]?.doneAt);
 }
 
 /** The first phase that is not done and whose dependencies are all done. */
@@ -25,28 +17,15 @@ export function nextPhase(state: RunState): PhaseName | undefined {
   )?.name;
 }
 
-/** The check context of a run. The unit commits and the last done report are read only when a check asks for them. */
-export function phaseContext(cwd: string, run: string, planFile: string, plan: PlanRead, state: RunState): PhaseContext {
-  const doneAt: PhaseContext["doneAt"] = {};
-  for (const [name, times] of Object.entries(state.phases)) {
-    if (times?.doneAt) doneAt[name as PhaseName] = times.doneAt;
-  }
+/** The check context of a run. The page, the reviewer report and the hook trace are read only when a check asks for them. */
+export function phaseContext(cwd: string, run: string, state: RunState): PhaseContext {
   const context = {
-    plan,
-    doneAt,
-    commitOnBranch: (word: string) => commitOnBranch(cwd, plan.header["Target branch"], word),
-    planFile,
+    root: cwd,
     run,
-    reviewerReport: () => newestReviewerReport({ root: cwd, run, planFile }),
+    state,
+    page: () => readStoredPage(runFolder(cwd, run)),
+    reviewerReport: () => newestReviewerReport({ root: cwd, run }),
   } as PhaseContext;
-  Object.defineProperty(context, "commits", {
-    enumerable: true,
-    get: () => listUnitCommits(cwd, plan.header["Target branch"]),
-  });
-  Object.defineProperty(context, "lastAcceptedDoneReportAt", {
-    enumerable: true,
-    get: () => lastAcceptedDoneReportAt({ root: cwd, run, planFile }),
-  });
   Object.defineProperty(context, "hookTraced", {
     enumerable: true,
     get: () => traceExists(runFolder(cwd, run)),
@@ -58,13 +37,7 @@ export function phaseContext(cwd: string, run: string, planFile: string, plan: P
 export function missingToStart(name: PhaseName, state: RunState, context: PhaseContext): string[] {
   const phase = PHASES.find((p) => p.name === name);
   if (!phase) return [`The phase ${name} does not exist.`];
-  const missing = phase.dependsOn
-    .filter((dependency) => !isDone(state, dependency))
-    .map((dependency) =>
-      dependency === "retro" && state.phases.retro?.doneAt
-        ? "The phase retro was done before ready. Run cstack next --phase retro to do it again."
-        : `The phase ${dependency} is not done.`,
-    );
+  const missing = phase.dependsOn.filter((dependency) => !isDone(state, dependency)).map((dependency) => `The phase ${dependency} is not done.`);
   return [...missing, ...(phase.start?.(context) ?? [])];
 }
 
@@ -75,8 +48,11 @@ function update(cwd: string, run: string, name: PhaseName, key: "startedAt" | "d
   writeState(cwd, run, state);
 }
 
-export const markStarted = (cwd: string, run: string, name: PhaseName, now: Date): void =>
+/** Writes the start of a phase only when the phase has none yet. */
+export function markStarted(cwd: string, run: string, name: PhaseName, now: Date): void {
+  if (readState(cwd, run)?.phases[name]?.startedAt) return;
   update(cwd, run, name, "startedAt", now);
+}
 
 export const markDone = (cwd: string, run: string, name: PhaseName, now: Date): void =>
   update(cwd, run, name, "doneAt", now);

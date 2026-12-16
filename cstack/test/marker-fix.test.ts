@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { withCommitLock } from "../src/commit-lock.js";
-import { readPlan } from "../src/plan/read.js";
 import { createRun, runFolder } from "../src/run-state.js";
 import { collect, commitPlan, git, makeRepo } from "./helpers/plan-repo.js";
 
@@ -28,7 +27,7 @@ function repo(): string {
   git(dir, "add", "src");
   git(dir, "commit", "-m", "chore: files");
   commitPlan(dir, approved, PLAN);
-  createRun(dir, "1", "#1", PLAN, readPlan(approved));
+  createRun(dir, "1", "#1");
   return dir;
 }
 

@@ -270,7 +270,7 @@ describe("run", () => {
   it("runs cstack next and lists the phase names for an unknown phase", async () => {
     const { out, io } = collect();
     expect(await run(["next", "--phase", "deploy"], io)).toBe(2);
-    expect(out.stderr).toContain("ticket, dependencies, code-map");
+    expect(out.stderr).toContain("understand, check, build, deliver");
   });
 
   it("prints the usage line of every built entry and of no other entry", async () => {

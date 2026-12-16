@@ -1,8 +1,9 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { TRACE_FILE } from "../src/hook/trace.js";
 import type { PhaseContext, PhaseName } from "../src/phases.js";
-import { readPlan } from "../src/plan/read.js";
+import { PAGE_FILE, PAGE_FOLDER } from "../src/page/store.js";
 import {
   clearCurrentRun,
   isDone,
@@ -12,101 +13,81 @@ import {
   nextPhase,
   phaseContext,
 } from "../src/run-progress.js";
-import { RUN_FORMAT, createRun, currentRunPath, runFolder, writeCurrentRun, type RunState } from "../src/run-state.js";
-import { commitPlan, git, makeRepo } from "./helpers/plan-repo.js";
+import { RUN_FORMAT, createRun, currentRunPath, readState, runFolder, writeCurrentRun, type RunState } from "../src/run-state.js";
+import { makeRepo } from "./helpers/plan-repo.js";
 
-const fixture = (name: string) => readFileSync(join(import.meta.dirname, "fixtures/plans", name), "utf8");
 const T = (n: number) => `2026-11-19T0${n}:00:00.000Z`;
 
 function state(done: Partial<Record<PhaseName, string>>): RunState {
   const phases: RunState["phases"] = {};
   for (const [name, doneAt] of Object.entries(done)) phases[name as PhaseName] = { doneAt };
-  return { format: RUN_FORMAT, writtenBy: "0.0.0", run: "x", ticket: "#1", plan: "docs/plans/full.md", phases };
+  return { format: RUN_FORMAT, writtenBy: "0.0.0", run: "x", ticket: "#1", phases };
 }
 
-const PLANNING = { ticket: T(1), dependencies: T(1), "code-map": T(1), questions: T(1), plan: T(1) };
-const UP_TO_READY = {
-  ...PLANNING,
-  build: T(2),
-  review: T(2),
-  "independent-review": T(2),
-  "update-branch": T(2),
-  document: T(2),
-  briefing: T(2),
-  "after-build-questions": T(2),
-};
-
-describe("the retro rule", () => {
-  it("does not count a retro done before ready", () => {
-    const s = state({ ...UP_TO_READY, retro: T(3), ready: T(4) });
-    expect(isDone(s, "retro")).toBe(false);
-    expect(nextPhase(s)).toBe("retro");
+describe("isDone and nextPhase", () => {
+  it("counts a phase with a done time as done, whatever the other phases hold", () => {
+    expect(isDone(state({ deliver: T(3) }), "deliver")).toBe(true);
+    expect(isDone(state({ understand: T(1) }), "check")).toBe(false);
   });
-  it("counts a retro done after ready, and publish comes next", () => {
-    const s = state({ ...UP_TO_READY, ready: T(4), retro: T(5) });
-    expect(isDone(s, "retro")).toBe(true);
-    expect(nextPhase(s)).toBe("publish");
+  it("starts with understand on an empty state", () => {
+    expect(nextPhase(state({}))).toBe("understand");
   });
-  it("counts a retro done while ready is not done", () => {
-    expect(isDone(state({ retro: T(3) }), "retro")).toBe(true);
-  });
-  it("compares times as dates, not as strings", () => {
-    const s = state({ ready: "2026-11-19T10:00:00+01:00", retro: "2026-11-19T09:30:00.000Z" });
-    expect(isDone(s, "retro")).toBe(true);
-  });
-});
-
-describe("nextPhase", () => {
-  it("starts with ticket on an empty state", () => {
-    expect(nextPhase(state({}))).toBe("ticket");
+  it("goes through the four phases in order", () => {
+    expect(nextPhase(state({ understand: T(1) }))).toBe("check");
+    expect(nextPhase(state({ understand: T(1), check: T(2) }))).toBe("build");
+    expect(nextPhase(state({ understand: T(1), check: T(2), build: T(3) }))).toBe("deliver");
   });
   it("gives undefined when every phase is done", () => {
-    const s = state({ ...UP_TO_READY, ready: T(4), retro: T(5), publish: T(6) });
-    expect(nextPhase(s)).toBeUndefined();
+    expect(nextPhase(state({ understand: T(1), check: T(2), build: T(3), deliver: T(4) }))).toBeUndefined();
   });
 });
 
 describe("missingToStart", () => {
-  const plan = readPlan(fixture("approved.md"));
-  const context: PhaseContext = {
-    plan,
-    commits: { units: {}, invalid: [] },
-    doneAt: {},
-    commitOnBranch: () => ({ ref: "main", state: "kept" }),
-    reviewerReport: () => undefined,
-  };
+  const context = { root: "/none", run: "x", state: state({}), page: () => undefined, reviewerReport: () => undefined, hookTraced: true } as PhaseContext;
 
   it("names a dependency that is not done", () => {
-    expect(missingToStart("briefing", state({}), context)).toEqual(["The phase document is not done."]);
+    expect(missingToStart("build", state({ understand: T(1) }), context)).toEqual(["The phase check is not done."]);
+    expect(missingToStart("deliver", state({}), context)).toEqual(["The phase build is not done."]);
   });
-  it("names a stale retro for publish", () => {
-    const s = state({ ...UP_TO_READY, retro: T(3), ready: T(4) });
-    expect(missingToStart("publish", s, context)).toContain(
-      "The phase retro was done before ready. Run cstack next --phase retro to do it again.",
-    );
+  it("has no condition for the understand phase, and none for the check phase once understand is done", () => {
+    expect(missingToStart("understand", state({}), context)).toEqual([]);
+    expect(missingToStart("check", state({ understand: T(1) }), context)).toEqual([]);
   });
-  it("has no start check for plan, even with an open blocking question", () => {
-    const open = plan;
-    expect(missingToStart("plan", state({}), { ...context, plan: open })).toEqual(["The phase questions is not done."]);
-    expect(missingToStart("plan", state({ questions: T(1) }), { ...context, plan: open })).toEqual([]);
+  it("refuses the build without the trace of the hook, and lets it start with the trace", () => {
+    const done = state({ understand: T(1), check: T(2) });
+    expect(missingToStart("build", done, { ...context, hookTraced: false })[0]).toContain("The hook of the resolve-issue plugin has not run");
+    expect(missingToStart("build", done, context)).toEqual([]);
   });
 });
 
 describe("state.json writes", () => {
   it("marks started and done, keeping the other phases", () => {
     const repo = makeRepo();
-    const planFile = commitPlan(repo, fixture("approved.md"));
-    createRun(repo, "x", "#1", planFile, readPlan(fixture("approved.md")));
-    markStarted(repo, "x", "build", new Date(T(2)));
-    markDone(repo, "x", "build", new Date(T(3)));
+    createRun(repo, "x", "#1");
+    markStarted(repo, "x", "understand", new Date(T(1)));
+    markDone(repo, "x", "understand", new Date(T(2)));
+    markStarted(repo, "x", "check", new Date(T(3)));
     const saved = JSON.parse(readFileSync(join(runFolder(repo, "x"), "state.json"), "utf8")) as RunState;
-    expect(saved.phases.build).toEqual({ startedAt: T(2), doneAt: T(3) });
-    expect(saved.phases.ticket?.doneAt).toBeDefined();
+    expect(saved.phases.understand).toEqual({ startedAt: T(1), doneAt: T(2) });
+    expect(saved.phases.check).toEqual({ startedAt: T(3) });
+  });
+  it("writes the start of a phase only once", () => {
+    const repo = makeRepo();
+    createRun(repo, "x", "#1");
+    markStarted(repo, "x", "build", new Date(T(2)));
+    markStarted(repo, "x", "build", new Date(T(5)));
+    expect(readState(repo, "x")?.phases.build?.startedAt).toBe(T(2));
+  });
+  it("keeps its behaviour for the end of a phase, which a later call moves", () => {
+    const repo = makeRepo();
+    createRun(repo, "x", "#1");
+    markDone(repo, "x", "build", new Date(T(2)));
+    markDone(repo, "x", "build", new Date(T(5)));
+    expect(readState(repo, "x")?.phases.build?.doneAt).toBe(T(5));
   });
   it("clearCurrentRun removes current-run and keeps the run folder", () => {
     const repo = makeRepo();
-    const planFile = commitPlan(repo, fixture("approved.md"));
-    createRun(repo, "x", "#1", planFile, readPlan(fixture("approved.md")));
+    createRun(repo, "x", "#1");
     writeCurrentRun(repo, "x");
     clearCurrentRun(repo);
     expect(existsSync(currentRunPath(repo))).toBe(false);
@@ -115,36 +96,26 @@ describe("state.json writes", () => {
 });
 
 describe("phaseContext", () => {
-  it("reads the unit commits only when a check asks for them", () => {
+  it("carries the root, the run name and the state, and reads nothing else until a check asks", () => {
     const repo = makeRepo();
-    const plan = readPlan(fixture("approved.md"));
-    const planFile = commitPlan(repo, fixture("approved.md"));
-    const s = createRun(repo, "x", "#1", planFile, { ...plan, header: { ...plan.header, "Target branch": "no-such-branch" } });
-    const context = phaseContext(repo, "x", planFile, { ...plan, header: { ...plan.header, "Target branch": "no-such-branch" } }, s);
-    expect(context.doneAt.ticket).toBeDefined();
-    expect(() => context.commits).toThrow(/does not exist/);
-    expect(context.lastAcceptedDoneReportAt).toBeUndefined();
+    const s = createRun(repo, "x", "#1");
+    const context = phaseContext(repo, "x", s);
+    expect(context.root).toBe(repo);
+    expect(context.run).toBe("x");
+    expect(context.state).toBe(s);
+    expect(Object.keys(context).sort()).toEqual(["hookTraced", "page", "reviewerReport", "root", "run", "state"]);
   });
-});
-
-describe("the target branch check of the phase context", () => {
-  const setup = () => {
+  it("reads the stored page, the reviewer report and the trace of the hook when asked", () => {
     const repo = makeRepo();
-    const plan = readPlan(fixture("approved.md"));
-    git(repo, "switch", "-c", "work");
-    const planFile = commitPlan(repo, fixture("approved.md"));
-    return { repo, plan, planFile, s: createRun(repo, "x", "#1", planFile, plan) };
-  };
-
-  it("says through the phase context whether a word names a commit that the branch or its target holds", () => {
-    const { repo, plan, planFile, s } = setup();
-    writeFileSync(join(repo, "extra.txt"), "x\n");
-    git(repo, "add", "extra.txt");
-    git(repo, "commit", "-m", "extra");
-    const hash = git(repo, "rev-parse", "HEAD").trim();
-    const context = phaseContext(repo, "x", planFile, plan, s);
-    expect(context.commitOnBranch(hash)).toEqual({ ref: "main", state: "kept" });
-    expect(context.commitOnBranch("ffaa0099")).toEqual({ ref: "main", state: "not-a-commit" });
+    const s = createRun(repo, "x", "#1");
+    const context = phaseContext(repo, "x", s);
+    expect(context.page()).toBeUndefined();
+    expect(context.reviewerReport()).toBeUndefined();
+    expect(context.hookTraced).toBe(false);
+    mkdirSync(join(runFolder(repo, "x"), PAGE_FOLDER), { recursive: true });
+    writeFileSync(join(runFolder(repo, "x"), PAGE_FOLDER, PAGE_FILE), "# Page\n");
+    writeFileSync(join(runFolder(repo, "x"), TRACE_FILE), "{}\n");
+    expect(context.page()).toBe("# Page\n");
+    expect(context.hookTraced).toBe(true);
   });
-
 });
