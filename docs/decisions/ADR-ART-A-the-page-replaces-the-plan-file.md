@@ -1,0 +1,68 @@
+# ADR-ART-A: The page replaces the plan file
+
+Status: accepted, 2026-12-16. It replaces [ADR-PTP-B](ADR-PTP-B-plan-format-version-4.md).
+Ticket: https://github.com/gambitl/claude-code-stack/issues/253
+Epic: https://github.com/gambitl/claude-code-stack/issues/245
+Specification: [`docs/projects/agents-run-the-ticket.md`](../projects/agents-run-the-ticket.md)
+
+## Context
+
+The plan file of [ADR-PTP-B](ADR-PTP-B-plan-format-version-4.md) is a long file with a strict format. The lead session writes it, and `cstack` reads every part of it. The maintainer reads the plan file to approve a ticket, and it is too long to read well.
+
+This project replaces the plan file with a short page. The page is for the maintainer to read. `cstack` only needs a few facts from it, so `cstack` should read only those parts and leave the rest free.
+
+The page also needs pictures, such as a diagram or a sketch. A picture cannot live inside a markdown file in a safe way, so each picture needs a place of its own.
+
+Other tickets code against this record. One builds the page reader, and one builds `cstack page save`. One builds the HTML file, and one checks the sources of the facts. This record is the contract between them, so each point is written down.
+
+## Decision
+
+### The page
+
+The page is a short markdown page that the lead session writes. `cstack` reads only three fixed places. They are `## Sourced facts`, `## Decisions taken alone` and `## Pull request`. Each place has its own form. The rest of the page is free text, and `cstack` never reads it.
+
+The headings of the three places stay in English in every language of the page. A heading inside a code block does not count. The page carries no format line. When a later ticket changes a fixed place, it moves the format of the run state instead.
+
+The page has no size limit, and `cstack page save` sets none.
+
+### The form of a source
+
+Each sourced fact names its source. A source has three forms. The first is a file and a line, with the quoted text of that line. The second is `the ticket <key>`, where the key is one word. The third is `the user, on <YYYY-MM-DD>`.
+
+`cstack page save` checks the form of each fact, but not its source. The ticket #262 checks the sources at the end of the check phase, with `pageFactProblems()`.
+
+### The visuals
+
+A visual is an SVG file or a small HTML file next to the page. The page names it with a line `![<title>](<file name>)`. The file name is a plain name, with no folder in it.
+
+The HTML file of #255 escapes all text. It shows each SVG file as an image, and it shows each sketch in a frame that cannot run a script. It carries a policy that forbids every script and every network access. It shows only the visuals that the page reader returns, from `<run folder>/page/`. It treats every other image syntax of markdown as text, such as a reference-style image. It never opens a path that the page reader did not check.
+
+### Where the page lives
+
+The page and its visuals live in `<run folder>/page/`. They change only through `cstack page save`. This command writes only in that folder, and it writes each file through a temporary file and a rename.
+
+Two saves of one run wait for each other through a lock.
+
+### The draft of the lead session
+
+Each run writes the draft of its page in a folder of its own, inside the temporary folder of the system. The folder is named after the run. So the draft never shows in `git status`. Two runs on the same machine would otherwise share one folder and save each other's visuals without an error.
+
+### What happens to the plan file
+
+The plan file stays in use until #263 removes it. [ADR-PTP-B](ADR-PTP-B-plan-format-version-4.md) is replaced from today, but its format still runs the existing tickets.
+
+## Reasons
+
+A short page is easier for the maintainer to read than a long file. Three fixed places give `cstack` what it needs and ask the lead session for nothing more.
+
+A visual is a separate file because a markdown file cannot hold a picture safely. A plain file name keeps every visual inside the run folder, so a name can never lead out of it. The HTML file shows a visual only from the list that the page reader returns, and it runs no script. So a page or a sketch cannot act on the maintainer's machine.
+
+A temporary file and a rename mean that a reader never sees half a file. The lock stops two saves from mixing their files.
+
+The check of the sources comes later, at the end of the check phase, because only then do the files and the tickets that a source names have their final form.
+
+## Consequences
+
+Tickets #255 to #259 build on the page reader, so they read the page the same way. The ticket #263 removes the plan file and its reader. The ticket #262 checks the sources.
+
+A change of a fixed place later moves the format of the run state, so the page itself needs no version.

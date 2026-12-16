@@ -10,7 +10,7 @@ describe("README.md", () => {
     expect(readme).not.toMatch(/`plan (status|section)/);
   });
 
-  it("counts thirteen commands", () => {
-    expect(readme).toContain("`cstack` has thirteen commands.");
+  it("counts fourteen commands", () => {
+    expect(readme).toContain("`cstack` has fourteen commands.");
   });
 });

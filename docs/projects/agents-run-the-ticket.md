@@ -304,7 +304,7 @@ When no decision was taken alone, the delivery page says so in one sentence.
 
 **ADR candidates.**
 
-- **ADR-ART-A, "The page replaces the plan file"**, to create in A1. It records the three fixed places, the form of a sourced fact, the visuals, the HTML file and where the page lives. It replaces ADR-PTP-B.
+- **ADR-ART-A, "The page replaces the plan file"**, [written in A1](../decisions/ADR-ART-A-the-page-replaces-the-plan-file.md). It records the three fixed places, the form of a sourced fact, the visuals, the HTML file and where the page lives. It replaces ADR-PTP-B.
 - **ADR-ART-B, "What the run state holds"**, [written in A1](../decisions/ADR-ART-B-what-the-run-state-holds.md). It amends ADR-SIC-B.
 - **ADR-ART-C, "When a run stops for the maintainer"**, [written in A1](../decisions/ADR-ART-C-when-a-run-stops-for-the-maintainer.md). It records the four topics and their limits, the verdicts of the CTO advisor, and the missed stop.
 - **ADR-ART-D, "The shape of a run"**, [written in A1](../decisions/ADR-ART-D-the-shape-of-a-run.md). It records the four phases, the builder, the one required review and the roles that go.

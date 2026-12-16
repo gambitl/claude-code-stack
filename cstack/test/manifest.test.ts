@@ -109,8 +109,8 @@ describe("the flags that are not built yet", () => {
 });
 
 describe("the command list", () => {
-  it("holds thirteen built commands and none that is not built", () => {
-    expect(COMMANDS.filter((c) => c.built)).toHaveLength(13);
+  it("holds fourteen built commands and none that is not built", () => {
+    expect(COMMANDS.filter((c) => c.built)).toHaveLength(14);
     expect(COMMANDS.filter((c) => !c.built)).toHaveLength(0);
   });
 
