@@ -408,7 +408,11 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on ticket #261: https://github.com/gambitl/claude-code-stack/issues/261
+- Comment on dependent ticket #263: https://github.com/gambitl/claude-code-stack/issues/263
+- Comment on ticket #262: https://github.com/gambitl/claude-code-stack/issues/262
+- Decision record, specification page and README: not needed, as the documentation duties say.
+
 
 ## Executor notes
 
