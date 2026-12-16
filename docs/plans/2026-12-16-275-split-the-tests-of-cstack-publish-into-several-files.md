@@ -356,15 +356,18 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on the ticket #275: https://github.com/gambitl/claude-code-stack/issues/275. It says which block went to which file.
+- Comment on the dependent ticket #259: https://github.com/gambitl/claude-code-stack/issues/259. It names the new files and the shared helpers.
+- Bodies of #259, #262 and #263: https://github.com/gambitl/claude-code-stack/issues/259, https://github.com/gambitl/claude-code-stack/issues/262 and https://github.com/gambitl/claude-code-stack/issues/263. Only the mentions of `publish.test.ts` and its line numbers changed. #262 still names the old file once, to say where the six files came from.
+- No decision record, specification page, README or release note applies, as "Documentation duties" says.
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Nothing this time. The one point to know: `publish-github.test.ts` took 60.16 s alone on a busy machine, against an estimate of about 41 s in the CI, so read its CI time.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-16, executor run 1: moved #275 to "in progress", built unit 1 (commit 5f833ed), ran the four reviewers and the independent review with no finding, found the branch up to date, and documented the ticket. The next step is the pull request.
 
 ## History
 
