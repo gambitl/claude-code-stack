@@ -354,7 +354,7 @@ I checked security and authorization, data model lock-in, scale and performance,
 
 ## Non-blocking questions
 
-none
+- For the user: Should a verdict `stop` hold the number of the stop that it opens, so that the ticket that switches the run to four phases (#262) can pair them without comparing times? I recommend leaving this choice to #262. It can add the field and update ADR-ART-B before A3, with no migration.
 
 ## Pull request
 
