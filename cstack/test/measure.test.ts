@@ -78,7 +78,6 @@ function phases(understandStart: string | undefined, checkEnd: string | undefine
   return times;
 }
 
-// The phase names understand, check and deliver are not in PhaseName until the phases of the run change, so the cast stays.
 function writeRun(repo: string, times: Record<string, { startedAt?: string; doneAt?: string }>, extra: Partial<RunState> = {}, name = "12"): void {
   writeState(repo, name, { format: RUN_FORMAT, writtenBy: "0.8.0", run: name, ticket: `#${name}`, phases: times as RunState["phases"], ...extra });
 }

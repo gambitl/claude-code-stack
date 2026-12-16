@@ -21,10 +21,20 @@ const caseWords = (file: string, name: string): string => `${codeSpan(file)}: ${
 /** The most list items that the section shows for one list. GitHub refuses a body of more than 65536 characters. */
 export const MAX_LIST_ITEMS = 50;
 
-/** Keeps the first items of a list and says how many more there are. */
+/** The most characters that the items of one list may take. Case names can be long, so the count of items alone does not keep the body under the limit. */
+export const MAX_LIST_CHARS = 8000;
+
+/** Keeps the first items of a list, within both limits, and says how many more there are. */
 function capped(items: string[]): string[] {
-  if (items.length <= MAX_LIST_ITEMS) return items;
-  return [...items.slice(0, MAX_LIST_ITEMS), `- ${items.length - MAX_LIST_ITEMS} more cases are not listed here. \`cstack publish\` prints all of them.`];
+  const kept: string[] = [];
+  let chars = 0;
+  for (const item of items.slice(0, MAX_LIST_ITEMS)) {
+    if (kept.length > 0 && chars + item.length + 1 > MAX_LIST_CHARS) break;
+    kept.push(item);
+    chars += item.length + 1;
+  }
+  if (kept.length === items.length) return items;
+  return [...kept, `- ${items.length - kept.length} more cases are not listed here. \`cstack publish\` prints all of them.`];
 }
 
 /** `in <version>`, or the same with the snapshot that made the test file run. */

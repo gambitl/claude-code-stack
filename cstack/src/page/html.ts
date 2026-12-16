@@ -51,7 +51,11 @@ export function choosePageState(state: unknown): { state: PageStateName; stops: 
   if (stops.some((stop) => stop.topic === "blocked")) name = "blocked";
   else if (stops.some((stop) => stop.moment === "after-build")) name = "missed stop";
   else if (stops.length > 0) name = "decision";
-  else if (Array.isArray(record.verdicts) && record.verdicts.some((verdict) => isObject(verdict) && verdict.moment === "after-build")) name = "delivery";
+  else if (Array.isArray(record.verdicts)) {
+    const afterBuild = record.verdicts.filter((verdict) => isObject(verdict) && verdict.moment === "after-build");
+    const last = afterBuild.at(-1);
+    if (isObject(last) && last.value === "go") name = "delivery";
+  }
   return { state: name, stops };
 }
 

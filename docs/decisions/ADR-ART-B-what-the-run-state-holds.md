@@ -41,7 +41,7 @@ The file `state.json` holds the times of the run and the records of the agents.
 
 A stop has a number, a time, a topic and a question. A stop that comes from a verdict of the CTO advisor also has the moment of that verdict. When the maintainer answers, the stop holds the answer, with its time and its text.
 
-A verdict has its moment, its value, its time and its text.
+A verdict has its moment, its value, its time and its text. A verdict `stop` also has the number of the stop that it opens.
 
 The line "no new behaviour" has its reason and its time. It is a record too, so the run state can show that a ticket had no new behaviour and why.
 
@@ -72,6 +72,10 @@ Refusing version 1 is simpler than migrating it. A run lasts hours, and the main
 Using `cstack report submit` for the new records adds no command and no hook rule. The checks of the report command, such as the checked text, apply to the new kinds without more code.
 
 Dropping the warning of `cstack measure` costs one missing hint for a short time. Looking through every run folder for the plan file would add code that the next ticket deletes.
+
+## Update of 2026-12-16
+
+A verdict `stop` keeps the number of the stop that it opens, so the check phase can find the answer to that stop. The option `--plan` of `cstack next` is gone, because a run starts with `--run <key>` alone. The hook also guards who records a verdict or an answer: the main session cannot record a verdict, and a sub-agent cannot record an answer.
 
 ## Consequences
 

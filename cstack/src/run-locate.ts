@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync, realpathSync } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { realpathSync } from "node:fs";
 import { readCurrentRun, readState, runFolder, runName, type RunState } from "./run-state.js";
 
 export interface LocatedRun {
@@ -11,13 +10,6 @@ export interface LocatedRun {
   /** The run folder under the common git folder. */
   folder: string;
   state: RunState;
-}
-
-export interface LocatedPlan {
-  /** The absolute real path of the plan file. */
-  path: string;
-  /** The path from the root, with forward slashes. */
-  relative: string;
 }
 
 /** An error about finding the run. Exit code 2 is a usage problem, and 3 is an input problem. */
@@ -57,49 +49,10 @@ export function locateRun(cwd: string, runFlag: string | undefined): LocatedRun 
   if (state === undefined) {
     throw new RunLocationError(
       runFlag !== undefined
-        ? `The run "${run}" does not exist. Start it with cstack next --done ticket --run '<key>' --plan <plan file>.`
+        ? `The run "${run}" does not exist. Start it with cstack next --run '<key>'.`
         : `The current run "${run}" has no state file. Give the run with --run <name>.`,
       3,
     );
   }
   return { root, run, folder: runFolder(root, run), state };
-}
-
-function insideRoot(root: string, path: string): string | undefined {
-  const rel = relative(root, path);
-  if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return undefined;
-  return rel.split(sep).join("/");
-}
-
-function checkedPlan(root: string, candidate: string, outsideExit: 2 | 3): LocatedPlan {
-  let real: string | undefined;
-  try {
-    real = realpathSync(candidate);
-  } catch {
-    real = undefined;
-  }
-  const rel = insideRoot(root, real ?? candidate);
-  if (rel === undefined) {
-    throw new RunLocationError(`The plan file "${candidate}" is outside the repository "${root}".`, outsideExit);
-  }
-  try {
-    if (real === undefined) throw new Error("missing");
-    readFileSync(real);
-  } catch {
-    throw new RunLocationError(`The plan file "${rel}" does not exist or cannot be read.`, 3);
-  }
-  return { path: real, relative: rel };
-}
-
-/** The plan file of a located run. The file must be inside the repository and readable, or the exit code is 3. */
-export function planOfRun(located: LocatedRun): LocatedPlan {
-  if (located.state.plan === undefined) {
-    throw new RunLocationError(`The run "${located.run}" has no plan file in its state.`, 3);
-  }
-  return checkedPlan(located.root, join(located.root, located.state.plan), 3);
-}
-
-/** The plan file that `cstack next --plan <file>` names, from the folder of the call. A file outside the repository is a usage error. */
-export function planOfFlag(cwd: string, root: string, planFlag: string): LocatedPlan {
-  return checkedPlan(root, resolve(realpathSync(cwd), planFlag), 2);
 }

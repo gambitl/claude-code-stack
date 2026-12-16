@@ -1,5 +1,5 @@
 // WHY: these kinds write only state.json (ADR-ART-B). They never read the plan file, so a run with no plan can record them.
-import { MOMENTS, RunStateError, TOPICS, readState, waitingStop, writeState, type Moment, type RunState, type Topic, type Verdict } from "../run-state.js";
+import { MOMENTS, RunStateError, TOPICS, readState, waitingStop, writeState, type Moment, type RunState, type Topic, type Verdict, type VerdictRecord } from "../run-state.js";
 import { REPORT_KINDS } from "./reports.js";
 
 export const RECORD_KINDS = ["go", "stop", "send-back", "question", "answer", "no-new-behaviour"] as const;
@@ -49,10 +49,12 @@ export function applyRecord(
   let line: string;
   if (kind === "go" || kind === "send-back" || kind === "stop") {
     const value: Verdict = kind;
-    state.verdicts = [...(state.verdicts ?? []), { moment: moment!, value, time, text }];
+    const verdict: VerdictRecord = { moment: moment!, value, time, text };
+    state.verdicts = [...(state.verdicts ?? []), verdict];
     line = `Recorded the verdict ${value} of the moment ${moment}.`;
     if (kind === "stop") {
       const number = (state.stops?.length ?? 0) + 1;
+      verdict.stop = number;
       state.stops = [...(state.stops ?? []), { number, time, topic: topic!, question: text, moment: moment! }];
       line = `Recorded the verdict stop of the moment ${moment}, and opened stop ${number} on the topic ${topic}.`;
     }

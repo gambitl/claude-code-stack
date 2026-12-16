@@ -2,8 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { PLANNING_PHASES, type PhaseName } from "./phases.js";
-import type { PlanRead } from "./plan/read.js";
+import type { PhaseName } from "./phases.js";
 
 export const RUN_FORMAT = "cstack-run/2";
 
@@ -47,6 +46,8 @@ export interface VerdictRecord {
   value: Verdict;
   time: string;
   text: string;
+  /** The number of the stop that a verdict "stop" opens. The verdicts "go" and "send-back" have none. */
+  stop?: number;
 }
 
 /** The line "no new behaviour": the ticket adds no behaviour, and why. */
@@ -85,7 +86,7 @@ export interface RunState {
 
 /** One accepted report, in `reports/<time>-<kind>.json`. */
 export interface SavedReport {
-  kind: "done" | "needs-decision" | "failed" | "published" | "independent-review";
+  kind: "independent-review";
   text: string;
   time: string;
   /** The full hash of `HEAD` before the tests started. Only for the kind `independent-review`. */
@@ -270,19 +271,11 @@ export function recordBranches(cwd: string, run: string, branch: string, targetB
   writeState(cwd, run, { ...state, branch, targetBranch });
 }
 
-/**
- * Creates the run of a ticket. A run that already exists is read and kept.
- * When the plan has an `Approved at` time, the planning phases are done at that time.
- */
-export function createRun(cwd: string, run: string, ticket: string, planFile: string, plan: PlanRead): RunState {
+/** Creates the run of a ticket. A run that already exists is read and kept. */
+export function createRun(cwd: string, run: string, ticket: string): RunState {
   const existing = readState(cwd, run);
   if (existing) return existing;
-  const approvedAt = plan.header["Approved at"];
-  const phases: RunState["phases"] = {};
-  if (approvedAt && approvedAt !== "not yet") {
-    for (const name of PLANNING_PHASES) phases[name] = { startedAt: approvedAt, doneAt: approvedAt };
-  }
-  const state: RunState = { format: RUN_FORMAT, writtenBy: cstackVersion(), run, ticket, plan: planFile, phases };
+  const state: RunState = { format: RUN_FORMAT, writtenBy: cstackVersion(), run, ticket, phases: {} };
   writeState(cwd, run, state);
   return state;
 }

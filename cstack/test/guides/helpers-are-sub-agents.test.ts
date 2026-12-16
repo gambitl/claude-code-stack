@@ -49,7 +49,7 @@ describe("the guides, the skills and the agent prompts start their helpers as su
   }
 
   it("never tell Claude to start an Orca worker, except in the independent review guide", () => {
-    expect(files).toContain("guides/resolve-issue/plan.md");
+    expect(files).toContain("guides/resolve-issue/check.md");
     const found: string[] = [];
     for (const file of files) {
       if (!orcaWorkerRuleApplies("cstack/" + file)) continue;

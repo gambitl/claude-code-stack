@@ -35,7 +35,7 @@ describe("the mention scan", () => {
   it("passes on the real skills and guides", () => {
     expect(scan([join(root, "skills"), join(root, "guides")], root)).toEqual([]);
     const files = [join(root, "skills"), join(root, "guides")].flatMap(filesUnder).map((f) => relative(join(root, ".."), f).split(sep).join("/"));
-    expect(files).toContain("cstack/guides/resolve-issue/update-branch.md");
+    expect(files).toContain("cstack/guides/resolve-issue/deliver.md");
     expect(files.every(mentionScanApplies)).toBe(true);
   });
 });

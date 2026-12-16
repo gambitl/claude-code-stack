@@ -155,10 +155,10 @@ describe("the executor prompt", () => {
 });
 
 describe("the short skill", () => {
-  it("tells the main conversation not to follow a guide whose run line says in the executor", () => {
+  it("starts the run with the key of the ticket and names the four phases", () => {
     const text = read("../skills/resolve-issue/SKILL.md");
-    const sentences = text.split(/(?<=[.!?])\s+/);
-    expect(sentences.some((s) => s.includes("in the executor") && s.includes("run line") && s.includes("do not follow"))).toBe(true);
+    expect(text).toContain("Run `cstack next --run '<key>'`, with the key of the ticket and never a link.");
+    for (const phase of ["understand", "check", "build", "deliver"]) expect(text).toContain(`In the ${phase} phase`);
   });
 });
 
@@ -345,21 +345,12 @@ describe("the sentences about reading in batches", () => {
     expect(read("../skills/resolve-issue/agents/implementer-escalation.md")).toContain(`${batches} Keep reading this way until the unit is done.`);
   });
 
-  it("are in the code map guide, ending with the map", () => {
-    expect(read("../guides/resolve-issue/code-map.md")).toContain(`${batches} Keep reading this way until the map is done.`);
-  });
 });
 
 describe("the guides that skip testCommands.endToEnd", () => {
-  it("update-branch.md says in step 5 to skip testCommands.endToEnd, because cstack publish runs it", () => {
-    expect(read("../guides/resolve-issue/update-branch.md")).toContain(
-      "5. Run the commands of the `testCommands` setting again. Skip `testCommands.endToEnd`, because `cstack publish` runs it before the push.",
-    );
-  });
-
-  it("review.md says after the testCommands sentence to skip testCommands.endToEnd, because cstack publish runs it", () => {
-    expect(read("../guides/resolve-issue/review.md")).toContain(
-      "Then run the commands of the `testCommands` setting. Skip `testCommands.endToEnd`, because `cstack publish` runs it before the push. Review tools of the harness may run in addition, and never instead.",
+  it("deliver.md says in the part Exit code 8 to skip testCommands.endToEnd, because cstack publish runs it", () => {
+    expect(read("../guides/resolve-issue/deliver.md")).toContain(
+      "Run the commands of the `testCommands` setting again. Skip `testCommands.endToEnd`, because `cstack publish` runs it before the push.",
     );
   });
 });

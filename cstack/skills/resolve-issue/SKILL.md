@@ -8,54 +8,46 @@ argument-hint: ticket id or URL
 
 You are taking one ticket all the way to a pull request or merge request that is ready to review. The user has provided: $ARGUMENTS
 
-The tool `cstack` does every mechanical step of the run. It tracks the phases and prints each guide. You do the thinking and the writing. The files of this skill are in the skill folder, which Claude Code names when it loads this skill.
+The tool `cstack` does every mechanical step. You do the thinking.
 
 ## How a run goes
 
+A run has four phases. In the understand phase, you read the ticket and the code, and you write the page. In the check phase, `cstack` checks the facts of the page, and the CTO advisor reads the approach before any code. In the build phase, one builder builds the ticket, then an independent reviewer and the CTO advisor read the result. In the deliver phase, you complete the page, write the retrospective, and run `cstack publish`.
+
 1. Read the conventions file first.
-2. Run `cstack next`. It prints the settings of the repository and then the guide of the phase.
-3. Follow that guide. At the end of the phase, run the `cstack next --done <phase>` command that the guide gives.
+2. Run `cstack next --run '<key>'`, with the key of the ticket and never a link. It prints the settings and the guide of the phase.
+3. Follow that guide. At its end, run the `cstack next` command that it gives. It prints the next guide.
 4. Never read a guide ahead. Never do by hand a step that a `cstack` command does.
 
-If `cstack next` prints a run line that names the plan file of another ticket, run `cstack next --new`. Then tell the user which plan file you set aside, because that run may be waiting for an answer.
-
-If the run line says that the phase runs in the executor, do not follow that guide. Print the `plan` guide with `cstack guide plan`, then launch the executor as the part "Hand off to the executor" says.
-
-If a guide is no longer in the conversation, run `cstack guide <phase>` to print it again. That command changes nothing in the run.
+The line `Run:` of `cstack next` gives the run name, which the guides write as `<run name>`. To print a guide again, run `cstack guide <phase>`.
 
 ## Exit codes
 
-- `1`: the command refused. Read the message, fix the cause and run the command again. Never work around a refusal.
-- `2`: the command line is wrong. Fix it as the usage message says.
-- `3`: an input is invalid. Fix the plan file or the settings file as the message says.
-- `4`: a tool is missing. Tell the user what to install.
-- `5`: a tool failed. Read its output and try once more. If it fails again, report the problem to the user.
+Exit code `1` means the command refused. Fix the cause as the message says, and never work around a refusal. Code `2` means the command line is wrong, and `3` means an input is invalid. Code `4` means a tool is missing, so tell the user what to install. Code `5` means a tool failed, so try once more, then report the problem.
 
-If `cstack` itself is missing, say so, give this install command and stop: `npm install -g https://github.com/gambitl/claude-code-stack/releases/download/v<version>/gambitl-cstack-<version>.tgz`. Use the latest release as the version. This skill has no fallback without `cstack`.
+If `cstack` is missing, say so, give this install command and stop: `npm install -g https://github.com/gambitl/claude-code-stack/releases/download/v<version>/gambitl-cstack-<version>.tgz`. Use the latest release as the version.
 
 ## Settings
 
-`cstack next` prints the values of `.cstack/settings.json` above each guide. These values win over any default that a guide gives. If the repository has no `.cstack/settings.json`, tell the user and point to the example `templates/settings.json` in the skill folder. The example declares test commands for vitest, so tell the user to replace them when the repository does not use vitest.
+`cstack next` prints the values of `.cstack/settings.json` above each guide. These values win over any default that a guide gives.
 
 ## Vocabulary
 
-- **The conventions file**: the markdown file at the repository root that says how the team works there, usually `CLAUDE.md`, `AGENTS.md` or `CONTRIBUTING.md`. If there are none, or it is unclear which applies, ask the user.
-- **The tracker**: the tool that holds the ticket, such as Linear, Jira, GitLab or GitHub. Use its direct connection, an MCP server or a client such as `gh`. Never scrape a web page.
-- **The forge**: the service that hosts the code, such as GitHub or GitLab.
-- **The plan file**: the markdown file in the repository that records everything about this ticket. It must always be complete enough to resume from.
-- **A blocking question**: a question whose answer can change what the ticket builds, or whether its acceptance criteria are met. When in doubt, treat the question as blocking.
-- **A fresh sub-agent**: a helper that starts with an empty context and receives only the prompt and inputs you give it.
+- **The conventions file**: the file at the repository root that says how the team works, such as `CLAUDE.md`.
+- **The page**: the short markdown text that holds the approach of the run. Every agent of the run reads it, and only `cstack page save` stores it.
+- **The run state**: the file that only `cstack` writes. It holds the verdicts, the stops and the answers.
+- **A stop**: a moment when the run waits for the answer of the user.
 
-## Helpers
+## Helpers and writing
 
-Launch helpers as named agents, such as `resolve-issue:cto-review`. Do not pass a model, because the header of the prompt decides. The one exception is the independent review, which uses the agent and the model of the `review` setting.
+Launch helpers as named agents, such as `resolve-issue:cto-review`, and pass no model, because the header of the prompt decides.
 
-## Writing
+Follow the user's language in the conversation, and write every record in the records language that `cstack next` prints. Write like a colleague at their desk, with the outcome first. A guide tells you when to read `writing.md` in the skill folder.
 
-Follow the user's language in the conversation. Write every record in the records language that `cstack next` prints from the settings.
+## Stops
 
-Write the way a colleague talks at their desk. Start with the outcome or with what you need. Put one idea in each sentence, in plain words. Use prose, not lists, unless the items are alike. Never mention the roles of this skill to the reader. A guide tells you when to read the full `writing.md` in the skill folder.
+A run stops for the user only for a blocked ticket, or for a decision about the architecture, a shared structure, the algorithmic complexity or a strong security choice. You take every other choice alone, and you write it on the page. A decision that the ticket, its project or an earlier answer already settled is never a stop.
 
-## Planned stops
+The stops are a blocked ticket, a verdict `stop` of the CTO advisor, an advisor that failed, a stop of the builder, and a missed stop that the advisor finds after the build. A question for a person outside the run goes on the page.
 
-The planned stops for the user are a blocked ticket, the question round and the approval gate. Two more stops happen only when needed. One is waiting for the answer to a blocking question that nobody in the conversation can answer. The other is a blocking question found after the build, which stops the run before the pull request opens.
+At a stop, give one short text that starts with what needs the user's judgment. Record the answer with `cstack report submit answer`.

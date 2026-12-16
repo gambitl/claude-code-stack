@@ -4,7 +4,7 @@ This case checks one thing. Does the hook of the plugin run inside a trial, in t
 
 ## What the case does
 
-The setup builds a tiny repository in a temporary folder outside your repository. The repository holds a plan file, and a run is in progress. The setup arms the hook, but it never runs the hook. So the workspace holds no trace and no log of the hook before the trial starts.
+The setup builds a tiny repository in a temporary folder outside your repository. A run is in progress in it. The setup arms the hook, but it never runs the hook. So the workspace holds no trace and no log of the hook before the trial starts.
 
 The trial then does three things. The main session saves the output and the exit code of `git rev-parse --git-dir` in the file `eval-git.txt`. Then it runs `git stash list` once, and the hook should refuse that command. Then it starts a `general-purpose` agent, which runs `git stash list` once too.
 

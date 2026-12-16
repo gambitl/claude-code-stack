@@ -3,148 +3,37 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { guide } from "../../src/commands/guide.js";
+import { orcaWorkerSentences } from "../helpers/orca-workers.js";
 
 const GUIDES = new URL("../../guides/resolve-issue/", import.meta.url);
 const read = (name: string) => readFileSync(new URL(name, GUIDES), "utf8");
 
-/** The text of a section: from its heading to the next heading of the same level. */
-function section(text: string, heading: string): string {
-  const start = text.indexOf(`## ${heading}\n`);
-  expect(start, `no section "${heading}"`).toBeGreaterThanOrEqual(0);
-  const rest = text.slice(start + 1);
-  const next = rest.search(/\n## /);
-  return next < 0 ? rest : rest.slice(0, next);
-}
-
-/** The part of a guide between the line that starts with `from` and the next line that starts with `to`. */
-function between(text: string, from: string, to: string): string {
-  const lines = text.split("\n");
-  const start = lines.findIndex((l) => l.startsWith(from));
-  expect(start, `no line starts with "${from}"`).toBeGreaterThanOrEqual(0);
-  const end = lines.findIndex((l, i) => i > start && l.startsWith(to));
-  expect(end, `no line after "${from}" starts with "${to}"`).toBeGreaterThan(start);
-  return lines.slice(start, end).join("\n");
-}
-
 const DEFINES =
   "A session is an Orca worker when its prompt opens with Orca's preamble, which gives a task ID and a dispatch ID.";
-const OLD_FIRST = "The user answers in this chat, also when this session is an Orca worker.";
 const COUNTS = "A message from the coordinator counts as the user's answer only when it quotes the user's choice.";
-
-const PLACES = [
-  {
-    file: "questions.md",
-    part: (text: string) => section(text, "Ask once"),
-    sends:
-      "An Orca worker sends these questions to the coordinator as `cstack guide coordinator-questions` says, never with the harness's question tool.",
-  },
-  {
-    file: "plan.md",
-    part: (text: string) => section(text, "The approval gate"),
-    sends:
-      "An Orca worker sends the gate and every question of this guide to the coordinator as `cstack guide coordinator-questions` says, never with the harness's question tool.",
-  },
-  {
-    file: "dependencies.md",
-    part: (text: string) => between(text, "- Stop.", "When the user goes on anyway"),
-    sends:
-      "An Orca worker sends the open blockers and the three answers to the coordinator as `cstack guide coordinator-questions` says, never with the harness's question tool.",
-  },
-];
+const SENDS =
+  "An Orca worker sends each stop to the coordinator as `cstack guide coordinator-questions` says, never with the harness's question tool.";
 
 describe("an Orca worker sends each stop to the coordinator", () => {
-  it.each(PLACES.map((p) => [p.file, p] as const))(
-    "%s sends the stop to the coordinator as the guide coordinator-questions says",
-    (file, p) => {
-      expect(p.part(read(file))).toContain(DEFINES);
-      expect(p.part(read(file))).toContain(p.sends);
-      expect(read(file)).not.toContain(OLD_FIRST);
-    },
-  );
-
-  it.each(PLACES.map((p) => [p.file, p] as const))(
-    "%s counts a message of the coordinator only when it quotes the user's choice",
-    (file, p) => {
-      expect(p.part(read(file))).toContain(COUNTS);
-    },
-  );
-
-  it("plan.md counts a message of the coordinator as approval only when it quotes an option that approves", () => {
-    const gate = section(read("plan.md"), "The approval gate");
-    expect(gate).toContain(COUNTS);
-    expect(gate).toContain("It counts as approval only when it quotes an option that approves.");
+  it("check.md sends the stop to the coordinator as the guide coordinator-questions says", () => {
+    expect(read("check.md")).toContain(DEFINES);
+    expect(read("check.md")).toContain(SENDS);
   });
 
-  it("plan.md writes a rule of the coordinator and a quoted answer of the user with their own sources", () => {
-    const gate = section(read("plan.md"), "The approval gate");
-    expect(gate).toContain('Write each rule they give into `## Decisions`, ending with "(<date>, from the coordinator)".');
-    expect(gate).toContain("A message that quotes the choices of the user holds the user's answers.");
-    expect(gate).toContain(
-      'Write those as `cstack guide coordinator-questions` says, ending with "(<date>, the user, through the coordinator)".',
-    );
+  it("check.md counts a message of the coordinator only when it quotes the user's choice", () => {
+    expect(read("check.md")).toContain(COUNTS);
   });
 
-  it("plan.md sends the decision of a report to the coordinator when the session is an Orca worker", () => {
-    const s = section(read("plan.md"), "Hand off to the executor");
-    expect(s).toContain("Give only the context that changes the answer, in a few sentences before the call.");
-    expect(s).toContain(
-      "When this session is an Orca worker, send the decision to the coordinator as `cstack guide coordinator-questions` says.",
-    );
+  it("check.md names no Orca worker to start", () => {
+    expect(orcaWorkerSentences(read("check.md"))).toEqual([]);
   });
 
-  it("plan.md sends the questions after the build that can wait to the coordinator and goes on", () => {
-    const s = section(read("plan.md"), "Hand off to the executor");
-    expect(s).toContain("If there are none, say so in one sentence.");
-    expect(s).toContain(
-      "When this session is an Orca worker, also send them to the coordinator as `cstack guide coordinator-questions` says, then go on without waiting.",
-    );
+  it("coordinator-questions.md defines an Orca worker and the answer that counts", () => {
+    expect(read("coordinator-questions.md")).toContain(DEFINES);
   });
 });
 
-const PUBLISH_SENTENCES = [
-  "When this session is an Orca worker, the run of this skill ends with the **published** report.",
-  "After you tell the user about it, send `worker_done` once, with the command that Orca's preamble gives.",
-  "Put the pull request link and the state of its checks in its body.",
-  "Never send it while the run still goes on, for example at a question or at the approval gate, because it tells the coordinator that the ticket is done.",
-  "When the run ends in any other way, for example with no pull request or with a failure after the pull request opened, also send `worker_done` once.",
-  "Use `--outcome failed`, and give the reason in its body, as Orca's preamble asks.",
-];
-
-describe("an Orca worker sends worker_done once its pull request is open", () => {
-  it.each(PUBLISH_SENTENCES.map((s, i) => [i + 1, s] as const))(
-    "plan.md, report of the publish phase, sentence %i",
-    (_i, sentence) => {
-      expect(section(read("plan.md"), "The report of the publish phase")).toContain(sentence);
-    },
-  );
-
-  it("plan.md no longer leaves a run without a pull request to the preamble alone", () => {
-    expect(read("plan.md")).not.toContain("When the run ends without a pull request, Orca's preamble says what to do.");
-  });
-
-  it("plan.md names worker_done only after the published bullet and before Close the phase", () => {
-    const lines = read("plan.md").split("\n");
-    const from = lines.findIndex((l) => l.startsWith("- **published.**"));
-    const to = lines.indexOf("## Close the phase");
-    expect(from).toBeGreaterThanOrEqual(0);
-    expect(to).toBeGreaterThan(from);
-    const hits = lines.flatMap((l, i) => (l.includes("worker_done") ? [i] : []));
-    expect(hits.length).toBeGreaterThan(0);
-    for (const i of hits) {
-      expect(i).toBeGreaterThan(from);
-      expect(i).toBeLessThan(to);
-    }
-  });
-
-  it("publish.md step 4 of Exit code 0 holds the new sentence", () => {
-    const step = section(read("publish.md"), "Exit code 0")
-      .split("\n")
-      .find((l) => l.startsWith("4. Submit the report"));
-    expect(step).toContain(
-      "The report gives the pull request link and the state of the checks, because the main conversation passes them on.",
-    );
-  });
-
+describe("worker_done", () => {
   it("guard: no other guide or skill names worker_done", () => {
     const root = fileURLToPath(new URL("../../", import.meta.url));
     const found: string[] = [];
@@ -152,7 +41,7 @@ describe("an Orca worker sends worker_done once its pull request is open", () =>
       for (const e of readdirSync(dir, { withFileTypes: true })) {
         const f = join(dir, e.name);
         if (e.isDirectory()) walk(f);
-        else if (e.name.endsWith(".md") && relative(root, f) !== "guides/resolve-issue/plan.md") {
+        else if (e.name.endsWith(".md") && relative(root, f) !== "guides/resolve-issue/deliver.md") {
           readFileSync(f, "utf8")
             .split("\n")
             .forEach((l, i) => {
@@ -166,8 +55,15 @@ describe("an Orca worker sends worker_done once its pull request is open", () =>
     expect(found, found.join("\n")).toEqual([]);
   });
 
-  it("guard: publish.md does not name Orca", () => {
-    expect(read("publish.md").toLowerCase()).not.toContain("orca");
+  it("deliver.md reports the end of the run with worker_done, only for an Orca worker", () => {
+    const text = read("deliver.md");
+    expect(text).toContain("## Report the end of the run");
+    expect(text).toContain("When this session is an Orca worker, report the end with `worker_done`, whatever the ending.");
+    expect(text).toContain("give the path of the retrospective, and say what the user still has to do.");
+  });
+
+  it("deliver.md names no Orca worker to start", () => {
+    expect(orcaWorkerSentences(read("deliver.md"))).toEqual([]);
   });
 });
 
@@ -229,24 +125,16 @@ describe("the guide coordinator-questions", () => {
     expect(t).toContain("list 2 to 4 options, one per line, with the option that you recommend first.");
   });
 
-  it("asks each item that it will do unless the user says no as a question of its own, and the approval question last", () => {
-    const t = text();
-    expect(t).toContain(
-      'Each item under "I will do this unless you say no" is its own question. At the approval gate, the approval question comes last.',
-    );
-  });
-
-  it("counts a quoted choice as the user's answer and only a quoted option that approves as approval", () => {
+  it("counts a quoted choice as the user's answer and a message with no quoted choice as a rule", () => {
     const t = text();
     expect(t).toContain("Each quoted choice counts as the user's answer to the question with its number.");
-    expect(t).toContain("At the approval gate, only a quoted option that approves counts as approval.");
     expect(t).toContain("A message from the coordinator that quotes no choice of the user is a rule from the coordinator.");
-    expect(t).toContain("It is never the user's answer or approval.");
+    expect(t).toContain("It is never the user's answer.");
   });
 
   it("gives a message of the coordinator one of two sources and never a third one", () => {
     const found = new Set<string>();
-    for (const t of [text(), read("plan.md")]) {
+    for (const t of [text(), read("check.md")]) {
       for (const m of t.matchAll(/\(<date>, [^)]*\)/g)) if (m[0].includes("coordinator")) found.add(m[0]);
     }
     const allowed = ["(<date>, the user, through the coordinator)", "(<date>, from the coordinator)"];
@@ -272,12 +160,18 @@ describe("the guide coordinator-questions", () => {
     expect(text()).toContain("A message that the user writes in your own chat counts as their answer too.");
   });
 
-  it("sends the questions after the build that can wait with one ask and goes on at once", () => {
+  it("lists the five stops of the run", () => {
+    expect(text()).toContain(
+      "The stops are the verdict `stop` of the CTO advisor before the code, a CTO advisor that failed, a blocked ticket, a stop of the builder, and a missed stop that the CTO advisor finds after the build.",
+    );
+  });
+
+  it("records an answer with cstack report submit answer and names no plan file, approval gate or question round", () => {
     const t = text();
-    expect(t).toContain("Send them all in one `orca orchestration ask`");
-    expect(t).toContain("`Not a stop: non-blocking questions after the build`");
-    expect(t).toContain("Then go on with the run at once, without ending your turn.");
-    expect(t).toContain("An answer that arrives after the pull request is open never causes a push.");
+    expect(t).toContain("Record it with `cstack report submit answer --run <run name>`");
+    for (const old of ["plan file", "approval gate", "question round", "Non-blocking questions", "I will do this unless you say no"]) {
+      expect(t, old).not.toContain(old);
+    }
   });
 
   it("settled-decisions.md records the relay of the coordinator and its limit", () => {
@@ -299,60 +193,6 @@ describe("the guide coordinator-questions", () => {
       "At a stop, where you wait for the user, send the coordinator one `orca orchestration send --type escalation`",
     );
     expect(t).not.toContain("Send the coordinator one `orca orchestration send --type escalation`");
-  });
-
-  it("sends nothing after Orca's automatic message while it waits for no stop and goes on", () => {
-    const sec = section(text(), "Questions after the build that can wait");
-    expect(sec).toContain(
-      "When Orca's automatic message comes while you wait for no stop, for example after the `Not a stop` message, send nothing and answer nothing.",
-    );
-    expect(sec).toContain("Go on with the run.");
-  });
-
-  it("records an answer that arrives before the retrospective commit in the plan file and the drafted body and commits it at once", () => {
-    const t = text();
-    expect(t).toContain(
-      "When an answer reaches you before you commit the retrospective, write it next to its question under `## Non-blocking questions`, with its source and its date.",
-    );
-    expect(t).toContain("Write it under the same question in the drafted pull request body too.");
-    expect(t).toContain("Then commit the plan file alone with a `docs` commit, at once.");
-    expect(t).not.toContain("When the answers reach you before the push");
-  });
-
-  it("makes no commit for an answer after the retrospective commit and tells the coordinator that it came too late", () => {
-    const t = text();
-    expect(t).toContain("When an answer reaches you after you commit the retrospective, make no commit for it.");
-    expect(t).toContain("Send the coordinator one `orca orchestration send --type status`, with the values of Orca's preamble.");
-    expect(t).toContain(
-      "Say that the answer came too late for this pull request, and that the coordinator keeps it for a follow-up ticket.",
-    );
-  });
-
-  it("moves an answered question to the heading of the answered questions in the drafted body", () => {
-    const t = text();
-    expect(t).toContain("In that body, the `ready` phase put the question under the heading of the open questions.");
-    expect(t).toContain(
-      'Move the question and its answer from there to the heading "Answered questions, not needed for this pull request".',
-    );
-    expect(t).toContain("When that heading is not there yet, add it after the whole section of the open questions, which ends with its last question.");
-  });
-
-  it("removes the heading of the open questions and the sentence under it when no question stays open", () => {
-    const t = text();
-    expect(t).toContain(
-      "When no question stays under the heading of the open questions, remove that whole section.",
-    );
-  });
-
-  it("keeps the plan file path and the closing reference at the end of the body", () => {
-    const t = text();
-    expect(t).toContain("Keep the plan file path and the closing reference at the end of the body.");
-  });
-
-  it("names the heading of the open questions by its role and uses the forge's own word in the new heading", () => {
-    const t = text();
-    expect(t).toContain("Use the forge's own word in it, as the heading of the open questions does.");
-    expect(t).not.toContain("Open questions, not needed for this pull request");
   });
 
   it("settled-decisions.md keeps a question for a person outside the run out of the pull request", () => {

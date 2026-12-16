@@ -8,7 +8,6 @@ import {
   writePublishRecord,
   writeTestMarker,
 } from "../src/publish/record.js";
-import { checkReport } from "../src/report/reports.js";
 import { runFolder } from "../src/run-state.js";
 import { commitPlan, git, makeRepo } from "./helpers/plan-repo.js";
 import { readFileSync } from "node:fs";
@@ -36,16 +35,6 @@ describe("publish.json", () => {
     };
     writePublishRecord(folder, record);
     expect(readPublishRecord(folder)).toEqual(record);
-  });
-
-  it("is accepted by the published report only with a link and HEAD as the last push", () => {
-    const { folder, head, where } = setup();
-    const published = { role: "executor", kind: "published", text: "" } as const;
-    const push = [{ commit: head, time: "2026-11-19T10:00:00Z" }];
-    writePublishRecord(folder, { pullRequest: "", pushes: push });
-    expect(checkReport(published, where)).not.toEqual([]);
-    writePublishRecord(folder, { pullRequest: "https://github.com/o/r/pull/1", pushes: push });
-    expect(checkReport(published, where)).toEqual([]);
   });
 
   it("returns undefined when missing and throws on invalid JSON", () => {

@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { measure } from "../src/commands/measure.js";
 import { next } from "../src/commands/next.js";
 import { reportSubmit } from "../src/commands/report-submit.js";
-import { readPlan } from "../src/plan/read.js";
 import { RUN_FORMAT, createRun, runFolder, writeState } from "../src/run-state.js";
 import { collect, commitPlan, makeRepo } from "./helpers/plan-repo.js";
 
@@ -21,7 +20,7 @@ function repo(): string {
   const dir = realpathSync(makeRepo());
   made.push(dir);
   commitPlan(dir, approved, PLAN);
-  createRun(dir, "1", "#1", PLAN, readPlan(approved));
+  createRun(dir, "1", "#1");
   return dir;
 }
 
@@ -57,13 +56,13 @@ async function checkWarning(prefix: string, command: (dir: string, io: ReturnTyp
 describe("the marker warning", () => {
   it("cstack next prints the warning and goes on", async () => {
     await checkWarning("cstack next: ", (dir, io) =>
-      next(["--done", "ticket", "--run", "#1", "--plan", PLAN], io, { cwd: dir, packageRoot, now: () => new Date("2026-11-19T09:00:00.000Z") }),
+      next(["--run", "#1"], io, { cwd: dir, packageRoot, now: () => new Date("2026-11-19T09:00:00.000Z") }),
     );
   });
 
   it("cstack report submit prints the warning and goes on", async () => {
     await checkWarning("cstack report submit: ", (dir, io) =>
-      reportSubmit(["published", "--run", "1"], io, { cwd: dir, readInput: () => Buffer.from("not a real report\n") }),
+      reportSubmit(["independent-review", "--run", "1"], io, { cwd: dir, readInput: () => Buffer.from(" \n") }),
     );
   });
 });
@@ -81,7 +80,7 @@ describe("the marker warning of cstack measure", () => {
       writtenBy: "0.8.0",
       run: "2",
       ticket: "#2",
-      phases: { understand: { startedAt: "2026-03-01T10:00:00+00:00", doneAt: "2026-03-01T10:00:00+00:00" }, deliver: { doneAt: "2026-03-01T11:35:00+00:00" } } as never,
+      phases: { understand: { startedAt: "2026-03-01T10:00:00+00:00", doneAt: "2026-03-01T10:00:00+00:00" }, deliver: { doneAt: "2026-03-01T11:35:00+00:00" } },
     });
     if (withMarker) {
       const marker = join(runFolder(dir, "2"), "someone-pending");
@@ -118,7 +117,7 @@ describe("the marker warning of cstack measure", () => {
       writtenBy: "0.8.0",
       run: "2",
       ticket: "#2",
-      phases: { understand: { startedAt: "2026-03-01T10:00:00+00:00", doneAt: "2026-03-01T10:00:00+00:00" }, deliver: { doneAt: "2026-03-01T11:35:00+00:00" } } as never,
+      phases: { understand: { startedAt: "2026-03-01T10:00:00+00:00", doneAt: "2026-03-01T10:00:00+00:00" }, deliver: { doneAt: "2026-03-01T11:35:00+00:00" } },
     });
     const marker = join(runFolder(dir, "2"), "someone-pending");
     mkdirSync(marker, { recursive: true });

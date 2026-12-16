@@ -3,10 +3,10 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { claudeFileTracker } from "../../src/tracker/claude-file.js";
 
-const guide = readFileSync(fileURLToPath(new URL("../../guides/resolve-issue/ticket.md", import.meta.url)), "utf8");
+const guide = readFileSync(fileURLToPath(new URL("../../guides/resolve-issue/understand.md", import.meta.url)), "utf8");
 const examplePath = fileURLToPath(new URL("../../skills/resolve-issue/templates/tracker-file.json", import.meta.url));
 
-describe("the ticket guide reads the ticket with cstack tracker read", () => {
+describe("the understand guide reads the ticket with cstack tracker read", () => {
   it("names the command, exit code 4, the example file and --from-file in one paragraph", () => {
     const paragraph = guide.split("\n\n").find((p) => p.includes("cstack tracker read '<key>' --tracker <name>"));
     expect(paragraph, "no paragraph names the read command").toBeDefined();
@@ -42,8 +42,9 @@ describe("the ticket guide reads the ticket with cstack tracker read", () => {
   });
 });
 
-describe("the start line of the run", () => {
-  it("starts the run with the key in single quotes and the plan file", () => {
-    expect(guide).toContain("run `cstack next --done ticket --run '<key>' --plan <plan file>`.");
+describe("the end line of the phase", () => {
+  it("closes the phase with the run name and names no plan file", () => {
+    expect(guide).toContain("Run `cstack next --done understand --run <run name>`.");
+    expect(guide).not.toContain("--plan");
   });
 });
