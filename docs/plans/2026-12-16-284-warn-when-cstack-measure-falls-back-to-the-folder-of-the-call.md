@@ -281,15 +281,18 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- `README.md`, section "Measure a run": two sentences about the warning, written by unit 2.
+- Issue #284 on GitHub: one closing comment, saved as a waiting comment that `cstack publish` posts once the checks are green. It carries the pull request link.
+- No dependent ticket, no decision record and no change to the specification page, as "Documentation duties" says.
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- The first implementer did not run its new cases on the old code before it changed the code, so no one saw them fail first. The plan names that proof for `cstack publish`.
+- The first implementer reported that `cstack plan status` printed nothing useful for it because `dist/cli.js` was missing. It worked from the plan file directly. The installed `cstack` printed the status correctly for me.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-16: The executor moved #284 to "in progress" with `cstack tracker move`. It built units 1 and 2 with two implementers, and four reviewers and the independent reviewer found nothing to fix. It rebased the branch onto `main`, where `npm run typecheck` and `npm test` passed. It saved the closing comment on the ticket as a waiting comment. The run goes on to the pull request and the publish phase.
 
 ## History
 
