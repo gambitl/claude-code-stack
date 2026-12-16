@@ -471,7 +471,35 @@ Independent review: one fix, commit 2224934. The prompt told the builder to run 
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The branch adds the prompt of the builder and its tests, and it does what the ticket asked. The prompt keeps every rule that the ticket lists, and it carries the five points we agreed before the plan. I ran the six test files that read the new prompt, and their 86 cases pass. Nothing launches the builder yet, so no run changes until the ticket that wires it in (#262). Nothing needs your action before the merge.
+
+**What to watch.**
+
+- Only a sentence of the prompts protects the page. `cstack page save` keeps the last save, and it never checks whether the page changed since the copy. If the lead session saves its early draft at the end, the decisions of the builder vanish with no error. The comment on #262 says so, so check it in the first real run with the builder.
+- The builder and its helper on Opus exist only once a `cstack` with this prompt is installed. The helper reads the prompt from the installed skill. So #262 can try the whole chain only after such an install, which the rules of a run forbid while the run is open.
+
+**What changed since the plan.**
+
+- After the review, the prompt says that each decision line starts with `- ` and that the word `none` goes away, because `cstack page save` refuses the page otherwise.
+- Before its final report, the builder runs only `testCommands.all`, not every test command, because `cstack publish` already runs the end-to-end command. Without `testCommands`, it runs the whole suite as the conventions file says.
+
+#### Details
+
+The build matches the plan, apart from two additions after the reviews. I compared `cstack/skills/resolve-issue/agents/builder.md` with the text of Unit 1 in this plan: only line 86 (the format of a decision line) and line 132 (the fallback without `testCommands`) differ, and both come from the review log. I ran `prompts.test.ts`, `pack.test.ts`, `skills-package.test.ts`, `guides/helpers-are-sub-agents.test.ts`, `guides/settings-applied.test.ts` and `manifest.test.ts` on 2026-12-16, and all 86 cases passed. The review log reports a full `npm test` with 2032 passing tests.
+
+The first point to watch is the page that the last save overwrites. `storePage()` writes the whole page file (`cstack/src/page/store.ts`, line 48) and deletes each visual that the saved page no longer names (line 55). Nothing compares the stored page with the copy that an agent started from. The builder prompt handles its own side: it copies the stored page again before each change (`builder.md`, lines 88-93), and only the builder saves the page during the build. The other side belongs to the lead session in the deliver phase (ADR-ART-D, line 38), which #262 writes. The comment posted on #262 asks it to copy the stored page again and never save its understand-phase draft over it. If that rule is missed, the symptom is a page whose "Decisions taken alone" place is back to its earlier content at the end of the run, with no error. A version check inside `cstack page save` would close the gap in code, but it is outside this ticket, and I would only add it if the first runs show the loss. This is non-blocking, and no question goes to anyone.
+
+The second point to watch is the install. Claude Code finds `resolve-issue:builder` only in the installed plugin, and the helper on Opus reads `~/.claude/skills/resolve-issue/agents/builder.md` (`builder.md`, line 72), as `implementer-escalation.md` reads `implementer.md` (line 12). The installed `cstack` is 0.7.0, which has no builder. The brief of this wave forbids `cstack skills install` and `npm install -g` while a run is open. So the run of #262 can test the guide and its hand-off with fakes, but the first live run of the builder needs a deliberate install between runs. The hook gives that helper the role "unknown" (`cstack/src/hook/input.ts`, line 37), and an unknown role gets an "ask" only where the rows of a rule differ (`cstack/src/hook/rule.ts`, lines 69-71), which today is the push rule. The prompt forbids the push, so this causes no question in practice. The comment on #262 already says to check it.
+
+The first change since the plan is the format of a decision line. `readPage()` accepts a decision only as `- <the decision>` (`cstack/src/page/read.ts`, line 76), and it refuses `none` next to a decision (line 70). The plan text said only "one line per decision". The review added the sentence at `builder.md`, line 86, and a test case. Without it, the first `cstack page save` of a builder would fail loudly rather than lose data, so the risk was a wasted turn, not a silent error.
+
+The second change is the test run before a `done` report. A line of `## Decisions` said the builder runs every command of `testCommands`. The prompt runs `testCommands.all` once (`builder.md`, line 132), which fits the other guides, because `cstack publish` runs the end-to-end command at the push. The independent review added the fallback for a repository without `testCommands`. The pull request body names this judgment call.
+
+The earlier questions are all resolved. Blocking question 1, which copy of the page the builder reads and changes, was answered by the code and confirmed by the user on 2026-12-16, and the prompt follows it (`builder.md`, lines 14, 31-33 and 88-95). The five points accepted before the plan are in the prompt. The copy before each change is at lines 88-93. The visuals copied without the line numbers of the Read tool are at line 91. The model and thinking level set in the call of the helper are at line 72. The single `question` record per stop is at line 118. The line "no new behaviour" recorded once at the end is at line 97. The comment on #262 was posted. I found no new question after the build.
+
+The ticket adds a prompt and three test changes, and no code under `cstack/src/`, so I found nothing in security and authorization, the data model, scale and performance, operations and cost, reversibility, or user interface cases beyond the two points above.
 
 ## Non-blocking questions
 
