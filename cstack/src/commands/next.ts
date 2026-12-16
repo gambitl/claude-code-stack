@@ -1,5 +1,4 @@
-import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync, realpathSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import type { Io } from "../io.js";
@@ -9,7 +8,7 @@ import { setHeaderValues } from "../plan/header-write.js";
 import { factProblems } from "../plan/approval.js";
 import { readPlan } from "../plan/read.js";
 import { clearCurrentRun, isDone, markDone, markStarted, missingToStart, nextPhase, phaseContext } from "../run-progress.js";
-import { locateRun, planOfFlag, planOfRun } from "../run-locate.js";
+import { locateRun, planOfFlag, planOfRun, repositoryRoot } from "../run-locate.js";
 import { createRun, cstackVersion, readCurrentRun, readState, runFolder, runName, RunStateError, writeCurrentRun, writeFileAtomic } from "../run-state.js";
 import { traceExists } from "../hook/trace.js";
 import { readSettings } from "../settings.js";
@@ -79,13 +78,6 @@ function digestNotice(root: string): string {
   return `\n## Digest due\n\n${count} retrospectives are waiting in docs/retros/. Run the digest-retros skill in a fresh session.\n`;
 }
 
-function repositoryRoot(cwd: string): string {
-  const result = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8" });
-  const root = result.stdout?.trim();
-  if (result.status !== 0 || !root) throw new RunStateError(`"${cwd}" is not inside a git repository.`);
-  return root;
-}
-
 export function next(args: string[], io: Io, options: NextOptions): number {
   let values;
   try {
@@ -133,7 +125,7 @@ export function next(args: string[], io: Io, options: NextOptions): number {
       readCurrentRun(options.cwd) !== undefined;
     if (!wantsRun) return printGuide(io, options.packageRoot, undefined, "ticket", block);
 
-    const root = realpathSync(repositoryRoot(options.cwd));
+    const root = repositoryRoot(options.cwd);
     let runFlag = values.run;
     let ticketWasDone = false;
     if (values.done === "ticket" && values.run !== undefined && values.plan !== undefined) {
