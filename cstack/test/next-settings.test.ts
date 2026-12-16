@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { next } from "../src/commands/next.js";
 import { readState } from "../src/run-state.js";
-import { collect, makeRepo } from "./helpers/plan-repo.js";
+import { collect, makeRepo } from "./helpers/repo.js";
 
 const packageRoot = join(import.meta.dirname, "fixtures/next");
 const NOW = () => new Date("2026-11-19T09:00:00.000Z");

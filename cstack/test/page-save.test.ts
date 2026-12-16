@@ -10,14 +10,14 @@ import { createRun, runFolder } from "../src/run-state.js";
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" }).trim();
 
-const PLAN = "docs/plans/x.md";
+const FILE = "README.md";
 
 function setup() {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "cstack-page-save-")));
   const repo = join(base, "repo");
-  mkdirSync(join(repo, "docs", "plans"), { recursive: true });
+  mkdirSync(repo, { recursive: true });
   git(repo, "init", "-b", "main");
-  writeFileSync(join(repo, PLAN), "# plan\n");
+  writeFileSync(join(repo, FILE), "start\n");
   git(repo, "add", ".");
   git(repo, "commit", "-m", "chore: start");
   createRun(repo, "12", "#12");
@@ -135,7 +135,7 @@ describe("cstack page save", () => {
   it("gives exit code 3 for a run of cstack-run/1 and changes none of its files", async () => {
     const { repo, draft } = setup();
     const state = join(runFolder(repo, "12"), "state.json");
-    const old = JSON.stringify({ format: "cstack-run/1", plan: PLAN, phases: {} });
+    const old = JSON.stringify({ format: "cstack-run/1", plan: FILE, phases: {} });
     writeFileSync(state, old);
     writeFileSync(join(draft, "page.md"), page());
     const result = await save(repo, [join(draft, "page.md"), "--run", "12"]);

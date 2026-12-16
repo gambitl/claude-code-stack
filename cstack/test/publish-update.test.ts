@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runFolder } from "../src/run-state.js";
 import { RUN_NAME, makePublishEnv, run, NO_E2E_LINE, type PublishEnv } from "./helpers/publish-env.js";
-import { commitFiles, commitPlan, git } from "./helpers/plan-repo.js";
+import { commitFiles, commitText, git } from "./helpers/repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
 vi.setConfig({ testTimeout: 30_000 });
@@ -19,7 +19,7 @@ describe("cstack publish brings the branch up to date and runs the tests", () =>
   const head = (env: PublishEnv) => git(env.repo, "rev-parse", "HEAD");
   const branchPushes = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith(branchRef));
   const marker = (env: PublishEnv) => join(runFolder(env.repo, RUN_NAME), "publish-tests.json");
-  const settings = (env: PublishEnv, value: object) => commitPlan(env.repo, JSON.stringify({ version: 1, ...value }), ".cstack/settings.json");
+  const settings = (env: PublishEnv, value: object) => commitText(env.repo, JSON.stringify({ version: 1, ...value }), ".cstack/settings.json");
   /** Puts a new commit on main of the bare remote, then goes back to the feature branch. */
   const moveMain = (env: PublishEnv, file = "main.txt") => {
     git(env.repo, "checkout", "-q", "main");
@@ -155,7 +155,7 @@ describe("cstack publish runs the integration and end-to-end tests", () => {
     writeFileSync(join(env.repo, "test/proves.test.ts"), "needs feature: src/feature.txt\n");
     git(env.repo, "add", "src/feature.txt", "test/proves.test.ts");
     git(env.repo, "commit", "-m", "chore: change");
-    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: { ...env.runner.commands, ...value.testCommands } }), ".cstack/settings.json");
+    commitText(env.repo, JSON.stringify({ version: 1, testCommands: { ...env.runner.commands, ...value.testCommands } }), ".cstack/settings.json");
   };
   const record = (env: PublishEnv) => JSON.parse(readFileSync(join(runFolder(env.repo, RUN_NAME), "publish.json"), "utf8"));
   const branchPushes = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith(branchRef));
@@ -236,7 +236,7 @@ describe("cstack publish exits with 5 when git fails after the integration and e
     writeFileSync(join(env.repo, "test/proves.test.ts"), "needs feature: src/feature.txt\n");
     git(env.repo, "add", "src/feature.txt", "test/proves.test.ts");
     git(env.repo, "commit", "-m", "chore: change");
-    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: { ...env.runner.commands, all: "true", endToEnd } }), ".cstack/settings.json");
+    commitText(env.repo, JSON.stringify({ version: 1, testCommands: { ...env.runner.commands, all: "true", endToEnd } }), ".cstack/settings.json");
   };
 
   it("exits with 5 when git cannot list the tracked files after testCommands.endToEnd, and pushes nothing", async () => {
@@ -275,7 +275,7 @@ describe("cstack publish exits with 5 when git cannot read HEAD", () => {
   const branchRef = "refs/heads/gambitl/units";
   const scenario = { "gh pr create": { stdout: `${LINK}\n` } };
   const all = (o: { stdout: string; stderr: string }) => o.stdout + o.stderr;
-  const settings = (env: PublishEnv, value: object) => commitPlan(env.repo, JSON.stringify({ version: 1, ...value }), ".cstack/settings.json");
+  const settings = (env: PublishEnv, value: object) => commitText(env.repo, JSON.stringify({ version: 1, ...value }), ".cstack/settings.json");
   const moveMain = (env: PublishEnv) => {
     git(env.repo, "checkout", "-q", "main");
     commitFiles(env.repo, ["main.txt"]);

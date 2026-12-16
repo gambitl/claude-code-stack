@@ -14,7 +14,7 @@ import {
   phaseContext,
 } from "../src/run-progress.js";
 import { RUN_FORMAT, createRun, currentRunPath, readState, runFolder, writeCurrentRun, type RunState } from "../src/run-state.js";
-import { makeRepo } from "./helpers/plan-repo.js";
+import { makeRepo } from "./helpers/repo.js";
 
 const T = (n: number) => `2026-11-19T0${n}:00:00.000Z`;
 

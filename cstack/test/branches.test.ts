@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { TargetBranchError, isBranchName, targetRef } from "../src/branches.js";
 import { failWith } from "../src/commands/errors.js";
-import { collect, git, makeRepo } from "./helpers/plan-repo.js";
+import { collect, git, makeRepo } from "./helpers/repo.js";
 
 const thrown = (fn: () => unknown): TargetBranchError => {
   try {

@@ -5,7 +5,7 @@ import { measure } from "../src/commands/measure.js";
 import { next } from "../src/commands/next.js";
 import { reportSubmit } from "../src/commands/report-submit.js";
 import { RUN_FORMAT, createRun, runFolder, writeState } from "../src/run-state.js";
-import { collect, makeRepo } from "./helpers/plan-repo.js";
+import { collect, makeRepo } from "./helpers/repo.js";
 
 const made: string[] = [];
 afterEach(() => {

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { git, makeRepo } from "./helpers/plan-repo.js";
+import { git, makeRepo } from "./helpers/repo.js";
 
 async function load() {
   return (await import("../src/publish/end-to-end-tests.js")).checkEndToEnd;

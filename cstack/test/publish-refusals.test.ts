@@ -10,7 +10,7 @@ import { detectForge } from "../src/publish/forge.js";
 import { publish } from "../src/commands/publish.js";
 import { commitLockPath } from "../src/commit-lock.js";
 import { RUN_NAME, makePublishEnv, run, type PublishEnv } from "./helpers/publish-env.js";
-import { collect, commitFiles, commitPlan, git } from "./helpers/plan-repo.js";
+import { collect, commitFiles, commitText, git } from "./helpers/repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
 vi.setConfig({ testTimeout: 30_000 });
@@ -108,7 +108,7 @@ describe("cstack publish refusals before any push", () => {
   it("refuses a repository whose only record is a committed plan, pushes nothing and does not name the plan file", async () => {
     const env = makePublishEnv();
     rmSync(runFolder(env.repo, RUN_NAME), { recursive: true, force: true });
-    commitPlan(env.repo, "# Plan\n\nStatus: ready for review\n", "docs/plans/only.md");
+    commitText(env.repo, "# Plan\n\nStatus: ready for review\n", "docs/plans/only.md");
     const { code, out } = await run(env);
     expect(code).not.toBe(0);
     expect(out.stderr).not.toContain("only.md");
@@ -287,7 +287,7 @@ describe("cstack publish refusals before any push", () => {
 describe("cstack publish input errors", () => {
   it("gives 3 for a broken settings file", async () => {
     const env = makePublishEnv();
-    commitPlan(env.repo, "{", ".cstack/settings.json");
+    commitText(env.repo, "{", ".cstack/settings.json");
     const { code, out } = await run(env);
     expect(code).toBe(3);
     expect(out.stderr).toContain("settings.json");

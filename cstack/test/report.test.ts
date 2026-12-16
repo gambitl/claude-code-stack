@@ -9,7 +9,7 @@ import {
   saveReport,
 } from "../src/report/reports.js";
 import { RUN_FORMAT, createRun, readState, runFolder, writeState } from "../src/run-state.js";
-import { collect, commitFiles, git, makeRepo } from "./helpers/plan-repo.js";
+import { collect, commitFiles, git, makeRepo } from "./helpers/repo.js";
 
 const RUN = "10";
 
@@ -22,20 +22,19 @@ beforeAll(() => {
   for (const units of PREPARED_UNITS) {
     const dir = makeRepo();
     git(dir, "checkout", "-b", "feature");
-    for (const unit of units) commitFiles(dir, [`src/u${unit}.ts`], unit);
+    for (const unit of units) commitFiles(dir, [`src/u${unit}.ts`]);
     prepared.set(units.join(","), dir);
   }
 }, 60_000);
 
 /**
  * A copy of a prepared repository on the feature branch, with a commit for each given unit.
- * The plan is committed last, on the feature branch.
  */
 function setup(options: { text?: string; units?: number[] } = {}) {
   const units = options.units ?? ALL_UNITS;
   const source = prepared.get(units.join(","));
   if (source === undefined) throw new Error(`No repository is prepared for the units [${units.join(", ")}]`);
-  const dir = mkdtempSync(join(tmpdir(), "cstack-plan-"));
+  const dir = mkdtempSync(join(tmpdir(), "cstack-repo-"));
   cpSync(source, dir, { recursive: true });
   createRun(dir, RUN, "#10");
   return { dir, where: { root: dir, run: RUN } };

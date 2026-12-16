@@ -9,7 +9,7 @@ import {
   writeTestMarker,
 } from "../src/publish/record.js";
 import { runFolder } from "../src/run-state.js";
-import { git, makeRepo } from "./helpers/plan-repo.js";
+import { git, makeRepo } from "./helpers/repo.js";
 
 function setup() {
   const dir = makeRepo();

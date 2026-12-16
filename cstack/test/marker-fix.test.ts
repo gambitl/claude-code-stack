@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { withCommitLock } from "../src/commit-lock.js";
 import { createRun, runFolder } from "../src/run-state.js";
-import { collect, git, makeRepo } from "./helpers/plan-repo.js";
+import { collect, git, makeRepo } from "./helpers/repo.js";
 
 const made: string[] = [];
 afterEach(() => {
