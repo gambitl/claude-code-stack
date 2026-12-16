@@ -41,7 +41,7 @@ The file `state.json` holds the times of the run and the records of the agents.
 
 A stop has a number, a time, a topic and a question. A stop that comes from a verdict of the CTO advisor also has the moment of that verdict. When the maintainer answers, the stop holds the answer, with its time and its text.
 
-A verdict has its moment, its value, its time and its text.
+A verdict has its moment, its value, its time and its text. A verdict `stop` also has the number of the stop that it opens.
 
 The line "no new behaviour" has its reason and its time. It is a record too, so the run state can show that a ticket had no new behaviour and why.
 
