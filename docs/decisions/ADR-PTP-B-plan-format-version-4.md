@@ -1,6 +1,6 @@
 # ADR-PTP-B: Plan format version 4
 
-Status: accepted, 2026-12-14.
+Status: replaced by [ADR-ART-A](ADR-ART-A-the-page-replaces-the-plan-file.md) on 2026-12-16. It was accepted on 2026-12-14. The plan file stays in use until #263 removes it.
 Ticket: https://github.com/gambitl/claude-code-stack/issues/227
 Epic: https://github.com/gambitl/claude-code-stack/issues/221
 
