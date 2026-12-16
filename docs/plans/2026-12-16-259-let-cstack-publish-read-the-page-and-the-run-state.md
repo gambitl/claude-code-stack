@@ -443,7 +443,41 @@ I checked security and authorization, the data model, scale, failure modes and r
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): let cstack publish read the page and the run state
+
+````markdown
+## Summary
+
+`cstack publish` no longer reads the plan file. It takes the title and the body of the pull request from the place `## Pull request` of the stored page. It takes the branch, the target branch, the stops and the line "no new behaviour" from the run state.
+
+The command now also refuses four things before the push. It refuses a stop that still waits for an answer, a run with no saved report of the independent reviewer, a target branch that does not exist, and a page that is missing or still holds `not yet`. The user decided one more rule while we planned: it refuses a "no new behaviour" line recorded after the newest report of the independent reviewer, so the reviewer checks its reason.
+
+## Key decisions
+
+- The second group of the check of the old tests went with the units, because without the `Cstack-Unit` trailer `cstack` cannot tell which commit wrote a test. The independent reviewer now checks a test that the branch wrote and then weakened. ADR-PVL-C says so.
+- The late notice of the "no new behaviour" line went with `cstack/src/plan/approved.ts`. ADR-PTP-A says so.
+- `readStoredPage()` in `cstack/src/page/store.ts` reads the stored page in one place. `cstack page html` uses it too.
+- A missing target branch has its own rule. `commitSubjectProblems()` now reports a failed `git log` itself.
+
+## Files touched
+
+The command is in `cstack/src/commands/publish.ts`. The other code is in `cstack/src/publish/`, `cstack/src/page/store.ts`, `cstack/src/report/reports.ts`, `cstack/src/run-state.ts` and `cstack/src/manifest.ts`. The tests and their helper are in `cstack/test/`, with a new page fixture. The publish guide, `README.md`, ADR-PVL-C and ADR-PTP-A changed too. The plan is `docs/plans/2026-12-16-259-let-cstack-publish-read-the-page-and-the-run-state.md`.
+
+## Risks and judgment calls
+
+- Until ticket #262 makes `cstack next` record the branches, `cstack publish` on `main` refuses every real run. The epic accepts this.
+- `readStoredPage()` reports any read error as "no page is stored".
+- The independent reviewer also removed `listCommitFiles()`, which no code called after the old tests lost their unit group.
+- The part "Exit code 1" of the publish guide does not name the two refusals about the independent reviewer. Their messages say what to do. The first paragraphs of the guide still mention the plan file, and #262 changes them.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without their answers.
+
+- For the maintainer, as owner of #262: "On `main`, `cstack report submit independent-review` still calls `planOfRun()` in `cstack/src/commands/report-submit.ts` (line 95), so it exits with code 3 for a run whose state holds no plan path. Since #259, `cstack publish` refuses a run with no saved report of the independent reviewer. Should #262 make `cstack report submit independent-review` pass no `planFile` to `checkReport()`, which `Where.planFile` now allows, so that a run of four phases can save its review?"
+
+Fixes #259
+````
 
 ## Documentation
 
@@ -512,3 +546,4 @@ The user answered through the coordinator on 2026-12-16. They chose to add the r
 <phase plan: the architecture blueprints, with the recommendation marked and the approach the user chose, or nothing when there was no real choice>
 
 - 2026-12-16: executor run started the build. Moved the ticket to "in progress" with cstack tracker move. Ran npm ci in cstack/.
+- 2026-12-16: executor run built units 1 to 7, ran the four reviews and the independent review (one fix), rebased onto main without conflict, documented the ticket, and drafted the pull request. Returned a done report.
