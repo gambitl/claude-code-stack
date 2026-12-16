@@ -30,13 +30,13 @@ function check(draft: string, place?: string, fromCstack = false) {
 
 describe("the wording check script", () => {
   it("refuses a draft that names an owned value for a place under cstack/guides/resolve-issue/, and names its line", () => {
-    const run = check("A first line.\nWrite the plan in English.\n", "cstack/guides/resolve-issue/plan.md");
+    const run = check("A first line.\nWrite the plan in English.\n", "cstack/guides/resolve-issue/check.md");
     expect(run.code).toBe(1);
     expect(run.stdout).toContain(':2: "in English" belongs to the settings file');
   });
 
   it("accepts a clean draft with exit code 0 and names the checks that ran", () => {
-    const run = check("Read the ticket and write the plan.\n", "cstack/guides/resolve-issue/plan.md");
+    const run = check("Read the ticket and write the plan.\n", "cstack/guides/resolve-issue/check.md");
     expect(run.code).toBe(0);
     expect(run.stdout).toContain("No problem found by: ");
     expect(run.stdout).toContain("the values that the settings own");
@@ -56,11 +56,11 @@ describe("the wording check script", () => {
 
   it("exits with 2 and names the place when the folder of the place does not exist, as when it runs from cstack/", () => {
     const draft = "Write the plan in English.\n";
-    const wrong = check(draft, "cstack/guides/resolve-issue/plan.md", true);
+    const wrong = check(draft, "cstack/guides/resolve-issue/check.md", true);
     expect(wrong.code).toBe(2);
-    expect(wrong.stderr).toContain("The folder of the place cstack/guides/resolve-issue/plan.md does not exist.");
+    expect(wrong.stderr).toContain("The folder of the place cstack/guides/resolve-issue/check.md does not exist.");
     expect(wrong.stderr).toContain("The place is a path from the repository root");
-    const right = check(draft, "guides/resolve-issue/plan.md", true);
+    const right = check(draft, "guides/resolve-issue/check.md", true);
     expect(right.code).toBe(1);
     expect(right.stdout).toContain(':1: "in English" belongs to the settings file');
   });
@@ -81,13 +81,13 @@ describe("the wording check script", () => {
     expect(plan.code).toBe(1);
     expect(plan.stdout).toContain(":2:");
     expect(plan.stdout).toContain(path);
-    const guide = check(draft, "cstack/guides/resolve-issue/plan.md");
+    const guide = check(draft, "cstack/guides/resolve-issue/check.md");
     expect(guide.code).toBe(0);
   });
 
   it("refuses a draft that starts an Orca worker for a guide or a skill, and accepts it for the independent review guide", () => {
     const draft = "Read the plan.\nThen start an Orca worker for the review.\n";
-    for (const place of ["cstack/guides/resolve-issue/plan.md", "cstack/skills/resolve-issue/agents/executor.md"]) {
+    for (const place of ["cstack/guides/resolve-issue/check.md", "cstack/skills/resolve-issue/agents/executor.md"]) {
       const run = check(draft, place);
       expect(run.code).toBe(1);
       expect(run.stdout).toContain(":2: this sentence tells Claude to start an Orca worker");

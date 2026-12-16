@@ -51,8 +51,7 @@ test("npm pack lists the build, the skills and the guides", async () => {
     "skills/resolve-issue/settled-decisions.md",
     "guides/resolve-issue/understand.md",
     "skills/resolve-issue/templates/page.md",
-    "guides/resolve-issue/questions.md",
-    "guides/resolve-issue/plan.md",
+    "guides/resolve-issue/check.md",
   ]) {
     expect(paths).toContain(p);
   }
