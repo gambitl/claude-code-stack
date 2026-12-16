@@ -385,6 +385,12 @@ none
 
 **Simplicity reviewer.** Nothing to cut.
 
+Independent review: none. The reviewer changed nothing. Judgment calls for the pull request:
+- The case "does not bring a reversed decision back under other words" looks for three phrases only, so it is a light guard.
+- The line on the single push no longer says that the hook asks the user when the executor pushes. The hook code still does until a later ticket changes it.
+- The file says that the helpers that explore or design have no prompt file, but `code-explorer.md` and `code-architect.md` stay on disk until #263 removes them.
+- The new test reads the header of `pr-reviewer.md`, which #258 rewrites in parallel. A change there of the model or level would break the test after a merge.
+
 
 ## Briefing
 
