@@ -338,6 +338,11 @@ none
 
 ## Documentation
 
+- `README.md`: the item of `cstack report submit` describes the new kinds and options (commit c3047ddf).
+- GitHub issue #254: a comment that waits for the pull request link, posted by `cstack publish`.
+- GitHub issues #255, #256, #257, #258, #259 and #260: one comment each with the JSON names of the records and the new usage line.
+- ADR-ART-B, the specification page and the release notes: not changed, as the plan says.
+
 ## Executor notes
 
 - Unit 1: the implementer wrote the code and tests together, so it never saw the new cases fail first, which the brief asked for.
