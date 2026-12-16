@@ -504,7 +504,12 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on #262, saved as a waiting comment (`--after-publish`), posted by `cstack publish` once the checks are green: https://github.com/gambitl/claude-code-stack/issues/262
+- Comment on #263, saved the same way: https://github.com/gambitl/claude-code-stack/issues/263. It says that `writing.md` and `settled-decisions.md` still name the plan file and the executor.
+- Decision record: `docs/decisions/ADR-ART-B-what-the-run-state-holds.md` has a dated update about the stop number of a verdict, the end of `--plan` and the hook rule. `WHY:` comments in `cstack/src/phases.ts` name ADR-ART-C.
+- `README.md`: the items of `cstack next`, `cstack report submit` and `cstack publish`, the sentence about the builder, and a new paragraph on the hook rule.
+- `CLAUDE.md`: line 28 now names `check.md` and `understand.md`.
+- Specification page: no change, as the plan says.
 
 ## Executor notes
 
