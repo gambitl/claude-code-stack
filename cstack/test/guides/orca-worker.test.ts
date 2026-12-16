@@ -8,15 +8,6 @@ import { orcaWorkerSentences } from "../helpers/orca-workers.js";
 const GUIDES = new URL("../../guides/resolve-issue/", import.meta.url);
 const read = (name: string) => readFileSync(new URL(name, GUIDES), "utf8");
 
-/** The text of a section: from its heading to the next heading of the same level. */
-function section(text: string, heading: string): string {
-  const start = text.indexOf(`## ${heading}\n`);
-  expect(start, `no section "${heading}"`).toBeGreaterThanOrEqual(0);
-  const rest = text.slice(start + 1);
-  const next = rest.search(/\n## /);
-  return next < 0 ? rest : rest.slice(0, next);
-}
-
 const DEFINES =
   "A session is an Orca worker when its prompt opens with Orca's preamble, which gives a task ID and a dispatch ID.";
 const COUNTS = "A message from the coordinator counts as the user's answer only when it quotes the user's choice.";
