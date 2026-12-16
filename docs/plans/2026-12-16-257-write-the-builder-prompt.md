@@ -509,7 +509,34 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(skill): add the prompt of the builder, which builds a whole ticket from the page
+
+````markdown
+## What this builds
+
+This pull request adds the prompt of a new helper agent, the builder. Claude Code loads it as `resolve-issue:builder`. The builder takes the page of a run and builds the whole ticket in the way it judges best. It replaces, step by step, the executor and the two implementers. Nothing launches it yet, because #262 does that, so no run changes with this pull request.
+
+## Key decisions
+
+The prompt follows ADR-ART-C and ADR-ART-D. The builder runs on Sonnet at a medium level. It writes each choice that it takes alone on the page with `cstack page save`. It stops only for an architecture decision, a shared structure, the algorithmic complexity or a strong security decision that the page does not settle, or for a blocked ticket. When it is stuck, it may launch one helper on Opus. Helpers are always sub-agents, and helpers that change files run one after the other. The builder never pushes and writes no `Cstack-Unit` line.
+
+## Files
+
+- `cstack/skills/resolve-issue/agents/builder.md` is the new prompt.
+- `cstack/test/prompts.test.ts` gets a new block "the builder prompt".
+- `cstack/test/pack.test.ts` and `cstack/test/skills-package.test.ts` now expect the new file.
+- `executor.md`, `implementer.md` and `implementer-escalation.md` stay, because #263 removes them.
+
+## Review
+
+Four reviewers and an independent reviewer read the branch. They found two gaps, and both are fixed. The prompt now says that a decision is a line that starts with `- ` and that the word `none` must go. It also says how to run the whole suite when the settings give no `testCommands`. Two rules had no test that failed without them, and each now has one. The full test suite and the type check pass.
+
+Judgment calls of the independent review, left as they are. The plan says the builder runs every command of `testCommands` before `done`, but the prompt runs only `testCommands.all`, because `cstack publish` runs the end-to-end command. The helper on Opus has no prompt file, so the hook gives it the role "unknown" and may ask before a call that the roles treat differently. It never pushes, so this does no harm, and #262 can check it. The list of commits that the builder reads with `git log origin/<target branch>..HEAD` can be longer when the local copy of the remote branch is old.
+
+Plan file: `docs/plans/2026-12-16-257-write-the-builder-prompt.md`
+
+Fixes #257
+````
 
 ## Documentation
 
@@ -524,7 +551,7 @@ none
 
 ## Hand-off log
 
-- 2026-12-16, executor, build phase: moved ticket #257 to "in progress" with `cstack tracker move`. The branch is `gambitl/builder-prompt`. Built unit 1 and unit 2 with two fresh implementers, and both reported done.
+- 2026-12-16, executor, build phase: moved ticket #257 to "in progress" with `cstack tracker move`. The branch is `gambitl/builder-prompt`. Built unit 1 and unit 2 with two fresh implementers, and both reported done. Then I ran the four reviews and the independent review, wrote the documentation and the briefing, and drafted the pull request. I returned a done report.
 
 ## History
 
