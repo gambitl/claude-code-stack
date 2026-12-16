@@ -359,11 +359,11 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+Nothing this time. The `ready` phase reads the section again, so I add nothing yet.
 
 ## Hand-off log
 
-- 2026-12-16: executor run 1 started the build. Moved #256 to "in progress" with cstack tracker move.
+- 2026-12-16: executor run 1 started the build. Moved #256 to "in progress" with cstack tracker move. Built unit 1 (commit 809ea87) with one implementer; the full suite passed.
 
 ## History
 
