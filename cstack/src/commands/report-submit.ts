@@ -2,6 +2,7 @@
 import type { Io } from "../io.js";
 import { parseArgs } from "node:util";
 import { locateRun, planOfRun } from "../run-locate.js";
+import { applyRecord, checkWords, isRecordKind } from "../report/records.js";
 import { changedWithoutPlan, checkReport, saveReport } from "../report/reports.js";
 import { redact } from "../publish/remote.js";
 import { RunStateError, type SavedReport } from "../run-state.js";
@@ -14,7 +15,7 @@ import { warnForRun } from "../temporary-patch.js";
 export const MAX_BYTES = 65_536;
 // WHY: the Bash tool of Claude Code stops a shell call after ten minutes. cstack stops the tests first, so that it saves the failing run before the tool ends the call (ticket #166, ADR-RLC-B).
 export const REVIEW_TEST_TIMEOUT_MS = 540_000;
-const USAGE = "Usage: cstack report submit <kind> [--run <name>]";
+const USAGE = "Usage: cstack report submit <kind> [--moment <moment>] [--topic <topic>] [--run <name>]";
 
 /** Reads standard input, and stops as soon as more than the limit has arrived. Returns nothing when standard input is a terminal. */
 export async function readStdin(
@@ -39,7 +40,7 @@ export async function reportSubmit(
 ): Promise<number> {
   let parsed;
   try {
-    parsed = parseArgs({ args, options: { run: { type: "string" } }, strict: true, allowPositionals: true });
+    parsed = parseArgs({ args, options: { run: { type: "string" }, moment: { type: "string" }, topic: { type: "string" } }, strict: true, allowPositionals: true });
   } catch (error) {
     io.stderr(`${(error as Error).message}. ${USAGE}\n`);
     return 2;
@@ -50,6 +51,11 @@ export async function reportSubmit(
     return 2;
   }
   const kind = parsed.positionals[0]!;
+  const wrongWord = checkWords(kind, parsed.values.moment, parsed.values.topic);
+  if (wrongWord !== undefined) {
+    io.stderr(`${wrongWord} ${USAGE}\n`);
+    return 2;
+  }
 
   const input = await options.readInput();
   if (input === undefined) {
@@ -69,9 +75,23 @@ export async function reportSubmit(
     return 1;
   }
 
+  if (isRecordKind(kind) && text.trim() === "") {
+    io.stderr(`A ${kind} report needs a text that is not empty.\n`);
+    return 1;
+  }
+
   try {
     const located = locateRun(options.cwd, runFlag);
     warnForRun(io, "cstack report submit: ", located.root, located.run);
+    if (isRecordKind(kind)) {
+      const result = applyRecord(located.root, located.run, { kind, moment: parsed.values.moment, topic: parsed.values.topic, text });
+      if (!result.ok) {
+        io.stderr(`${result.reason}\n`);
+        return 1;
+      }
+      io.stdout(`${result.line}\n`);
+      return 0;
+    }
     const where = { root: located.root, run: located.run, planFile: planOfRun(located).relative };
     const reasons = checkReport({ kind, text }, where);
     if (reasons.length > 0) {

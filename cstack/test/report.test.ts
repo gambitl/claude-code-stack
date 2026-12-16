@@ -10,7 +10,7 @@ import {
   saveReport,
 } from "../src/report/reports.js";
 import { readPlan } from "../src/plan/read.js";
-import { createRun, runFolder } from "../src/run-state.js";
+import { createRun, readState, runFolder, writeState } from "../src/run-state.js";
 import { collect, commitFiles, commitPlan, git, makeRepo } from "./helpers/plan-repo.js";
 
 const full = readFileSync(new URL("./fixtures/plans/full.md", import.meta.url), "utf8");
@@ -254,11 +254,11 @@ describe("cstack report submit", () => {
     expect(r.stderr).toContain("Briefing");
   });
 
-  it("refuses an unknown kind and lists the four kinds", async () => {
+  it("refuses an unknown kind with exit code 2 and lists the eleven kinds", async () => {
     const { dir } = setup();
     const r = await submit("complete", dir, Buffer.from("x"));
-    expect(r.code).toBe(1);
-    for (const kind of ["done", "needs-decision", "failed", "published"]) expect(r.stderr).toContain(kind);
+    expect(r.code).toBe(2);
+    for (const kind of ["done", "needs-decision", "failed", "published", "independent-review", "go", "stop", "send-back", "question", "answer", "no-new-behaviour"]) expect(r.stderr).toContain(kind);
   });
 
   it("refuses more than 64 KB of input and stops reading the stream early", async () => {
@@ -291,7 +291,7 @@ describe("cstack report submit", () => {
     const { dir } = setup();
     const { io, out } = collect();
     expect(await reportSubmit(["done", "--plan", PLAN], io, { cwd: dir, readInput: async () => Buffer.from("x") })).toBe(2);
-    expect(out.stderr).toContain("Usage: cstack report submit <kind> [--run <name>]");
+    expect(out.stderr).toContain("Usage: cstack report submit <kind> [--moment <moment>] [--topic <topic>] [--run <name>]");
   });
 
   it("exits with 2 when there is no input, and on an unknown flag or a missing kind", async () => {
@@ -450,5 +450,185 @@ describe("cstack report submit independent-review", () => {
     expect(out.stderr).toContain("An independent-review report needs a text that is not empty.");
     expect(records(dir)).toEqual([]);
     expect(existsSync(join(runFolder(dir, RUN), "reports"))).toBe(false);
+  });
+});
+
+describe("cstack report submit, the records of the run state", () => {
+  const submit = async (dir: string, kind: string, extra: string[], input: string | undefined = "the text") => {
+    const { out, io } = collect();
+    const code = await reportSubmit([kind, ...extra, "--run", RUN], io, {
+      cwd: dir,
+      readInput: async () => (input === undefined ? undefined : Buffer.from(input)),
+    });
+    return { code, ...out };
+  };
+  const stateBytes = (dir: string) => readFileSync(join(runFolder(dir, RUN), "state.json"), "utf8");
+  const noReports = (dir: string) => expect(existsSync(join(runFolder(dir, RUN), "reports"))).toBe(false);
+  const STOP = ["--moment", "before-code", "--topic", "architecture"];
+
+  it("records a stop verdict, opens stop 1, and then closes it with an answer", async () => {
+    const { dir } = setup();
+    const r = await submit(dir, "stop", STOP, "Which layer owns this?");
+    expect(r.code).toBe(0);
+    expect(r.stdout).toBe("Recorded the verdict stop of the moment before-code, and opened stop 1 on the topic architecture.\n");
+    const state = readState(dir, RUN)!;
+    expect(state.verdicts).toEqual([{ moment: "before-code", value: "stop", time: expect.any(String), text: "Which layer owns this?" }]);
+    expect(state.stops).toEqual([
+      { number: 1, time: expect.any(String), topic: "architecture", moment: "before-code", question: "Which layer owns this?" },
+    ]);
+    const answered = await submit(dir, "answer", [], "  Use the lower layer.\n");
+    expect(answered.code).toBe(0);
+    expect(answered.stdout).toBe("Recorded the answer to stop 1.\n");
+    expect(readState(dir, RUN)!.stops![0]!.answer).toEqual({ time: expect.any(String), text: "  Use the lower layer.\n" });
+    noReports(dir);
+  });
+
+  it("refuses an answer when no stop waits, and leaves the state as it was", async () => {
+    const { dir } = setup();
+    const before = stateBytes(dir);
+    const r = await submit(dir, "answer", []);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toBe("No stop waits for an answer, so the answer was not recorded.\n");
+    expect(stateBytes(dir)).toBe(before);
+  });
+
+  it("numbers the stops in order and answers the lowest waiting one first", async () => {
+    const { dir } = setup();
+    await submit(dir, "stop", STOP, "one");
+    await submit(dir, "question", ["--topic", "security"], "two");
+    await submit(dir, "answer", [], "a1");
+    const state = readState(dir, RUN)!;
+    expect(state.stops!.map((stop) => stop.number)).toEqual([1, 2]);
+    expect(state.stops![0]!.answer?.text).toBe("a1");
+    expect(state.stops![1]!.answer).toBeUndefined();
+  });
+
+  it("exits with 2 for stop without --topic and go without --moment, and writes nothing", async () => {
+    const { dir } = setup();
+    const before = stateBytes(dir);
+    const stop = await submit(dir, "stop", ["--moment", "before-code"]);
+    expect(stop.code).toBe(2);
+    expect(stop.stderr).toContain("The kind stop needs --topic <topic>. Allowed topics: architecture, shared-structure, complexity, security, blocked, advisor-failed.");
+    const go = await submit(dir, "go", []);
+    expect(go.code).toBe(2);
+    expect(go.stderr).toContain("The kind go needs --moment before-code or --moment after-build.");
+    expect(stateBytes(dir)).toBe(before);
+  });
+
+  it("records go and send-back verdicts without opening a stop", async () => {
+    const { dir } = setup();
+    const go = await submit(dir, "go", ["--moment", "after-build"], "fine");
+    expect(go.code).toBe(0);
+    expect(go.stdout).toBe("Recorded the verdict go of the moment after-build.\n");
+    expect((await submit(dir, "send-back", ["--moment", "before-code"], "again")).code).toBe(0);
+    const state = readState(dir, RUN)!;
+    expect(state.verdicts!.map((v) => [v.moment, v.value])).toEqual([["after-build", "go"], ["before-code", "send-back"]]);
+    expect(state.stops).toBeUndefined();
+  });
+
+  it("opens a stop with no moment for a question, and refuses advisor-failed with stop", async () => {
+    const { dir } = setup();
+    const q = await submit(dir, "question", ["--topic", "advisor-failed"], "The advisor failed.");
+    expect(q.code).toBe(0);
+    expect(q.stdout).toBe("Opened stop 1 on the topic advisor-failed.\n");
+    expect(readState(dir, RUN)!.stops![0]!.moment).toBeUndefined();
+    const before = stateBytes(dir);
+    const r = await submit(dir, "stop", ["--moment", "before-code", "--topic", "advisor-failed"]);
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain("The topic advisor-failed serves only a question after a failed CTO advisor, so the kind stop does not take it.");
+    expect(stateBytes(dir)).toBe(before);
+  });
+
+  it("records no-new-behaviour once, and refuses a second one", async () => {
+    const { dir } = setup();
+    const r = await submit(dir, "no-new-behaviour", [], "Only a rename.");
+    expect(r.code).toBe(0);
+    expect(r.stdout).toBe('Recorded the line "no new behaviour" with its reason.\n');
+    const first = readState(dir, RUN)!.noNewBehaviour!;
+    expect(first).toEqual({ reason: "Only a rename.", time: expect.any(String) });
+    const before = stateBytes(dir);
+    const again = await submit(dir, "no-new-behaviour", [], "Other");
+    expect(again.code).toBe(1);
+    expect(again.stderr).toBe(`The run already records the line "no new behaviour", since ${first.time}. It was not recorded again.\n`);
+    expect(stateBytes(dir)).toBe(before);
+  });
+
+  it("works in a run with no plan path and in a run whose plan file does not exist", async () => {
+    const calls: [string, string[]][] = [
+      ["go", ["--moment", "before-code"]],
+      ["stop", STOP],
+      ["question", ["--topic", "blocked"]],
+      ["answer", []],
+      ["no-new-behaviour", []],
+      ["send-back", ["--moment", "before-code"]],
+    ];
+    for (const plan of [undefined, "docs/plans/missing.md"]) {
+      const { dir } = setup();
+      const state = readState(dir, RUN)!;
+      if (plan === undefined) delete state.plan;
+      else state.plan = plan;
+      writeState(dir, RUN, state);
+      for (const [kind, extra] of calls) expect((await submit(dir, kind, extra)).code, `${kind} with plan ${plan}`).toBe(0);
+    }
+  });
+
+  it("refuses a wrong word with exit code 2, names the allowed words, and writes nothing", async () => {
+    const { dir } = setup();
+    const before = stateBytes(dir);
+    const cases: [string, string[], string][] = [
+      ["stop", ["--moment", "before-code", "--topic", "naming"], "The topic naming is not allowed. Allowed topics: architecture, shared-structure, complexity, security, blocked, advisor-failed."],
+      ["go", ["--moment", "during-build"], "The moment during-build is not allowed. Allowed moments: before-code, after-build."],
+      ["maybe", ["--moment", "before-code"], "The kind maybe is not allowed. Allowed kinds: done, needs-decision, failed, published, independent-review, go, stop, send-back, question, answer, no-new-behaviour."],
+      ["question", ["--moment", "before-code", "--topic", "blocked"], "The kind question does not take --moment."],
+      ["done", ["--moment", "before-code"], "The kind done does not take --moment."],
+      ["go", ["--moment", "before-code", "--topic", "blocked"], "The kind go does not take --topic."],
+      ["answer", ["--topic", "blocked"], "The kind answer does not take --topic."],
+    ];
+    for (const [kind, extra, message] of cases) {
+      const r = await submit(dir, kind, extra);
+      expect(r.code, kind).toBe(2);
+      expect(r.stderr).toContain(message);
+      expect(r.stderr).toContain("Usage: cstack report submit <kind> [--moment <moment>] [--topic <topic>] [--run <name>]");
+    }
+    expect(stateBytes(dir)).toBe(before);
+    noReports(dir);
+  });
+
+  it("refuses an empty or blank text for each new kind with exit code 1, and writes nothing", async () => {
+    const { dir } = setup();
+    const before = stateBytes(dir);
+    const calls: [string, string[]][] = [
+      ["go", ["--moment", "before-code"]],
+      ["stop", STOP],
+      ["send-back", ["--moment", "before-code"]],
+      ["question", ["--topic", "blocked"]],
+      ["answer", []],
+      ["no-new-behaviour", []],
+    ];
+    for (const [kind, extra] of calls) {
+      for (const input of ["", " \n "]) {
+        const r = await submit(dir, kind, extra, input);
+        expect(r.code, kind).toBe(1);
+        expect(r.stderr).toBe(`A ${kind} report needs a text that is not empty.\n`);
+      }
+    }
+    expect(stateBytes(dir)).toBe(before);
+  });
+
+  it("stores a question with shell syntax byte for byte and runs nothing", async () => {
+    const { dir } = setup();
+    const text = "$(touch pwned) `touch pwned2`; rm -rf x";
+    expect((await submit(dir, "question", ["--topic", "blocked"], text)).code).toBe(0);
+    expect(readState(dir, RUN)!.stops![0]!.question).toBe(text);
+    expect(existsSync(join(dir, "pwned"))).toBe(false);
+    expect(existsSync(join(dir, "pwned2"))).toBe(false);
+  });
+
+  it("checks the words before git, so a folder outside a repository gets the missing-topic message", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "cstack-nogit-"));
+    const { out, io } = collect();
+    const code = await reportSubmit(["stop", "--moment", "before-code"], io, { cwd: dir, readInput: async () => Buffer.from("x") });
+    expect(code).toBe(2);
+    expect(out.stderr).toContain("The kind stop needs --topic <topic>.");
   });
 });

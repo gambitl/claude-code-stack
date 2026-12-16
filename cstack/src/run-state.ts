@@ -16,6 +16,45 @@ export class RunStateError extends Error {
   }
 }
 
+/** The two moments at which the CTO advisor gives a verdict. */
+export const MOMENTS = ["before-code", "after-build"] as const;
+export type Moment = (typeof MOMENTS)[number];
+
+/** The three verdicts of the CTO advisor. */
+export const VERDICTS = ["go", "stop", "send-back"] as const;
+export type Verdict = (typeof VERDICTS)[number];
+
+/** The topics of a stop. `advisor-failed` serves only the stop after a failed CTO advisor. */
+export const TOPICS = ["architecture", "shared-structure", "complexity", "security", "blocked", "advisor-failed"] as const;
+export type Topic = (typeof TOPICS)[number];
+
+/** A stop of the run, where the maintainer must answer. */
+export interface StopRecord {
+  /** 1, 2, 3 in the order the stops open, with no gap. */
+  number: number;
+  time: string;
+  topic: Topic;
+  question: string;
+  /** The moment of the verdict that opened the stop. Missing for a stop that a question opened. */
+  moment?: Moment;
+  /** The answer of the maintainer. A stop with no answer is waiting. */
+  answer?: { time: string; text: string };
+}
+
+/** One verdict of the CTO advisor. */
+export interface VerdictRecord {
+  moment: Moment;
+  value: Verdict;
+  time: string;
+  text: string;
+}
+
+/** The line "no new behaviour": the ticket adds no behaviour, and why. */
+export interface NoNewBehaviourRecord {
+  reason: string;
+  time: string;
+}
+
 export interface PhaseTimes {
   startedAt?: string;
   doneAt?: string;
@@ -32,6 +71,16 @@ export interface RunState {
   /** The plan file path from the repository root. */
   plan?: string;
   phases: Partial<Record<PhaseName, PhaseTimes>>;
+  /** The stops of the run, in the order they opened. */
+  stops?: StopRecord[];
+  /** The verdicts of the CTO advisor, in the order they were given. */
+  verdicts?: VerdictRecord[];
+  /** The line "no new behaviour", when the run recorded it. */
+  noNewBehaviour?: NoNewBehaviourRecord;
+  /** The branch of the run. */
+  branch?: string;
+  /** The branch that the pull request of the run goes into. */
+  targetBranch?: string;
 }
 
 /** One accepted report, in `reports/<time>-<kind>.json`. */
@@ -209,6 +258,18 @@ export function readState(cwd: string, run: string): RunState | undefined {
 
 export function writeState(cwd: string, run: string, state: RunState): void {
   writeFileAtomic(join(runFolder(cwd, run), "state.json"), `${JSON.stringify(state, null, 2)}\n`);
+}
+
+/** The waiting stop with the lowest number, or undefined when no stop waits. */
+export function waitingStop(state: RunState): StopRecord | undefined {
+  return (state.stops ?? []).filter((stop) => !stop.answer).sort((a, b) => a.number - b.number)[0];
+}
+
+/** Records the branch of the run and the branch of its pull request. The state is read fresh. */
+export function recordBranches(cwd: string, run: string, branch: string, targetBranch: string): void {
+  const state = readState(cwd, run);
+  if (!state) throw new RunStateError(`The run ${run} does not exist.`);
+  writeState(cwd, run, { ...state, branch, targetBranch });
 }
 
 /**
