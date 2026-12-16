@@ -402,7 +402,38 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): remove the plan file from cstack, the skill and the tests
+
+````markdown
+## What this does
+
+This pull request removes what is left of the plan file. `cstack` no longer has a plan reader, a plan format, a plan template or a `--plan` option. No text that ships with `cstack` says that a run writes in `docs/plans/`. The plans already in `docs/plans/` stay as they are.
+
+## What changed
+
+- The folder `cstack/src/plan/` is gone. The two helpers that `cstack publish` still needed, `targetRef()` and `isBranchName()`, moved into `cstack/src/branches.ts`. They have an error class of their own, `TargetBranchError`, and every message of `cstack publish` stays the same.
+- The `plan` field is gone from the run state. The format keeps its name `cstack-run/2`, because no released version wrote it. The text of exit code 3 now names the page, the settings file and the run state.
+- The hook knows two roles, the main session and a helper of the plugin. The rule about `git push` now refuses every caller and asks nobody, so only `cstack publish` pushes during a run. The rule of #262 about verdicts and answers stays with its two rows.
+- The eight prompts that the builder replaced are removed, and so is the plan template. The prompts of the builder, the CTO advisor and the independent reviewer stay.
+- The test helper `plan-repo.ts` became `repo.ts`, and the plan fixtures are removed. A new test, `cstack/test/no-plan.test.ts`, fails when plan code, a `--plan` flag or the plan words come back.
+- `README.md`, `CLAUDE.md` and `writing.md` no longer say that a run writes a plan. ADR-PVL-B, ADR-PVL-D and ADR-ART-B carry a status line or a dated paragraph about the change.
+
+## Decisions and why
+
+The ticket and its CTO review fixed the approach. The one stricter point is the hook. An unknown caller used to get a question for `git push` and now gets a refusal, because every row of the rule agrees. No step of the run of four phases pushes outside `cstack publish`, so nothing in a run loses a step.
+
+## Risks and judgment calls
+
+- `cstack publish` runs the old version of each deleted or changed test file on the new code, so many old tests fail there. They test what this pull request removes. The line that `cstack publish` printed is in the section of the checks below.
+- The import rule of `no-plan.test.ts` matches only imports written as `from "..."`. It would miss a side-effect import or a dynamic `import()`, and none exists today.
+- The new publish case in `publish-refusals.test.ts` checks only a non-zero exit code and that nothing is pushed.
+- The independent review widened the third rule of `no-plan.test.ts` to every file under `cstack/skills/` and `cstack/guides/`, so it also reads `setup.sh` and `case.yaml`.
+- Lines 31 and 33 of `README.md` still speak of the versions of the plan format. The release ticket #264 rewrites them. Line 169 says that `cstack publish` finds a unit commit by its `Cstack-Unit` line. That was already stale on `main`, and #264 can drop it.
+
+The plan of this run is `docs/plans/2026-12-16-263-remove-the-plan-file.md`.
+
+Fixes #263
+````
 
 ## Documentation
 
@@ -417,13 +448,14 @@ none
 ## Executor notes
 
 - I ended my turn after launching the unit 1 implementer, which returned a hand-back before the unit was done. The implementer finished anyway, and its commit 8d88f2c carries `Cstack-Unit: 1`.
-- Units 4 to 6 each touched a test file that the unit did not name (`report.test.ts`, `build-start.test.ts`, `read.test.ts`). The full suite passed after each change.
+- Units 1, 3 and 6 each touched a test file that the unit did not name (`read.test.ts`, `report.test.ts`, `build-start.test.ts`). The full suite passed after each change.
 - The unit 6 implementer did not run `check-wording.ts` on drafts of the new sentences of `writing.md` and `settled-decisions.md`, as the unit asked. It said that the full suite runs the same scans, and the suite passed.
 - `cstack/test/template.test.ts` was deleted in unit 2, so unit 6 found nothing to delete there.
 
 ## Hand-off log
 
 - 2026-12-16: the build phase moved the ticket to "in progress", committed the plan file, and built units 1 to 6 with one implementer each. All six commits carry their `Cstack-Unit` trailer. The full suite passed after unit 6 (112 files, 1832 tests).
+- 2026-12-16: the same run then did the review with four reviewers, the independent review (one fix), the update of the branch (nothing to update), the documentation, the briefing and the draft of the pull request. It returned a done report.
 
 ## History
 
