@@ -455,7 +455,44 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): name each run after its ticket and take --run instead of --plan
+
+````markdown
+## What this changes
+
+A run now takes the name of its ticket key. The key `#252` and the key `252` name the same run, and its folder is `<common git folder>/cstack/runs/252/`. Every command that needs a run, except `cstack next`, takes `--run <name>` instead of `--plan <file>`. Without `--run`, it uses the current run of the worktree.
+
+The run state moves to `cstack-run/2`. It holds the run name and the ticket key. cstack refuses a run of version 1, and a `current-run` file that names a plan file, with exit code 3. The message and the hook both tell the user to finish that run with cstack 0.7.0.
+
+## Key decisions
+
+- `runName()` cleans the key and refuses a name that is unsafe, too long or ends with `.md`. A name such as `../hooks` is refused before any file is written.
+- `cstack next --done ticket` takes both `--run` and `--plan`. It refuses a second start of a run whose state names another plan file, with exit code 1 and no file written. #262 and #263 remove `--plan` and the plan path later.
+- `cstack measure` no longer warns about leftover markers until a ticket of A2 moves it to the run state.
+- `ticket.md` writes `--run '<key>'` in single quotes, because an unquoted `#252` starts a shell comment. This adds exactly two words.
+- ADR-ART-B, "What the run state holds", is the contract for #253, #254 and the tickets of A2. ADR-SIC-B now says that it changed it in part.
+
+## Where to look
+
+The new code is in `cstack/src/run-state.ts` and `cstack/src/run-locate.ts`. `cstack/src/plan/locate.ts` is gone. The commands, the manifest, the hook, the guides, the prompts and the eval case follow the new option. The decision record is `docs/decisions/ADR-ART-B-what-the-run-state-holds.md`. The plan file is `docs/plans/2026-12-16-252-name-a-run-after-its-ticket-with-the-option-run.md`.
+
+## Review
+
+The independent reviewer found no bug. It fixed the README and added one sentence to ADR-ART-B. It raised these judgment calls, and the plan chose all of them on purpose.
+
+- A bad `--run` value such as `../hooks` exits with 3, not 2, because `runName()` throws `RunStateError`.
+- The file system of macOS ignores case, so `ABC-12` and `abc-12` share one folder. A second start with another plan file is still refused.
+- The message of `readCurrentRun()` suggests `cstack next --new`, and the hook suggests deleting `current-run`. Both work.
+- `cstack next --plan` now accepts any readable file inside the repository, not only a `.md` file. The file must still read as a plan.
+
+One stale sentence is left for #253. Line 16 of ADR-ART-C says that ADR-ART-B has no link yet.
+
+## Tests
+
+`npm run typecheck` and `npm test` pass in `cstack/`, with 1,954 tests. Each of the six negative criteria has a test that fails without its code.
+
+Fixes #252
+````
 
 ## Documentation
 
@@ -468,11 +505,12 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- `cstack next --done independent-review` refused the first time, because I wrote the line as `**Independent review:**` in bold. The guide asks for a line that starts with the words, so I removed the bold marks.
+- The first `cstack tracker move '#252' --to "in progress" --tracker github` printed "Moved '#252' to "in progress"." and the shell tool reported it as exit code 1, yet my `echo $?` showed 0. The label was set, so I went on. This looks like the known case from the run of #248.
+- The full `npm test` took 259 and 274 seconds, longer than the 90 seconds that the conventions file gives. Three other sub-agents were reviewing at the same time.
+- The implementer of unit 4 and the CTO advisor both ran the whole suite, so the suite ran about four times in this run.
 
 ## Hand-off log
-
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
 - 2026-12-16, executor, build phase: moved ticket #252 to "in progress" with `cstack tracker move`, committed the plan file, ran `npm ci` in `cstack/`, and built units 1 to 4 with one implementer each. All four units have a commit with their `Cstack-Unit` trailer. The implementer of unit 2 reported that `cstack next --done ticket` on an already approved plan now says "ticket is already done" and hands over to the executor, and that `warnForRun()` stays because `next` and `report submit` still call it.
 
@@ -525,3 +563,4 @@ The user approved the plan of four units at the approval gate, through the coord
 ### Architecture options
 
 There was no real choice, so no blueprint was drawn. No new decision since the question round.
+- 2026-12-16, executor, later phases: reviewed the branch with four reviewers and fixed one duplicate `repositoryRoot()`. Ran the independent review, which made two documentation fixes. Found the target branch unmoved. Saved the comments for #252, #253, #254 and #275 as waiting comments. Wrote the after-build briefing, found no open question, drafted the pull request, and closed the build with a done report.
