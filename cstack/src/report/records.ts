@@ -1,5 +1,5 @@
 // WHY: these kinds write only state.json (ADR-ART-B). They never read the plan file, so a run with no plan can record them.
-import { MOMENTS, RunStateError, TOPICS, readState, writeState, type Moment, type RunState, type Topic, type Verdict } from "../run-state.js";
+import { MOMENTS, RunStateError, TOPICS, readState, waitingStop, writeState, type Moment, type RunState, type Topic, type Verdict } from "../run-state.js";
 import { REPORT_KINDS } from "./reports.js";
 
 export const RECORD_KINDS = ["go", "stop", "send-back", "question", "answer", "no-new-behaviour"] as const;
@@ -41,7 +41,6 @@ export function applyRecord(
   now: Date = new Date(),
 ): RecordResult {
   const { kind, text } = record;
-  if (text.trim() === "") return { ok: false, reason: `A ${kind} report needs a text that is not empty.` };
   const state: RunState | undefined = readState(cwd, run);
   if (!state) throw new RunStateError(`The run ${run} does not exist.`);
   const time = now.toISOString();
@@ -62,7 +61,7 @@ export function applyRecord(
     state.stops = [...(state.stops ?? []), { number, time, topic: topic!, question: text }];
     line = `Opened stop ${number} on the topic ${topic}.`;
   } else if (kind === "answer") {
-    const waiting = state.stops?.find((stop) => stop.answer === undefined);
+    const waiting = waitingStop(state);
     if (!waiting) return { ok: false, reason: "No stop waits for an answer, so the answer was not recorded." };
     waiting.answer = { time, text };
     line = `Recorded the answer to stop ${waiting.number}.`;
