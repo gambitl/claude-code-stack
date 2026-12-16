@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 
-/** The error of a target branch that cannot be used. Its exit code is 3, like the errors of the plan and the settings. */
+/** The error of a target branch that cannot be used. Its exit code is 3, like the errors of the settings. */
 export class TargetBranchError extends Error {
   readonly exitCode = 3;
   constructor(message: string) {
