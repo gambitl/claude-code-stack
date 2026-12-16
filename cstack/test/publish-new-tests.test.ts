@@ -38,7 +38,7 @@ describe("cstack publish runs the new tests on the old code before the push", ()
   const pushedUnits = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"));
   const marker = (env: PublishEnv) => join(runFolder(env.repo, RUN_NAME), "publish-pending");
   const WAYS_OUT =
-    "Write or fix a test that fails without the code of this branch. When the ticket adds no new behaviour, such as a refactoring or a change of documentation, add the line `No new behaviour: <the reason>` to `## Implementation units` in the plan, above the first unit.";
+    "Write or fix a test that fails without the code of this branch. When the ticket adds no new behaviour, such as a refactoring or a change of documentation, record it with `cstack report submit no-new-behaviour`, with the reason on standard input.";
 
   it("refuses a branch whose new and changed tests all pass on the old code, lists the cases and pushes nothing", async () => {
     const env = envWith();
@@ -127,30 +127,12 @@ describe("cstack publish runs the new tests on the old code before the push", ()
     expect(record(env).newTests.result).toBe("stopped");
   });
 
-  it("keeps the plan file on the disk during the check, so cstack marker fix still finds the plan", async () => {
-    const env = envWith();
-    change(env, { "src/value.txt": "bad\n", [NEW]: "case value changed: src/value.txt holds bad\n" });
-    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: { ...env.runner.commands, file: `echo changed >> src/value.txt && ${env.runner.commands.file}` } }), ".cstack/settings.json");
-    const { code } = await run(env, ["--grace", "0"]);
-    expect(code).toBe(5);
-    expect(existsSync(join(env.repo, PLAN_PATH))).toBe(true);
-    const { markerFix } = await import("../src/commands/marker-fix.js");
-    const { out, io } = collect();
-    expect(await markerFix(["--run", RUN_NAME], io, env.repo, 200)).toBe(0);
-    expect(out.stderr).toBe("");
-    expect(existsSync(marker(env))).toBe(false);
-    expect(readFileSync(join(env.repo, "src/value.txt"), "utf8")).toBe("bad\n");
-    expect(existsSync(join(env.repo, PLAN_PATH))).toBe(true);
-    expect(git(env.repo, "status", "--porcelain", "--untracked-files=no").trim()).toBe("");
-  });
-
-  it("runs the test files without a patch when the branch changes only test files and the plan file", async () => {
+  it("runs the test files without a patch when the branch changes only test files", async () => {
     const env = envWith();
     change(env, { [NEW]: "case value changed: src/value.txt holds good\n" });
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(env.runner.log()).toContain(NEW);
     expect(out.stderr).not.toContain("git cannot put back the old code");
-    expect(existsSync(join(env.repo, PLAN_PATH))).toBe(true);
     expect(existsSync(marker(env))).toBe(false);
     expect(record(env).newTests.result).toBe("nothing fails");
     expect(code).toBe(1);
@@ -169,27 +151,11 @@ describe("cstack publish runs the new tests on the old code before the push", ()
     expect(env.runner.log()).not.toContain(NEW);
     expect(out.stdout).toContain("publish: new tests: no new behaviour on commit ");
     expect(out.stdout).toContain(": the change only moves code");
-    expect(out.stdout).not.toContain("was added after the approval of the plan");
+    expect(out.stdout).not.toContain("after the approval of the plan");
     expect(pushedUnits(env)).toHaveLength(1);
     expect(record(env).newTests.result).toBe("no new behaviour");
-    expect(record(env).newTests.late).toBe(false);
-    expect(env.bodies()[0]).toContain("This check did not run, because the plan says that this ticket adds no new behaviour: the change only moves code");
-    expect(env.bodies()[0]).not.toContain("was added after the approval of the plan");
-  });
-
-  it("says that the line was added after the approval of the plan when the approved plan did not hold it", async () => {
-    const env = envWith();
-    commitPlan(env.repo, withLine(readFileSync(join(env.repo, PLAN_PATH), "utf8")), PLAN_PATH);
-    change(env, { "src/value.txt": "bad\n" });
-    const { code, out } = await run(env, ["--grace", "0"]);
-    expect(code).toBe(0);
-    expect(out.stdout).toContain("publish: new tests: no new behaviour on commit ");
-    expect(out.stdout).toContain(": the change only moves code");
-    expect(out.stdout).toContain("publish: new tests: the line No new behaviour was added after the approval of the plan");
-    expect(pushedUnits(env)).toHaveLength(1);
-    expect(record(env).newTests.late).toBe(true);
-    expect(env.bodies()[0]).toContain("adds no new behaviour: the change only moves code");
-    expect(env.bodies()[0]).toContain("The line `No new behaviour:` was added after the approval of the plan.");
+    expect(env.bodies()[0]).toContain("This check did not run, because the run state says that this ticket adds no new behaviour: the change only moves code");
+    expect(env.bodies()[0]).not.toContain("after the approval of the plan");
   });
 
   it("does not run the check when the settings have no testCommands, says so, and pushes", async () => {

@@ -7,7 +7,6 @@ import { commitOnBranch, listUnitCommits } from "../plan/commits.js";
 import { PlanFormatError, readPlan, type PlanRead } from "../plan/read.js";
 import { buildDone, noGoneCommit } from "../phases.js";
 import { checkEndToEnd } from "../publish/end-to-end-tests.js";
-import { lineInApprovedPlan } from "../plan/approved.js";
 import { checkNewTests, newTestLines } from "../publish/new-tests.js";
 import { checkOldTests, oldFailureLines, oldTestLines } from "../publish/old-tests.js";
 import { pushBranch, PublishFailure, readHead, remoteBranchHead, updateBranch } from "../publish/branch.js";
@@ -294,14 +293,13 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         root: located.root,
         runDir: folder,
         targetBranch: plan.header["Target branch"],
-        planFile: located.relative,
         commands: settings.testCommands,
         io: checkIo,
         home: deps.env ? deps.env.HOME : homedir(),
         lock: { path: commitLockPath(located.root), waitMs: DEFAULT_LOCK_WAIT_MS },
         now: deps.now,
         ...(deps.gitTimeoutMs === undefined ? {} : { gitTimeoutMs: deps.gitTimeoutMs }),
-        ...(plan.noNewBehaviour ? { noNewBehaviour: { reason: plan.noNewBehaviour.reason }, lineInApproved: () => lineInApprovedPlan(located.root, located.relative) } : {}),
+        ...(plan.noNewBehaviour ? { noNewBehaviour: { reason: plan.noNewBehaviour.reason } } : {}),
       };
       const fresh = await checkNewTests(checkOptions);
       record.newTests = fresh.record;

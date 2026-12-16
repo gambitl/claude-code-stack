@@ -81,14 +81,14 @@ describe("checksSection", () => {
     expect(text).not.toContain(`: "@types`);
   });
 
-  it("gives the reason of the line No new behaviour, and says when the line was added after the approval of the plan", async () => {
+  it("gives the reason of the line No new behaviour, and never mentions the approval of the plan", async () => {
     const { checksSection } = await load();
     const early = checksSection(newRecord({ result: "no new behaviour", reason: "a rename" }), oldRecord({}));
-    expect(early).toContain("This check did not run, because the plan says that this ticket adds no new behaviour: a rename");
-    expect(early).not.toContain("was added after the approval of the plan");
+    expect(early).toContain("This check did not run, because the run state says that this ticket adds no new behaviour: a rename");
+    expect(early).not.toContain("after the approval of the plan");
     expect(early).toContain("No old test changed, so there was nothing to check.");
-    const late = checksSection(newRecord({ result: "no new behaviour", reason: "a rename", late: true }), oldRecord({ result: "passed" }));
-    expect(late).toContain("The line `No new behaviour:` was added after the approval of the plan.");
+    const late = checksSection(newRecord({ result: "no new behaviour", reason: "a rename" }), oldRecord({ result: "passed" }));
+    expect(late).not.toContain("after the approval of the plan");
     expect(late).toContain("The old version of each test that this branch changed or deleted ran on the final code, and no case fails.");
   });
 

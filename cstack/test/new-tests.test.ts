@@ -119,10 +119,6 @@ describe("newTestLines", () => {
       "publish: new tests: nothing fails on commit abcdef1, 0 file run(s), 0 case(s) fail on an assertion, 0 case(s) fail with an error, 0 case(s) pass on the old code",
     );
     expect(newTestLines({ ...base, result: "no test file", runs: [] })).toEqual(["publish: new tests: no test file on commit abcdef1"]);
-    expect(newTestLines({ ...base, result: "no new behaviour", runs: [], reason: "a rename", late: true })).toEqual([
-      "publish: new tests: no new behaviour on commit abcdef1: a rename",
-      "publish: new tests: the line No new behaviour was added after the approval of the plan",
-    ]);
     expect(newTestLines({ ...base, result: "no new behaviour", runs: [], reason: "a rename" })).toEqual([
       "publish: new tests: no new behaviour on commit abcdef1: a rename",
     ]);

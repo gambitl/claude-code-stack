@@ -25,7 +25,7 @@ export function parseWorktreeList(text: string): WorktreeEntry[] {
 }
 
 const execFileAsync = promisify(execFile);
-export const GIT_OPTIONS = ["--literal-pathspecs", "-c", "color.ui=never", "-c", "log.showSignature=false", "-c", "log.follow=false"];
+const GIT_OPTIONS = ["--literal-pathspecs", "-c", "color.ui=never", "-c", "log.showSignature=false", "-c", "log.follow=false"];
 
 export async function git(cwd: string, args: string[]): Promise<string> {
   const { stdout } = await execFileAsync("git", [...GIT_OPTIONS, ...args], {
@@ -33,16 +33,6 @@ export async function git(cwd: string, args: string[]): Promise<string> {
     maxBuffer: 256 * 1024 * 1024,
   });
   return stdout;
-}
-
-// The header is every line before the first line that starts with "## ".
-// Returns the text after the first "<key>:" line of the header, or undefined when there is none.
-export function headerValue(text: string, key: string): string | undefined {
-  for (const line of text.split("\n")) {
-    if (line.startsWith("## ")) return undefined;
-    if (line.startsWith(`${key}:`)) return line.slice(key.length + 1).trim();
-  }
-  return undefined;
 }
 
 /** Why the minutes of a run are missing. Each reason has one fixed sentence in the command. */
