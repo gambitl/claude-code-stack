@@ -302,7 +302,38 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): warn once when cstack measure falls back to the folder of the call
+
+````markdown
+## What this changes
+
+`cstack measure` now prints one fixed warning on standard error when it counts the sessions of the folder where you called it, instead of the worktree of the run. Before this change, it did that in silence.
+
+The command falls back in two cases. In the first, the run state records a branch, but no listed worktree is on that branch. In the second, a worktree is on the branch, but its folder was deleted. Git still lists such a worktree, so the command used to keep the folder of the call without saying so.
+
+The warning is this sentence, printed once before the counts: "cstack measure: Warning: the worktree on the branch of this run cannot be found, so the command counts the sessions of the folder where you called it."
+
+## Decisions
+
+- The sentence is the same in both cases. It holds no path, no branch name and no run name, as ADR-ART-B asks.
+- The command sets a flag in the two places where it falls back. It never compares the chosen folder with the folder of the call, so the worktree of the call itself, such as `main` called from the main folder, prints no warning.
+- A run state with no branch, or with an empty branch, prints no warning. That case is expected for an older run state.
+- Standard output and the exit code do not change. There is no new export, option or exit code.
+
+## Files
+
+- `cstack/src/commands/measure.ts` holds the change.
+- `cstack/test/measure-worktrees.test.ts` has five new cases. They cover both fallbacks, the exact sentence, the cases with no warning, and the absence of paths and names.
+- `README.md`, section "Measure a run", has two new sentences about the warning.
+
+## Review
+
+Four reviewers and the independent reviewer found nothing to fix, and no judgment call needs your attention. The plan file is `docs/plans/2026-12-16-284-warn-when-cstack-measure-falls-back-to-the-folder-of-the-call.md`.
+
+One thing to know: once the worktree of a run is deleted, for example after its merge, measuring that run warns each time. The numbers then come from the folder of the call. Measure a run while its worktree still exists.
+
+Fixes #284
+````
 
 ## Documentation
 
