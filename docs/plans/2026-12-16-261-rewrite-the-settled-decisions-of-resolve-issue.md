@@ -397,11 +397,11 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+Nothing this time.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-16: Build phase. Moved ticket #261 to "in progress" with cstack tracker move. Committed the plan file. Unit 1 was built by one implementer (commit d02b823) with no escalation; typecheck and the full test suite passed.
 
 ## History
 
