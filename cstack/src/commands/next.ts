@@ -5,7 +5,7 @@ import type { Io } from "../io.js";
 import { localTime } from "../local-time.js";
 import { PHASES, type PhaseName } from "../phases.js";
 import { setHeaderValues } from "../plan/header-write.js";
-import { factProblems } from "../plan/approval.js";
+import { factProblems } from "../facts.js";
 import { readPlan } from "../plan/read.js";
 import { clearCurrentRun, isDone, markDone, markStarted, missingToStart, nextPhase, phaseContext } from "../run-progress.js";
 import { locateRun, planOfFlag, planOfRun, repositoryRoot } from "../run-locate.js";
@@ -168,7 +168,7 @@ export function next(args: string[], io: Io, options: NextOptions): number {
         io.stdout(`${closed} is already done.\n`);
       } else {
         // WHY: the check of the facts needs the repository root, which PhaseContext does not carry (plan of ticket #102).
-        const missing = [...missingToStart(closed, state, context), ...(phase?.done?.(context) ?? []), ...(closed === "plan" ? factProblems(located.root, plan.facts) : [])];
+        const missing = [...missingToStart(closed, state, context), ...(phase?.done?.(context) ?? []), ...(closed === "plan" ? factProblems(located.root, plan.facts, "plan") : [])];
         if (missing.length > 0) {
           io.stderr(`cstack: the phase ${closed} cannot be closed.\n${missing.map((m) => `${m}\n`).join("")}`);
           return 1;

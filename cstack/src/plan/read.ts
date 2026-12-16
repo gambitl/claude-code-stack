@@ -136,15 +136,11 @@ export interface NegativeCriterion {
   text: string;
 }
 
-export type FactSource =
-  | { kind: "file"; path: string; line: number; quote: string }
-  | { kind: "user"; date: string };
+import { readFactLine, realDate, type Fact, type FactSource } from "../facts.js";
 
-export interface PlanFact {
-  line: number;
-  text: string;
-  source: FactSource;
-}
+export type PlanFact = Fact;
+export type { FactSource };
+export { realDate } from "../facts.js";
 
 export interface TicketChange {
   line: number;
@@ -350,23 +346,6 @@ function contentLines(region: Region, first: number, last: number) {
   return found;
 }
 
-function pathProblem(path: string): string | undefined {
-  if (!/^[A-Za-z0-9._/@+-]+$/.test(path)) {
-    return `The path \`${path}\` holds a character that a unit path does not allow. Use ASCII letters, digits and . _ - / @ + only.`;
-  }
-  if (path.startsWith("/")) return `The path \`${path}\` starts with /. A unit path is relative to the repository root.`;
-  if (path.startsWith("-")) return `The path \`${path}\` starts with -. A unit path never starts with a dash.`;
-  if (path.endsWith("/")) return `The path \`${path}\` ends with /. Name a file.`;
-  if (path.split("/").some((part) => part === "" || part === "." || part === "..")) {
-    return `The path \`${path}\` has an empty, . or .. part (the .. part leaves the repository).`;
-  }
-  // Git runs the hooks in .git, and macOS treats .GIT as the same folder.
-  if (path.split("/").some((part) => part.toLowerCase() === ".git")) {
-    return `The path \`${path}\` has a .git part. A unit never writes inside the git folder.`;
-  }
-  return undefined;
-}
-
 const UNIT_FIELDS = ["Minimum code", "Refactor", "Commit message", "Depends on", "Design specification", "Blocked", "Worktree"];
 const REQUIRED_FIELDS = 4;
 const FIELD_LINE = /^- (Minimum code|Refactor|Commit message|Depends on|Design specification|Blocked|Worktree):(?: (.*))?$/;
@@ -539,47 +518,12 @@ function readNegativeCriteria(region: Region, section: PlanSection | undefined):
   return criteria;
 }
 
-// The rest of a fact line after ` Source: `: a whole valid source, or the reason it is not one.
-function readSource(rest: string): FactSource | string {
-  if (rest.startsWith("the user")) {
-    const user = /^the user, on (.+)$/.exec(rest);
-    if (!user) return "A user source is `Source: the user, on <YYYY-MM-DD>`.";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(user[1])) return `The date \`${user[1]}\` of a user source is not in the form YYYY-MM-DD.`;
-    return { kind: "user", date: user[1] };
-  }
-  const file = /^`([^`]*)`, line (\d+): "(.+)"$/.exec(rest);
-  if (!file) {
-    return 'A file source is `Source: `<path>`, line <n>: "<the quoted text>"`. The quoted text is not empty and ends the line.';
-  }
-  const line = Number(file[2]);
-  if (line < 1) return "The line number of a file source is a number from 1.";
-  const problem = pathProblem(file[1]);
-  if (problem) return problem;
-  return { kind: "file", path: file[1], line, quote: file[3] };
-}
-
 function readFacts(region: Region, section: PlanSection | undefined): PlanFact[] {
   const facts: PlanFact[] = [];
-  const SOURCE = " Source: ";
   for (const { line, text } of listLines(region, section, "a fact")) {
-    const row = text.trimEnd();
-    const form = "A fact line is `- <the fact> Source: <the source>`.";
-    if (!row.startsWith("- ")) {
-      region.problems.push({ line, rule: form });
-      continue;
-    }
-    // The source starts at the first ` Source: ` whose rest is a whole valid source.
-    let firstReason: string | undefined;
-    let found: PlanFact | undefined;
-    for (let at = row.indexOf(SOURCE); at !== -1 && !found; at = row.indexOf(SOURCE, at + 1)) {
-      const factText = row.slice(2, at).trim();
-      const source = readSource(row.slice(at + SOURCE.length));
-      if (typeof source === "string") firstReason ??= source;
-      else if (factText === "") firstReason ??= "The fact text is empty.";
-      else found = { line, text: factText, source };
-    }
-    if (found) facts.push(found);
-    else region.problems.push({ line, rule: firstReason ?? `The fact has no \` Source: \`. ${form}` });
+    const fact = readFactLine(text);
+    if (typeof fact === "string") region.problems.push({ line, rule: fact });
+    else facts.push({ line, ...fact });
   }
   return facts;
 }
@@ -598,13 +542,6 @@ function readTicketChanges(region: Region, section: PlanSection | undefined): Ti
     changes.push({ line, text: parsed[1].trim(), question: Number(parsed[2]) });
   }
   return changes;
-}
-
-export function realDate(date: string): boolean {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  if (!m) return false;
-  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  return d.toISOString().slice(0, 10) === date;
 }
 
 function readQuestions(region: Region, section: PlanSection | undefined): BlockingQuestion[] {
