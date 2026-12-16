@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { measure } from "../src/commands/measure.js";
@@ -107,5 +107,36 @@ describe("the marker warning of cstack measure", () => {
     expect(stderr).not.toContain("someone-pending");
     expect(stderr).not.toContain("left.txt");
     expect(stderr).not.toContain(" 2 ");
+  });
+
+  it.skipIf(process.getuid?.() === 0)("goes on and prints no path when a file of the marker cannot be read", async () => {
+    const dir = repo();
+    const home = join(dir, "empty-home");
+    mkdirSync(home);
+    writeState(dir, "2", {
+      format: RUN_FORMAT,
+      writtenBy: "0.8.0",
+      run: "2",
+      ticket: "#2",
+      phases: { understand: { startedAt: "2026-03-01T10:00:00+00:00", doneAt: "2026-03-01T10:00:00+00:00" }, deliver: { doneAt: "2026-03-01T11:35:00+00:00" } } as never,
+    });
+    const marker = join(runFolder(dir, "2"), "someone-pending");
+    mkdirSync(marker, { recursive: true });
+    writeFileSync(join(dir, "left.txt"), "now\n");
+    writeFileSync(join(marker, "marker.json"), JSON.stringify({ fingerprints: { "left.txt": "0".repeat(64) } }));
+    chmodSync(join(dir, "left.txt"), 0);
+    try {
+      const { out, io } = collect();
+      const code = await measure(["--run", "2", "--home", home], io, dir);
+      expect(code).not.toBe(2);
+      expect(out.stderr).toContain(SENTENCE);
+      for (const text of [out.stdout, out.stderr]) {
+        expect(text).not.toContain(dir);
+        expect(text).not.toContain("left.txt");
+        expect(text).not.toContain(".git");
+      }
+    } finally {
+      chmodSync(join(dir, "left.txt"), 0o644);
+    }
   });
 });

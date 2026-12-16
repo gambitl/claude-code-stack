@@ -78,7 +78,13 @@ export async function measure(args: string[], io: Io, cwd: string = process.cwd(
     }
     throw error;
   }
-  if (reviewMarkers(located.root, located.folder, false).others.length > 0) {
+  let markersLeft: boolean;
+  try {
+    markersLeft = reviewMarkers(located.root, located.folder, false).others.length > 0;
+  } catch {
+    markersLeft = true;
+  }
+  if (markersLeft) {
     io.stderr(
       "cstack measure: Warning: a temporary patch of this run did not finish, and its files may not be back. Run cstack marker fix with the same --run to put them back.\n",
     );

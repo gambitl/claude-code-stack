@@ -556,6 +556,24 @@ describe("cstack measure", () => {
       expect(code).toBe(1);
     });
 
+    it("gives the same output for a run state that names a plan, committed or missing", async () => {
+      const plain = readyRun();
+      const base = await measureRun(plain.repo, plain.home);
+      for (const committed of [false, true]) {
+        const { repo, home } = readyRun();
+        if (committed) {
+          mkdirSync(join(repo, "docs/plans"), { recursive: true });
+          writeFileSync(join(repo, "docs/plans/plan.md"), "# Plan\n\nStatus: ready for review\n");
+          git(repo, ["add", "."]);
+          git(repo, ["commit", "-q", "-m", "plan"], "2026-03-01T10:00:00+00:00");
+        }
+        writeRun(repo, phases("2026-03-01T09:00:00+00:00", "2026-03-01T10:00:00+00:00", "2026-03-01T11:20:00+00:00"), { plan: "docs/plans/plan.md" } as never);
+        const { out, code } = await measureRun(repo, home);
+        expect(out).toEqual(base.out);
+        expect(code).toBe(base.code);
+      }
+    });
+
     it("exits with 1 and one fixed sentence for a run state that cannot be read", async () => {
       const repo = realpathSync(makeRepo());
       const folder = runFolder(repo, "12");
@@ -697,6 +715,8 @@ describe("cstack measure", () => {
         }
         expect(text).not.toMatch(/\bfetch\s*\(/);
         expect(text).not.toMatch(/from\s+["'][^"']*\/plan\//);
+        expect(text).not.toMatch(/import\s*\(\s*["'][^"']*\/plan\//);
+        for (const word of ["planOfRun", "readPlan", ".state.plan"]) expect(text).not.toContain(word);
       }
     });
   });
