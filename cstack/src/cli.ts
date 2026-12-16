@@ -8,6 +8,7 @@ import { hookPreToolUse } from "./commands/hook-pre-tool-use.js";
 import { markerFix } from "./commands/marker-fix.js";
 import { measure } from "./commands/measure.js";
 import { next } from "./commands/next.js";
+import { pageHtml } from "./commands/page-html.js";
 import { pageSave } from "./commands/page-save.js";
 import { publish } from "./commands/publish.js";
 import { readStdin, reportSubmit } from "./commands/report-submit.js";
@@ -57,7 +58,7 @@ export const HANDLERS: Record<string, (args: string[], io: Io) => number | Promi
   marker: (args, io) => dispatchSubcommand("marker", args, io, { fix: (a, i) => markerFix(a, i) }),
   measure: (args, io) => measure(args, io),
   next: (args, io) => next(args, io, { cwd: process.cwd(), packageRoot }),
-  page: (args, io) => dispatchSubcommand("page", args, io, { save: (a, i) => pageSave(a, i) }),
+  page: (args, io) => dispatchSubcommand("page", args, io, { save: (a, i) => pageSave(a, i), html: (a, i) => pageHtml(a, i) }),
   skills: (args, io) => skills(args, io, { home: homedir(), packageRoot }),
   publish: (args, io) => publish(args, io),
   report: (args, io) =>

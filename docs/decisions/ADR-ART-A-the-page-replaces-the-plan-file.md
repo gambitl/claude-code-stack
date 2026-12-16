@@ -37,6 +37,10 @@ A visual is an SVG file or a small HTML file next to the page. The page names it
 
 The HTML file of #255 escapes all text. It shows each SVG file as an image, and it shows each sketch in a frame that cannot run a script. It carries a policy that forbids every script and every network access. It shows only the visuals that the page reader returns, from `<run folder>/page/`. It treats every other image syntax of markdown as text, such as a reference-style image. It never opens a path that the page reader did not check.
 
+### The HTML file
+
+The command `cstack page html` builds the HTML file in `<run folder>/page.html`. The CTO review of #255 set its rules on 2026-12-15. The file holds everything it shows. Each SVG goes in as a `data:` address inside `<img>`. Each sketch goes in through the `srcdoc` attribute of a frame with `sandbox=""`, so it cannot run a script. A frame that loaded a separate file with `src` would not inherit the Content Security Policy of the page, and a sketch could then load fonts or images from the network. The policy is a `<meta>` tag, and it is the first element of `<head>`, because a browser applies such a policy only to the parts of the page that come after it. It forbids every script and every network access, and it allows only the style inside the file and the images of `data:` addresses. The converter escapes first and adds tags second. One function escapes every text and every attribute value, the sketch inside `srcdoc` included. The converter never copies a tag or an attribute from the page, and only `https://` links stay links. The file shows a visual only on the line where the page reader found it.
+
 ### Where the page lives
 
 The page and its visuals live in `<run folder>/page/`. They change only through `cstack page save`. This command writes only in that folder, and it writes each file through a temporary file and a rename.

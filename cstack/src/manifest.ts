@@ -145,6 +145,19 @@ export const COMMANDS: CommandEntry[] = [
     built: true,
   }),
   runCommand({
+    usage: "cstack page html [--run <name>]",
+    summary: "Lay out the stored page of the run, its visuals and the state of the run as one HTML file, and print its path.",
+    exitCodes: {
+      0: OK,
+      1: "Refused: no page is stored for the run yet. The message names cstack page save.",
+      2: USAGE,
+      3: INVALID,
+    },
+    file: "page-html.ts",
+    ticket: 255,
+    built: true,
+  }),
+  runCommand({
     usage: "cstack publish [--timeout <minutes>] [--poll <seconds>] [--grace <seconds>] [--checks-only] [--run <name>]",
     summary: "Push once, open the pull request and wait for its checks.",
     flags: ["--timeout", "--poll", "--grace", "--checks-only"],
