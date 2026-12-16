@@ -130,11 +130,9 @@ export interface NegativeCriterion {
 }
 
 import { scan, type MarkdownHeading, type MarkdownProblem } from "../markdown-scan.js";
-import { readFactLine, realDate, type Fact, type FactSource } from "../facts.js";
+import { readFactLine, realDate, type Fact } from "../facts.js";
 
 export type PlanFact = Fact;
-export type { FactSource };
-export { realDate } from "../facts.js";
 
 export interface TicketChange {
   line: number;

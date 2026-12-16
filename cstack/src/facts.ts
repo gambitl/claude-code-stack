@@ -12,7 +12,7 @@ export interface Fact {
   source: FactSource;
 }
 
-export function pathProblem(path: string): string | undefined {
+function pathProblem(path: string): string | undefined {
   if (!/^[A-Za-z0-9._/@+-]+$/.test(path)) {
     return `The path \`${path}\` holds a character that a unit path does not allow. Use ASCII letters, digits and . _ - / @ + only.`;
   }
