@@ -394,7 +394,37 @@ Independent review: none. The reviewer changed nothing. Judgment calls for the p
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+The file of settled decisions of resolve-issue now describes the run of four phases, and it does what the ticket asks. The six reversed decisions are gone, and the two protections that the CTO review block keeps are there. ADR-ART-C and ADR-ART-D each have their line with a full link, and the table of models lists only the roles of ADR-ART-D. I ran the five test files that read this file once more, and their 54 tests pass. The branch is up to date with `main`.
+
+**What to watch**
+
+- The file already describes the new run, while the code is still halfway there. The line on the single push says that the hook refuses every other `git push`. The hook still asks you when the old build agent pushes. `code-explorer.md` and `code-architect.md` also stay on disk until the ticket that removes the old prompts (#263). The epic accepts this halfway state until A3.
+- The new test compares the table with the header of `pr-reviewer.md`, which the ticket that rewrites the independent reviewer (#258) changes in parallel. Its brief says that it keeps Opus and the high level. Check that header when you read #258, because a change there breaks this test after both merges.
+- No test checks the "Inputs" column of the table, which is a copy of ADR-ART-D. If the ticket that writes the deliver guide (#262) changes what the lead session gives the builder, the copy will drift silently.
+
+**What changed since the plan**
+
+The review added a seventh test case. It refuses the words "approval gate", "copied verbatim" and "before the plan" in any decision line. This guard is light, because it looks for only these three phrases. The pattern of the removed roles now also catches "implementation unit".
+
+#### Details
+
+What was built matches Unit 1 of the plan. `cstack/skills/resolve-issue/settled-decisions.md` holds the block of the plan word for word, with the 22 dated lines of "Lessons applied" unchanged after the new introduction. `cstack/test/settled-decisions.test.ts` holds the six planned cases and one more. The case of `cstack/test/guides/orca-worker.test.ts` on the old line 39 now checks the new line on a question for a person outside the run. I ran `settled-decisions.test.ts`, `guides/orca-worker.test.ts`, `no-graphify.test.ts`, `pack.test.ts` and `skills-package.test.ts` on the branch: 5 files and 54 tests pass. The review log reports the full suite at 2114 passing tests. `git rev-list --left-right --count origin/main...HEAD` gives 0 behind and 8 ahead after a fetch.
+
+The earlier questions are all resolved. The line on the hand-off to the builder points to the table and does not list the inputs again, as the user chose on 2026-12-16. The line on a question for a person outside the run says that it is stricter than ADR-ART-C on purpose and gives the reason, as the user chose on 2026-12-16. The three negative criteria are checked by the cases "drops the decisions that the run of four phases reverses", "does not bring a reversed decision back under other words" and "lists the builder, the CTO advisor and the independent reviewer, and no role that ADR-ART-D removes".
+
+The file runs ahead of the code on two points, and both are expected. The line on the single push says that the hook refuses any other `git push` during a run. `cstack/src/hook/git-rules.ts`, line 76, says "Refuses `git push` for every agent but the executor, which the user is asked about.", and line 89 gives the executor the decision "ask". The plan chose to drop that clause, under `## Decisions`, because the executor goes in this epic. The file also says that the helpers that explore or design have no prompt file, while `code-explorer.md` and `code-architect.md` stay in `cstack/skills/resolve-issue/agents/` until #263. Decision 9 of epic #245 accepts a `main` that is half moved between two merges of A2, and no version ships before A3. The default, if nobody acts, is that the ticket that rewrites the hook for the new roles and #263 close both gaps. I found no guide, prompt or source file that names `settled-decisions.md`, so nothing else reads these lines.
+
+The test of the models reads the header of `cstack/skills/resolve-issue/agents/pr-reviewer.md`, which says `model: opus` and `effort: high` on lines 4 and 5, both on `origin/main` and on this branch. #258 rewrites that prompt in parallel, and its brief says that it keeps both values. If it changes them, the case "gives each role with a prompt file the model and the thinking level of the header of its prompt" fails on `main` after both merges, and the fix is a one-cell change of the table. #263 cannot break this test, because the case skips a row whose prompt file is missing and the table names none of the prompts that #263 removes.
+
+The "Inputs" column of the table is a copy of the table of ADR-ART-D, section "The four roles that stay", and no test compares the two. The before-plan block already raised it, and the first comment on the ticket asks for the copy, so I do not reopen it. The comment left on #262 covers the stricter rule on questions, but not this column. The independent reviewer of #262 is the right place to catch a drift.
+
+The added case "does not bring a reversed decision back under other words" matches only `/approval gate|copied verbatim|before the plan/i`. It does not catch a reversed rule written in new words, such as "the user approves the plan". The negative criterion is still met, because the reviewers read every line, and a stronger guard would need a reader, not a pattern. The role pattern changed from "implementer" to "implement", so a row named "implementation unit" also fails.
+
+I found no new question for a person outside the run, and no new blocking question.
+
+I checked security and authorization, data model lock-in, scale and performance, failure modes and rollback, user-facing edge cases, operations and cost, and reversibility, and found nothing: the change is one prose file and two test files that no source code reads, and a git revert undoes it. Hidden coupling gave the three points above.
 
 ## Non-blocking questions
 
