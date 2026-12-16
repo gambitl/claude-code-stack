@@ -414,6 +414,8 @@ none
 
 <one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
 
+- 2026-12-16, executor, build phase: moved ticket #252 to "in progress" with `cstack tracker move`, committed the plan file, ran `npm ci` in `cstack/`, and built units 1 to 4 with one implementer each. All four units have a commit with their `Cstack-Unit` trailer. The implementer of unit 2 reported that `cstack next --done ticket` on an already approved plan now says "ticket is already done" and hands over to the executor, and that `warnForRun()` stays because `next` and `report submit` still call it.
+
 ## History
 
 <!-- How the decisions were reached. Helpers skip this part unless their prompt says otherwise. -->
