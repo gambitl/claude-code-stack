@@ -408,7 +408,44 @@ Judgment calls for the pull request body:
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+Each run now takes the name of its ticket, so ticket 252 lives in the folder `runs/252`. Every command except `cstack next` takes `--run` instead of `--plan`. The run state moved to version 2, a run of version 1 is refused, and ADR-ART-B is written. It does what the ticket asked: each of the six negative criteria has a test, and I ran the whole suite again myself. The type check passes and 1,954 tests pass.
+
+**What you need to do.**
+
+- Until A3 releases 0.8.0, do not install the build of `main` while a run started with 0.7.0 is open in any worktree. The new hook would ask you on every tool call in that worktree, and that run cannot finish with the new version.
+
+**What to watch.**
+
+- When `cstack publish` replays the old test files on the new code, those that pass `--plan` will fail. This is expected, and it does not block the push. Look closer only at a failure that has nothing to do with `--plan` or the old lookup of the plan file.
+- All the worktrees of one clone now share the run of a ticket. If you ever run two attempts of the same ticket at the same time, use two clones, not two worktrees of one clone. Otherwise they share one state and one pull request link.
+
+**What changed since the plan.**
+
+- `warnForRun()` stays, because `cstack next` and `cstack report submit` still call it with the run name. Only `cstack measure` lost the warning, as you decided.
+- The independent review fixed the README, which still said that `cstack measure` warns, and added one sentence about `..` to ADR-ART-B.
+- `cstack next --plan` now accepts any readable file of the repository, not only a `.md` file. The file must still read as a plan.
+
+#### Details
+
+Result of the build. The branch has four unit commits, one fix after the review and the documentation commits. I ran `npm run typecheck` and `npm test` in `cstack/` on commit `722d305a`: the type check passes, and vitest reports 108 files and 1,954 tests passed, in 274 seconds. `runName()` is in `cstack/src/run-state.ts` (around line 108), `locateRun()` and `planOfRun()` are in `cstack/src/run-locate.ts`, and `cstack/src/plan/locate.ts` is gone with its two test files.
+
+Installing the build of `main` before A3 (a person's action). The hook reads `current-run` before anything else, and a text that ends with `.md` makes `readCurrentRun()` throw `RunStateError` (`cstack/src/run-state.ts`, in `readCurrentRun()`). The hook then answers "ask" for every tool call (`cstack/src/commands/hook-pre-tool-use.ts` line 54). The guard of `hooks.json` only checks that `current-run` exists. So a worktree with an open or abandoned 0.7.0 run gets a question on each call once a build of this branch is installed. The same trap happened at the move to 0.5.0, when 0.4.1 runs left `current-run` behind. The message now gives two ways out: finish the run with 0.7.0, or delete `cstack/current-run` in the git folder of the worktree. `cstack next --new` also clears it, because it runs before `readCurrentRun()` (`cstack/src/commands/next.ts` line 118). Decision 9 of the epic says no version is released before A3, and the runs of this epic use the installed 0.7.0, so this only bites if someone installs a build of `main` early. By default nothing happens. US-12 AC1 already asks the release notes of 0.8.0 to say that a 0.7.0 run cannot finish with 0.8.0. I suggest those notes also name `cstack next --new` as the way to leave such a run.
+
+The old tests replayed by `cstack publish`. `## Decisions` already says that such failures are information and never block the push, and that the pull request reports what `cstack publish` really printed. The failures I expect come from the old versions of `next.test.ts`, `publish.test.ts`, `report.test.ts`, `marker-fix.test.ts`, `marker-warning.test.ts`, `hook.test.ts`, `tracker/comment-after-publish.test.ts` and the deleted `plan/locate*.test.ts`. They pass `--plan` or import `plan/locate.ts`. A failure outside this list deserves a look before the merge.
+
+One run per ticket for each clone. The run folder sits under the common git folder, so every worktree of a clone sees it (ADR-SIC-B line 41). Before this ticket, the folder took the name of the dated plan file. Now it takes the ticket key. A second start of the same ticket with another plan path is refused with exit code 1 (`cstack/src/commands/next.ts` line 138). A second start with the same plan path keeps the run on purpose, so a resume works (line 142). Two parallel attempts of one ticket in two worktrees of one clone would then share `state.json`, `publish.json` and `reports/`, including the link of the other attempt's pull request. One ticket runs in one worktree in this repository's waves, so this is only a risk for experiments, such as comparison runs. I could not check how those are laid out, because I may not read them. By default nothing changes.
+
+Case of run names on macOS. The file system of macOS ignores case, so `ABC-12` and `abc-12` share one folder. The review log already lists it for the pull request. GitHub keys are numbers, and Jira and Linear keys are uppercase, so I raise nothing more.
+
+What changed since the plan. `warnForRun()` stays (`cstack/src/temporary-patch.ts` line 205), called by `cstack/src/commands/next.ts` line 153 and `cstack/src/commands/report-submit.ts` line 74 with the run name. The plan said to remove it only when no caller was left, so this follows the plan. The reviewer commit 227129d3 changed the README, and 09392d2c added the sentence on `..` to ADR-ART-B. The check of the plan path in `planOfFlag()` (`cstack/src/run-locate.ts`, `checkedPlan()`) keeps the file inside the repository and readable, but no longer asks for `.md`, which `planFileName()` used to enforce. `readPlan()` must still parse it, and the security reviewer declined it at confidence 50. The implementer of unit 2 also reported that `cstack next --done ticket` on an already approved plan prints "ticket is already done", and updated its test.
+
+How the earlier questions were resolved. The question on `cstack measure` was answered "drop the warning until A2": `cstack/src/commands/measure.ts` no longer calls `warnForRun()`, the two cases of `cstack/test/marker-warning.test.ts` are gone, and ADR-ART-B has a section "The measure command". The question on a second start was answered "refuse with exit code 1": `next.ts` line 138 prints the agreed message and writes nothing, and `next.test.ts` checks it. The question on quotes was answered "yes": `cstack/guides/resolve-issue/ticket.md` line 48 reads `cstack next --done ticket --run '<key>' --plan <plan file>`, and `skill-size.test.ts` passes. The point on the hook message was accepted: the fixed sentence is at `hook-pre-tool-use.ts` line 54, and `hook.test.ts` checks it.
+
+A stale sentence outside the ticket. `docs/decisions/ADR-ART-C-when-a-run-stops-for-the-maintainer.md` line 16 says that ADR-ART-A and ADR-ART-B "have no link here". ADR-ART-B now exists. The conventions reviewer declined the fix as outside this ticket. The ticket that writes ADR-ART-A (#253) can link both records in that sentence at once. This is not a question for a person, and it changes nothing in this ticket.
+
+No new question came up after the build, either blocking or non-blocking. I checked security, the data model, scale, failure and rollback, edge cases, operations and cost, reversibility and hidden coupling. I found nothing beyond the points above for scale, cost, or the data model, whose shape ADR-ART-B and the CTO review of the ticket already lock.
 
 ## Non-blocking questions
 
