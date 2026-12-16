@@ -401,7 +401,39 @@ Independent review: one fix, in commit f6be0e11. `listCommitFiles()` in `cstack/
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+`cstack publish` now takes the title and the body of the pull request from the stored page. It takes the branch, the target branch, the stops and the "no new behaviour" line from the run state, and it never opens the plan file. It does what the ticket asked, plus the refusal you added for a "no new behaviour" line recorded after the newest independent review. I ran the type check and the full suite on the branch, and all 2,119 tests pass. The branch also merges with today's `main` and with the open pull request of the `cstack measure` warning (#284) without a conflict.
+
+**What to watch.**
+
+- Once this merges, `cstack publish` on `main` refuses every run of the new shape until the ticket that switches the run to four phases (#262) records the branches. The epic accepts this, and nothing ships before A3, but do not try a real push with a build of `main` in between.
+- The check of the old tests no longer runs the earlier version of a test that the branch wrote and then changed. Only the independent reviewer catches a weakened assertion now. Its prompt, merged with #258, asks for exactly that check, so make sure its next reports really mention it.
+- The new reader of the stored page reports any read error, such as a permission problem, as "no page is stored". If that message appears while the page is there, look at the file rights first.
+
+**What changed since the plan.**
+
+- The independent reviewer also removed `listCommitFiles()`, which had no caller left. The plan had said it stays.
+
+#### Details
+
+The build follows the plan. Units 1 to 7 are in commits 2878cab8, a6f5e655, 92c1f12b, 922fcf0e, 2a2edae6, 6f6575bb and cfde6c20, with one review fix in b8de7f1a and one independent-review fix in f6be0e11. I ran `npm run typecheck` and `npm test` in `cstack/` on HEAD bec70bff: the type check is clean and 121 files with 2,119 tests pass in 80 seconds. `git merge-tree --write-tree HEAD origin/main` and the same command against the head of `gambitl/measure-fallback-warning` (pull request #286, ticket #284) both return a tree with no conflict. The only files that #261 changed on `main` since this branch started are `cstack/skills/resolve-issue/settled-decisions.md`, its test, `cstack/test/guides/orca-worker.test.ts` and its own plan and retrospective, and none of them overlaps this branch.
+
+Blocking question 1, about a "no new behaviour" line recorded after the newest independent review, is resolved as the user decided. `brokenRules()` in `cstack/src/commands/publish.ts` refuses when `Date.parse()` of the line is greater than `Date.parse()` of the newest report from `newestReviewerReport()`, with the message that `## Decisions` fixes. The case "refuses a line no new behaviour that the run state recorded after the newest report of the independent reviewer" covers it (`cstack/test/publish-refusals.test.ts`, line 65). The seven defaults of the question round are all in the code as written. The point of the first briefing about `headerValue()` and #284 is resolved too: the branch of #284 uses neither `headerValue()` nor `GIT_OPTIONS` outside `cstack/src/measure/moments.ts`, so removing them is safe. The point about `--checks-only` stands as written before the plan: the three new refusals and the branch fields apply to it too, because `brokenRules()` runs before the option is read.
+
+The refusal of every new-shape run on `main` comes from the two lines of `brokenRules()` that refuse a missing `branch` or `targetBranch`. `recordBranches()` in `cstack/src/run-state.ts` exists, and no command calls it before #262. The epic accepts the gap (decision 9 of 2026-12-15, no release before A3), and the comment that this run left on #262 says so. Nothing breaks for the runs that use the installed 0.7.0, which still reads the plan.
+
+The second group of the old tests went with the units, as the CTO review of the ticket decided. The prompt of the independent reviewer on `main`, `cstack/skills/resolve-issue/agents/pr-reviewer.md`, now asks the reviewer to read `git log -p <target branch>..HEAD -- <file>` for each changed test file and to check that no later commit loosened an assertion (its "Correctness" angle). It also asks for a verdict on the reason of the "no new behaviour" line (its section "The line \"no new behaviour\""). So the guard moved and exists. The risk left is that a reviewer skips that step, which only its reports can show.
+
+`readStoredPage()` in `cstack/src/page/store.ts` catches every error of `lstatSync()` and `readFileSync()` and returns `undefined`. `cstack publish` then says that no page is stored, and `cstack page html` says the same. The conventions reviewer noted this below its bar, and the independent reviewer listed it as a judgment call for the pull request body. A permission error or a read error would get the wrong message, but nothing is pushed in that case, so the failure is safe.
+
+The plan said that `listCommitFiles()` stays in `cstack/src/plan/commits.ts`. The independent reviewer found no caller left once `listOldTests()` lost its unit group, and removed it with its two test cases in f6be0e11. The Review log records the correction.
+
+The part "Exit code 1" of `cstack/guides/resolve-issue/publish.md` does not name the refusal for a missing report of the independent reviewer or the refusal for a late "no new behaviour" line. The plan fixed the words of that part without them, so this is not a change. Both messages say what to do, and #262 rewrites the rest of that guide.
+
+One new question, non-blocking for this pull request, for the maintainer as owner of #262, to be posted on #262 in English: "On `main`, `cstack report submit independent-review` still calls `planOfRun()` in `cstack/src/commands/report-submit.ts` (line 95), so it exits with code 3 for a run whose state holds no plan path. Since #259, `cstack publish` refuses a run with no saved report of the independent reviewer. Should #262 make `cstack report submit independent-review` pass no `planFile` to `checkReport()`, which `Where.planFile` now allows, so that a run of four phases can save its review?" I checked the code: `planOfRun()` throws `RunLocationError` with code 3 when `state.plan` is undefined (`cstack/src/run-locate.ts`, line 96), and `checkReport()` for the kind `independent-review` never reads `planFile` except to leave it out of the changed files. The body of #262 removes the executor kinds in its scope point 9 but does not name this call. The work of this ticket stays correct whatever the answer, because `cstack publish` only reads saved reports.
+
+I checked security and authorization, the data model, scale, failure modes and rollback, edge cases, operations and cost, and reversibility, and found nothing beyond the points above. The title and the body still reach `gh` and `glab` as arguments, the stop topic and question pass through `plain()`, and the change adds no stored format and no cost.
 
 ## Non-blocking questions
 
