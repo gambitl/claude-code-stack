@@ -385,6 +385,8 @@ Conventions reviewer: no finding.
 Simplicity reviewer: three small cuts of about 15 lines (the separate runName and repositoryRoot checks, and the sentinel start date). Declined: the first two keep the fixed sentences apart for the tests, and the third is a documented choice that gives an empty window.
 Tests: `npm run typecheck` passes, and the full `npm test` passes with 118 files and 2040 cases.
 
+Independent review: one fix, commit 56edd3b0. The README said that the command lists the folders it searched when it finds no session, but it prints one fixed sentence and exits with 1. The sentence now says that. Judgment calls for the pull request body: the comment above `readPlan` in `cstack/src/plan/read.ts` still says that `acceptOlderFormats` serves `cstack measure`, and the option stays until #263 removes the plan reader. When git lists the worktree of the run's branch but its folder is gone, the command counts the sessions of the folder of the call and gives no warning.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
