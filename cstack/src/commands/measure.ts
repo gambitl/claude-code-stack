@@ -100,13 +100,19 @@ export async function measure(args: string[], io: Io, cwd: string = process.cwd(
   // The sessions of the worktree where the run worked count. Nothing records that worktree but the branch of the run state.
   let root = located.root;
   const branch = located.state.branch;
-  const worked = branch === undefined || branch === "" ? undefined : entries.find((entry) => entry.branch === branch);
+  const hasBranch = branch !== undefined && branch !== "";
+  const worked = hasBranch ? entries.find((entry) => entry.branch === branch) : undefined;
+  let fellBack = hasBranch && worked === undefined;
   if (worked !== undefined) {
     try {
       root = realpathSync(worked.path);
     } catch {
       // The worktree is gone, so the folder of the call stays.
+      fellBack = true;
     }
+  }
+  if (fellBack) {
+    io.stderr("cstack measure: Warning: the worktree on the branch of this run cannot be found, so the command counts the sessions of the folder where you called it.\n");
   }
   // The latest date that a Date holds starts a window that no session reaches, so a run with no phase time counts no session.
   const start = moments.start ?? new Date(8.64e15);
