@@ -392,7 +392,10 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Comment on this ticket: https://github.com/gambitl/claude-code-stack/issues/253, written with `cstack tracker comment`.
+- Comments on the dependent tickets, each written with `cstack tracker comment`: https://github.com/gambitl/claude-code-stack/issues/255 (the rule of the HTML file and the place of the stored page), https://github.com/gambitl/claude-code-stack/issues/256, https://github.com/gambitl/claude-code-stack/issues/257, https://github.com/gambitl/claude-code-stack/issues/258 and https://github.com/gambitl/claude-code-stack/issues/259 (the interface of `readPage()` and of `cstack page save`), https://github.com/gambitl/claude-code-stack/issues/262 (`pageFactProblems()`) and https://github.com/gambitl/claude-code-stack/issues/263 (what moved out of the plan code).
+- Decision record: `docs/decisions/ADR-ART-A-the-page-replaces-the-plan-file.md`, with the new status line of `docs/decisions/ADR-PTP-B-plan-format-version-4.md`. The specification `docs/projects/agents-run-the-ticket.md` links to it.
+- The `## Commands` section of `README.md` describes `cstack page save`.
 
 ## Executor notes
 
@@ -401,6 +404,7 @@ none
 - The implementers ran only the tests of their own units, never the full `npm test`. The full run is left to the review phases.
 - Unit 2 added a `fenced` field to `scan()`, which the unit did not name. Unit 3 exported `VISUAL_NAME` from `page/read.ts`, also not named. Both are small and change no behaviour.
 - Unit 6 did not run `check-wording.ts` on the ADR text, and it did not check the ticket number on the ADR's Ticket line.
+- In the document phase I posted the seven dependent comments with one shell loop, although the guide says one `cstack tracker comment` call for each. The audit may count them differently.
 
 ## Hand-off log
 
