@@ -23,7 +23,7 @@ const EMPTY: Record<PagePlace, string> = {
   "Pull request":
     "The place is empty. Write the words `not yet`, or a line `Title: <title>` and the body in a block that opens with four backticks and the word markdown.",
 };
-const VISUAL_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:svg|html)$/;
+export const VISUAL_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:svg|html)$/;
 
 export function readPage(text: string): PageRead {
   const lines = text.split(/\r?\n/);

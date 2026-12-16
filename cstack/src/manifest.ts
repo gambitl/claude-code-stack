@@ -131,6 +131,19 @@ export const COMMANDS: CommandEntry[] = [
     built: true,
   }),
   runCommand({
+    usage: "cstack page save <file> [--run <name>]",
+    summary: "Check the page of the run and its visuals, and store them in the run folder.",
+    exitCodes: {
+      0: OK,
+      1: "Refused: the page or a visual is badly written, missing or not a regular file, the page folder of the run is not a folder, or another save of the run holds the lock. The message names each problem.",
+      2: USAGE,
+      3: INVALID,
+    },
+    file: "page-save.ts",
+    ticket: 253,
+    built: true,
+  }),
+  runCommand({
     usage: "cstack publish [--timeout <minutes>] [--poll <seconds>] [--grace <seconds>] [--checks-only] [--run <name>]",
     summary: "Push once, open the pull request and wait for its checks.",
     flags: ["--timeout", "--poll", "--grace", "--checks-only"],
