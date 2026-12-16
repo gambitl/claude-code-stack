@@ -458,7 +458,14 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+**Impact notes.** No symbol under `cstack/src/` changed. The companions of the changed test files are `pack.test.ts` and `skills-package.test.ts`, and both are updated. `executor.md`, `implementer.md` and `implementer-escalation.md` stay on purpose, because #263 removes them. Typecheck and the full `npm test` pass (2032 tests).
+
+**Findings and fixes (commit 44c206ef).**
+- Correctness: the prompt gave no format for a decision line, and `cstack page save` refuses a page where `none` sits next to a decision. Fixed by one sentence in the prompt and a test case for it.
+- Correctness and security: no test failed when the sentence "A helper is always a sub-agent of the harness, and never an Orca worker." or the sentence "Never write a file of the run folder, ..." was removed. Fixed by two exact-sentence cases.
+- Conventions: the block defined its own `split`, which repeats `sentencesOf`. Fixed by using `sentencesOf`.
+- Simplicity: three suggestions to remove checks (the Orca worker scan, the `advisor-failed` and run folder guards, and the "exists" case). Declined, because the plan, in Unit 1 and in the acceptance, lists each of these cases.
+- Not fixed, below the bar: the check for the three banned names is case-sensitive, and a sentence that starts with "ask" in lower case is not caught.
 
 ## Briefing
 
