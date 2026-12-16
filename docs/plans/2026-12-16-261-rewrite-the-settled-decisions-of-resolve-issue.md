@@ -416,7 +416,7 @@ Nothing this time.
 
 ## Hand-off log
 
-- 2026-12-16: Build phase. Moved ticket #261 to "in progress" with cstack tracker move. Committed the plan file. Unit 1 was built by one implementer (commit d02b823) with no escalation; typecheck and the full test suite passed.
+- 2026-12-16: Build phase. Moved ticket #261 to "in progress" with cstack tracker move. Committed the plan file. Unit 1 was built by one implementer (commit 6b973da) with no escalation; typecheck and the full test suite passed.
 
 ## History
 
