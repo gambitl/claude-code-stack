@@ -143,7 +143,7 @@ describe("cstack hook pre-tool-use", () => {
       expect(seen).toEqual([
         [
           { tool: "Bash", input: { command: "ls" } },
-          { cwd, gitDir, commonDir: gitDir, planFile: "p", folder: runFolder(cwd, RUN) },
+          { cwd, gitDir, commonDir: gitDir, run: RUN, folder: runFolder(cwd, RUN) },
         ],
       ]);
     });
@@ -257,12 +257,22 @@ describe("cstack hook pre-tool-use", () => {
       return cwd;
     }
 
-    it("asks when the run file does not name a usable plan file", async () => {
+    const WAY_OUT =
+      "The run file of this worktree does not name a usable run. A run file that names a plan file comes from cstack 0.7.0 or earlier. Finish that run with cstack 0.7.0, or delete the file cstack/current-run in the git folder of this worktree.";
+
+    it("asks, with a way out, when the run file does not name a usable run", async () => {
       const { code, out } = await attempt(async () => input(), [], badRunFile());
       expect(code).toBe(0);
-      expect(JSON.parse(out.stdout)).toEqual(
-        answer("ask", guard("The run file of this worktree does not name a usable plan file.")),
-      );
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", guard(WAY_OUT)));
+    });
+
+    it("asks, with a way out, when the run file names a plan file of cstack 0.7.0", async () => {
+      const cwd = repository();
+      mkdirSync(join(cwd, ".git", "cstack"), { recursive: true });
+      writeFileSync(join(cwd, ".git", "cstack", "current-run"), "x.md\n");
+      const { code, out } = await attempt(async () => input(), [], cwd);
+      expect(code).toBe(0);
+      expect(JSON.parse(out.stdout)).toEqual(answer("ask", guard(WAY_OUT)));
     });
 
     it("never ends with a silent allow after a failure", async () => {
