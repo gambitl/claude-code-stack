@@ -413,6 +413,7 @@ I checked security, data model lock-in, scale, failure and rollback, user experi
 ## Non-blocking questions
 
 Should the check of the sources in #262 accept a source `the ticket <key>` only when the key is the ticket of the run, or one that the tracker knows, instead of any key as today? For: the user.
+Answer: No. The check keeps accepting any key, as today. The user, through the coordinator, 2026-12-16.
 
 ## Pull request
 
@@ -451,11 +452,10 @@ The full `npm run typecheck && npm test` passed in `cstack/`. All nine negative 
 - `cstack/src/plan/read.ts` has two import lines in the middle of the file. #263 deletes that file.
 - A plan fact may now use the source `the ticket <key>`, because the plan and the page share the source reader.
 
-## Open questions, not needed for this pull request
-
-This pull request can be merged without an answer to this question.
+## Answered questions, not needed for this pull request
 
 - For the user: should the check of the sources in #262 accept a source `the ticket <key>` only when the key is the ticket of the run, or one that the tracker knows, instead of any key as today?
+  Answer: no. The check keeps accepting any key, as today. The user answered on 2026-12-16.
 
 Plan file: `docs/plans/2026-12-16-253-take-the-page-of-a-run-and-its-visuals.md`
 
