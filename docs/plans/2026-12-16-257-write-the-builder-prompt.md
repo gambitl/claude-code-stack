@@ -480,11 +480,11 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- `cstack/node_modules` was missing in the new worktree, so I ran `npm ci` in `cstack/` before the first unit. It passed.
 
 ## Hand-off log
 
-- 2026-12-16, executor, build phase: moved ticket #257 to "in progress" with `cstack tracker move`. The branch is `gambitl/builder-prompt`.
+- 2026-12-16, executor, build phase: moved ticket #257 to "in progress" with `cstack tracker move`. The branch is `gambitl/builder-prompt`. Built unit 1 and unit 2 with two fresh implementers, and both reported done.
 
 ## History
 
