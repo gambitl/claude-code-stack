@@ -119,6 +119,53 @@ describe("cstack measure with other worktrees", () => {
     expect(out.stdout).toContain("main sessions: 2\n");
   });
 
+  const WARNING =
+    "cstack measure: Warning: the worktree on the branch of this run cannot be found, so the command counts the sessions of the folder where you called it.\n";
+
+  it("warns once when no worktree is on the branch of the run state, and changes nothing else", async () => {
+    const plain = setup();
+    const base = await measure(plain.repo, plain.home);
+    const { repo, home } = setup("no-such-branch");
+    const { out, code } = await measure(repo, home);
+    expect(out.stderr.split(WARNING).length).toBe(2);
+    expect(out.stderr).toBe(WARNING + base.out.stderr);
+    expect(out.stdout).toBe(base.out.stdout);
+    expect(code).toBe(base.code);
+  });
+
+  it("warns when the folder of the worktree on the branch is gone", async () => {
+    const plain = setup();
+    const base = await measure(plain.repo, plain.home);
+    const { repo, home, child } = setup("child");
+    rmSync(child, { recursive: true, force: true });
+    const { out, code } = await measure(repo, home);
+    expect(out.stderr).toBe(WARNING + base.out.stderr);
+    expect(out.stdout).toBe(base.out.stdout);
+    expect(code).toBe(base.code);
+  });
+
+  it("prints no warning when the run state has no branch or an empty branch", async () => {
+    const none = setup();
+    expect((await measure(none.repo, none.home)).out.stderr).toBe("");
+    const empty = setup("");
+    expect((await measure(empty.repo, empty.home)).out.stderr).toBe("");
+  });
+
+  it("prints no warning when the worktree on the branch is the worktree of the call", async () => {
+    const plain = setup();
+    const base = await measure(plain.repo, plain.home);
+    const { repo, home } = setup("main");
+    const { out } = await measure(repo, home);
+    expect(out.stderr).toBe("");
+    expect(out.stdout).toBe(base.out.stdout);
+  });
+
+  it("holds no path, branch name or run name in the warning", async () => {
+    const { repo, home, child } = setup("no-such-branch");
+    const { out } = await measure(repo, home);
+    for (const text of [repo, home, child, tmpdir(), "no-such-branch", "child", "12"]) expect(out.stderr).not.toContain(text);
+  });
+
   it("adds nothing for a worktree nested inside the repository", async () => {
     const { repo, home } = setup();
     const nested = join(repo, "nested-worktree");
