@@ -464,8 +464,8 @@ describe("cstack report submit, the records of the run state", () => {
     for (const plan of [undefined, "docs/plans/missing.md"]) {
       const { dir } = setup();
       const state = readState(dir, RUN)!;
-      if (plan === undefined) delete state.plan;
-      else state.plan = plan;
+      if (plan === undefined) delete (state as { plan?: string }).plan;
+      else (state as { plan?: string }).plan = plan;
       writeState(dir, RUN, state);
       for (const [kind, extra] of calls) expect((await submit(dir, kind, extra)).code, `${kind} with plan ${plan}`).toBe(0);
     }

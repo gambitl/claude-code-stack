@@ -96,12 +96,23 @@ describe("cstack publish refusals before any push", () => {
   });
 
   it("refuses a run state that still holds a plan path and stores no page, and never opens the plan file", async () => {
-    const env = makePublishEnv({ state: (state) => ({ ...state, plan: "docs/plans/ready.md" }) });
+    const env = makePublishEnv({ state: (state) => ({ ...state, plan: "docs/plans/ready.md" } as RunState) });
     rmSync(join(runFolder(env.repo, RUN_NAME), "page"), { recursive: true });
     const { code, out } = await run(env);
     expect(code).toBe(1);
     expect(out.stderr).toContain("No page is stored");
     expect(out.stderr).not.toContain("ready.md");
+    refused(env);
+  });
+
+  it("refuses a repository whose only record is a committed plan, pushes nothing and does not name the plan file", async () => {
+    const env = makePublishEnv();
+    rmSync(runFolder(env.repo, RUN_NAME), { recursive: true, force: true });
+    commitPlan(env.repo, "# Plan\n\nStatus: ready for review\n", "docs/plans/only.md");
+    const { code, out } = await run(env);
+    expect(code).not.toBe(0);
+    expect(out.stderr).not.toContain("only.md");
+    expect(out.stdout).not.toContain("only.md");
     refused(env);
   });
 

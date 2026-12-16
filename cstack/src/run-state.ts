@@ -69,8 +69,6 @@ export interface RunState {
   run: string;
   /** The ticket key as the user gave it, such as `#252`. */
   ticket: string;
-  /** The plan file path from the repository root. */
-  plan?: string;
   phases: Partial<Record<PhaseName, PhaseTimes>>;
   /** The stops of the run, in the order they opened. */
   stops?: StopRecord[];
@@ -103,7 +101,7 @@ export interface SavedReviewerRun {
   exitCode: number | null;
   /** Whether the run reached the time limit. */
   timedOut: boolean;
-  /** The files, other than the plan file, that the tests changed or added. */
+  /** The files that the tests changed or added. */
   changed: string[];
   /** The last 40 lines of the output, after `redact()`. */
   output: string;

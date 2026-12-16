@@ -7,7 +7,7 @@ export const EXIT = {
   refused: 1,
   /** Usage error: the command line is wrong. */
   usage: 2,
-  /** Invalid input: the plan file, the settings file or the run state cannot be used. */
+  /** Invalid input: the page, the settings file or the run state cannot be used. */
   invalidInput: 3,
   /** Missing tool: a tool that the command needs is not installed or not logged in. */
   missingTool: 4,
@@ -35,7 +35,7 @@ export interface CommandEntry {
 const OK = "The command did its job.";
 const REFUSED = "Refused: a rule said no, and the message names it.";
 const USAGE = "Usage error: the command line is wrong.";
-const INVALID = "Invalid input: the plan file, the settings file or the run state cannot be used.";
+const INVALID = "Invalid input: the page, the settings file or the run state cannot be used.";
 const NO_TOOL = "Missing tool: a tool that the command needs is not installed or not logged in.";
 const TOOL_FAILED = "A tool that cstack ran failed.";
 const RUN = "--run";
@@ -229,7 +229,7 @@ export type MentionMatch =
   | { ok: false; reason: string };
 
 /**
- * Match what follows `cstack ` in a mention, for example `report submit done --plan x`.
+ * Match what follows `cstack ` in a mention, for example `report submit done --run x`.
  * The words are the tokens before the first token that starts with `-`.
  * The flags are the tokens that start with `-`, cut at the first `=`.
  */
