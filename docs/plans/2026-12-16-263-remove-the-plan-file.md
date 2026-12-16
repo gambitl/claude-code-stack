@@ -363,7 +363,36 @@ Independent review: one fix, commit 088a42a7 (`fix(skill)`). The third rule of `
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+`cstack` no longer holds any plan code. The plan template is gone, the eight agent prompts that the builder replaced are gone, and the hook no longer knows the roles of the executor and the implementers. This does what the ticket asks. Each of the seven negative criteria has a test. I ran the type check and the seven key test files again myself, and they pass (211 tests). The hook is now stricter: during a run, it refuses `git push` to every caller and asks nobody.
+
+**What to watch.**
+
+- At the push, `cstack publish` runs the old version of each deleted or changed test file on the new code. The folder `cstack/test/plan/`, `template.test.ts`, `executor-bookkeeping.test.ts` and some cases of `hook.test.ts` and `prompts.test.ts` will fail there. That is expected, because they test what we removed. Check that the pull request quotes the printed line word for word, and that no failure comes from the publish checks or from `targetRef()`.
+- Line 169 of `README.md` says that `cstack publish` finds the commit of a unit by its `Cstack-Unit` line. No code in `cstack/src/` reads that line any more. This was already wrong on `main`, so the release ticket (#264) can drop the sentence.
+
+**What changed since the plan.**
+
+- The independent review widened the third rule of `no-plan.test.ts` to every file of the skills and the guides. Before, it read only `.md` and `.json` files, so it skipped `setup.sh` and `case.yaml` of the eval `hook-in-trial`.
+
+#### Details
+
+The build matches the six units of the plan. I read the diff of `cstack/src/` against `main` (14 files, 50 lines added, 747 removed). `targetRef()`, `isBranchName()` and the new `TargetBranchError` live in `cstack/src/branches.ts`, and the two messages of `targetRef()` are word for word the ones of the old `cstack/src/plan/commits.ts`. `failWith()` in `cstack/src/commands/errors.ts` treats `TargetBranchError` like `SettingsError`: it prints the message after the prefix and returns 3. `commitSubjectProblems()` in `cstack/src/publish/commit-subjects.ts` returns no problem for a `TargetBranchError`, as it did for `PlanFormatError`. The multi-line output of `PlanFormatError` is gone with its class, and no other error used it. `RunState` in `cstack/src/run-state.ts` has no `plan` field. `INVALID` and the comment of `EXIT.invalidInput` in `cstack/src/manifest.ts` name the page. In the hook, `gitPush` in `cstack/src/hook/git-rules.ts` returns one "deny" with `PUSH_DENY` for every caller. `KnownRole` in `cstack/src/hook/rule.ts` holds only the main session and the plugin helper. `roleOf()` in `cstack/src/hook/input.ts` maps every `resolve-issue:` type to the plugin helper. `reportRoles` keeps its two rows. The folder `cstack/skills/resolve-issue/agents/` holds only `builder.md`, `cto-review.md` and `pr-reviewer.md`, and `templates/plan.md` is gone. `cstack/test/helpers/plan-repo.ts` became `cstack/test/helpers/repo.ts`, with `commitText()` and a temporary folder named `cstack-repo-`. I ran `npm run typecheck` and the files `no-plan.test.ts`, `hook.test.ts`, `branches.test.ts`, `run-state.test.ts`, `publish-refusals.test.ts`, `skills-package.test.ts` and `pack.test.ts`: 7 files and 211 tests pass. The review log records a full run of 112 files and 1832 tests after the fixes.
+
+The stricter hook breaks no step of the run of four phases. The only guide sentences about a push are in `cstack/guides/resolve-issue/deliver.md`, and they say that only `cstack publish` pushes (line 5). `cstack publish` runs git in its own process, so the hook does not see that push. The one case that lost something is the "ask" that the executor of 0.7.0 got for a push it needed, for example to start a pipeline. No guide of the new run asks for such a push. An unknown caller now gets a "deny" for `git push` where it used to get an "ask", because every row of the rule agrees (`cstack/src/hook/rule.ts`, line 73). That is stricter, and it matches the CTO review of the ticket.
+
+The failures of the old tests at the push are a known effect of `cstack publish`, and the decisions of the plan say how to report them. The risk is that a real failure hides among the expected ones. The expected failures all come from deleted files or from cases of `hook.test.ts`, `prompts.test.ts`, `skills-package.test.ts` and `pack.test.ts` that name a removed role, prompt or template. A failure in `publish-refusals.test.ts`, `old-tests.test.ts` or `branches.test.ts` would not be expected. The default, if nobody checks, is that the pull request explains each kind of failure in one sentence, as the decisions say.
+
+Line 169 of `README.md` tells the user to keep the `Cstack-Unit` line when they reword a commit, "because `cstack publish` finds the commit of a unit by that line". A search of `cstack/src/` for that trailer finds nothing, so the sentence is stale. The same sentence is on `main`, so this ticket did not make it wrong, and the independent review already lists it as a judgment call for the pull request body. The release ticket (#264), which rewrites lines 31 and 33 of the README, is the natural place to drop it. `cstack/src/commit-lock.ts` still records a `unit` number in its lock file, and `publish.ts`, `page-save.ts`, `marker-fix.ts` and `temporary-patch.ts` still use the lock. That is a name left over from the units, not dead code, so it stays out of this ticket.
+
+The type assertion `expectTypeOf<RunState>().not.toHaveProperty("plan")` in `cstack/test/run-state.test.ts` (line 130) does nothing when vitest runs it. Only `tsc` checks it. `npm run typecheck` covers it, because `cstack/tsconfig.json` includes the folder `test`. So the proof of the second negative criterion at the push comes from the type check of the continuous integration, plus the runtime case that a new state has no `plan` field.
+
+The earlier questions all stand as answered. The first briefing had no question for the user. The build applied the eleven draft answers of "Open questions and answers" as written, and the first paragraph of these details shows where each one landed. The change log of `settled-decisions.md`, the two messages about a run of 0.7.0, and lines 31 and 33 of the README stay as the answers said. The user confirmed the seven negative criteria on 2026-12-16.
+
+The build differs from the plan in three small ways, none of which changes the result. The independent review widened the third rule of `no-plan.test.ts` to every file under `cstack/skills/` and `cstack/guides/` (commit 088a42a7). `template.test.ts` went in unit 2 instead of unit 6. The implementer of unit 6 did not run `check-wording.ts` on drafts of the new sentences, and the full suite, which runs the same scans plus `skill-size.test.ts`, passed. I have no new question.
+
+I checked security, data model lock-in, scale, failure modes and rollback, user-facing edge cases, operations and cost, reversibility and hidden coupling, and found nothing beyond the points above.
 
 ## Non-blocking questions
 
