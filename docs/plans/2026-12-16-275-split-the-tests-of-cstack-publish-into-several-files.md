@@ -410,7 +410,7 @@ A script outside the repository did all four checks below. I did not use `git di
 
 Before the move, the step "npm test" of the CI run of the merge of #252 on `main` took 3 minutes 43 seconds. The old file alone took about 204 seconds in the last pull request run of #252.
 
-The time after the move cannot be in this text, because the text is written before the push. When the CI of this pull request ends, I will add the time of each new file in a comment. On a busy machine, the six files took between 25 and 60 seconds each when run alone. The CI should show about 41 seconds for `publish-github.test.ts`, and none above 60 seconds is expected.
+The time after the move cannot be in this text, because the text is written before the push. When the CI of this pull request ends, I will add the time of each new file in a comment. On a busy machine, the six files took between 25 and 60 seconds each when run alone.
 
 ## What `cstack publish` printed at the push
 
