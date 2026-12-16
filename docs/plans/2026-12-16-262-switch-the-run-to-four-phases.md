@@ -570,7 +570,14 @@ The review of this branch found that a `--target` other than the default branch 
 
 ## Test results
 
-The typecheck and the full test suite pass. `cstack publish` lists below the old tests that fail on the new code. Many guide and phase tests were deleted or rewritten, so these failures are expected and come from the removed behaviour.
+The typecheck and the full test suite pass. `cstack publish --checks-only` printed these two lines on commit d0abb14. The commit after it changes only the text of this pull request.
+
+```text
+publish: new tests: proved on commit d0abb14, 47 file run(s), 57 case(s) fail on an assertion, 174 case(s) fail with an error, 369 case(s) pass on the old code
+publish: old tests: failed on commit d0abb14, 80 file run(s), 0 unstable case(s)
+```
+
+The old cases that fail on the new code come in seven kinds. The guide tests of the old phases fail, because this branch deletes or rewrites the fifteen phase guides that they read. The cases of `next.test.ts`, `phases.test.ts`, `run-progress.test.ts`, `run-locate.test.ts` and `run-state.test.ts` fail, because they expect fifteen phases, the plan file and `--plan`. The cases of `report.test.ts`, `marker-warning.test.ts` and `publish-record.test.ts` fail, because they use the four report kinds of the executor, which this branch removes. The cases of `plan/commits.test.ts`, `plan/approval.test.ts` and `plan/header-write.test.ts` fail, because the plan code that they test is gone. A few cases of `hook.test.ts` and `page/html.test.ts` fail, because this branch changes on purpose the refusal of a Write in the run records and the rule of the delivery banner. Some lines name a test file in the version of an earlier unit of this branch, because a later unit changed that file again. The deleted fixture files also appear in the list, because they lived under `cstack/test/`.
 
 The run followed its plan, `docs/plans/2026-12-16-262-switch-the-run-to-four-phases.md`.
 
