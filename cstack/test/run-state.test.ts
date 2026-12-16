@@ -11,10 +11,13 @@ import {
   currentRunPath,
   readCurrentRun,
   readState,
+  recordBranches,
   runFolder,
   runName,
+  waitingStop,
   writeCurrentRun,
   writeFileAtomic,
+  writeState,
 } from "../src/run-state.js";
 
 const git = (cwd: string, ...args: string[]) =>
@@ -249,5 +252,57 @@ describe("the run state of a run named after its ticket", () => {
     expect(error).toBeInstanceOf(RunStateError);
     expect((error as RunStateError).exitCode).toBe(3);
     expect((error as RunStateError).message).toContain('names the plan file "x.md", so its run comes from cstack 0.7.0 or earlier');
+  });
+});
+
+describe("the records of the run state", () => {
+  const base = { format: RUN_FORMAT, writtenBy: "0.0.0", run: "7", ticket: "#7", phases: {} } as const;
+
+  it("reads a state written without the new fields as having none of them", () => {
+    const { main } = setup();
+    writeState(main, "7", { ...base });
+    const state = readState(main, "7")!;
+    expect(state.stops).toBeUndefined();
+    expect(state.verdicts).toBeUndefined();
+    expect(state.noNewBehaviour).toBeUndefined();
+    expect(state.branch).toBeUndefined();
+    expect(waitingStop(state)).toBeUndefined();
+  });
+
+  it("gives the second stop from waitingStop() when the first one is answered", () => {
+    const stops = [
+      { number: 1, time: "t1", topic: "security", question: "q1", answer: { time: "t2", text: "a1" } },
+      { number: 2, time: "t3", topic: "blocked", question: "q2" },
+    ] as const;
+    expect(waitingStop({ ...base, stops: [...stops] })?.number).toBe(2);
+  });
+
+  it("keeps a stop, a verdict, the line no new behaviour and the branches through write and read", () => {
+    const { main } = setup();
+    const records = {
+      stops: [{ number: 1, time: "t1", topic: "architecture", question: "q", moment: "before-code", answer: { time: "t2", text: "a" } }],
+      verdicts: [{ moment: "after-build", value: "go", time: "t3", text: "fine" }],
+      noNewBehaviour: { reason: "only a doc", time: "t4" },
+    } as const;
+    writeState(main, "7", { ...base, ...records } as never);
+    recordBranches(main, "7", "feature", "main");
+    const state = readState(main, "7")!;
+    expect(state.stops).toEqual(records.stops);
+    expect(state.verdicts).toEqual(records.verdicts);
+    expect(state.noNewBehaviour).toEqual(records.noNewBehaviour);
+    expect(state.branch).toBe("feature");
+    expect(state.targetBranch).toBe("main");
+  });
+
+  it("refuses recordBranches() on a run that does not exist, with exit code 3", () => {
+    const { main } = setup();
+    expect.assertions(3);
+    try {
+      recordBranches(main, "99", "a", "b");
+    } catch (error) {
+      expect(error).toBeInstanceOf(RunStateError);
+      expect((error as RunStateError).exitCode).toBe(3);
+      expect((error as RunStateError).message).toBe("The run 99 does not exist.");
+    }
   });
 });
