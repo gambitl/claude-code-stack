@@ -449,7 +449,8 @@ I checked security and authorization, hidden coupling, failure modes and operati
 
 ## Non-blocking questions
 
-none
+1. "After the build, a `send-back` verdict still gives the banner 'The ticket is delivered.', as #255 asks. Should #262 show the delivery only when the last verdict after the build is `go`?" For: the user.
+2. "A sketch can make the browser look up a host name, with no request sent. Do you accept this for the HTML file, or do you want a later ticket to look for a fix?" For: the user.
 
 ## Pull request
 
