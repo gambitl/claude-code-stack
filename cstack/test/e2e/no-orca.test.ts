@@ -9,8 +9,7 @@ const CSTACK = join(import.meta.dirname, "..", "..");
 const GUIDES = join(CSTACK, "guides", "resolve-issue");
 const read = (...parts: string[]) => readFileSync(join(...parts), "utf8");
 const TICKET_GUIDE = read(GUIDES, "understand.md");
-const DOCUMENT_GUIDE = read(GUIDES, "document.md");
-const PUBLISH_GUIDE = read(GUIDES, "publish.md");
+const DELIVER_GUIDE = read(GUIDES, "deliver.md");
 
 const REPO = "github.com/example-owner/example-repo";
 
@@ -34,9 +33,9 @@ describe.each(runs)("the chain with $name", ({ options }) => {
     expect(ticket.code, ticket.stderr).toBe(0);
     const file = join(chain.temp, "comment.md");
     writeFileSync(file, "The squares are in place.\n");
-    const posted = chain.follow(DOCUMENT_GUIDE, ["tracker", "comment", "#4", "--body-file", file, "--tracker", "github"]);
+    const posted = chain.follow(DELIVER_GUIDE, ["tracker", "comment", "#4", "--body-file", file, "--tracker", "github"]);
     expect(posted.code, posted.stderr).toBe(0);
-    const moved = chain.follow(PUBLISH_GUIDE, ["tracker", "move", "#4", "--to", "in review", "--tracker", "github"]);
+    const moved = chain.follow(DELIVER_GUIDE, ["tracker", "move", "#4", "--to", "in review", "--tracker", "github"]);
     expect(moved.code, moved.stderr).toBe(0);
     const edits = chain.ghCalls().filter((c) => c.args[0] === "issue" && c.args[1] === "edit");
     expect(edits.at(-1)!.args).toEqual(["issue", "edit", "4", "--repo", REPO, "--add-label", "in review", "--remove-label", "in progress"]);

@@ -64,8 +64,15 @@ describe("worker_done", () => {
     expect(found, found.join("\n")).toEqual([]);
   });
 
-  it("guard: publish.md does not name Orca", () => {
-    expect(read("publish.md").toLowerCase()).not.toContain("orca");
+  it("deliver.md reports the end of the run with worker_done, only for an Orca worker", () => {
+    const text = read("deliver.md");
+    expect(text).toContain("## Report the end of the run");
+    expect(text).toContain("When this session is an Orca worker, report the end with `worker_done`, whatever the ending.");
+    expect(text).toContain("give the path of the retrospective, and say what the user still has to do.");
+  });
+
+  it("deliver.md names no Orca worker to start", () => {
+    expect(orcaWorkerSentences(read("deliver.md"))).toEqual([]);
   });
 });
 

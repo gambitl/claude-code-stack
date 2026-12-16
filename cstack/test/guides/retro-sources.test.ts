@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const guide = readFileSync(
-  new URL("../../guides/resolve-issue/retro.md", import.meta.url),
+  new URL("../../guides/resolve-issue/deliver.md", import.meta.url),
   "utf8",
 );
-const start = guide.indexOf("## Write the retrospective");
+const start = guide.indexOf("## The retrospective");
 const end = guide.indexOf("\n## ", start + 1);
 const part = guide.slice(start, end);
 
-describe("retro guide, part Write the retrospective", () => {
+describe("deliver guide, part The retrospective", () => {
   it("names the page and the run state", () => {
     expect(part).toContain("page of the run");
     expect(part).toContain("run state");

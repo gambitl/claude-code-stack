@@ -44,7 +44,7 @@ describe("settings values stay in the settings file", () => {
       join(root, "skills", "resolve-issue"),
     ];
     const scanned = folders.flatMap((f) => filesUnder(f, skip)).map((f) => relative(root, f).split(sep).join("/"));
-    expect(scanned).toContain("guides/resolve-issue/update-branch.md");
+    expect(scanned).toContain("guides/resolve-issue/deliver.md");
     expect(scan(folders, root, skip)).toEqual([]);
   });
 
