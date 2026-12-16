@@ -397,7 +397,7 @@ I checked security, data model lock-in, scale, failure modes and rollback, user 
 Title: feat(skill): give the CTO advisor its two new moments
 
 ````markdown
-This change rewrites the prompt of the CTO advisor for two moments, `before-code` and `after-build`. The prompt no longer reads or writes the plan file. It is the second ticket of the milestone "The new resolve-issue" of epic #245.
+This change rewrites the prompt of the CTO advisor for two moments, `before-code` and `after-build`. The prompt no longer reads or writes the plan file. It is the first ticket of the milestone "The new resolve-issue" of epic #245.
 
 ## What was built
 
