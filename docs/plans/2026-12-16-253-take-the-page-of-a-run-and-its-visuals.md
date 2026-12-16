@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/page-save
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-16T12:12:30+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-16T12:44:54+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -418,7 +418,49 @@ Should the check of the sources in #262 accept a source `the ticket <key>` only 
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: feat(cli): add cstack page save, which checks the page of a run and its visuals and stores them
+
+````markdown
+## What this adds
+
+The new command `cstack page save <file> [--run <name>]` checks the page of a run and stores it in the run folder. The page is a short markdown file with three fixed places: `## Sourced facts`, `## Decisions taken alone` and `## Pull request`. The command checks the form of each place and lists every problem with its line. It also reads each picture line `![<title>](<file name>)`. A visual is an SVG file or a small HTML file with a plain file name, and it sits next to the page. The command stores the page as `page.md`, with its visuals, in `<run folder>/page/`. A new save replaces the page and its visuals together.
+
+The ticket also moves the check of a fact source out of the plan code, so the page can use it. A source can now also be `the ticket <key>`. The page reader lives in `cstack/src/page/read.ts`, and `cstack page save` lives in `cstack/src/commands/page-save.ts`. The decision is recorded in ADR-ART-A, which replaces ADR-PTP-B. The plan file stays in use until #263 removes it.
+
+## Key decisions
+
+- A visual has a plain file name, because the run folder sits inside the git folder, which also holds `hooks/`. A name with `..` could write a git hook.
+- `cstack` writes only inside `<run folder>/page/`, through a temporary file and a rename. It refuses a page folder that is a link.
+- Two saves of one run wait for each other through a lock file, for up to 10 seconds. The visuals are written first, then `page.md`, then old visuals are removed. So the stored page never names a missing visual.
+- A stored visual whose name differs only by case from a new one is kept, because macOS sees them as one file.
+- `page save` checks the form of each fact but not its source. Ticket #262 checks the sources at the end of the check phase, with `pageFactProblems()`.
+- The hook refusal for a Write in the run records now names `cstack page save`.
+
+## Files touched
+
+New: `cstack/src/facts.ts`, `cstack/src/markdown-scan.ts`, `cstack/src/page/read.ts`, `cstack/src/page/check.ts`, `cstack/src/page/store.ts`, `cstack/src/commands/page-save.ts`, their tests, and ADR-ART-A. Changed: `cstack/src/plan/read.ts`, `cstack/src/plan/approval.ts`, `cstack/src/commands/next.ts`, `cstack/src/manifest.ts`, `cstack/src/cli.ts`, `cstack/src/hook/run-records.ts`, `README.md`, the status line of ADR-PTP-B and the specification page.
+
+## Checks
+
+The full `npm run typecheck && npm test` passed in `cstack/`. All nine negative criteria of the ticket have a test. The messages of the plan reader and of `cstack next --done plan` are unchanged word for word.
+
+## Judgment calls of the independent review
+
+- An image with a title, such as `![a](chart.svg "t")`, is neither read as a visual nor refused. ADR-ART-A treats it as text.
+- On a case-sensitive disk, an old `Chart.svg` stays beside a new `chart.svg`. The user chose this on purpose.
+- `cstack/src/plan/read.ts` has two import lines in the middle of the file. #263 deletes that file.
+- A plan fact may now use the source `the ticket <key>`, because the plan and the page share the source reader.
+
+## Open questions, not needed for this pull request
+
+This pull request can be merged without an answer to this question.
+
+- For the user: should the check of the sources in #262 accept a source `the ticket <key>` only when the key is the ticket of the run, or one that the tracker knows, instead of any key as today?
+
+Plan file: `docs/plans/2026-12-16-253-take-the-page-of-a-run-and-its-visuals.md`
+
+Fixes #253
+````
 
 ## Documentation
 
@@ -438,7 +480,7 @@ Should the check of the sources in #262 accept a source `the ticket <key>` only 
 
 ## Hand-off log
 
-- 2026-12-16, executor run 1: moved ticket #253 to "in progress" with `cstack tracker move`, committed the plan file, ran `npm ci`, and built units 1 to 6 with one implementer each, in order. Every unit has its commit with its `Cstack-Unit` trailer. No report yet; the run goes on to the review phases.
+- 2026-12-16, executor run 1: moved ticket #253 to "in progress" with `cstack tracker move`, committed the plan file, ran `npm ci`, and built units 1 to 6 with one implementer each, in order. Every unit has its commit with its `Cstack-Unit` trailer. Then it ran the four reviews and the independent review, found no rebase to do, documented the ticket and its dependents, got the briefing, and drafted the pull request. It returns the done report.
 
 ## History
 
