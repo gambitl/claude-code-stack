@@ -493,11 +493,15 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- Unit 3: the plan says removed report kinds exit with 3, but `checkWords()` makes `report submit` exit with 2, so the unit kept 2 (reported by its implementer).
+- Unit 4: two commit attempts hit a transient `index.lock` and a zsh word-splitting slip; nothing was lost (reported by its implementer).
+- Unit 9: a first `git add` slip staged only the deletions, so the unit has two commits, 50bdfe0 and 7c0055f. `SKILL.md` and `understand.md` hold 1437 words, 14 under the limit.
+- Units 4 to 11: tests that tie phases to guides failed on purpose until unit 12, as the plan said. The full suite passed only at unit 12.
+- `cstack plan section` printed nothing for one implementer, which read the plan file with sed instead.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-16: moved #262 to "in progress", committed the plan, and built units 1 to 12 with one implementer each, all reported done with a `Cstack-Unit` commit. Typecheck and the full test suite passed at unit 12. No unit was blocked or escalated.
 
 ## History
 
