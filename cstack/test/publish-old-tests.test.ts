@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { runFolder } from "../src/run-state.js";
 import { isTestFile } from "../src/test-files.js";
 import { RUN_NAME, makePublishEnv, run, type PublishEnv } from "./helpers/publish-env.js";
-import { commitPlan, git } from "./helpers/plan-repo.js";
+import { commitText, git } from "./helpers/repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
 vi.setConfig({ testTimeout: 30_000 });
@@ -20,7 +20,7 @@ describe("cstack publish runs the old tests before the push", () => {
   };
   const envWithRunner = () => {
     const env = makePublishEnv({ onMain });
-    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    commitText(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
     proves(env);
     env.scenario(scenario);
     return env;
@@ -152,7 +152,7 @@ describe("cstack publish runs the old tests before the push", () => {
 
   const withCommands = (env: PublishEnv, file: string | undefined) => {
     const testCommands = file === undefined ? { all: "touch all-ran" } : { all: "touch all-ran", file, report: "junit" as const };
-    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands }), ".cstack/settings.json");
+    commitText(env.repo, JSON.stringify({ version: 1, testCommands }), ".cstack/settings.json");
   };
 
   it("gives 3 when an old test needs checking and the settings declare no per-case report", async () => {
@@ -233,7 +233,7 @@ describe("cstack publish runs the old tests before the push", () => {
   const SNAP_LINE = "snapshot prints the value: src/value.txt\n";
   const snapEnv = () => {
     const env = makePublishEnv({ onMain: { ...onMain, [SNAP]: SNAP_LINE, [SNAP_FILE]: "prints the value = good\n" } });
-    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    commitText(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
     proves(env);
     env.scenario(scenario);
     return env;
@@ -270,7 +270,7 @@ describe("cstack publish runs the old tests before the push", () => {
   const twoEnv = () => {
     const files = { ...onMain, [TWO]: "snapshot first: src/first.txt\nsnapshot second: src/second.txt\n", [TWO_FILE]: "first = one\n", "src/first.txt": "one\n", "src/second.txt": "two\n" };
     const env = makePublishEnv({ onMain: files });
-    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    commitText(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
     proves(env);
     env.scenario(scenario);
     return env;
@@ -315,7 +315,7 @@ describe("cstack publish runs the old tests before the push", () => {
 
   it("runs a failing file once more, lets a case that fails and then passes through, and lists it as unstable in the body of the new pull request", async () => {
     const env = makePublishEnv({ onMain: { ...onMain, [OLD]: "case keeps working: src/value.txt holds good\nflaky wobbles\n" } });
-    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    commitText(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
     proves(env);
     // The check of the new tests runs the changed file first, so it must not use up the first failure of the unstable case.
     const counters = join(dirname(env.runner.commands.file.split(" ")[1]), "flaky-*");

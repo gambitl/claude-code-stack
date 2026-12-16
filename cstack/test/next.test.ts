@@ -7,7 +7,7 @@ import { TRACE_FILE } from "../src/hook/trace.js";
 import { PAGE_FILE, PAGE_FOLDER } from "../src/page/store.js";
 import { saveReport } from "../src/report/reports.js";
 import { createRun, currentRunPath, readState, runFolder, writeCurrentRun, writeState, type RunState } from "../src/run-state.js";
-import { collect, git, makeRepo } from "./helpers/plan-repo.js";
+import { collect, commitText, git, makeRepo } from "./helpers/repo.js";
 
 const packageRoot = join(import.meta.dirname, "fixtures/next");
 const NOW = () => new Date("2026-11-19T09:00:00.000Z");
@@ -85,9 +85,19 @@ describe("cstack next", () => {
     expect(markers(result.stdout)).toEqual(["marker-understand"]);
     const state = readState(dir, RUN);
     expect(state?.ticket).toBe("#1");
-    expect(state?.plan).toBeUndefined();
+    expect(state && "plan" in state).toBe(false);
     expect(state?.phases).toEqual({ understand: { startedAt: "2026-11-19T09:00:00.000Z" } });
     expect(readFileSync(currentRunPath(dir), "utf8")).toBe("1\n");
+  });
+
+  it("ignores a committed plan: with no flag it prints no run and the understand guide, and writes nothing", async () => {
+    const dir = makeRepo();
+    commitText(dir, "# Plan\n\nStatus: ready for review\n", "docs/plans/only.md");
+    const result = await run(dir);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain("Run: none yet.");
+    expect(markers(result.stdout)).toEqual(["marker-understand"]);
+    expect(existsSync(join(dir, ".git", "cstack"))).toBe(false);
   });
 
   it("writes the start of a phase only once, so a second call keeps the first time", async () => {

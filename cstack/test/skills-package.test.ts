@@ -10,15 +10,7 @@ const skillSource = join(packageRoot, "skills", "resolve-issue");
 
 const PROMPTS = [
   "builder",
-  "code-architect",
-  "code-explorer",
-  "code-reviewer",
-  "code-reviewer-deep",
-  "code-reviewer-simplicity",
   "cto-review",
-  "executor",
-  "implementer",
-  "implementer-escalation",
   "pr-reviewer",
 ];
 
@@ -48,11 +40,10 @@ describe("the resolve-issue skill as installed", () => {
     return join(home, ".claude", "skills", "resolve-issue");
   }
 
-  it("installs the eleven agent prompts, the templates, the plugin file, the writing guide and the settled decisions", async () => {
+  it("installs the three agent prompts, the templates, the plugin file, the writing guide and the settled decisions", async () => {
     const installed = await install();
     const expected = [
       ...PROMPTS.map((name) => `agents/${name}.md`),
-      "templates/plan.md",
       "templates/settings.json",
       "templates/retro.md",
       "templates/tracker-file.json",
@@ -64,6 +55,7 @@ describe("the resolve-issue skill as installed", () => {
     for (const path of expected) {
       expect(existsSync(join(installed, path)), `${path} is missing`).toBe(true);
     }
+    expect(existsSync(join(installed, "templates/plan.md"))).toBe(false);
   });
 
   it("installs every file of the package, hidden files included, byte for byte", async () => {

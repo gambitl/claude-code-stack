@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { collect, git, makeRepo } from "./helpers/plan-repo.js";
+import { collect, git, makeRepo } from "./helpers/repo.js";
 
 async function load() {
   return await import("../src/publish/old-tests.js");
@@ -54,6 +54,13 @@ describe("listOldTests", () => {
     expect(a).toMatchObject({ from: base, atHead: true });
     expect(b).toMatchObject({ from: base, atHead: false });
     expect(a.patch.toString()).toContain("a0");
+    rmSync(dir, { recursive: true });
+  });
+
+  it("throws an error that holds the message about a target branch that does not exist", async () => {
+    const { listOldTests } = await load();
+    const { dir } = repoWith({ "test/a.test.ts": "a0\n" });
+    expect(() => listOldTests(dir, "nope")).toThrow('The target branch "nope" does not exist.');
     rmSync(dir, { recursive: true });
   });
 

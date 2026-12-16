@@ -2,10 +2,11 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   RUN_FORMAT,
   RunStateError,
+  type RunState,
   createRun,
   currentRunPath,
   readCurrentRun,
@@ -126,6 +127,7 @@ describe("createRun", () => {
     expect(state.format).toBe(RUN_FORMAT);
     expect(state.phases).toEqual({});
     expect("plan" in state).toBe(false);
+    expectTypeOf<RunState>().not.toHaveProperty("plan");
     expect(readState(main, "13")).toEqual(state);
   });
 

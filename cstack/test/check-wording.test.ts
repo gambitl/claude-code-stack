@@ -87,7 +87,7 @@ describe("the wording check script", () => {
 
   it("refuses a draft that starts an Orca worker for a guide or a skill, and accepts it for the independent review guide", () => {
     const draft = "Read the plan.\nThen start an Orca worker for the review.\n";
-    for (const place of ["cstack/guides/resolve-issue/check.md", "cstack/skills/resolve-issue/agents/executor.md"]) {
+    for (const place of ["cstack/guides/resolve-issue/check.md", "cstack/skills/resolve-issue/agents/builder.md"]) {
       const run = check(draft, place);
       expect(run.code).toBe(1);
       expect(run.stdout).toContain(":2: this sentence tells Claude to start an Orca worker");

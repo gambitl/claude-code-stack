@@ -7,7 +7,7 @@ import { runFolder } from "../src/run-state.js";
 import { publish } from "../src/commands/publish.js";
 import { RUN_NAME, makePublishEnv, run, type PublishEnv } from "./helpers/publish-env.js";
 import type { RunState } from "../src/run-state.js";
-import { collect, commitPlan, git } from "./helpers/plan-repo.js";
+import { collect, commitText, git } from "./helpers/repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
 vi.setConfig({ testTimeout: 30_000 });
@@ -23,7 +23,7 @@ describe("cstack publish runs the new tests on the old code before the push", ()
   };
   const envWith = (withSettings = true) => {
     const env = makePublishEnv({ onMain });
-    if (withSettings) commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    if (withSettings) commitText(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
     env.scenario(scenario);
     return env;
   };
@@ -111,7 +111,7 @@ describe("cstack publish runs the new tests on the old code before the push", ()
   it("leaves a marker that cstack marker fix repairs when the files are not back after the check", async () => {
     const env = envWith();
     change(env, { "src/value.txt": "bad\n", [NEW]: "case value changed: src/value.txt holds bad\n" });
-    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: { ...env.runner.commands, file: `echo changed >> src/value.txt && ${env.runner.commands.file}` } }), ".cstack/settings.json");
+    commitText(env.repo, JSON.stringify({ version: 1, testCommands: { ...env.runner.commands, file: `echo changed >> src/value.txt && ${env.runner.commands.file}` } }), ".cstack/settings.json");
     const file = join(runFolder(env.repo, RUN_NAME), "publish.json");
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify({ pullRequest: "", pushes: [], oldTests: { time: "2026-01-01T00:00:00.000Z", commit: "abc", result: "passed", runs: [] } }));
@@ -143,7 +143,7 @@ describe("cstack publish runs the new tests on the old code before the push", ()
 
   it("skips the check when the run state has the line no new behaviour, and gives its reason in the summary", async () => {
     const env = makePublishEnv({ onMain, state: withLine });
-    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    commitText(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
     env.scenario(scenario);
     change(env, { "src/value.txt": "bad\n", [NEW]: "case value changed: src/value.txt holds bad\n" });
     const { code, out } = await run(env, ["--grace", "0"]);
@@ -175,7 +175,7 @@ describe("cstack publish --checks-only", () => {
   const OLD = "test/old.test.ts";
   const envWith = () => {
     const env = makePublishEnv({ onMain: { [OLD]: "case keeps working: src/value.txt holds good\n", "src/value.txt": "good\n" } });
-    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    commitText(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
     return env;
   };
   const change = (env: PublishEnv, files: Record<string, string>) => {
@@ -254,7 +254,7 @@ describe("cstack publish stops a git apply that does not end", () => {
   };
   const envWith = () => {
     const env = makePublishEnv({ onMain });
-    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
+    commitText(env.repo, JSON.stringify({ version: 1, testCommands: env.runner.commands }), ".cstack/settings.json");
     env.scenario({ "gh pr create": { stdout: `${LINK}\n` } });
     for (const [file, text] of Object.entries({ "src/value.txt": "bad\n", [NEW]: "case value changed: src/value.txt holds bad\n" })) {
       mkdirSync(join(env.repo, file, ".."), { recursive: true });

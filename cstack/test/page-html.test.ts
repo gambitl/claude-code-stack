@@ -11,14 +11,14 @@ import { createRun, runFolder } from "../src/run-state.js";
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" }).trim();
 
-const PLAN = "docs/plans/x.md";
+const FILE = "README.md";
 
 function setup() {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "cstack-page-html-")));
   const repo = join(base, "repo");
-  mkdirSync(join(repo, "docs", "plans"), { recursive: true });
+  mkdirSync(repo, { recursive: true });
   git(repo, "init", "-b", "main");
-  writeFileSync(join(repo, PLAN), "# plan\n");
+  writeFileSync(join(repo, FILE), "start\n");
   git(repo, "add", ".");
   git(repo, "commit", "-m", "chore: start");
   createRun(repo, "12", "#12");

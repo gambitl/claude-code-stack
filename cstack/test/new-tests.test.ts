@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { collect, git, makeRepo } from "./helpers/plan-repo.js";
+import { collect, git, makeRepo } from "./helpers/repo.js";
 import type { TestCase } from "../src/junit-report.js";
 
 async function load() {

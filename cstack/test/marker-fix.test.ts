@@ -6,15 +6,13 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { withCommitLock } from "../src/commit-lock.js";
 import { createRun, runFolder } from "../src/run-state.js";
-import { collect, commitPlan, git, makeRepo } from "./helpers/plan-repo.js";
+import { collect, git, makeRepo } from "./helpers/repo.js";
 
 const made: string[] = [];
 afterEach(() => {
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-const approved = readFileSync(new URL("./fixtures/plans/approved.md", import.meta.url), "utf8");
-const PLAN = "docs/plans/x.md";
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 
 /** A repository with a plan and a committed file src/a.ts. */
@@ -26,7 +24,6 @@ function repo(): string {
   writeFileSync(join(dir, "src/b.ts"), "other\n");
   git(dir, "add", "src");
   git(dir, "commit", "-m", "chore: files");
-  commitPlan(dir, approved, PLAN);
   createRun(dir, "1", "#1");
   return dir;
 }
@@ -60,7 +57,7 @@ describe("cstack marker fix", () => {
     const dir = repo();
     const r = await fix(dir);
     expect(r).toEqual({ code: 0, stdout: `${P}The run has no leftover marker.\n`, stderr: "" });
-    const plan = await fix(dir, ["--plan", PLAN]);
+    const plan = await fix(dir, ["--plan", "x.md"]);
     expect(plan.code).toBe(2);
     expect(plan.stderr).toContain("Usage: cstack marker fix [--run <name>]");
     const bad = await fix(dir, ["--nope"]);

@@ -222,7 +222,7 @@ describe("cstack hook pre-tool-use", () => {
     it("asks with the name of the rule when the row of the role gives an unknown decision", async () => {
       const allow = { decision: "allow" };
       const odd = rule("no-odd-row", () => ({
-        byRole: { "main session": { decision: "maybe" }, executor: allow, implementer: allow, "plugin helper": allow },
+        byRole: { "main session": { decision: "maybe" }, "plugin helper": allow },
       }));
       const { code, out } = await attempt(async () => input(), [odd]);
       expect(code).toBe(0);
@@ -349,8 +349,6 @@ describe("cstack hook pre-tool-use", () => {
       check: () => ({
         byRole: {
           "main session": { decision: "deny", reason: "main" },
-          executor: { decision: "deny", reason: "executor" },
-          implementer: { decision: "deny", reason: "implementer" },
           "plugin helper": { decision: "deny", reason: "helper" },
         },
       }),
@@ -368,12 +366,10 @@ describe("cstack hook pre-tool-use", () => {
     it("uses the main session answer when neither agent_type nor agent_id is present", async () => {
       expect(reasonOf(await roleRun({}))).toBe("main");
     });
-    it("uses the executor answer for resolve-issue:executor", async () => {
-      expect(reasonOf(await roleRun({ agent_type: "resolve-issue:executor", agent_id: "a" }))).toBe("executor");
-    });
-    it("uses the implementer answer for the implementer and the escalation implementer", async () => {
-      expect(reasonOf(await roleRun({ agent_type: "resolve-issue:implementer", agent_id: "a" }))).toBe("implementer");
-      expect(reasonOf(await roleRun({ agent_type: "resolve-issue:implementer-escalation", agent_id: "a" }))).toBe("implementer");
+    it("uses the plugin helper answer for the old executor and implementer types", async () => {
+      for (const agent_type of ["resolve-issue:executor", "resolve-issue:implementer", "resolve-issue:implementer-escalation"]) {
+        expect(reasonOf(await roleRun({ agent_type, agent_id: "a" }))).toBe("helper");
+      }
     });
     it("uses the plugin helper answer for another resolve-issue agent", async () => {
       expect(reasonOf(await roleRun({ agent_type: "resolve-issue:code-reviewer", agent_id: "a" }))).toBe("helper");
@@ -390,7 +386,7 @@ describe("cstack hook pre-tool-use", () => {
     });
     it("uses the answer of a table whose rows all agree when the role is unknown", async () => {
       const same = { decision: "deny", reason: "same" };
-      const agree = { name: "t", check: () => ({ byRole: { "main session": same, executor: same, implementer: same, "plugin helper": same } }) };
+      const agree = { name: "t", check: () => ({ byRole: { "main session": same, "plugin helper": same } }) };
       expect(reasonOf(await roleRun({ agent_id: "a" }, [agree]))).toBe("same");
     });
   });
@@ -721,7 +717,7 @@ describe("cstack hook pre-tool-use", () => {
       expect((await gitRun("cd x && ls", IMPLEMENTER)).answer).toBeUndefined();
     });
 
-    it("denies the unsafe git commands for the main session, the executor, a plugin helper and an unknown agent", async () => {
+    it("denies the unsafe git commands for the main session, a plugin helper such as the executor, and an unknown agent", async () => {
       const roles = [
         {},
         { agent_type: "resolve-issue:executor", agent_id: "a", permission_mode: "auto" },
@@ -765,34 +761,33 @@ describe("cstack hook pre-tool-use", () => {
 
     const PUSH_DENY =
       "Only `cstack publish` pushes during a cstack run, so this run refuses `git push`. The branch is pushed once, when the run reaches its publish phase. If you cannot go on without a push, stop and report the refusal, and do not try another form of the command.";
-    const PUSH_ASK =
-      "The executor of this cstack run wants to run `git push`, but only `cstack publish` pushes during a run. Answer yes only if you asked for this push, for example for a pipeline run, and it goes to the branch of the ticket without force.";
     const EXECUTOR = { agent_type: "resolve-issue:executor", agent_id: "a", permission_mode: "auto" };
 
-    it("asks the user when the executor pushes in auto mode", async () => {
-      const r = await gitRun("git push origin HEAD", EXECUTOR);
-      expect(r.answer?.permissionDecision).toBe("ask");
-      expect(r.answer?.permissionDecisionReason).toBe(`${PUSH_ASK} It matched this part of the command: \"git push origin HEAD\".`);
-      expect(r.log).toContain("[masked]");
+    it("denies a push of the main session, of a plugin helper and of an unknown caller in auto mode", async () => {
+      const callers = [
+        { permission_mode: "auto" },
+        EXECUTOR,
+        IMPLEMENTER,
+        { agent_type: "resolve-issue:code-reviewer", agent_id: "a", permission_mode: "auto" },
+        { agent_id: "a", permission_mode: "auto" },
+      ];
+      for (const fields of callers) {
+        const r = await gitRun("git push origin HEAD", fields);
+        expect(r.answer?.permissionDecision).toBe("deny");
+        expect(r.answer?.permissionDecisionReason).toBe(`${PUSH_DENY} It matched this part of the command: \"git push origin HEAD\".`);
+        expect(r.log).toContain("[masked]");
+      }
+      denied(await gitRun("git -C sub push --force", {}), PUSH_DENY);
+      expect((await gitRun("git pull", IMPLEMENTER)).answer).toBeUndefined();
       expect((await gitRun("git status", EXECUTOR)).answer).toBeUndefined();
     });
 
-    it("denies a push of an implementer and of the main session", async () => {
-      denied(await gitRun("git push", IMPLEMENTER), PUSH_DENY);
-      denied(await gitRun("git -C sub push --force", {}), PUSH_DENY);
-      expect((await gitRun("git pull", IMPLEMENTER)).answer).toBeUndefined();
-    });
-
-    it("denies a push of the executor in bypass mode", async () => {
-      const r = await gitRun("git push", { ...EXECUTOR, permission_mode: "bypassPermissions" });
-      expect(r.answer?.permissionDecision).toBe("deny");
-      expect(r.answer?.permissionDecisionReason).toContain(PUSH_ASK);
-    });
-
-    it("denies a push of a plugin helper and asks for an agent of unknown role in auto mode", async () => {
-      denied(await gitRun("git push", { agent_type: "resolve-issue:code-reviewer", agent_id: "a", permission_mode: "auto" }), PUSH_DENY);
-      const r = await gitRun("git push", { agent_id: "a", permission_mode: "auto" });
-      expect(r.answer?.permissionDecision).toBe("ask");
+    it("denies a push in bypass mode and never asks", async () => {
+      for (const fields of [{}, EXECUTOR, { agent_id: "a" }]) {
+        const r = await gitRun("git push", { ...fields, permission_mode: "bypassPermissions" });
+        expect(r.answer?.permissionDecision).toBe("deny");
+        expect(r.answer?.permissionDecisionReason).toContain(PUSH_DENY);
+      }
     });
 
     const ESCALATION = { agent_type: "resolve-issue:implementer-escalation", agent_id: "a", permission_mode: "auto" };

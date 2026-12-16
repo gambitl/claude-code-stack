@@ -38,8 +38,6 @@ export const reportRoles: Rule = {
     const row = (answers: Answer[]): Answer => answers[0] ?? allow;
     const table: Record<KnownRole, Answer> = {
       "main session": row(main),
-      executor: row(sub),
-      implementer: row(sub),
       "plugin helper": row(sub),
     };
     return { byRole: table };

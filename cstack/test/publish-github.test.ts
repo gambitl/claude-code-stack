@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runFolder } from "../src/run-state.js";
 import { RUN_NAME, makePublishEnv, run, NO_E2E_LINE, storedPullRequest, type Answer, type PublishEnv } from "./helpers/publish-env.js";
-import { commitFiles, commitPlan, git } from "./helpers/plan-repo.js";
+import { commitFiles, commitText, git } from "./helpers/repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
 vi.setConfig({ testTimeout: 30_000 });
@@ -442,7 +442,7 @@ describe("cstack publish updates the section of the checks at every push", () =>
     writeFileSync(join(env.repo, "test/proves.test.ts"), "needs feature: src/feature.txt\n");
     git(env.repo, "add", "src/feature.txt", "test/proves.test.ts");
     git(env.repo, "commit", "-m", "chore: change");
-    commitPlan(env.repo, JSON.stringify({ version: 1, testCommands: { ...env.runner.commands, all: "true", endToEnd: "true" } }), ".cstack/settings.json");
+    commitText(env.repo, JSON.stringify({ version: 1, testCommands: { ...env.runner.commands, all: "true", endToEnd: "true" } }), ".cstack/settings.json");
     const { code } = await run(env, ["--grace", "0"]);
     expect(code).toBe(0);
     const body = env.bodies()[0];

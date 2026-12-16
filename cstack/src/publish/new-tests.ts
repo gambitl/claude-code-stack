@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import type { Io } from "../io.js";
-import { targetRef } from "../plan/commits.js";
+import { targetRef } from "../branches.js";
 import type { TestCommands } from "../settings.js";
 import { fileList, runTemporaryPatch, type TemporaryPatchResult } from "../temporary-patch.js";
 import { DEFAULT_TEST_TIMEOUT_MS, runTests, testScript, usesReport } from "../test-run.js";

@@ -13,7 +13,7 @@ export const git = (cwd: string, ...args: string[]) =>
 
 /** A temporary repository on main with one first commit. */
 export function makeRepo(): string {
-  const dir = mkdtempSync(join(tmpdir(), "cstack-plan-"));
+  const dir = mkdtempSync(join(tmpdir(), "cstack-repo-"));
   git(dir, "init", "-b", "main");
   writeFileSync(join(dir, "README.md"), "start\n");
   git(dir, "add", "README.md");
@@ -21,24 +21,23 @@ export function makeRepo(): string {
   return dir;
 }
 
-/** Writes a plan file and commits it. Returns the path relative to the repository. */
-export function commitPlan(dir: string, text: string, path = "docs/plans/full.md"): string {
+/** Writes a text file and commits it. Returns the path relative to the repository. */
+export function commitText(dir: string, text: string, path: string): string {
   mkdirSync(dirname(join(dir, path)), { recursive: true });
   writeFileSync(join(dir, path), text);
   git(dir, "add", path);
-  git(dir, "commit", "-m", "docs: add the plan");
+  git(dir, "commit", "-m", "chore: add a file");
   return path;
 }
 
-/** Commits changes to the given files, with a Cstack-Unit trailer in the final paragraph when a unit is given. */
-export function commitFiles(dir: string, files: string[], unit?: number): string {
+/** Commits changes to the given files. */
+export function commitFiles(dir: string, files: string[]): string {
   for (const file of files) {
     mkdirSync(dirname(join(dir, file)), { recursive: true });
     writeFileSync(join(dir, file), `${Math.random()}\n`);
   }
   git(dir, "add", ...files);
-  const message = unit === undefined ? "chore: change" : `feat(cli): unit ${unit}\n\nCstack-Unit: ${unit}`;
-  git(dir, "commit", "-m", message);
+  git(dir, "commit", "-m", "chore: change");
   return git(dir, "rev-parse", "HEAD");
 }
 

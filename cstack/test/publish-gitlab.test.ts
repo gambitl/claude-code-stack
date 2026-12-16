@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runFolder } from "../src/run-state.js";
 import { RUN_NAME, makePublishEnv, run, NO_E2E_LINE, storedPullRequest, type Answer, type PublishEnv } from "./helpers/publish-env.js";
-import { git } from "./helpers/plan-repo.js";
+import { git } from "./helpers/repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
 vi.setConfig({ testTimeout: 30_000 });

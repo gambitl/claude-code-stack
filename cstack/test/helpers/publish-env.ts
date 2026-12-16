@@ -7,7 +7,7 @@ import { readPage } from "../../src/page/read.js";
 import { pageFolder, readStoredPage, storePage } from "../../src/page/store.js";
 import { saveReport } from "../../src/report/reports.js";
 import { RUN_FORMAT, cstackVersion, runFolder, runName, writeState, type RunState } from "../../src/run-state.js";
-import { collect, git, makeRepo } from "./plan-repo.js";
+import { collect, git, makeRepo } from "./repo.js";
 
 const FIXTURE = join(import.meta.dirname, "..", "fixtures", "pages", "ready.md");
 

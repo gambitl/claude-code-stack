@@ -77,6 +77,8 @@ Dropping the warning of `cstack measure` costs one missing hint for a short time
 
 A verdict `stop` keeps the number of the stop that it opens, so the check phase can find the answer to that stop. The option `--plan` of `cstack next` is gone, because a run starts with `--run <key>` alone. The hook also guards who records a verdict or an answer: the main session cannot record a verdict, and a sub-agent cannot record an answer.
 
+Ticket #263 removed the optional field `plan` of the run state, because no code writes or reads it any more. The format keeps its name `cstack-run/2`, because no released version of `cstack` wrote it. A state that still holds a `plan` key is read, and the key is ignored.
+
 ## Consequences
 
 The tickets of A2 read a run by its name, and they find the records in `state.json`. The ticket that builds the records only adds fields to version 2, so the version does not move again. No release lies between the two tickets.

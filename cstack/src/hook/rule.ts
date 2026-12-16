@@ -2,7 +2,7 @@
 // with one answer for each known role, and judge() alone picks the row. So the "ask when the role is unknown"
 // decision lives in one place.
 
-export type KnownRole = "main session" | "executor" | "implementer" | "plugin helper";
+export type KnownRole = "main session" | "plugin helper";
 export type Role = KnownRole | "unknown";
 
 export interface ToolCall {

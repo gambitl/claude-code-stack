@@ -1,6 +1,6 @@
 # ADR-PVL-B: Which guard does what
 
-Status: accepted, 2026-12-07. [ADR-PTP-A](ADR-PTP-A-what-proves-a-ticket-at-the-push.md) changed it in part on 2026-12-14. The hook no longer refuses `git add` and `git commit` for an implementer, and the commands `cstack unit red`, `cstack unit green` and `cstack unit break` no longer exist.
+Status: accepted, 2026-12-07. [ADR-PTP-A](ADR-PTP-A-what-proves-a-ticket-at-the-push.md) changed it in part on 2026-12-14. The hook no longer refuses `git add` and `git commit` for an implementer, and the commands `cstack unit red`, `cstack unit green` and `cstack unit break` no longer exist. Ticket #263 removed the roles of the executor and the implementers on 2026-12-16. The hook now refuses `git push` for every caller, and it asks the user nothing.
 Ticket: https://github.com/gambitl/claude-code-stack/issues/146
 Epic: https://github.com/gambitl/claude-code-stack/issues/137
 

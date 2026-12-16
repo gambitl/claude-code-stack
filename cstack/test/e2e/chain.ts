@@ -8,11 +8,9 @@ import { delimiter, join } from "node:path";
 import { expect } from "vitest";
 
 const CSTACK = join(import.meta.dirname, "..", "..");
-const FIXTURES = join(import.meta.dirname, "..", "fixtures", "e2e-orca");
 const PROJECT_FIXTURE = join(import.meta.dirname, "..", "fixtures", "e2e", "project");
 const FAKES = join(import.meta.dirname, "bin");
 
-export const PLAN = "docs/plans/e2e-orca.md";
 const REMOTE_URL = "https://github.com/example-owner/example-repo.git";
 const COMMAND_TIMEOUT_MS = 60_000;
 
@@ -39,7 +37,6 @@ export interface Chain {
   temp: string;
   project: string;
   home: string;
-  plan: string;
   /** Runs a program through the PATH of the environment. */
   exec(program: string, args: string[]): Result;
   /** Runs the built cstack. */
@@ -109,9 +106,6 @@ export async function createChain(options: { orca: boolean; orcaMode?: "old" | "
   git("config", "commit.gpgsign", "false");
   git("remote", "add", "origin", REMOTE_URL);
   git("config", `url.${bare}.insteadOf`, REMOTE_URL);
-  // The plan is on main.
-  mkdirSync(join(project, "docs", "plans"), { recursive: true });
-  cpSync(join(FIXTURES, "plan.md"), join(project, PLAN));
   git("add", ".");
   git("commit", "-m", "chore: start the project");
   git("push", "-u", "origin", "main");
@@ -121,9 +115,9 @@ export async function createChain(options: { orca: boolean; orcaMode?: "old" | "
     return { code: r.status ?? -1, stdout: r.stdout, stderr: r.stderr };
   };
 
-  /** The command as a guide writes it: placeholders stand for the plan path, the unit, the helper id, the ticket key and the tracker name. */
+  /** The command as a guide writes it: placeholders stand for the unit, the helper id, the ticket key and the tracker name. */
   const written = (args: string[]): string => {
-    const words = args.map((w) => (w === PLAN ? "<plan file>" : w));
+    const words = [...args];
     if (words[0] === "tracker") {
       words[2] = "'<key>'";
       words[words.indexOf("--tracker") + 1] = "<name>";
@@ -149,7 +143,6 @@ export async function createChain(options: { orca: boolean; orcaMode?: "old" | "
     temp,
     project,
     home,
-    plan: PLAN,
     exec(program, args) {
       const r = spawnSync(program, args, { cwd: project, env, encoding: "utf8", timeout: COMMAND_TIMEOUT_MS });
       return { code: r.status ?? -1, stdout: r.stdout, stderr: r.stderr };

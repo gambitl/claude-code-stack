@@ -22,15 +22,7 @@ test("npm pack lists the build, the skills and the guides", async () => {
     "skills/cstack-example/agents/check.md",
     "guides/cstack-example/hello.md",
     "skills/resolve-issue/agents/builder.md",
-    "skills/resolve-issue/agents/code-architect.md",
-    "skills/resolve-issue/agents/code-explorer.md",
-    "skills/resolve-issue/agents/code-reviewer.md",
-    "skills/resolve-issue/agents/code-reviewer-deep.md",
-    "skills/resolve-issue/agents/code-reviewer-simplicity.md",
     "skills/resolve-issue/agents/cto-review.md",
-    "skills/resolve-issue/agents/executor.md",
-    "skills/resolve-issue/agents/implementer.md",
-    "skills/resolve-issue/agents/implementer-escalation.md",
     "skills/resolve-issue/agents/pr-reviewer.md",
     "skills/resolve-issue/.claude-plugin/plugin.json",
     "skills/resolve-issue/hooks/hooks.json",
@@ -47,4 +39,8 @@ test("npm pack lists the build, the skills and the guides", async () => {
   ]) {
     expect(paths).toContain(p);
   }
+  for (const gone of ["executor", "implementer", "implementer-escalation", "code-explorer", "code-architect", "code-reviewer", "code-reviewer-deep", "code-reviewer-simplicity"]) {
+    expect(paths).not.toContain(`skills/resolve-issue/agents/${gone}.md`);
+  }
+  expect(paths).not.toContain("skills/resolve-issue/templates/plan.md");
 }, 120_000);

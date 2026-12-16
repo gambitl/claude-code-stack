@@ -1,25 +1,22 @@
-import { chmodSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { measure } from "../src/commands/measure.js";
 import { next } from "../src/commands/next.js";
 import { reportSubmit } from "../src/commands/report-submit.js";
 import { RUN_FORMAT, createRun, runFolder, writeState } from "../src/run-state.js";
-import { collect, commitPlan, makeRepo } from "./helpers/plan-repo.js";
+import { collect, makeRepo } from "./helpers/repo.js";
 
 const made: string[] = [];
 afterEach(() => {
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-const approved = readFileSync(new URL("./fixtures/plans/approved.md", import.meta.url), "utf8");
 const packageRoot = join(import.meta.dirname, "fixtures/next");
-const PLAN = "docs/plans/x.md";
 
 function repo(): string {
   const dir = realpathSync(makeRepo());
   made.push(dir);
-  commitPlan(dir, approved, PLAN);
   createRun(dir, "1", "#1");
   return dir;
 }

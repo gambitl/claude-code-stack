@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -7,13 +7,12 @@ import type { Io } from "../../src/io.js";
 import type { Runner } from "../../src/orca/run.js";
 import { createRun, runFolder } from "../../src/run-state.js";
 
-const PLAN = "docs/plans/2026-12-09-1-sample.md";
+const FILE = "README.md";
 
 function setup(options: { auth?: boolean; text?: string } = {}) {
   const repo = realpathSync(mkdtempSync(join(tmpdir(), "after-publish-")));
   execFileSync("git", ["init", "-q"], { cwd: repo });
-  mkdirSync(join(repo, "docs/plans"), { recursive: true });
-  writeFileSync(join(repo, PLAN), "# plan\n");
+  writeFileSync(join(repo, FILE), "start\n");
   createRun(repo, "77", "#77");
   const body = join(repo, "comment.md");
   writeFileSync(body, options.text ?? "Opened: {pull-request}\n");
@@ -96,7 +95,7 @@ describe("cstack tracker comment --after-publish", () => {
 
   it("refuses --plan, which this command no longer takes, as a usage error", async () => {
     const s = setup();
-    expect(await s.call(["#12", "--body-file", s.body, "--after-publish", "--plan", PLAN])).toBe(2);
+    expect(await s.call(["#12", "--body-file", s.body, "--after-publish", "--plan", FILE])).toBe(2);
   });
 
   it("refuses --run without --after-publish as a usage error", async () => {

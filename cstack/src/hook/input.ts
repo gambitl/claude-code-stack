@@ -1,4 +1,4 @@
-import { EXECUTOR_TYPE, IMPLEMENTER_TYPES, PLUGIN_PREFIX } from "../agent-types.js";
+import { PLUGIN_PREFIX } from "../agent-types.js";
 import type { Role, ToolCall } from "./rule.js";
 
 /** A hook input that cannot be used. Its message is one of cstack's own sentences, never text of the input. */
@@ -32,7 +32,5 @@ export function readHookInput(raw: Buffer | undefined): { call: ToolCall; role: 
 export function roleOf(agentType: unknown, agentId: unknown): Role {
   if (agentType === undefined) return agentId === undefined ? "main session" : "unknown";
   if (typeof agentType !== "string") return "unknown";
-  if (agentType === EXECUTOR_TYPE) return "executor";
-  if (IMPLEMENTER_TYPES.includes(agentType)) return "implementer";
   return agentType.startsWith(PLUGIN_PREFIX) ? "plugin helper" : "unknown";
 }
