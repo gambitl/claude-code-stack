@@ -1,14 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { run } from "../src/cli.js";
+import { measure as measureCommand } from "../src/commands/measure.js";
 import type { Io } from "../src/io.js";
 import { projectFolderName } from "../src/measure/sessions.js";
+import { RUN_FORMAT, writeState, type RunState } from "../src/run-state.js";
 
 const FIXTURES = new URL("./fixtures/measure/worktrees/", import.meta.url).pathname;
-const PLAN = readFileSync(new URL("./fixtures/plans/full.md", import.meta.url), "utf8");
 const made: string[] = [];
 
 function tmp(prefix: string): string {
@@ -52,84 +52,75 @@ function copyWithPaths(from: string, to: string, values: Record<string, string>)
   }
 }
 
-// A repository with a child worktree that the plan names, and two worktrees that it does not name.
-function setup(): { repo: string; home: string; plan: string; child: string } {
+// A repository with three other worktrees, and a run state whose phases cover the fixture sessions.
+// `branch` is the branch that the run state names.
+function setup(branch?: string): { repo: string; home: string; child: string; other: string; sibling: string } {
   const repo = tmp("cstack-wt-repo-");
   const base = tmp("cstack-wt-more-");
   git(repo, ["init", "-q", "-b", "main"]);
   git(repo, ["commit", "-q", "--allow-empty", "-m", "start"]);
-  const [child, other, sibling] = ["child", "other", "sibling"].map((name) => join(base, name));
-  git(repo, ["worktree", "add", "-q", "-b", "child", child as string]);
-  git(repo, ["worktree", "add", "-q", "-b", "other", other as string]);
-  git(repo, ["worktree", "add", "-q", "-b", "sibling", sibling as string]);
+  const [child, other, sibling] = ["child", "other", "sibling"].map((name) => join(base, name)) as [string, string, string];
+  git(repo, ["worktree", "add", "-q", "-b", "child", child]);
+  git(repo, ["worktree", "add", "-q", "-b", "other", other]);
+  git(repo, ["worktree", "add", "-q", "-b", "sibling", sibling]);
   const home = tmp("cstack-wt-home-");
-  const paths = { REPO: repo, CHILD: child as string, OTHER: other as string, SIBLING: sibling as string };
+  const paths = { REPO: repo, CHILD: child, OTHER: other, SIBLING: sibling };
   copyWithPaths(FIXTURES, home, paths);
   // Claude Code names each project folder after its resolved working folder.
   const projects = join(home, ".claude/projects");
   for (const [key, path] of Object.entries(paths)) renameSync(join(projects, `-${key.toLowerCase()}`), join(projects, projectFolderName(realpathSync(path))));
-  mkdirSync(join(repo, "docs"), { recursive: true });
-  const plan = join(repo, "docs/plan.md");
-  writeFileSync(
-    plan,
-    PLAN.replace(/^Approved at: .*$/m, "Approved at: 2026-03-01T10:00:00+00:00")
-      .replace(/^Ready for review at: .*$/m, "Ready for review at: 2026-03-01T12:00:00+00:00")
-      .replace(/^(### Unit 1: .*\n(?:- .*\n)+)/m, `$1- Worktree: ${child}\n`),
-  );
-  return { repo, home, plan, child: child as string };
+  const done = (time: string) => ({ startedAt: time, doneAt: time });
+  const state: RunState = {
+    format: RUN_FORMAT,
+    writtenBy: "0.8.0",
+    run: "12",
+    ticket: "#12",
+    phases: {
+      understand: done("2026-03-01T10:00:00+00:00"),
+      check: done("2026-03-01T10:00:00+00:00"),
+      deliver: done("2026-03-01T12:00:00+00:00"),
+    } as unknown as RunState["phases"],
+    ...(branch === undefined ? {} : { branch }),
+  };
+  writeState(repo, "12", state);
+  return { repo, home, child, other, sibling };
 }
 
-async function measure(plan: string, home: string) {
+async function measure(repo: string, home: string) {
   const out = { stdout: "", stderr: "" };
   const io: Io = { stdout: (t) => void (out.stdout += t), stderr: (t) => void (out.stderr += t) };
-  const code = await run(["measure", plan, "--home", home], io);
+  const code = await measureCommand(["--run", "12", "--home", home], io, repo);
   return { out, code };
 }
 
-describe("cstack measure with child worktrees", () => {
-  it("counts a session in a child worktree that the plan names, and no other worktree", async () => {
-    const { home, plan } = setup();
-    const { out, code } = await measure(plan, home);
+describe("cstack measure with other worktrees", () => {
+  it("counts the sessions of the worktree of the call, and never a session in another worktree of the repository", async () => {
+    const { repo, home } = setup();
+    const { out, code } = await measure(repo, home);
     expect(out.stderr).toBe("");
-    expect(out.stdout).toContain("main sessions: 3\n");
-    expect(out.stdout).toContain("input tokens: 111\n");
+    expect(out.stdout).toContain("main sessions: 2\n");
+    expect(out.stdout).toContain("input tokens: 11\n");
     expect(code).toBe(0);
   });
 
-  it("expands a ~/ Worktree line with the real home folder, not with --home", async () => {
-    const { home, plan, child } = setup();
-    writeFileSync(plan, readFileSync(plan, "utf8").replace(`- Worktree: ${child}\n`, "- Worktree: ~/child\n"));
-    vi.stubEnv("HOME", dirname(child));
-    const { out, code } = await measure(plan, home);
+  it("counts the sessions of the worktree on the branch of the run state, when the call comes from another worktree", async () => {
+    const { repo, home, child } = setup("child");
+    const { out, code } = await measure(repo, home);
     expect(out.stderr).toBe("");
-    expect(out.stdout).toContain("main sessions: 3\n");
-    expect(out.stdout).toContain("input tokens: 111\n");
+    expect(out.stdout).toContain("main sessions: 1\n");
+    expect(out.stdout).toContain("input tokens: 100\n");
     expect(code).toBe(0);
+    for (const path of [repo, home, child]) expect(out.stdout).not.toContain(path);
   });
 
-  it("finds the session of a child worktree that the plan names through a symbolic link", async () => {
-    const { home, plan, child } = setup();
-    const link = join(tmp("cstack-wt-link-"), "link");
-    symlinkSync(dirname(child), link);
-    writeFileSync(plan, readFileSync(plan, "utf8").replace(`- Worktree: ${child}\n`, `- Worktree: ${join(link, "child")}\n`));
-    const { out, code } = await measure(plan, home);
-    expect(out.stderr).toBe("");
-    expect(out.stdout).toContain("main sessions: 3\n");
-    expect(out.stdout).toContain("input tokens: 111\n");
-    expect(code).toBe(0);
+  it("keeps the folder of the call when no worktree is on the branch of the run state", async () => {
+    const { repo, home } = setup("no-such-branch");
+    const { out } = await measure(repo, home);
+    expect(out.stdout).toContain("main sessions: 2\n");
   });
 
-  it("still counts the session of a child worktree that was removed", async () => {
-    const { repo, home, plan, child } = setup();
-    git(repo, ["worktree", "remove", "--force", child]);
-    const { out, code } = await measure(plan, home);
-    expect(out.stdout).toContain("main sessions: 3\n");
-    expect(out.stdout).toContain("input tokens: 111\n");
-    expect(code).toBe(0);
-  });
-
-  it("adds nothing for a worktree nested inside the repository that the plan does not name", async () => {
-    const { repo, home, plan } = setup();
+  it("adds nothing for a worktree nested inside the repository", async () => {
+    const { repo, home } = setup();
     const nested = join(repo, "nested-worktree");
     git(repo, ["worktree", "add", "-q", "-b", "nested", nested]);
     const folder = join(home, ".claude/projects", projectFolderName(realpathSync(nested)));
@@ -145,15 +136,15 @@ describe("cstack measure with child worktrees", () => {
         }),
       ].join("\n") + "\n",
     );
-    const { out, code } = await measure(plan, home);
-    expect(out.stdout).toContain("main sessions: 3\n");
-    expect(out.stdout).toContain("input tokens: 111\n");
+    const { out, code } = await measure(repo, home);
+    expect(out.stdout).toContain("main sessions: 2\n");
+    expect(out.stdout).toContain("input tokens: 11\n");
     expect(code).toBe(0);
   });
 
   it("prints no path, and counts the executor session once", async () => {
-    const { repo, home, plan, child } = setup();
-    const { out } = await measure(plan, home);
+    const { repo, home, child } = setup();
+    const { out } = await measure(repo, home);
     expect(out.stdout.match(/main sessions: \d+/g)).toHaveLength(1);
     for (const path of [repo, home, child, tmpdir()]) {
       expect(out.stdout).not.toContain(path);
@@ -162,7 +153,7 @@ describe("cstack measure with child worktrees", () => {
   });
 
   it("exits with 1 and a fixed sentence without a path when git cannot list the worktrees", async () => {
-    const { repo, home, plan } = setup();
+    const { repo, home } = setup();
     const bin = tmp("cstack-wt-bin-");
     const real = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
     const stub = join(bin, "git");
@@ -170,7 +161,7 @@ describe("cstack measure with child worktrees", () => {
     const saved = process.env.PATH;
     process.env.PATH = `${bin}:${saved}`;
     try {
-      const { out, code } = await measure(plan, home);
+      const { out, code } = await measure(repo, home);
       expect(code).toBe(1);
       expect(out.stdout).toBe("");
       expect(out.stderr).toBe("cstack measure: git cannot list the worktrees of the repository.\n");

@@ -1,10 +1,22 @@
+// WHY: ADR-ART-B (docs/decisions/ADR-ART-B-what-the-run-state-holds.md). The run state holds the phase times and the stops of a run, so this command reads them and never a plan file.
+import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { parseArgs } from "node:util";
 import type { Io } from "../io.js";
-import { MomentsError, readMoments, worktreeFolders } from "../measure/moments.js";
+import { runMoments, worktreeFolders, type MissingMinutes } from "../measure/moments.js";
 import { measureSessions, type Totals } from "../measure/sessions.js";
+import { locateRun, repositoryRoot, RunLocationError, type LocatedRun } from "../run-locate.js";
+import { runName, RunStateError } from "../run-state.js";
+import { reviewMarkers } from "../temporary-patch.js";
 
-export const MEASURE_USAGE = "Usage: cstack measure <plan file> [--home <folder>]";
+export const MEASURE_USAGE = "Usage: cstack measure --run <name> [--home <folder>]";
+
+const OLD_RUNS = "A run of cstack 0.7.0 or older is measured with cstack 0.7.0.";
+const MISSING_MINUTES: Record<MissingMinutes, string> = {
+  "check never ended": "the check phase of the run never ended, so the minutes are missing.",
+  "deliver never ended": "the run never reached the end of the deliver phase, so the minutes are missing.",
+  "deliver before check": "the deliver phase ended before the check phase, so the minutes are missing.",
+};
 
 function totalLines(suffix: string, t: Totals): string[] {
   return [
@@ -15,12 +27,12 @@ function totalLines(suffix: string, t: Totals): string[] {
   ];
 }
 
-export async function measure(args: string[], io: Io): Promise<number> {
+export async function measure(args: string[], io: Io, cwd: string = process.cwd()): Promise<number> {
   let parsed;
   try {
     parsed = parseArgs({
       args,
-      options: { home: { type: "string" } },
+      options: { run: { type: "string" }, home: { type: "string" } },
       strict: true,
       allowPositionals: true,
     });
@@ -28,28 +40,71 @@ export async function measure(args: string[], io: Io): Promise<number> {
     io.stderr(`cstack measure: the command line is wrong.\n${MEASURE_USAGE}\n`);
     return 2;
   }
-  const [plan, ...extra] = parsed.positionals;
-  if (plan === undefined || extra.length > 0) {
-    io.stderr(`cstack measure: give exactly one plan file.\n${MEASURE_USAGE}\n`);
+  if (parsed.positionals.length > 0) {
+    io.stderr(`cstack measure: the command line is wrong.\n${MEASURE_USAGE}\n`);
     return 2;
   }
-  let moments;
+  if (parsed.values.run === undefined) {
+    io.stderr(`cstack measure: give the run with --run <name>.\n${MEASURE_USAGE}\n`);
+    return 2;
+  }
+  // Each failure to find or read the run is one fixed sentence, so no run name and no path can leave through it.
+  let located: LocatedRun;
   try {
-    moments = await readMoments(plan);
+    repositoryRoot(cwd);
   } catch (error) {
-    if (!(error instanceof MomentsError)) throw error;
-    io.stderr(`cstack measure: ${error.message}\n`);
+    if (!(error instanceof RunLocationError)) throw error;
+    io.stderr("cstack measure: this folder is not inside a git repository.\n");
     return 1;
   }
-  let folders;
+  const noRun = `cstack measure: the run does not exist in this repository. ${OLD_RUNS}\n`;
   try {
-    folders = await worktreeFolders(moments.root, moments.worktrees);
+    runName(parsed.values.run);
+  } catch (error) {
+    if (!(error instanceof RunStateError)) throw error;
+    io.stderr(noRun);
+    return 1;
+  }
+  try {
+    located = locateRun(cwd, parsed.values.run);
+  } catch (error) {
+    if (error instanceof RunLocationError) {
+      io.stderr(noRun);
+      return 1;
+    }
+    if (error instanceof RunStateError) {
+      io.stderr(`cstack measure: the run state cannot be read. ${OLD_RUNS}\n`);
+      return 1;
+    }
+    throw error;
+  }
+  if (reviewMarkers(located.root, located.folder, false).others.length > 0) {
+    io.stderr(
+      "cstack measure: Warning: a temporary patch of this run did not finish, and its files may not be back. Run cstack marker fix with the same --run to put them back.\n",
+    );
+  }
+  const moments = runMoments(located.state, new Date());
+  let entries;
+  try {
+    entries = await worktreeFolders(located.root);
   } catch {
     io.stderr("cstack measure: git cannot list the worktrees of the repository.\n");
     return 1;
   }
-  const end = moments.ready ?? new Date();
-  const result = await measureSessions(parsed.values.home ?? homedir(), moments.root, moments.approval, end, folders.listed, folders.planned);
+  // The sessions of the worktree where the run worked count. Nothing records that worktree but the branch of the run state.
+  let root = located.root;
+  const branch = located.state.branch;
+  const worked = branch === undefined || branch === "" ? undefined : entries.find((entry) => entry.branch === branch);
+  if (worked !== undefined) {
+    try {
+      root = realpathSync(worked.path);
+    } catch {
+      // The worktree is gone, so the folder of the call stays.
+    }
+  }
+  // The latest date that a Date holds starts a window that no session reaches, so a run with no phase time counts no session.
+  const start = moments.start ?? new Date(8.64e15);
+  const result = await measureSessions(parsed.values.home ?? homedir(), root, start, moments.end, entries.map((entry) => entry.path));
   const lines = [
     `main sessions: ${result.mainSessions}`,
     `helper transcripts: ${result.helperTranscripts}`,
@@ -58,18 +113,13 @@ export async function measure(args: string[], io: Io): Promise<number> {
   const names = [...result.perModel.keys()];
   const models = [...names.filter((name) => name !== "other model").sort(), ...names.filter((name) => name === "other model")];
   for (const model of models) lines.push(...totalLines(` ${model}`, result.perModel.get(model) as Totals));
-  const wait = moments.ready ? moments.ready.getTime() - moments.approval.getTime() : undefined;
-  if (wait !== undefined && (moments.source === "header" || wait >= 60000)) {
-    lines.push(`minutes from approval to ready for review: ${Math.round(wait / 60000)}`);
-  }
+  if (typeof moments.minutes === "number") lines.push(`minutes from the end of the check to the delivery, without the waits: ${moments.minutes}`);
+  lines.push(`stops: ${moments.stops}`);
   lines.push(`skipped lines: ${result.skippedLines}`, `unreadable files: ${result.unreadableFiles}`);
   io.stdout(`${lines.join("\n")}\n`);
   let code = 0;
-  if (wait === undefined) {
-    io.stderr("cstack measure: the plan file never reached ready for review, so the ready moment is missing.\n");
-    code = 1;
-  } else if (moments.source === "history" && wait < 60000) {
-    io.stderr("cstack measure: the ready moment is less than a minute after the approval, so the history looks rewritten.\n");
+  if (typeof moments.minutes === "string") {
+    io.stderr(`cstack measure: ${MISSING_MINUTES[moments.minutes]}\n`);
     code = 1;
   }
   if (result.unreadableFiles > 0) {

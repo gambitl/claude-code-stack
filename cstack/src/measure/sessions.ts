@@ -79,7 +79,6 @@ export async function findRunFiles(
   windowStart: Date,
   windowEnd: Date,
   listed: string[],
-  planned: string[],
 ): Promise<RunFiles> {
   const found: RunFiles = { files: [], unreadableFiles: 0 };
   const projects = join(home, ".claude", "projects");
@@ -87,15 +86,11 @@ export async function findRunFiles(
     found.unreadableFiles++;
   };
   const holds = (folder: string, path: string): boolean => path === folder || path.startsWith(folder + sep);
-  // The paths of the plan count as written and resolved. A removed folder is resolved through its parent.
-  const plannedPaths = new Set(planned);
-  for (const path of planned) plannedPaths.add(await resolveLoose(path));
-  // The deepest listed worktree that holds the path decides. Without one, only a path of the plan can hold it.
+  // The deepest listed worktree that holds the path decides. A path that no listed worktree holds does not count.
   const counts = (path: string): boolean => {
     let deepest: string | undefined;
     for (const folder of listed) if (holds(folder, path) && (!deepest || folder.length > deepest.length)) deepest = folder;
-    if (deepest !== undefined) return deepest === root || plannedPaths.has(deepest);
-    return [...plannedPaths].some((folder) => holds(folder, path));
+    return deepest === root;
   };
   const inside = async (cwd: string): Promise<boolean> => counts(cwd) || counts(await resolveLoose(cwd));
 
@@ -103,12 +98,8 @@ export async function findRunFiles(
     if (error.code !== "ENOENT") unreadable();
     return [];
   });
-  // Only the project folders named after the root or a planned path are opened. A longer name starts with one of them and "-".
-  const wanted = new Set<string>();
-  for (const path of [root, ...planned]) {
-    wanted.add(projectFolderName(path));
-    wanted.add(projectFolderName(await resolveLoose(path)));
-  }
+  // Only the project folders named after the root are opened. A longer name starts with it and "-".
+  const wanted = new Set<string>([projectFolderName(root), projectFolderName(await resolveLoose(root))]);
   const wantedNames = [...wanted];
   const named = (folder: string): boolean => wantedNames.some((name) => folder === name || folder.startsWith(`${name}-`));
   for (const folder of entries.filter((entry) => entry.isDirectory() && named(entry.name)).map((entry) => entry.name)) {
@@ -151,9 +142,8 @@ export async function measureSessions(
   windowStart: Date,
   windowEnd: Date,
   listed: string[],
-  planned: string[],
 ): Promise<Result> {
-  const found = await findRunFiles(home, root, windowStart, windowEnd, listed, planned);
+  const found = await findRunFiles(home, root, windowStart, windowEnd, listed);
   const result: Result = {
     mainSessions: 0,
     helperTranscripts: 0,

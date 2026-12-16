@@ -1,9 +1,6 @@
 import { execFile } from "node:child_process";
-import { readFileSync, realpathSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
-import { PlanFormatError, readPlan } from "../plan/read.js";
+import type { RunState } from "../run-state.js";
 
 export interface WorktreeEntry {
   path: string;
@@ -38,22 +35,6 @@ export async function git(cwd: string, args: string[]): Promise<string> {
   return stdout;
 }
 
-// An error whose message is a fixed sentence, so no path or file text can leak through it.
-export class MomentsError extends Error {}
-
-export type Moments = {
-  root: string;
-  approval: Date;
-  ready: Date | undefined;
-  // Where the two moments come from: the header of a version 1 plan file, or the git history.
-  source: "header" | "history";
-  // The `Worktree` paths of the units, as the plan file writes them. A plan without them gives an empty list.
-  worktrees: string[];
-};
-
-// "not yet" is a missing moment. Any other value has the shape that the plan reader checked.
-const headerMoment = (value: string): Date | undefined => (value === "not yet" ? undefined : new Date(value));
-
 // The header is every line before the first line that starts with "## ".
 // Returns the text after the first "<key>:" line of the header, or undefined when there is none.
 export function headerValue(text: string, key: string): string | undefined {
@@ -64,78 +45,68 @@ export function headerValue(text: string, key: string): string | undefined {
   return undefined;
 }
 
-export async function readMoments(planArgument: string): Promise<Moments> {
-  let plan: string;
-  let text: string;
-  try {
-    plan = realpathSync(resolve(planArgument));
-    text = readFileSync(plan, "utf8");
-  } catch {
-    throw new MomentsError("the plan file does not exist or cannot be read.");
-  }
-  let root: string;
-  try {
-    root = realpathSync((await git(dirname(plan), ["rev-parse", "--show-toplevel"])).trim());
-  } catch {
-    throw new MomentsError("the plan file is not inside a git repository.");
-  }
-  // WHY: ADR-SIC-B (docs/decisions/ADR-SIC-B-run-state.md). A version 1 plan file records both moments in its
-  // own header, so they are read from there and never from the git history.
-  if (headerValue(text, "Format") !== undefined) {
-    let header;
-    try {
-      header = readPlan(text, { acceptOlderFormats: true }).header;
-    } catch (error) {
-      if (!(error instanceof PlanFormatError)) throw error;
-      throw new MomentsError("the plan file is not a valid cstack plan file.");
+/** Why the minutes of a run are missing. Each reason has one fixed sentence in the command. */
+export type MissingMinutes = "check never ended" | "deliver never ended" | "deliver before check";
+
+export type RunMoments = {
+  /** The start of the window of the sessions: the earliest phase time. Missing when the run state holds none. */
+  start: Date | undefined;
+  /** The end of the window of the sessions: the end of the deliver phase, or now. */
+  end: Date;
+  /** The minutes from the end of the check to the end of the deliver phase, without the waits. Or the reason they are missing. */
+  minutes: number | MissingMinutes;
+  /** Every stop of the run, answered or not. */
+  stops: number;
+};
+
+// A time that does not parse is a missing time.
+const parsed = (value: unknown): number | undefined => {
+  const time = typeof value === "string" ? Date.parse(value) : NaN;
+  return Number.isNaN(time) ? undefined : time;
+};
+
+/**
+ * The moments of a run, from its run state only.
+ * The phase names are plain keys, because `PhaseName` does not list understand, check and deliver yet.
+ */
+export function runMoments(state: RunState, now: Date): RunMoments {
+  const phases = (state.phases ?? {}) as Record<string, { startedAt?: unknown; doneAt?: unknown } | undefined>;
+  const times = Object.values(phases).flatMap((phase) => [parsed(phase?.startedAt), parsed(phase?.doneAt)]);
+  const known = times.filter((time): time is number => time !== undefined);
+  const start = known.length === 0 ? undefined : new Date(Math.min(...known));
+  const checkEnd = parsed(phases.check?.doneAt);
+  const deliverEnd = parsed(phases.deliver?.doneAt);
+  const stops = Array.isArray(state.stops) ? state.stops : [];
+  const end = new Date(deliverEnd ?? now.getTime());
+  let minutes: RunMoments["minutes"];
+  if (checkEnd === undefined) minutes = "check never ended";
+  else if (deliverEnd === undefined) minutes = "deliver never ended";
+  else if (deliverEnd < checkEnd) minutes = "deliver before check";
+  else {
+    // Each wait runs from the stop to its answer, or to the end of the window. It is clipped to the window.
+    // The waits are sorted by start and merged, so a time that two waits share counts once.
+    const waits: [number, number][] = [];
+    for (const stop of stops) {
+      const opened = parsed(stop?.time);
+      if (opened === undefined) continue;
+      const from = Math.max(opened, checkEnd);
+      const to = Math.min(parsed(stop.answer?.time) ?? deliverEnd, deliverEnd);
+      if (to > from) waits.push([from, to]);
     }
-    const approval = headerMoment(header["Approved at"]);
-    const ready = headerMoment(header["Ready for review at"]);
-    // The plan reader checks the shape of a time only, so an hour of 25 or a month of 13 still reaches this point.
-    if ([approval, ready].some((moment) => moment !== undefined && Number.isNaN(moment.getTime()))) {
-      throw new MomentsError("the plan file holds a time that does not exist.");
+    waits.sort((a, b) => a[0] - b[0]);
+    let waited = 0;
+    let reached = -Infinity;
+    for (const [from, to] of waits) {
+      const begin = Math.max(from, reached);
+      if (to > begin) waited += to - begin;
+      reached = Math.max(reached, to);
     }
-    if (!approval) throw new MomentsError("the plan file has no approval moment yet.");
-    if (ready && ready.getTime() < approval.getTime()) {
-      throw new MomentsError("the ready moment of the plan file comes before its approval moment.");
-    }
-    const worktrees = readPlan(text, { acceptOlderFormats: true }).units.flatMap((unit) => (unit.worktree ? [unit.worktree] : []));
-    return { root, approval, ready, source: "header", worktrees };
+    minutes = Math.round((deliverEnd - checkEnd - waited) / 60000);
   }
-  const path = relative(root, plan).split("\\").join("/");
-  let added: string[] = [];
-  try {
-    added = (await git(root, ["log", "--diff-filter=A", "--format=%aI", "--", path])).trim().split("\n");
-  } catch {
-    // Treated below like a file that was never committed.
-  }
-  const last = added[added.length - 1];
-  if (!last) throw new MomentsError("the plan file was never committed.");
-  const approval = new Date(last);
-  let commits: string[];
-  try {
-    commits = (await git(root, ["log", "--reverse", "--format=%H %aI", "--", path])).trim().split("\n");
-  } catch {
-    throw new MomentsError("the history of the plan file cannot be read.");
-  }
-  let ready: Date | undefined;
-  for (const entry of commits) {
-    const [hash, date] = entry.split(" ") as [string, string];
-    try {
-      if (headerValue(await git(root, ["show", `${hash}:${path}`]), "Status")?.toLowerCase() === "ready for review") {
-        ready = new Date(date);
-        break;
-      }
-    } catch {
-      // The file does not exist in this commit, so skip it.
-    }
-  }
-  return { root, approval, ready, source: "history", worktrees: [] };
+  return { start, end, minutes, stops: stops.length };
 }
 
-// The worktrees that git lists for the repository, and the worktrees of the plan with a leading "~/" expanded.
-// Throws when git cannot list the worktrees.
-export async function worktreeFolders(root: string, planned: string[]): Promise<{ listed: string[]; planned: string[] }> {
-  const listed = parseWorktreeList(await git(root, ["worktree", "list", "--porcelain"])).map((entry) => entry.path);
-  return { listed, planned: planned.map((path) => (path.startsWith("~/") ? join(homedir(), path.slice(2)) : path)) };
+// The worktrees that git lists for the repository. Throws when git cannot list them.
+export async function worktreeFolders(root: string): Promise<WorktreeEntry[]> {
+  return parseWorktreeList(await git(root, ["worktree", "list", "--porcelain"]));
 }
