@@ -369,11 +369,14 @@ none
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- I ended my turn after launching the unit 1 implementer, which returned a hand-back before the unit was done. The implementer finished anyway, and its commit 8d88f2c carries `Cstack-Unit: 1`.
+- Units 4 to 6 each touched a test file that the unit did not name (`report.test.ts`, `build-start.test.ts`, `read.test.ts`). The full suite passed after each change.
+- The unit 6 implementer did not run `check-wording.ts` on drafts of the new sentences of `writing.md` and `settled-decisions.md`, as the unit asked. It said that the full suite runs the same scans, and the suite passed.
+- `cstack/test/template.test.ts` was deleted in unit 2, so unit 6 found nothing to delete there.
 
 ## Hand-off log
 
-<one entry per executor run, dated: what the run did and which report it returned. The user's answers go in "Decisions", not here.>
+- 2026-12-16: the build phase moved the ticket to "in progress", committed the plan file, and built units 1 to 6 with one implementer each. All six commits carry their `Cstack-Unit` trailer. The full suite passed after unit 6 (112 files, 1832 tests).
 
 ## History
 
