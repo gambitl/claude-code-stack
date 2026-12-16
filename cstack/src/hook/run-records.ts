@@ -6,7 +6,7 @@ import type { Answer, Rule, ToolCall } from "./rule.js";
 // WHY: the hook stops mistakes, not an agent that hides a path on purpose. A path built at run time, or a program that
 // writes the record from a script, gets through. docs/decisions/ADR-PVL-B-which-guard-does-what.md explains this limit.
 const WRITE_REASON =
-  "This cstack run refuses an Edit or a Write in the folder of its run records. Only cstack writes those records, when it checks the tests, the phases and the hook. Read a record with the Read tool, and let the cstack commands change it. If you cannot go on without it, stop and report the refusal, and do not try another way.";
+  "This cstack run refuses an Edit or a Write in the folder of its run records. Only cstack writes those records, when it checks the tests, the phases and the hook. Read a record with the Read tool, and let the cstack commands change it. To store the page of the run, write your draft in a folder of its own outside the worktree, then run `cstack page save <file>`. If you cannot go on without it, stop and report the refusal, and do not try another way.";
 const BASH_REASON =
   "This cstack run refuses a shell command that names the folder of its run records, unless the whole call is one cstack command. Only cstack writes those records, when it checks the tests, the phases and the hook. Read a record with the Read tool instead. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.";
 

@@ -820,7 +820,7 @@ describe("cstack hook pre-tool-use", () => {
   });
   describe("the run records", () => {
     const WRITE_REASON =
-      "This cstack run refuses an Edit or a Write in the folder of its run records. Only cstack writes those records, when it checks the tests, the phases and the hook. Read a record with the Read tool, and let the cstack commands change it. If you cannot go on without it, stop and report the refusal, and do not try another way.";
+      "This cstack run refuses an Edit or a Write in the folder of its run records. Only cstack writes those records, when it checks the tests, the phases and the hook. Read a record with the Read tool, and let the cstack commands change it. To store the page of the run, write your draft in a folder of its own outside the worktree, then run `cstack page save <file>`. If you cannot go on without it, stop and report the refusal, and do not try another way.";
     const BASH_REASON =
       "This cstack run refuses a shell command that names the folder of its run records, unless the whole call is one cstack command. Only cstack writes those records, when it checks the tests, the phases and the hook. Read a record with the Read tool instead. If you cannot go on without it, stop and report the refusal, and do not try another form of the command.";
     async function recordRun(tool: string, toolInput: unknown, cwd: string, fields: Record<string, unknown> = {}) {
@@ -863,6 +863,14 @@ describe("cstack hook pre-tool-use", () => {
       expect((await write("notes/cstack.md", cwd)).answer).toBeUndefined();
       expect((await write(42, cwd)).answer).toBeUndefined();
       if (existsSync(join(cwd, ".GIT"))) refused(await write(".GIT/CSTACK/runs/p/state.json", cwd), WRITE_REASON);
+    });
+
+    it("names cstack page save in the refusal of a Write of the page of the run", async () => {
+      const cwd = runRepository();
+      const page = join(runFolder(cwd, RUN), "page", "page.md");
+      const r = await write(page, cwd);
+      refused(r, WRITE_REASON);
+      expect(r.answer?.permissionDecisionReason).toContain("cstack page save");
     });
 
     it("denies a shell command that writes a run record, and allows one cstack command", async () => {
