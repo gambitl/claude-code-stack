@@ -377,7 +377,13 @@ none
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Ticket comment on #263: https://github.com/gambitl/claude-code-stack/issues/263
+- Comment on #264, the ticket that depends on this one: https://github.com/gambitl/claude-code-stack/issues/264
+- `docs/decisions/ADR-PVL-B-which-guard-does-what.md`: a sentence in the status line.
+- `docs/decisions/ADR-PVL-D-the-shape-of-a-hook-rule.md`: a sentence in the status line.
+- `docs/decisions/ADR-ART-B-what-the-run-state-holds.md`: a paragraph in the section "Update of 2026-12-16".
+- `README.md`: the paragraph about the hook, the items of `cstack report submit` and `cstack page save`, the sentence about a helper, and the map of the `docs` folder.
+- `CLAUDE.md`: the sentence about the wording check no longer speaks of a plan.
 
 ## Executor notes
 
