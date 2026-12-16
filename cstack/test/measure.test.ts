@@ -15,8 +15,10 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { run } from "../src/cli.js";
+import { measure } from "../src/commands/measure.js";
 import type { Io } from "../src/io.js";
 import { projectFolderName } from "../src/measure/sessions.js";
+import { RUN_FORMAT, runFolder, writeCurrentRun, writeState, type RunState, type StopRecord } from "../src/run-state.js";
 
 const FIXTURES = new URL("./fixtures/measure/", import.meta.url).pathname;
 const made: string[] = [];
@@ -67,11 +69,24 @@ function makeRepo(): string {
   return repo;
 }
 
-function commitPlan(repo: string, status: string, date: string): void {
-  mkdirSync(join(repo, "docs"), { recursive: true });
-  writeFileSync(join(repo, "docs/plan.md"), `# Plan\n\nStatus: ${status}\n\n## Ticket\n`);
-  git(repo, ["add", "."]);
-  git(repo, ["commit", "-q", "-m", `status ${status}`], date);
+// The phase times of a run. A missing time is a phase that never started or ended.
+function phases(understandStart: string | undefined, checkEnd: string | undefined, deliverEnd: string | undefined) {
+  const times: Record<string, { startedAt?: string; doneAt?: string }> = {};
+  if (understandStart) times.understand = { startedAt: understandStart, doneAt: understandStart };
+  if (checkEnd) times.check = { doneAt: checkEnd };
+  if (deliverEnd) times.deliver = { doneAt: deliverEnd };
+  return times;
+}
+
+// The phase names understand, check and deliver are not in PhaseName until the phases of the run change, so the cast stays.
+function writeRun(repo: string, times: Record<string, { startedAt?: string; doneAt?: string }>, extra: Partial<RunState> = {}, name = "12"): void {
+  writeState(repo, name, { format: RUN_FORMAT, writtenBy: "0.8.0", run: name, ticket: `#${name}`, phases: times as RunState["phases"], ...extra });
+}
+
+async function measureRun(repo: string, home: string, name = "12") {
+  const { out, io } = collect();
+  const code = await measure(["--run", name, "--home", home], io, repo);
+  return { out, code };
 }
 
 // The path as Claude Code sees it: links resolved, even when the folder is gone.
@@ -113,12 +128,11 @@ describe("projectFolderName", () => {
 describe("cstack measure", () => {
   it("adds one main session, one helper and one nested helper", async () => {
     const repo = makeRepo();
-    commitPlan(repo, "approved", "2026-03-01T10:00:00+00:00");
-    commitPlan(repo, "ready for review", "2026-03-01T11:35:00+00:00");
+    writeRun(repo, phases("2026-03-01T10:00:00+00:00", "2026-03-01T10:00:00+00:00", "2026-03-01T11:35:00+00:00"));
     const home = tmp("cstack-home-");
     copyScenario("basic", home, repo);
     const { out, io } = collect();
-    const code = await run(["measure", join(repo, "docs/plan.md"), "--home", home], io);
+    const code = await measure(["--run", "12", "--home", home], io, repo);
     expect(out.stderr).toBe("");
     expect(out.stdout.split("\n")).toEqual([
       "main sessions: 1",
@@ -131,7 +145,8 @@ describe("cstack measure", () => {
       "cache creation input tokens claude-opus-5-5: 175",
       "cache read input tokens claude-opus-5-5: 3400",
       "output tokens claude-opus-5-5: 74",
-      "minutes from approval to ready for review: 95",
+      "minutes from the end of the check to the delivery, without the waits: 95",
+      "stops: 0",
       "skipped lines: 0",
       "unreadable files: 0",
       "",
@@ -141,12 +156,11 @@ describe("cstack measure", () => {
 
   it("counts each answer once and ignores the repeated totals", async () => {
     const repo = makeRepo();
-    commitPlan(repo, "approved", "2026-03-01T10:00:00+00:00");
-    commitPlan(repo, "ready for review", "2026-03-01T11:35:00+00:00");
+    writeRun(repo, phases("2026-03-01T10:00:00+00:00", "2026-03-01T10:00:00+00:00", "2026-03-01T11:35:00+00:00"));
     const home = tmp("cstack-home-");
     copyScenario("traps", home, repo);
     const { out, io } = collect();
-    const code = await run(["measure", join(repo, "docs/plan.md"), "--home", home], io);
+    const code = await measure(["--run", "12", "--home", home], io, repo);
     expect(out.stderr).toBe("");
     expect(out.stdout.split("\n")).toEqual([
       "main sessions: 1",
@@ -167,7 +181,8 @@ describe("cstack measure", () => {
       "cache creation input tokens other model: 2",
       "cache read input tokens other model: 3",
       "output tokens other model: 4",
-      "minutes from approval to ready for review: 95",
+      "minutes from the end of the check to the delivery, without the waits: 95",
+      "stops: 0",
       "skipped lines: 2",
       "unreadable files: 0",
       "",
@@ -197,12 +212,11 @@ describe("cstack measure", () => {
 
     async function measureWith(setup: (home: string, repo: string) => void) {
       const repo = realpathSync(makeRepo());
-      commitPlan(repo, "approved", "2026-03-01T10:00:00+00:00");
-      commitPlan(repo, "ready for review", "2026-03-01T11:00:00+00:00");
+      writeRun(repo, phases("2026-03-01T10:00:00+00:00", "2026-03-01T10:00:00+00:00", "2026-03-01T11:00:00+00:00"));
       const home = tmp("cstack-home-");
       setup(home, repo);
       const { out, io } = collect();
-      const code = await run(["measure", join(repo, "docs/plan.md"), "--home", home], io);
+      const code = await measure(["--run", "12", "--home", home], io, repo);
       return { out, code };
     }
 
@@ -281,6 +295,38 @@ describe("cstack measure", () => {
       expect(out.stdout).toContain("main sessions: 1\n");
     });
 
+    it("counts a session that ended before the end of the check phase, when it is inside the run", async () => {
+      const repo = realpathSync(makeRepo());
+      writeRun(repo, phases("2026-03-01T10:00:00+00:00", "2026-03-01T10:30:00+00:00", "2026-03-01T11:00:00+00:00"));
+      const home = tmp("cstack-home-");
+      session(home, "a", repo, ["2026-03-01T10:05:00.000Z", "2026-03-01T10:15:00.000Z"]);
+      const { io, out } = collect();
+      const code = await measure(["--run", "12", "--home", home], io, repo);
+      expect(out.stdout).toContain("main sessions: 1\n");
+      expect(code).toBe(0);
+    });
+
+    it("starts the sessions at the earliest phase time, even when the understand phase has no start", async () => {
+      const repo = realpathSync(makeRepo());
+      writeRun(repo, { understand: { doneAt: "2026-03-01T10:00:00+00:00" }, check: { doneAt: "2026-03-01T10:30:00+00:00" }, deliver: { doneAt: "2026-03-01T11:00:00+00:00" } });
+      const home = tmp("cstack-home-");
+      session(home, "a", repo, ["2026-03-01T09:00:00.000Z", "2026-03-01T09:59:00.000Z"]);
+      session(home, "b", repo, ["2026-03-01T10:05:00.000Z", "2026-03-01T10:15:00.000Z"]);
+      const { io, out } = collect();
+      await measure(["--run", "12", "--home", home], io, repo);
+      expect(out.stdout).toContain("main sessions: 1\n");
+    });
+
+    it("counts sessions up to now when the deliver phase never ended", async () => {
+      const repo = realpathSync(makeRepo());
+      writeRun(repo, phases("2026-03-01T10:00:00+00:00", "2026-03-01T10:30:00+00:00", undefined));
+      const home = tmp("cstack-home-");
+      session(home, "a", repo, ["2026-03-02T10:05:00.000Z", "2026-03-02T10:15:00.000Z"]);
+      const { io, out } = collect();
+      await measure(["--run", "12", "--home", home], io, repo);
+      expect(out.stdout).toContain("main sessions: 1\n");
+    });
+
     it("prints zeros and exits with 1 when the projects folder does not exist", async () => {
       const { out, code } = await measureWith(() => {});
       expect(out.stdout).toContain("main sessions: 0\n");
@@ -290,7 +336,7 @@ describe("cstack measure", () => {
     });
   });
 
-  describe("the moments, the refusals and the usage errors", () => {
+  describe("the minutes, the refusals and the usage errors", () => {
     function oneSession(home: string, repo: string, start: string, end: string): void {
       const dir = join(home, ".claude", "projects", projectFolderName(resolved(repo)));
       mkdirSync(dir, { recursive: true });
@@ -304,243 +350,300 @@ describe("cstack measure", () => {
       writeFileSync(join(dir, "s.jsonl"), `${line(start, "m1")}\n${line(end, "m2")}\n`);
     }
 
-    async function measureRepo(repo: string, home: string, plan = "docs/plan.md") {
-      const { out, io } = collect();
-      const code = await run(["measure", join(repo, plan), "--home", home], io);
-      return { out, code };
+    const MINUTES = "minutes from the end of the check to the delivery, without the waits";
+    const NO_RUN =
+      "cstack measure: the run does not exist in this repository. A run of cstack 0.7.0 or older is measured with cstack 0.7.0.\n";
+    const NO_STATE =
+      "cstack measure: the run state cannot be read. A run of cstack 0.7.0 or older is measured with cstack 0.7.0.\n";
+
+    // A check phase that ended at 10:00, a deliver phase that ended at 11:20, and one session inside the run.
+    function readyRun(stops?: StopRecord[]): { repo: string; home: string } {
+      const repo = realpathSync(makeRepo());
+      writeRun(repo, phases("2026-03-01T09:00:00+00:00", "2026-03-01T10:00:00+00:00", "2026-03-01T11:20:00+00:00"), stops ? { stops } : {});
+      const home = tmp("cstack-home-");
+      oneSession(home, repo, "2026-03-01T10:10:00.000Z", "2026-03-01T10:20:00.000Z");
+      return { repo, home };
     }
 
-    it("reads a plan file name with wildcard characters literally", async () => {
-      const repo = realpathSync(makeRepo());
-      writeFileSync(join(repo, "planX.md"), "# Other\n");
-      git(repo, ["add", "."]);
-      git(repo, ["commit", "-q", "-m", "other"], "2026-03-01T09:00:00+00:00");
-      writeFileSync(join(repo, "plan*.md"), "# Plan\n\nStatus: approved\n\n## Ticket\n");
-      git(repo, ["add", "."]);
-      git(repo, ["commit", "-q", "-m", "approved"], "2026-03-01T10:00:00+00:00");
-      writeFileSync(join(repo, "plan*.md"), "# Plan\n\nStatus: ready for review\n\n## Ticket\n");
-      git(repo, ["commit", "-q", "-am", "ready"], "2026-03-01T11:00:00+00:00");
-      const home = tmp("cstack-home-");
-      oneSession(home, repo, "2026-03-01T10:10:00.000Z", "2026-03-01T10:20:00.000Z");
-      const { out } = await measureRepo(repo, home, "plan*.md");
-      expect(out.stdout).toContain("minutes from approval to ready for review: 60\n");
+    const stop = (number: number, time: string, answer?: string): StopRecord => ({
+      number,
+      time: `2026-03-01T${time}:00+00:00`,
+      topic: "architecture",
+      question: "Which way?",
+      ...(answer === undefined ? {} : { answer: { time: `2026-03-01T${answer}:00+00:00`, text: "This way." } }),
     });
 
-    it("keeps the minutes after a rebase that changes the committer dates", async () => {
-      const repo = realpathSync(makeRepo());
-      writeFileSync(join(repo, "base.txt"), "base\n");
-      git(repo, ["add", "."]);
-      git(repo, ["commit", "-q", "-m", "base"], "2026-03-01T09:00:00+00:00");
-      git(repo, ["checkout", "-q", "-b", "work"]);
-      commitPlan(repo, "approved", "2026-03-01T10:00:00+00:00");
-      commitPlan(repo, "ready for review", "2026-03-01T11:35:00+00:00");
-      git(repo, ["checkout", "-q", "main"]);
-      writeFileSync(join(repo, "newer.txt"), "newer\n");
-      git(repo, ["add", "."]);
-      git(repo, ["commit", "-q", "-m", "newer"], "2026-03-02T09:00:00+00:00");
-      git(repo, ["checkout", "-q", "work"]);
-      const before = git(repo, ["log", "--format=%ct"]);
-      git(repo, ["rebase", "-q", "main"], "2026-04-01T00:00:00+00:00");
-      expect(git(repo, ["log", "--format=%ct"])).not.toBe(before);
-      const home = tmp("cstack-home-");
-      oneSession(home, repo, "2026-03-01T10:10:00.000Z", "2026-03-01T10:20:00.000Z");
-      const { out, code } = await measureRepo(repo, home);
-      expect(out.stdout).toContain("minutes from approval to ready for review: 95\n");
+    it("leaves out the wait of a stop that was answered 20 minutes after it opened", async () => {
+      const { repo, home } = readyRun([stop(1, "10:30", "10:50")]);
+      const { out, code } = await measureRun(repo, home);
+      expect(out.stderr).toBe("");
+      expect(out.stdout).toContain(`${MINUTES}: 60\nstops: 1\nskipped lines: 0\n`);
       expect(code).toBe(0);
     });
 
-    it("prints the counts but no minutes when the plan never reached ready for review", async () => {
-      const repo = realpathSync(makeRepo());
-      commitPlan(repo, "approved", "2026-03-01T10:00:00+00:00");
-      const home = tmp("cstack-home-");
-      oneSession(home, repo, "2026-03-01T10:10:00.000Z", "2026-03-01T10:20:00.000Z");
-      const { out, code } = await measureRepo(repo, home);
-      expect(out.stdout).toContain("main sessions: 1\n");
-      expect(out.stdout).toContain("output tokens: 8\n");
-      expect(out.stdout).not.toContain("minutes");
-      expect(out.stderr).toBe(
-        "cstack measure: the plan file never reached ready for review, so the ready moment is missing.\n",
-      );
-      expect(code).toBe(1);
+    it("prints the whole window and `stops: 0` for a run with no stop", async () => {
+      const { repo, home } = readyRun();
+      const { out, code } = await measureRun(repo, home);
+      expect(out.stdout).toContain(`${MINUTES}: 80\nstops: 0\n`);
+      expect(code).toBe(0);
     });
 
-    it("says the history looks rewritten when ready comes 30 seconds after the approval", async () => {
+    it("changes neither figure of the minutes for a stop that was answered before the end of the check, and still counts it", async () => {
+      const { repo, home } = readyRun([stop(1, "09:30", "09:50")]);
+      const { out } = await measureRun(repo, home);
+      expect(out.stdout).toContain(`${MINUTES}: 80\nstops: 1\n`);
+    });
+
+    it("cuts the wait of a stop that opened before the end of the check at that end", async () => {
+      const { repo, home } = readyRun([stop(1, "09:50", "10:10")]);
+      const { out } = await measureRun(repo, home);
+      expect(out.stdout).toContain(`${MINUTES}: 70\nstops: 1\n`);
+    });
+
+    it("counts a stop with no answer until the end of the deliver phase", async () => {
+      const { repo, home } = readyRun([stop(1, "11:00")]);
+      const { out, code } = await measureRun(repo, home);
+      expect(out.stdout).toContain(`${MINUTES}: 60\nstops: 1\n`);
+      expect(code).toBe(0);
+    });
+
+    it("cuts the wait of a stop that was answered after the end of the deliver phase at that end", async () => {
+      const { repo, home } = readyRun([stop(1, "11:10", "12:00")]);
+      const { out } = await measureRun(repo, home);
+      expect(out.stdout).toContain(`${MINUTES}: 70\nstops: 1\n`);
+    });
+
+    it("counts two waits that overlap once", async () => {
+      const { repo, home } = readyRun([stop(1, "10:10", "10:40"), stop(2, "10:30", "10:50"), stop(3, "10:20", "10:25")]);
+      const { out } = await measureRun(repo, home);
+      expect(out.stdout).toContain(`${MINUTES}: 40\nstops: 3\n`);
+    });
+
+    it("counts a stop whose own time does not parse in `stops` and adds no wait", async () => {
+      const { repo, home } = readyRun([{ ...stop(1, "10:30", "10:50"), time: "not a time" }]);
+      const { out } = await measureRun(repo, home);
+      expect(out.stdout).toContain(`${MINUTES}: 80\nstops: 1\n`);
+    });
+
+    it("rounds the minutes to the nearest minute", async () => {
       const repo = realpathSync(makeRepo());
-      commitPlan(repo, "approved", "2026-03-01T10:00:00+00:00");
-      commitPlan(repo, "ready for review", "2026-03-01T10:00:30+00:00");
+      writeRun(repo, phases("2026-03-01T09:00:00+00:00", "2026-03-01T10:00:00+00:00", "2026-03-01T10:00:30+00:00"));
       const home = tmp("cstack-home-");
       oneSession(home, repo, "2026-03-01T10:00:10.000Z", "2026-03-01T10:00:20.000Z");
-      const { out, code } = await measureRepo(repo, home);
+      const { out, code } = await measureRun(repo, home);
+      expect(out.stdout).toContain(`${MINUTES}: 1\n`);
+      expect(code).toBe(0);
+    });
+
+    it("prints the counts, the stops and no minutes when the deliver phase never ended", async () => {
+      const repo = realpathSync(makeRepo());
+      writeRun(repo, phases("2026-03-01T09:00:00+00:00", "2026-03-01T10:00:00+00:00", undefined), { stops: [stop(1, "10:30", "10:50")] });
+      const home = tmp("cstack-home-");
+      oneSession(home, repo, "2026-03-01T10:10:00.000Z", "2026-03-01T10:20:00.000Z");
+      const { out, code } = await measureRun(repo, home);
       expect(out.stdout).toContain("main sessions: 1\n");
+      expect(out.stdout).toContain("output tokens: 8\n");
+      expect(out.stdout).toContain("stops: 1\n");
       expect(out.stdout).not.toContain("minutes");
+      expect(out.stderr).toBe("cstack measure: the run never reached the end of the deliver phase, so the minutes are missing.\n");
+      expect(code).toBe(1);
+    });
+
+    it("prints the counts, the stops and no minutes when the check phase never ended", async () => {
+      const repo = realpathSync(makeRepo());
+      writeRun(repo, phases("2026-03-01T09:00:00+00:00", undefined, "2026-03-01T11:20:00+00:00"));
+      const home = tmp("cstack-home-");
+      oneSession(home, repo, "2026-03-01T10:10:00.000Z", "2026-03-01T10:20:00.000Z");
+      const { out, code } = await measureRun(repo, home);
+      expect(out.stdout).toContain("main sessions: 1\n");
+      expect(out.stdout).toContain("stops: 0\n");
+      expect(out.stdout).not.toContain("minutes");
+      expect(out.stderr).toBe("cstack measure: the check phase of the run never ended, so the minutes are missing.\n");
+      expect(code).toBe(1);
+    });
+
+    it("prints only the sentence of the check phase when both phases never ended", async () => {
+      const repo = realpathSync(makeRepo());
+      writeRun(repo, phases("2026-03-01T09:00:00+00:00", undefined, undefined));
+      const { out, code } = await measureRun(repo, tmp("cstack-home-"));
+      expect(out.stderr).toContain("the check phase of the run never ended");
+      expect(out.stderr).not.toContain("deliver");
+      expect(code).toBe(1);
+    });
+
+    it("says so when the deliver phase ended before the check phase", async () => {
+      const repo = realpathSync(makeRepo());
+      writeRun(repo, phases("2026-03-01T09:00:00+00:00", "2026-03-01T11:00:00+00:00", "2026-03-01T10:00:00+00:00"));
+      const home = tmp("cstack-home-");
+      oneSession(home, repo, "2026-03-01T09:10:00.000Z", "2026-03-01T09:20:00.000Z");
+      const { out, code } = await measureRun(repo, home);
+      expect(out.stdout).toContain("main sessions: 1\n");
+      expect(out.stdout).toContain("stops: 0\n");
+      expect(out.stdout).not.toContain("minutes");
+      expect(out.stderr).toBe("cstack measure: the deliver phase ended before the check phase, so the minutes are missing.\n");
+      expect(code).toBe(1);
+    });
+
+    it("treats a phase time that does not parse as a missing time", async () => {
+      const repo = realpathSync(makeRepo());
+      writeRun(repo, phases("2026-03-01T09:00:00+00:00", "2026-13-01T10:00:00+00:00", "2026-03-01T11:20:00+00:00"));
+      const { out, code } = await measureRun(repo, tmp("cstack-home-"));
+      expect(out.stderr).toContain("the check phase of the run never ended");
+      expect(code).toBe(1);
+    });
+
+    it("counts no session for a run state with no phase time, and exits with 1", async () => {
+      const repo = realpathSync(makeRepo());
+      writeRun(repo, {});
+      const home = tmp("cstack-home-");
+      oneSession(home, repo, "2026-03-01T10:10:00.000Z", "2026-03-01T10:20:00.000Z");
+      const { out, code } = await measureRun(repo, home);
+      expect(out.stdout).toContain("main sessions: 0\n");
+      expect(out.stdout).toContain("stops: 0\n");
+      expect(out.stderr).toContain("the check phase of the run never ended");
+      expect(out.stderr).toContain("no main session of this run was found");
+      expect(code).toBe(1);
+    });
+
+    it("reads the run of the --run flag, never the current run of the worktree", async () => {
+      const { repo, home } = readyRun();
+      writeRun(repo, phases("2026-03-01T09:00:00+00:00", undefined, undefined), {}, "other");
+      writeCurrentRun(repo, "other");
+      const { out, code } = await measureRun(repo, home);
+      expect(out.stdout).toContain(`${MINUTES}: 80\n`);
+      expect(code).toBe(0);
+    });
+
+    it("warns once on standard error, with a fixed sentence, when a marker of the run is left, and goes on", async () => {
+      const { repo, home } = readyRun();
+      for (const name of ["first-pending", "second-pending"]) {
+        mkdirSync(join(runFolder(repo, "12"), name), { recursive: true });
+        writeFileSync(join(runFolder(repo, "12"), name, "marker.json"), JSON.stringify({ root: "/elsewhere/zq7-secret" }));
+      }
+      const { out, code } = await measureRun(repo, home);
       expect(out.stderr).toBe(
-        "cstack measure: the ready moment is less than a minute after the approval, so the history looks rewritten.\n",
+        "cstack measure: Warning: a temporary patch of this run did not finish, and its files may not be back. Run cstack marker fix with the same --run to put them back.\n",
       );
-      expect(code).toBe(1);
-    });
-
-    it("never counts the template list of values as ready", async () => {
-      const repo = realpathSync(makeRepo());
-      commitPlan(repo, "draft | approved | ready for review", "2026-03-01T10:00:00+00:00");
-      commitPlan(repo, "ready for review (soon)", "2026-03-01T12:00:00+00:00");
-      const { out, code } = await measureRepo(repo, tmp("cstack-home-"));
-      expect(out.stderr).toContain("ready moment is missing");
-      expect(out.stdout).not.toContain("minutes");
-      expect(code).toBe(1);
-    });
-
-    const PLAN_V1 = readFileSync(new URL("./fixtures/plans/full.md", import.meta.url), "utf8");
-
-    function writePlanV1(repo: string, approved: string, ready: string, text = PLAN_V1): void {
-      mkdirSync(join(repo, "docs"), { recursive: true });
-      writeFileSync(
-        join(repo, "docs/plan.md"),
-        text
-          .replace(/^Approved at: .*$/m, `Approved at: ${approved}`)
-          .replace(/^Ready for review at: .*$/m, `Ready for review at: ${ready}`),
-      );
-    }
-
-    it("reads both moments from the header of a version 1 plan, without the git history", async () => {
-      const repo = realpathSync(makeRepo());
-      writePlanV1(repo, "2026-03-01T10:00:00+01:00", "2026-03-01T12:30:00+01:00");
-      const home = tmp("cstack-home-");
-      oneSession(home, repo, "2026-03-01T09:10:00.000Z", "2026-03-01T09:20:00.000Z");
-      const { out, code } = await measureRepo(repo, home);
-      expect(out.stdout).toContain("main sessions: 1\n");
-      expect(out.stdout).toContain("minutes from approval to ready for review: 150\n");
-      expect(out.stderr).toBe("");
+      expect(out.stdout).toContain(`${MINUTES}: 80\n`);
       expect(code).toBe(0);
     });
 
-    it("reads both moments from the header of a cstack-plan/1 plan that cstack 0.3.1 wrote", async () => {
-      const repo = realpathSync(makeRepo());
-      const version1 = readFileSync(new URL("./fixtures/plans/version-1.md", import.meta.url), "utf8");
-      writePlanV1(repo, "2026-03-01T10:00:00+01:00", "2026-03-01T12:30:00+01:00", version1);
-      const home = tmp("cstack-home-");
-      oneSession(home, repo, "2026-03-01T09:10:00.000Z", "2026-03-01T09:20:00.000Z");
-      const { out, code } = await measureRepo(repo, home);
-      expect(out.stdout).toContain("minutes from approval to ready for review: 150\n");
+    it("prints no warning when the run has no marker", async () => {
+      const { repo, home } = readyRun();
+      const { out } = await measureRun(repo, home);
       expect(out.stderr).toBe("");
-      expect(code).toBe(0);
     });
 
-    it("prints the minutes of a version 1 plan even when they are under one minute", async () => {
+    it("exits with 1 and one fixed sentence, with no count, for a run that does not exist", async () => {
       const repo = realpathSync(makeRepo());
-      writePlanV1(repo, "2026-03-01T10:00:00+01:00", "2026-03-01T10:00:30+01:00");
-      const home = tmp("cstack-home-");
-      oneSession(home, repo, "2026-03-01T09:00:10.000Z", "2026-03-01T09:00:20.000Z");
-      const { out, code } = await measureRepo(repo, home);
-      expect(out.stdout).toContain("minutes from approval to ready for review: 1\n");
-      expect(out.stderr).toBe("");
-      expect(code).toBe(0);
-    });
-
-    it("reports a missing ready moment of a version 1 plan", async () => {
-      const repo = realpathSync(makeRepo());
-      writePlanV1(repo, "2026-03-01T10:00:00+01:00", "not yet");
-      const home = tmp("cstack-home-");
-      oneSession(home, repo, "2026-03-01T09:10:00.000Z", "2026-03-01T09:20:00.000Z");
-      const { out, code } = await measureRepo(repo, home);
-      expect(out.stdout).toContain("main sessions: 1\n");
-      expect(out.stdout).not.toContain("minutes");
-      expect(out.stderr).toBe(
-        "cstack measure: the plan file never reached ready for review, so the ready moment is missing.\n",
-      );
-      expect(code).toBe(1);
-    });
-
-    it("prints one fixed sentence for a version 1 plan that cannot be measured", async () => {
-      const cases: [string, string, string, string][] = [
-        ["not yet", "not yet", PLAN_V1, "the plan file has no approval moment yet."],
-        [
-          "2026-03-01T12:00:00+01:00",
-          "2026-03-01T10:00:00+01:00",
-          PLAN_V1,
-          "the ready moment of the plan file comes before its approval moment.",
-        ],
-        [
-          "2026-03-01T10:00:00+01:00",
-          "2026-03-01T12:00:00+01:00",
-          PLAN_V1.replace(/^Format: .*$/m, "Format: ZQ7-SECRET-FORMAT"),
-          "the plan file is not a valid cstack plan file.",
-        ],
-        // The plan reader checks the shape of a time only, so an hour of 25 reaches the measure.
-        ["2026-03-01T25:00:00+01:00", "2026-03-01T12:00:00+01:00", PLAN_V1, "the plan file holds a time that does not exist."],
-        ["2026-03-01T10:00:00+01:00", "2026-13-01T12:00:00+01:00", PLAN_V1, "the plan file holds a time that does not exist."],
-      ];
-      for (const [approved, ready, text, sentence] of cases) {
-        const repo = realpathSync(makeRepo());
-        writePlanV1(repo, approved, ready, text);
-        const { out, code } = await measureRepo(repo, tmp("cstack-home-"));
+      for (const name of ["99", "#99", "../x", "a b"]) {
+        const { out, code } = await measureRun(repo, tmp("cstack-home-"), name);
         expect(out.stdout).toBe("");
-        expect(out.stderr).toBe(`cstack measure: ${sentence}\n`);
+        expect(out.stderr).toBe(NO_RUN);
         expect(code).toBe(1);
       }
     });
 
-    it("keeps the history for a plan whose Format line comes after a heading", async () => {
+    it("does not read a plan file: a committed plan with no run state is a run that does not exist", async () => {
       const repo = realpathSync(makeRepo());
-      mkdirSync(join(repo, "docs"));
-      writeFileSync(join(repo, "docs/plan.md"), "# Plan\n\nStatus: approved\n\n## Ticket\n\nFormat: 2\n");
+      mkdirSync(join(repo, "docs/plans"), { recursive: true });
+      writeFileSync(join(repo, "docs/plans/plan.md"), "# Plan\n\nStatus: ready for review\n\n## Ticket\n");
       git(repo, ["add", "."]);
       git(repo, ["commit", "-q", "-m", "plan"], "2026-03-01T10:00:00+00:00");
-      const allowed = await measureRepo(repo, tmp("cstack-home-"));
-      expect(allowed.out.stdout).toContain("main sessions: 0\n");
+      const { out, code } = await measureRun(repo, tmp("cstack-home-"));
+      expect(out.stdout).toBe("");
+      expect(out.stderr).toBe(NO_RUN);
+      expect(code).toBe(1);
     });
 
-    it("prints one fixed sentence and no count for a missing, outside or uncommitted plan", async () => {
-      const repo = realpathSync(makeRepo());
-      const missing = await measureRepo(repo, tmp("cstack-home-"));
-      expect(missing.out.stdout).toBe("");
-      expect(missing.out.stderr).toBe("cstack measure: the plan file does not exist or cannot be read.\n");
-      expect(missing.code).toBe(1);
-
-      const outside = tmp("cstack-outside-");
-      writeFileSync(join(outside, "plan.md"), "# Plan\n\nStatus: approved\n");
-      const noRepo = await measureRepo(outside, tmp("cstack-home-"), "plan.md");
-      expect(noRepo.out.stdout).toBe("");
-      expect(noRepo.out.stderr).toBe("cstack measure: the plan file is not inside a git repository.\n");
-      expect(noRepo.code).toBe(1);
-
-      mkdirSync(join(repo, "docs"));
-      writeFileSync(join(repo, "docs/plan.md"), "# Plan\n\nStatus: approved\n");
-      const uncommitted = await measureRepo(repo, tmp("cstack-home-"));
-      expect(uncommitted.out.stdout).toBe("");
-      expect(uncommitted.out.stderr).toBe("cstack measure: the plan file was never committed.\n");
-      expect(uncommitted.code).toBe(1);
-    });
-
-    it("exits with 2 and the usage line for a wrong command line", async () => {
-      for (const args of [
-        ["measure"],
-        ["measure", "a.md", "b.md"],
-        ["measure", "a.md", "--nope"],
-        ["measure", "a.md", "--home"],
-      ]) {
-        const { out, io } = collect();
-        const code = await run(args, io);
-        expect(code).toBe(2);
-        expect(out.stdout).toBe("");
-        expect(out.stderr).toContain("Usage: cstack measure <plan file> [--home <folder>]\n");
+    it("gives the same output for a run state that names a plan, committed or missing", async () => {
+      const plain = readyRun();
+      const base = await measureRun(plain.repo, plain.home);
+      for (const committed of [false, true]) {
+        const { repo, home } = readyRun();
+        if (committed) {
+          mkdirSync(join(repo, "docs/plans"), { recursive: true });
+          writeFileSync(join(repo, "docs/plans/plan.md"), "# Plan\n\nStatus: ready for review\n");
+          git(repo, ["add", "."]);
+          git(repo, ["commit", "-q", "-m", "plan"], "2026-03-01T10:00:00+00:00");
+        }
+        writeRun(repo, phases("2026-03-01T09:00:00+00:00", "2026-03-01T10:00:00+00:00", "2026-03-01T11:20:00+00:00"), { plan: "docs/plans/plan.md" } as never);
+        const { out, code } = await measureRun(repo, home);
+        expect(out).toEqual(base.out);
+        expect(code).toBe(base.code);
       }
+    });
+
+    it("exits with 1 and one fixed sentence for a run state that cannot be read", async () => {
+      const repo = realpathSync(makeRepo());
+      const folder = runFolder(repo, "12");
+      mkdirSync(folder, { recursive: true });
+      const cases = [
+        JSON.stringify({ format: "cstack-run/1", writtenBy: "0.7.0", run: "12" }),
+        "{ not json zq7-secret",
+        JSON.stringify({ format: "cstack-run/9" }),
+      ];
+      for (const text of cases) {
+        writeFileSync(join(folder, "state.json"), text);
+        const { out, code } = await measureRun(repo, tmp("cstack-home-"));
+        expect(out.stdout).toBe("");
+        expect(out.stderr).toBe(NO_STATE);
+        expect(code).toBe(1);
+      }
+    });
+
+    it("exits with 1 and one fixed sentence, with no path, outside a git repository", async () => {
+      const outside = realpathSync(tmp("cstack-outside-"));
+      const { out, code } = await measureRun(outside, tmp("cstack-home-"));
+      expect(out.stdout).toBe("");
+      expect(out.stderr).toBe("cstack measure: this folder is not inside a git repository.\n");
+      expect(out.stderr).not.toContain(outside);
+      expect(code).toBe(1);
+    });
+
+    it("exits with 2 and the usage line for a missing --run and for a wrong command line, before it reads git", async () => {
+      const outside = realpathSync(tmp("cstack-outside-"));
+      const USAGE = "Usage: cstack measure --run <name> [--home <folder>]\n";
+      for (const [args, first] of [
+        [["measure"], "cstack measure: give the run with --run <name>.\n"],
+        [["measure", "--home", "x"], "cstack measure: give the run with --run <name>.\n"],
+        [["measure", "--run", "12", "a.md"], "cstack measure: the command line is wrong.\n"],
+        [["measure", "a.md"], "cstack measure: the command line is wrong.\n"],
+        [["measure", "--run", "12", "--nope"], "cstack measure: the command line is wrong.\n"],
+        [["measure", "--run"], "cstack measure: the command line is wrong.\n"],
+        [["measure", "--run", "12", "--home"], "cstack measure: the command line is wrong.\n"],
+      ] as [string[], string][]) {
+        const { out, io } = collect();
+        const code = await measure(args.slice(1), io, outside);
+        expect(out.stdout).toBe("");
+        expect(out.stderr).toBe(first + USAGE);
+        expect(code).toBe(2);
+      }
+    });
+
+    it("goes through the command table with the same usage line", async () => {
+      const { out, io } = collect();
+      const code = await run(["measure", "--nope"], io);
+      expect(code).toBe(2);
+      expect(out.stderr).toContain("Usage: cstack measure --run <name> [--home <folder>]\n");
     });
   });
 
   describe("nothing private leaves the command", () => {
     const MARKER = "ZQ7-PRIVATE-MARKER-41";
     const ALLOWED = [
-      /^(main sessions|helper transcripts|minutes from approval to ready for review|skipped lines|unreadable files): \d+$/,
+      /^(main sessions|helper transcripts|minutes from the end of the check to the delivery, without the waits|stops|skipped lines|unreadable files): \d+$/,
       /^(input tokens|cache creation input tokens|cache read input tokens|output tokens)( (claude-[a-z0-9.-]+|other model))?: \d+$/,
     ];
 
-    function setup(): { repo: string; home: string; plan: string } {
+    function setup(): { repo: string; home: string } {
       const repo = makeRepo();
-      commitPlan(repo, "approved", "2026-03-01T10:00:00+00:00");
-      commitPlan(repo, "ready for review", "2026-03-01T11:35:00+00:00");
+      writeRun(repo, phases("2026-03-01T10:00:00+00:00", "2026-03-01T10:00:00+00:00", "2026-03-01T11:35:00+00:00"), {
+        stops: [{ number: 1, time: "2026-03-01T10:30:00+00:00", topic: "security", question: MARKER, answer: { time: "2026-03-01T10:40:00+00:00", text: MARKER } }],
+      });
       const home = tmp("cstack-home-");
       copyScenario("private", home, repo);
-      return { repo, home, plan: join(repo, "docs/plan.md") };
+      return { repo, home };
     }
 
     function listing(dir: string): Record<string, string> {
@@ -557,9 +660,9 @@ describe("cstack measure", () => {
     }
 
     it("prints only fixed labels and digits, and never the marker", async () => {
-      const { home, plan } = setup();
+      const { repo, home } = setup();
       const { out, io } = collect();
-      const code = await run(["measure", plan, "--home", home], io);
+      const code = await measure(["--run", "12", "--home", home], io, repo);
       expect(code).toBe(0);
       expect(out.stdout + out.stderr).not.toContain(MARKER);
       const lines = out.stdout.trimEnd().split("\n");
@@ -569,12 +672,12 @@ describe("cstack measure", () => {
     });
 
     it("counts an unreadable helper, says so in a fixed sentence and leaks no path", async () => {
-      const { repo, home, plan } = setup();
+      const { repo, home } = setup();
       const helper = join(home, ".claude/projects", projectFolderName(resolved(repo)), "main1/subagents/agent-p2.jsonl");
       chmodSync(helper, 0o000);
       try {
         const { out, io } = collect();
-        const code = await run(["measure", plan, "--home", home], io);
+        const code = await measure(["--run", "12", "--home", home], io, repo);
         expect(code).toBe(1);
         expect(out.stdout).toContain("unreadable files: 1");
         expect(out.stderr).toBe("cstack measure: some files could not be read and were left out of the counts.\n");
@@ -591,10 +694,10 @@ describe("cstack measure", () => {
     });
 
     it("leaves the home folder exactly as it was", async () => {
-      const { home, plan } = setup();
+      const { repo, home } = setup();
       const before = listing(home);
       const { io } = collect();
-      await run(["measure", plan, "--home", home], io);
+      await measure(["--run", "12", "--home", home], io, repo);
       expect(listing(home)).toEqual(before);
     });
 
@@ -611,6 +714,9 @@ describe("cstack measure", () => {
           expect(text).not.toMatch(new RegExp(`require\\(\\s*["'](node:)?${name}["']`));
         }
         expect(text).not.toMatch(/\bfetch\s*\(/);
+        expect(text).not.toMatch(/from\s+["'][^"']*\/plan\//);
+        expect(text).not.toMatch(/import\s*\(\s*["'][^"']*\/plan\//);
+        for (const word of ["planOfRun", "readPlan", ".state.plan"]) expect(text).not.toContain(word);
       }
     });
   });

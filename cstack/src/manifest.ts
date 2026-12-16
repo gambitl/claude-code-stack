@@ -66,10 +66,10 @@ export const COMMANDS: CommandEntry[] = [
     built: true,
   },
   {
-    usage: "cstack measure <plan file> [--home <folder>]",
+    usage: "cstack measure --run <name> [--home <folder>]",
     summary: "Print the tokens and the waiting time of one run.",
-    flags: ["--home"],
-    exitCodes: { 0: OK, 1: "The plan file cannot be used, a moment is missing or the numbers are incomplete.", 2: USAGE },
+    flags: ["--run", "--home"],
+    exitCodes: { 0: OK, 1: "The run cannot be found or read, a phase end is missing or the numbers are incomplete.", 2: USAGE },
     file: "measure.ts",
     ticket: 11,
     built: true,

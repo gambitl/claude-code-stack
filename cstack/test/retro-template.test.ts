@@ -16,4 +16,10 @@ describe("retrospective template", () => {
     expect(headings()).toEqual(["Protect", "Improve", "Trap hit"]);
     expect(text).not.toContain("## Steps");
   });
+
+  it("has the header lines Date, Run and Outcome, in this order, and never mentions a plan file", () => {
+    const header = lines.filter((l) => /^(Date|Run|Outcome):/.test(l)).map((l) => l.split(":")[0]);
+    expect(header).toEqual(["Date", "Run", "Outcome"]);
+    expect(text.toLowerCase()).not.toContain("plan file");
+  });
 });

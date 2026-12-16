@@ -1,8 +1,8 @@
 # Retrospective: <ticket id> — <ticket title>
 
 Date: <YYYY-MM-DD>
-Plan file: <path, or "none" when the run stopped before the plan file existed>
-Outcome: done | needs-decision | failed | stopped at phase <N>
+Run: <run name, or "none" when the run stopped before it existed>
+Outcome: delivered | blocked | failed | stopped in phase <name>
 
 ## Protect
 
@@ -10,7 +10,7 @@ Outcome: done | needs-decision | failed | stopped at phase <N>
 
 ## Improve
 
-<One item per thing to change. Each item says what happened, gives the evidence (a phase, a commit, a line of the plan file, never a quote of a person) and ends with one tag: [skill], [agent prompt], [conventions file], [ticket template] or [one-off]. Or "nothing this time".>
+<One item per thing to change. Each item says what happened, gives the evidence (a phase, a commit or a place on the page, never a quote of a person) and ends with one tag: [skill], [agent prompt], [conventions file], [ticket template] or [one-off]. Or "nothing this time".>
 
 ## Trap hit
 

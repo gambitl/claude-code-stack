@@ -1,10 +1,11 @@
-import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { measure } from "../src/commands/measure.js";
 import { next } from "../src/commands/next.js";
 import { reportSubmit } from "../src/commands/report-submit.js";
 import { readPlan } from "../src/plan/read.js";
-import { createRun, runFolder } from "../src/run-state.js";
+import { RUN_FORMAT, createRun, runFolder, writeState } from "../src/run-state.js";
 import { collect, commitPlan, makeRepo } from "./helpers/plan-repo.js";
 
 const made: string[] = [];
@@ -64,5 +65,78 @@ describe("the marker warning", () => {
     await checkWarning("cstack report submit: ", (dir, io) =>
       reportSubmit(["published", "--run", "1"], io, { cwd: dir, readInput: () => Buffer.from("not a real report\n") }),
     );
+  });
+});
+
+describe("the marker warning of cstack measure", () => {
+  const SENTENCE =
+    "cstack measure: Warning: a temporary patch of this run did not finish, and its files may not be back. Run cstack marker fix with the same --run to put them back.\n";
+
+  async function measureRun(withMarker: boolean) {
+    const dir = repo();
+    const home = join(dir, "empty-home");
+    mkdirSync(home);
+    writeState(dir, "2", {
+      format: RUN_FORMAT,
+      writtenBy: "0.8.0",
+      run: "2",
+      ticket: "#2",
+      phases: { understand: { startedAt: "2026-03-01T10:00:00+00:00", doneAt: "2026-03-01T10:00:00+00:00" }, deliver: { doneAt: "2026-03-01T11:35:00+00:00" } } as never,
+    });
+    if (withMarker) {
+      const marker = join(runFolder(dir, "2"), "someone-pending");
+      mkdirSync(marker, { recursive: true });
+      writeFileSync(join(marker, "marker.json"), JSON.stringify({ fingerprints: { "left.txt": "0".repeat(64) } }));
+    }
+    const { out, io } = collect();
+    const code = await measure(["--run", "2", "--home", home], io, dir);
+    return { code, ...out };
+  }
+
+  it("prints the fixed sentence once, and changes neither the output nor the exit code", async () => {
+    const without = await measureRun(false);
+    const with_ = await measureRun(true);
+    expect(without.stderr).not.toContain("Warning");
+    expect(with_.stderr).toBe(SENTENCE + without.stderr);
+    expect(with_.stdout).toBe(without.stdout);
+    expect(with_.code).toBe(without.code);
+  });
+
+  it("holds no marker folder, no file name and no run name", async () => {
+    const { stderr } = await measureRun(true);
+    expect(stderr).not.toContain("someone-pending");
+    expect(stderr).not.toContain("left.txt");
+    expect(stderr).not.toContain(" 2 ");
+  });
+
+  it.skipIf(process.getuid?.() === 0)("goes on and prints no path when a file of the marker cannot be read", async () => {
+    const dir = repo();
+    const home = join(dir, "empty-home");
+    mkdirSync(home);
+    writeState(dir, "2", {
+      format: RUN_FORMAT,
+      writtenBy: "0.8.0",
+      run: "2",
+      ticket: "#2",
+      phases: { understand: { startedAt: "2026-03-01T10:00:00+00:00", doneAt: "2026-03-01T10:00:00+00:00" }, deliver: { doneAt: "2026-03-01T11:35:00+00:00" } } as never,
+    });
+    const marker = join(runFolder(dir, "2"), "someone-pending");
+    mkdirSync(marker, { recursive: true });
+    writeFileSync(join(dir, "left.txt"), "now\n");
+    writeFileSync(join(marker, "marker.json"), JSON.stringify({ fingerprints: { "left.txt": "0".repeat(64) } }));
+    chmodSync(join(dir, "left.txt"), 0);
+    try {
+      const { out, io } = collect();
+      const code = await measure(["--run", "2", "--home", home], io, dir);
+      expect(code).not.toBe(2);
+      expect(out.stderr).toContain(SENTENCE);
+      for (const text of [out.stdout, out.stderr]) {
+        expect(text).not.toContain(dir);
+        expect(text).not.toContain("left.txt");
+        expect(text).not.toContain(".git");
+      }
+    } finally {
+      chmodSync(join(dir, "left.txt"), 0o644);
+    }
   });
 });
