@@ -37,7 +37,7 @@ The skill uses its own words so that its agents understand each other. The reade
 |---|---|
 | blocking question, non-blocking question | "I need your answer before I can plan", "this can wait, the work is correct whatever the answer" |
 | lens, surface, "no strategic surface, skip" | nothing: do not mention what does not apply |
-| moment, before-plan, plan-delta, after-build | nothing |
+| moment, before-code, after-build | nothing |
 | hand-down, hand-off | "the comment I will leave on the ticket that adds the export (ABC-124)" |
 | needs-decision, done report, published report | "I need a decision", "the work is finished", "the pull request is open" |
 | tested answer | "I checked it: …" |
