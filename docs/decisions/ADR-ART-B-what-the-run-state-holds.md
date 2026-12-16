@@ -73,6 +73,10 @@ Using `cstack report submit` for the new records adds no command and no hook rul
 
 Dropping the warning of `cstack measure` costs one missing hint for a short time. Looking through every run folder for the plan file would add code that the next ticket deletes.
 
+## Update of 2026-12-16
+
+A verdict `stop` keeps the number of the stop that it opens, so the check phase can find the answer to that stop. The option `--plan` of `cstack next` is gone, because a run starts with `--run <key>` alone. The hook also guards who records a verdict or an answer: the main session cannot record a verdict, and a sub-agent cannot record an answer.
+
 ## Consequences
 
 The tickets of A2 read a run by its name, and they find the records in `state.json`. The ticket that builds the records only adds fields to version 2, so the version does not move again. No release lies between the two tickets.
