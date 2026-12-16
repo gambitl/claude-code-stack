@@ -21,6 +21,7 @@ test("npm pack lists the build, the skills and the guides", async () => {
     "skills/cstack-example/.claude-plugin/plugin.json",
     "skills/cstack-example/agents/check.md",
     "guides/cstack-example/hello.md",
+    "skills/resolve-issue/agents/builder.md",
     "skills/resolve-issue/agents/code-architect.md",
     "skills/resolve-issue/agents/code-explorer.md",
     "skills/resolve-issue/agents/code-reviewer.md",
