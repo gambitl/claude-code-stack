@@ -15,8 +15,8 @@ These words come back below. The maintainer is the person who started the run. T
 
 ## Inputs
 
+- The page path.
 - The run name. Every `cstack report submit` call takes it with `--run <run name>`. Write it without a leading `#`, because the shell reads `#` as the start of a comment.
-- The run name. Every `cstack report submit` call takes it with `--run <run name>`.
 - The ticket key and the tracker name.
 - The repository path.
 - The conventions file path.

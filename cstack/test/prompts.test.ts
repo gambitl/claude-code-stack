@@ -187,6 +187,12 @@ describe("the CTO advisor prompt", () => {
     expect(sentences.some((s) => s === "Otherwise, read it once.")).toBe(true);
   });
 
+  it("lists the page path and the run name once each among its inputs", () => {
+    const inputs = text.split("## Inputs")[1]!.split("\n## ")[0]!.split("\n").filter((l) => l.startsWith("- "));
+    expect(inputs.filter((l) => l.startsWith("- The page path."))).toHaveLength(1);
+    expect(inputs.filter((l) => l.startsWith("- The run name."))).toHaveLength(1);
+  });
+
   it("names the moments before-code and after-build, and neither before-plan nor plan-delta", () => {
     expect(text).toContain("`before-code`");
     expect(text).toContain("`after-build`");
