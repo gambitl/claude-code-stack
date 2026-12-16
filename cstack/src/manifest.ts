@@ -110,11 +110,12 @@ export const COMMANDS: CommandEntry[] = [
     built: true,
   },
   runCommand({
-    usage: "cstack report submit <kind> [--run <name>]",
-    summary: "Check and save the report of the executor or of the independent reviewer.",
+    usage: "cstack report submit <kind> [--moment <moment>] [--topic <topic>] [--run <name>]",
+    summary: 'Check and save a report, or record a verdict, a stop, an answer or the line "no new behaviour" in the run state.',
+    flags: ["--moment", "--topic"],
     exitCodes: { 0: OK, 1: REFUSED, 2: USAGE, 3: INVALID },
     file: "report-submit.ts",
-    ticket: 16,
+    ticket: [16, 254],
     built: true,
   }),
   runCommand({
