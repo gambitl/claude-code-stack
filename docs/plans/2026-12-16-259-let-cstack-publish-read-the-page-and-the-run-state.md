@@ -408,7 +408,8 @@ Should `cstack publish` refuse the push when the run state records the line "no 
 
 ## Executor notes
 
-<executor, before its report: what stumbled on its side, with evidence, or "nothing this time">
+- The worktree had no cstack/node_modules, so `npm ci` ran first, as the conventions file says.
+- The implementer of unit 5 did not run `check-wording.ts` on its new guide sentences. The guide tests and `skill-size.test.ts` passed on the real file.
 
 ## Hand-off log
 
