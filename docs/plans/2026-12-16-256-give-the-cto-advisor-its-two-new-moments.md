@@ -347,6 +347,8 @@ Findings and what was done:
 - Not counted (below the threshold): topic words and moment names are hard-coded in the tests, and ticket text copied onto the page is not marked as data. Left as follow-ups.
 - The negative criteria are enforced by prompt text and by a test that fails on the old prompt, as both deep reviewers checked.
 
+Independent review: one fix. My earlier fix (commit 43eae04f) had replaced the line "The page path." instead of the duplicate run name line, so the inputs listed the run name twice and no page path. Commit e175fa07 restores it and adds a test case that checks that each input appears once. Judgment calls for the pull request body: the new test reads the verdict kinds from `VERDICTS`, not from `REPORT_KINDS` as the ticket said, because #254 put them there. The guides `questions.md`, `plan.md` and `briefing.md`, `settled-decisions.md` and `templates/plan.md` still name the old moments until #262, #261 and #263 replace them, so `main` is half moved, as the specification accepts.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
