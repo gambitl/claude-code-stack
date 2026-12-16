@@ -17,7 +17,7 @@ The advisor records its own verdict with `cstack report submit`. You never recor
 
 ## Verdict `go`
 
-No stop is due, so nobody asks the user. When the checked-out branch is the target branch, create the branch of the run first. Use the branch name that the ticket or the conventions file gives. Then run `cstack next --done check --run <run name>`.
+No stop is due, so nobody asks the user. When the checked-out branch is the target branch or the default branch of the repository, create the branch of the run first. Use the branch name that the ticket or the conventions file gives. Then run `cstack next --done check --run <run name>`.
 
 Add `--target <branch>` only when the ticket or the conventions file names a target other than the default branch of the repository. `cstack` records the branch and the target branch when the phase closes.
 
