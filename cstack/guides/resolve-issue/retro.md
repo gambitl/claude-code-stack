@@ -4,10 +4,12 @@ This phase runs in the main conversation, not in the executor. The settings that
 
 ## Write the retrospective
 
-Write `docs/retros/<YYYY-MM-DD>-<ticket id>.md` from `templates/retro.md`. Use four sources and no other. The first is the plan file, in particular its "Executor notes", "Review log" and "Hand-off log" sections and its History part. The second is the git log of the branch, where a fix commit after a review means a unit missed something. The third is the executor's reports. The fourth is what you saw of the user in this conversation: a correction, a question that had to be asked twice, a recommendation the user rejected, or a place where the user needed an explanation.
+Write `docs/retros/<YYYY-MM-DD>-<ticket id>.md` from `templates/retro.md`. Use five sources and no other. The first is the page of the run. The second is the run state, with its stops, its verdicts, its answers and the times of its phases. The third is the git log of the branch, where a fix commit after a review means the build missed something. The fourth is the saved report of the independent reviewer. The fifth is what you saw of the user in this conversation: a correction, a question that had to be asked twice, a recommendation the user rejected, or a place where the user needed an explanation.
+
+The page, the run state and the report live in the run folder, which is `cstack/runs/<run name>/` inside the common git folder. The command `git rev-parse --git-common-dir` prints the common git folder. The page is `page/page.md` there, and the run state is `state.json`. The report of the independent reviewer is the newest file in `reports/` whose name ends with `-independent-review.json`. Open these files with the Read tool, because the hook refuses a shell command that names the run folder.
 
 - Every heading stays. An empty heading reads "nothing this time". Never invent an item to fill one.
-- Every item names a phase, a commit or a line of the plan file. Quote the plan file or a commit, never a person. Describe a correction without saying who made it.
+- Every item names a phase, a commit or a place on the page. Quote the page or a commit, never a person. Describe a correction without saying who made it.
 - Every "Improve" item ends with one tag: `[skill]`, `[agent prompt]`, `[conventions file]`, `[ticket template]` or `[one-off]`.
 - Write at most three "Protect" items, each a specific behaviour that visibly helped, with its evidence.
 - Keep the prose under fifteen lines, in full sentences.
