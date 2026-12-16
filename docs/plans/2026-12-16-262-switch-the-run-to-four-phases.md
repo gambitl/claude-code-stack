@@ -486,6 +486,8 @@ Declined or left as follow-ups:
 - Simplicity, about 10 lines of possible cuts in `phases.ts`, `report-roles.ts` and `reports.ts`: none is needed, so they are left.
 - Conventions: `cstack publish` marks the deliver phase done on `--checks-only` and with no forge. The plan decides this on purpose.
 
+Independent review: two small cleanups of dead code that this branch added, with no bug found. Fix 6a519222 removes an unused import in `cstack/src/phases.ts`. Fix 11ad732d removes an unused helper in `orca-worker.test.ts` and an unused import in `plan/commits.test.ts`. Judgment calls for the pull request body: the hook gives the builder, the CTO advisor and the independent reviewer the same role, so it cannot stop a sub-agent from recording a verdict `go`; `cstack publish` does not check that the build phase is done before it marks the deliver phase done, which is a follow-up; and `README.md` still describes `--plan` and the old report kinds until the documentation commit changes it.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
