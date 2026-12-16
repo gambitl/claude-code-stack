@@ -259,7 +259,9 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes. The only changed symbol is the body of `measure()` in `cstack/src/commands/measure.ts`. It has one caller, the command table, and no export changed. Its tests are `measure-worktrees.test.ts`, `measure.test.ts` and `marker-warning.test.ts`, and all pass. The README section "Measure a run" is the only prose that describes the fallback. ADR-ART-B is not in conflict, because the warning names no path, branch or run.
+
+Review. Four reviewers found nothing at confidence 80 or above. Correctness and security each tied both negative criteria to code and to a test that fails without it. The correctness reviewer proved it by mutating a scratch copy. Conventions only noted that the new `io.stderr` line is long, and no rule forbids that. Simplicity found nothing to cut. No fix commit was needed.
 
 ## Briefing
 
