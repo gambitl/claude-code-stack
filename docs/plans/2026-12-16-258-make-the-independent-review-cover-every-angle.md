@@ -493,7 +493,10 @@ Independent review: no change and no fix. Judgment calls for the pull request bo
 
 ## Documentation
 
-<phase document: ticket comment, dependent ticket comments, ADRs and pages, with links>
+- Outcome comment on #258: https://github.com/gambitl/claude-code-stack/issues/258
+- Comment on #262, about the guide that starts the review: https://github.com/gambitl/claude-code-stack/issues/262#issuecomment-7776226141
+- Comment on #263, which says that the three focused prompts can go: https://github.com/gambitl/claude-code-stack/issues/263
+- ADR-ART-D, ADR-SIC-D, `settled-decisions.md`, the README, the specification page and the release notes: nothing to change, as the documentation duties say.
 
 ## Executor notes
 
