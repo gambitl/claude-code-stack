@@ -12,6 +12,7 @@ import {
   readCurrentRun,
   readState,
   runFolder,
+  runName,
   writeCurrentRun,
   writeFileAtomic,
 } from "../src/run-state.js";
@@ -149,5 +150,41 @@ describe("createRun", () => {
     expect(readdirSync(runFolder(main, PLAN))).toEqual(["state.json", "units"]);
     expect(readdirSync(join(runFolder(main, PLAN), "units", "1"))).toEqual(["red.log"]);
     expect(readdirSync(join(main, ".git", "cstack"))).toEqual(["current-run", "runs"]);
+  });
+});
+
+describe("runName", () => {
+  it("removes one leading # and keeps a key like ABC-12", () => {
+    expect(runName("#245")).toBe("245");
+    expect(runName("245")).toBe("245");
+    expect(runName("ABC-12")).toBe("ABC-12");
+  });
+
+  it.each([
+    "#1/2",
+    "../hooks",
+    "..",
+    "a..b",
+    "a b",
+    "x.md",
+    "#",
+    "##5",
+    "",
+    "https://github.com/owner/repo/issues/12",
+    "a".repeat(33),
+  ])("refuses %j with exit code 3 and a message that gives examples", (value) => {
+    let error: unknown;
+    try {
+      runName(value);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(RunStateError);
+    expect((error as RunStateError).exitCode).toBe(3);
+    expect((error as RunStateError).message).toContain("'#12', 12 or ABC-12");
+  });
+
+  it("accepts a name of 32 characters", () => {
+    expect(runName("a".repeat(32))).toBe("a".repeat(32));
   });
 });

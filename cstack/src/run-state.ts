@@ -115,6 +115,17 @@ export function planFileName(planFile: string): string {
   return name;
 }
 
+/** The run name for a ticket key: one leading `#` is removed, and the rest must be a safe, short name. */
+export function runName(value: string): string {
+  const name = value.startsWith("#") ? value.slice(1) : value;
+  if (!PLAN_NAME.test(name) || name.includes("..") || name.endsWith(".md") || name.length > 32) {
+    throw new RunStateError(
+      `"${value}" is not a usable run name. Give the ticket key, such as '#12', 12 or ABC-12. A run name has at most 32 characters and uses only letters, digits, dots, dashes and underscores, without "..".`,
+    );
+  }
+  return name;
+}
+
 export interface GitFolders {
   gitDir: string;
   commonDir: string;
