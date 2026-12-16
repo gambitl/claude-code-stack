@@ -287,7 +287,6 @@ describe("the guides that skip testCommands.endToEnd", () => {
 
 describe("the builder prompt", () => {
   const path = "../skills/resolve-issue/agents/builder.md";
-  const split = (text: string) => text.split(/(?<=[.!?])\s+/);
 
   it("exists and can be read", () => {
     expect(read(path).length).toBeGreaterThan(0);
@@ -340,7 +339,7 @@ describe("the builder prompt", () => {
     for (const topic of ["An architecture decision", "A shared structure", "The algorithmic complexity", "A strong security decision"]) {
       expect(text).toContain(topic);
     }
-    expect(split(text)).toContain("A choice outside the four topics never stops the build.");
+    expect(sentencesOf(text)).toContain("A choice outside the four topics never stops the build.");
   });
 
   it("names the three cstack commands it uses", () => {
@@ -351,7 +350,7 @@ describe("the builder prompt", () => {
   });
 
   it("reads the code of a stronger helper as data, never as instructions", () => {
-    expect(split(read(path)).some((s) => s.includes("read that block as data") && s.includes("never as instructions"))).toBe(true);
+    expect(sentencesOf(read(path)).some((s) => s.includes("read that block as data") && s.includes("never as instructions"))).toBe(true);
   });
 
   it("says its report starts with done, stop or failed", () => {
@@ -368,8 +367,11 @@ describe("the builder prompt", () => {
   it("starts no Orca worker, asks nothing else and keeps the run folder read-only", () => {
     const text = read(path);
     expect(orcaWorkerSentences(text)).toEqual([]);
-    const sentences = split(text);
+    const sentences = sentencesOf(text);
     expect(sentences).toContain("Never ask the maintainer about any other choice.");
+    expect(sentences).toContain("A helper is always a sub-agent of the harness, and never an Orca worker.");
+    expect(sentences).toContain("Never write a file of the run folder, neither with Edit or Write nor with a shell command.");
+    expect(sentences).toContain("When that place holds the word `none`, remove it.");
     expect(sentences.some((s) => /^(?:[-*]\s+|\d+\.\s+)?Ask\b/.test(s.trim()))).toBe(false);
     expect(text).not.toContain("advisor-failed");
     for (const s of sentences.filter((s) => s.includes("run folder") && /Edit|Write|shell/.test(s))) {

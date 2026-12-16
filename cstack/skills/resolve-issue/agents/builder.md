@@ -83,7 +83,7 @@ You never push. `cstack publish` makes the single push of the run, after the ind
 
 ## The decisions you take alone
 
-Every choice outside the four topics is yours. Take it, and write it on the page under `## Decisions taken alone`, one line per decision. Write it in the language of the page. Say what you chose and why, in one or two sentences.
+Every choice outside the four topics is yours. Take it, and write it on the page under `## Decisions taken alone`, as one line per decision that starts with `- `. When that place holds the word `none`, remove it. Write it in the language of the page. Say what you chose and why, in one or two sentences.
 
 `cstack page save` stores the whole page that it gets, so the last save wins. Follow these steps each time that you change the page.
 
