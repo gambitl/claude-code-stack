@@ -400,6 +400,11 @@ Four reviewers ran.
 - Conventions: no finding above the threshold. The copied image pattern and the literal `page.html` name were noted and left as they are.
 - Simplicity: removed the unused second argument of `listItem` and the `export` of `BANNERS` and `PageStateName`. Declined: the pointer tables of `inlineToHtml`, because `## Decisions` asks for linear time. Declined: the `pre` helper, which saves two lines only.
 
+Independent review: no fix, three judgment calls for the pull request. The reviewer ran the browser check with headless Chrome from the shell, because the Chrome tools of the harness failed: the SVG and the hostile sketch both showed, no script ran, the console blocked parts only inside the sketch, and the network log shows no outside request.
+1. A nested frame with an `https://` address inside a sketch still makes Chrome look up the host, although the policy blocks the frame and no request is sent. So the file blocks network requests, but not host lookups.
+2. Any verdict after the build gives the banner "The ticket is delivered.", a send-back verdict included. The ticket asks for this, but the banner may mislead after a send-back.
+3. In a delivery, the page still shows its own "Pull request" section, and the link of `publish.json` then appears a second time, at the end of the file.
+
 ## Briefing
 
 <CTO advisor, moment after-build: the short version shown to the user, then "Details">
