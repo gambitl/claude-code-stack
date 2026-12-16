@@ -9,9 +9,9 @@ Documentation tool: the `docs/` folder of this repository (specification page `d
 Branch: gambitl/split-publish-tests
 Target branch: main
 Conversation language: French
-Status: approved
+Status: ready for review
 Approved at: 2026-12-16T12:10:34+01:00
-Ready for review at: not yet
+Ready for review at: 2026-12-16T12:34:31+01:00
 
 <!-- The header keys come in this order and cannot be reordered. Allowed values of Status: draft, waiting for answers, questions answered, approved, in progress, review, ready for review. Written by holds "not yet" until cstack registers this file and writes its own version there. Approved at and Ready for review at hold "not yet" or a time such as 2026-11-17T14:32:05+01:00. cstack writes both, so do not edit them by hand. -->
 
@@ -377,7 +377,55 @@ none
 
 <!-- Once filled, this section holds a line "Title: <title>", then the body inside a fenced block that opens with four backticks and the word markdown and closes with four backticks. The four backticks let the body hold ordinary code blocks and headings. -->
 
-<phase pull-request: the drafted title and body, with the closing reference. Phase publish opens the pull request with them. The link is not written here, because that would need another push; the forge, the ticket and the decision records carry it.>
+Title: test(tests): split the tests of cstack publish into six files
+
+````markdown
+## What this changes
+
+The one big test file of `cstack publish` is now six smaller files. No case changed. The goal is a shorter CI and a shorter wait at each push of a ticket that touches these tests.
+
+The 20 `describe` blocks went to these files:
+
+- `publish-refusals.test.ts`: refusals before any push, refusals while a unit is not done, input errors, finding the forge, the home folder path and the commit subjects.
+- `publish-github.test.ts`: the pull request on GitHub, the wait for the checks, the waiting comments and the section of the checks.
+- `publish-gitlab.test.ts`: the block on GitLab.
+- `publish-update.test.ts`: the update of the branch, the integration and end-to-end tests, and the three blocks about exit code 5.
+- `publish-old-tests.test.ts`: the old tests before the push.
+- `publish-new-tests.test.ts`: the new tests on the old code, `--checks-only`, and the block about a git apply that does not end. That last block came from #242 after the ticket was written.
+
+`run()` and `NO_E2E_LINE` moved into `cstack/test/helpers/publish-env.ts`, because several files use them. Every other export of that helper is unchanged. `refused()`, `END_MARK` and the helpers of one block stay in the only file that uses them. `cstack/test/publish.test.ts` is deleted. No source code changed.
+
+## How the move was checked
+
+A script outside the repository did all four checks below. I did not use `git diff --color-moved`.
+
+- Each of the 20 `describe` blocks is equal, byte for byte, to the same block of the old file, and each appears once. Outside the blocks, each new file holds only imports, the timeout line and its own helpers.
+- `npx vitest list` prints the same 160 lines before and after, once the file part of each line is removed and both sides are sorted. It prints 160 and not 165 because it shows the template of one `it.each` and of one loop once.
+- A real run of the 165 cases gives the same sorted case names before and after, and all pass.
+- No `.skip`, `.todo`, `.only` or `skipIf` appears in the new files, and no `expect` changed.
+
+`npm run typecheck` and the full `npm test` pass in `cstack/`.
+
+## CI time
+
+Before the move, the step "npm test" of the CI run of the merge of #252 on `main` took 3 minutes 43 seconds. The old file alone took about 204 seconds in the last pull request run of #252.
+
+The time after the move cannot be in this text, because the text is written before the push. When the CI of this pull request ends, I will add the time of each new file in a comment. On a busy machine, the six files took between 25 and 60 seconds each when run alone. The CI should show about 41 seconds for `publish-github.test.ts`, and none above 60 seconds is expected.
+
+## What `cstack publish` printed at the push
+
+The check of the old tests runs the old `publish.test.ts` on the new code. The check of the new tests does not run, because the plan says "No new behaviour". The result of the push is added in a comment after it ends.
+
+## Reviews
+
+The four reviewers and the independent reviewer found nothing to fix. The independent reviewer raised no judgment call that needs a change.
+
+## Documentation
+
+The comments on #275 and #259 say where each block went. The bodies of #259, #262 and #263 now name the new files in place of `publish.test.ts` and its line numbers. The plan is `docs/plans/2026-12-16-275-split-the-tests-of-cstack-publish-into-several-files.md`.
+
+Fixes #275
+````
 
 ## Documentation
 
