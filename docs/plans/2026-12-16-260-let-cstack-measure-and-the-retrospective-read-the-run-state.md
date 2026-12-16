@@ -183,8 +183,10 @@ clear
 - The run state has an optional branch. Source: `cstack/src/run-state.ts`, line 81: "  branch?: string;"
 - The warning about leftover markers lists the markers whose files may not be back, and it changes nothing. Source: `cstack/src/temporary-patch.ts`, line 196: "  for (const marker of reviewMarkers(root, runDir, false).others) {"
 - The text of the warning for files that differ names the marker folder. Source: `cstack/src/temporary-patch.ts`, line 149: "        `An earlier ${w.what} did not finish, and these ${w.files} differ from ${w.reference}:\n${fileList(state.files)}Its patch may still be on disk. Run \`cstack marker fix\`, which puts the files back and removes the marker ${folder}.`,"
-- The README says today that `cstack measure` prints nothing about markers. Source: `README.md`, line 93: "- `cstack next` and `report submit` only warn while a marker of the run is left. They print the marker message, never remove the marker, and go on. `cstack doctor`, `guide`, `measure`, `version`, `skills install` and the `tracker` commands print nothing about markers."
+- The README now says that `cstack measure` warns about markers too. Source: `README.md`, line 93: "- `cstack next` and `report submit` only warn while a marker of the run is left. They print the marker message, never remove the marker, and go on. `cstack measure` warns too, with one fixed sentence, and goes on. `cstack doctor`, `guide`, `version`, `skills install` and the `tracker` commands print nothing about markers."
 - The deliver phase ends when `cstack publish` exits with 0, so the window of the minutes holds the retrospective and the push. Source: `docs/decisions/ADR-ART-D-the-shape-of-a-run.md`, line 38: "In the deliver phase, the lead session completes the page. It writes the decisions taken alone first, then the real complexity, the scalability and the link to the pull request. It writes the documentation and the comments on the dependent tickets, and then the retrospective. Then it runs `cstack publish`, which makes the single push of the run and opens the pull request. The phase ends when `cstack publish` exits with 0."
+- `cstack measure` starts from the folder of the call as the root of the session finder, and only a listed worktree on the branch of the run replaces it. Source: `cstack/src/commands/measure.ts`, line 101: "  let root = located.root;"
+- A delivered run should hold no waiting stop, because `cstack publish` is meant to refuse the push while a stop waits. Source: `docs/decisions/ADR-ART-C-when-a-run-stops-for-the-maintainer.md`, line 72: "A missed stop comes first on the page. The run does not push before the maintainer answers, because `cstack publish` refuses the push while a stop waits."
 
 ## Decisions
 
@@ -389,7 +391,41 @@ Independent review: one fix, commit 56edd3b0. The README said that the command l
 
 ## Briefing
 
-<CTO advisor, moment after-build: the short version shown to the user, then "Details">
+### What you should know about what was built
+
+`cstack measure` now takes `--run <name>` and reads everything from the run state (`state.json`): the phase ends, the stops and their answers. It prints the minutes from the end of the check to the delivery, without the waits, then `stops: <n>`, and it never reads a plan file. The retrospective template and its guide name the page and the run state as their sources. It does what the ticket asked: the 2040 tests pass, and the reviews left only README fixes and two security hardenings.
+
+**What you need to do**
+
+- Nothing to decide. In the pull request, the part that runs the old tests on the new code should show failures in `measure.test.ts` and `measure-worktrees.test.ts`. That is expected, because those cases measured a plan file, which the command no longer reads on purpose.
+
+**What to watch**
+
+- No real measure gives minutes before the ticket that brings the four phases (#262). Today no run writes the phases `check` and `deliver` or the branch, so the command exits with 1. The comment on #262 asks it to keep those names, record the branch, and write the end of the delivery only once. Check these three points when you review #262, or runs 9 and 10 get wrong minutes.
+- Measure runs 9 and 10 from their own worktree, before you remove it and before any update of the branch. If the worktree of the branch is gone, the command silently counts the sessions of the folder you call it from, such as the coordinator's, and it can still exit with 0.
+
+**What changed since the plan**
+
+- The first unit already built the choice of the worktree of the branch and the marker warning. So the second unit is an empty commit that only carries its `Cstack-Unit` line, and the third unit only adds tests.
+- After the security review, an unreadable marker prints the fixed warning instead of making the command crash with a path.
+
+#### Details
+
+What was built, against the ticket. `measure()` in `cstack/src/commands/measure.ts` parses `--run` and `--home` (lines 30-50), finds the run with `locateRun()` and maps every failure to a fixed sentence with no name and no path (lines 51-80). The pure function `runMoments()` in `cstack/src/measure/moments.ts` (lines 72-107) gives the window of the sessions from the earliest phase time, the minutes from the `doneAt` of `check` to the `doneAt` of `deliver` minus the merged waits, and the count of stops. The output order and the three refusals follow `## Decisions`. The plan code of `readMoments()`, `MomentsError` and `planned` is gone, and `headerValue()` and `GIT_OPTIONS` stay for `cstack/src/plan/approved.ts`. The retrospective template and guide match the two blocks of unit 4. The review log records a full `npm test` with 118 files and 2040 cases, and a clean `npm run typecheck`.
+
+The earlier questions, and how they were resolved. The worktree of the run is resolved: `measure.ts` takes the worktree that `git worktree list` gives for the `branch` of the run state, and falls back to the folder of the call (lines 100-110), with three tests in `cstack/test/measure-worktrees.test.ts`. The start of the window of the sessions is resolved: it is always the earliest `startedAt` or `doneAt` of any phase (`moments.ts`, lines 74-76). The way the retrospective reaches the run state is resolved: the guide now tells the agent to open `state.json`, `page/page.md` and the newest `-independent-review.json` report with the Read tool, which matches the refusal text of the hook (`cstack/src/hook/run-records.ts`, line 11), the page file name (`cstack/src/page/store.ts`, line 7) and the report file names (`cstack/src/report/reports.ts`, line 131). The comment on #262 is posted, as `## Documentation` says. The marker warning that the user asked for at the first approval gate is back, with one fixed sentence (`measure.ts`, lines 81-91).
+
+The old tests in the pull request. `cstack publish` runs the old version of each changed or deleted test file on the new code, and a failure there never blocks the push, as `## Decisions` says. The old cases of `cstack/test/measure.test.ts` call `run(["measure", <plan>, ...])`, which the new command refuses with exit code 2 and its usage line. So these failures are expected, and the pull request should explain them in one sentence. Nothing in the code needs a person here.
+
+The minutes need #262. `runMoments()` reads `check`, `deliver` and `branch` as plain keys, because `PhaseName` does not list them yet. Until #262 writes them, any real run state gives the refusal "the check phase of the run never ended", and the measure falls back to the folder of the call. The comment on #262 asks for the three names, a start time written only when it is missing, and an end of the deliver phase written once at the first `cstack publish` that exits with 0. If #262 writes the end of the deliver phase again at a later publish, the minutes of a run updated days later hold those days. Nothing in this branch can enforce that, so the review of #262 is where it is caught.
+
+The silent fallback when the worktree is gone. When the run state names a branch and no listed worktree holds it, `measure.ts` keeps the root of the folder of the call (line 103), and so does a worktree whose folder is gone (line 108). The run state lives in the common git folder, so it survives the removal of the worktree. A measure called from the main checkout after the removal counts the session of the coordinator, which overlaps the whole window, and drops the sessions of the worker. It exits with 0 when it finds that main session. Before the plan, I rejected a refusal in this case, because a run may work in the checkout itself and go back to the target branch after the push. A fixed warning would cost a few lines, but the branch is not recorded before #262, so it changes nothing today. This question is non-blocking, for the maintainer, in English because it would go in the repository: "When the run state names a branch that no worktree holds any more, should `cstack measure` print a fixed warning that it counts the sessions of the folder of the call instead? Today it falls back silently."
+
+Unanswered stops at delivery. A stop with no answer waits until the end of the window, as scope point 2 of the ticket says. ADR-ART-C says that `cstack publish` refuses the push while a stop waits (`docs/decisions/ADR-ART-C-when-a-run-stops-for-the-maintainer.md`, line 72), so a delivered run should hold no waiting stop. Today only `cstack report submit` reads `waitingStop()` (`cstack/src/report/records.ts`, line 64), so that refusal of `cstack publish` is still to be built by a later ticket. Until it exists, a run that delivers with a waiting stop loses that time from its minutes. This follows the locked decision of the ticket, so I did not reopen it.
+
+What changed since the plan. The implementer of unit 1 built the root from the branch of the run and the marker warning together with the rest of the command. Unit 2 is therefore an empty commit with its trailer (bbbbdde0), and unit 3 only adds cases to `cstack/test/marker-warning.test.ts` (09f37ea9). Unit 3 did not reuse `leaveMarker()`, because its text names the marker folder. The security review added a test that the command ignores the `plan` field of a run state, a source scan that refuses `planOfRun`, `readPlan` and `.state.plan`, and a try/catch around `reviewMarkers()` that prints the fixed warning instead of a path (d24e0868). The simplicity reviewer's three small cuts were declined with reasons in the review log. The plan said to ignore a bare worktree when it matches the branch, and the code does not check `bare`. This is harmless, because `git worktree list --porcelain` gives a bare entry no `branch` line.
+
+I checked security and authorization, data model lock-in, scale, the UX of the refusals, operations and cost, reversibility and hidden coupling with the parallel tickets, and found nothing more there.
 
 ## Non-blocking questions
 
