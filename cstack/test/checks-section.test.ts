@@ -124,4 +124,13 @@ describe("withSection", () => {
     expect(text).not.toContain("case number 50");
     expect(text).toContain("- 250 more cases are not listed here.");
   });
+
+  it("keeps every list under a limit of characters, so long case names cannot push the body over the limit of the forge", async () => {
+    const { checksSection, MAX_LIST_CHARS } = await load();
+    const long = "x".repeat(400);
+    const failedTwice = Array.from({ length: 50 }, (_, i) => `suite > ${long} ${i}`);
+    const text = checksSection(newRecord({}), oldRecord({ result: "failed", runs: [{ file: "test/old.test.ts", version: "HEAD", cases: 50, rerun: true, failedTwice, unstable: failedTwice }] }));
+    expect(text.length).toBeLessThan(2 * MAX_LIST_CHARS + 2000);
+    expect(text).toMatch(/- \d+ more cases are not listed here\./);
+  });
 });
