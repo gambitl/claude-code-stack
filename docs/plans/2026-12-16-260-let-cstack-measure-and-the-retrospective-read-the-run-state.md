@@ -377,7 +377,13 @@ none
 
 ## Review log
 
-<phase review findings and fixes; phase independent-review: fixes and judgment calls>
+Impact notes: the removed symbols (readMoments, MomentsError, the Moments type, planned) have no caller left outside old plans in docs/plans. headerValue and GIT_OPTIONS stay for cstack/src/plan/approved.ts until #259. The plan reader option acceptOlderFormats stays until #263. The companions (manifest.ts, README.md, the cli and manifest tests, the retro template and its tests) all changed with the code.
+
+Correctness reviewer: one finding, fixed in commit eb007f5c. The README said the command computes the project folder name for every worktree, but it does so for one. Declined with the line of `## Decisions` that says so: an unanswered stop opened before the end of the check phase waits until the end of the window, because each wait is clipped to the window and a stop with no answer counts until the end. The reviewer agreed that the code follows the decision.
+Security reviewer: two findings, fixed in commit d24e0868. First, no test showed that the command ignores the `plan` field of a run state, and the source scan did not refuse `planOfRun`, `readPlan` or `.state.plan`. Both are added. Second, an unreadable file listed by a marker could make `reviewMarkers` throw and print a path, so the call is in a try/catch that prints the fixed warning. The observation that the retrospective now reads private sources stays covered by the rule to quote the page or a commit, never a person.
+Conventions reviewer: no finding.
+Simplicity reviewer: three small cuts of about 15 lines (the separate runName and repositoryRoot checks, and the sentinel start date). Declined: the first two keep the fixed sentences apart for the tests, and the third is a documented choice that gives an empty window.
+Tests: `npm run typecheck` passes, and the full `npm test` passes with 118 files and 2040 cases.
 
 ## Briefing
 
