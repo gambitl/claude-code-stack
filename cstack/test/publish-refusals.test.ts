@@ -1,0 +1,707 @@
+import { createHash } from "node:crypto";
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { runFolder } from "../src/run-state.js";
+import { detectForge } from "../src/publish/forge.js";
+import { publish } from "../src/commands/publish.js";
+import { commitLockPath } from "../src/commit-lock.js";
+import { RUN_NAME, makePublishEnv, run, type PublishEnv } from "./helpers/publish-env.js";
+import { collect, commitFiles, commitPlan, git } from "./helpers/plan-repo.js";
+
+// Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
+vi.setConfig({ testTimeout: 30_000 });
+
+const refused = (env: PublishEnv) => {
+  expect(env.pushes()).toEqual([]);
+  expect(env.calls().filter((c) => c.program !== "ssh")).toEqual([]);
+};
+
+describe("cstack publish refusals before any push", () => {
+  it("refuses a plan whose blocking question is open, and names the question", async () => {
+    const env = makePublishEnv({
+      plan: (t) =>
+        t.replace("## Blocking questions\n\nnone", "## Blocking questions\n\n### Question 1: Which flag\nLong?\n- For: the maintainer\n- Answer: open"),
+    });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("Blocking question 1 (Which flag)");
+    expect(env.pushes()).toEqual([]);
+  });
+
+  it("refuses a plan whose Status is not ready for review", async () => {
+    const env = makePublishEnv({ plan: (t) => t.replace("Status: ready for review", "Status: review") });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("Status is `review`");
+    expect(env.pushes()).toEqual([]);
+  });
+
+  it("lists every broken rule in one message", async () => {
+    const env = makePublishEnv({
+      plan: (t) =>
+        t
+          .replace("Branch: gambitl/units", "Branch: other/branch")
+          .replace("Some words.", "")
+          .replace("```bash\n## not a heading of the plan\nnpm test\n```\n\n## Summary\n\nIt reads the plan.\n", ""),
+    });
+    writeFileSync(join(env.repo, "README.md"), "changed\n");
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("README.md");
+    expect(out.stderr).toContain("other/branch");
+    expect(out.stderr).toMatch(/body/i);
+    expect(env.pushes()).toEqual([]);
+  });
+
+  it("refuses when Branch equals Target branch", async () => {
+    const env = makePublishEnv({ plan: (t) => t.replace("Target branch: main", "Target branch: gambitl/units") });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("same branch");
+    expect(env.pushes()).toEqual([]);
+  });
+
+  it("refuses a detached HEAD", async () => {
+    const env = makePublishEnv();
+    git(env.repo, "checkout", "--detach");
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("detached");
+  });
+
+  it("names both full file names of a staged rename", async () => {
+    const env = makePublishEnv();
+    commitFiles(env.repo, ["original-name.txt"]);
+    git(env.repo, "mv", "original-name.txt", "renamed-name.txt");
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("renamed-name.txt");
+    expect(out.stderr).toContain("original-name.txt");
+    expect(env.pushes()).toEqual([]);
+  });
+
+  it("refuses while a marker of the run differs, and pushes nothing", async () => {
+    const env = makePublishEnv({ plan: (t) => t.replace("Status: ready for review", "Status: review") });
+    const marker = join(runFolder(env.repo, RUN_NAME), "patch-pending");
+    mkdirSync(marker, { recursive: true });
+    writeFileSync(join(marker, "marker.json"), JSON.stringify({ pid: 2 ** 31 - 2, fingerprints: { "README.md": "0".repeat(64) } }));
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("2 rule(s) are broken");
+    expect(out.stderr).toContain("- An earlier temporary patch did not finish, and these files differ from their state before the patch:\n  README.md\n");
+    expect(out.stderr).toContain(`Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Then run this command again.\n`);
+    expect(out.stderr).not.toContain("delete the folder");
+    expect(out.stderr.indexOf("temporary patch")).toBeLessThan(out.stderr.indexOf("Status is"));
+    expect(existsSync(marker)).toBe(true);
+    refused(env);
+  });
+
+  it("keeps a leftover marker whose files are back and pushes nothing while another process holds the commit lock", async () => {
+    const env = makePublishEnv();
+    const marker = join(runFolder(env.repo, RUN_NAME), "patch-pending");
+    mkdirSync(marker, { recursive: true });
+    const fingerprint = createHash("sha256").update(readFileSync(join(env.repo, "README.md"))).digest("hex");
+    writeFileSync(join(marker, "marker.json"), JSON.stringify({ time: new Date().toISOString(), root: env.repo, fingerprints: { "README.md": fingerprint } }));
+    const child = spawn("sleep", ["30"], { stdio: "ignore" });
+    try {
+      mkdirSync(dirname(commitLockPath(env.repo)), { recursive: true });
+      writeFileSync(commitLockPath(env.repo), JSON.stringify({ unit: 7, pid: child.pid, time: new Date().toISOString() }));
+      const { out, io } = collect();
+      const code = await publish(["--run", RUN_NAME], io, { ...env.deps, lockWaitMs: 300 });
+      expect(code).toBe(1);
+      expect(out.stderr).toContain(
+        `- Another unit commit holds the lock: unit 7, process ${child.pid}. cstack removes a leftover marker only while it holds this lock, so it removed nothing. Run this command again when that process ends.\n`,
+      );
+      expect(existsSync(marker)).toBe(true);
+      refused(env);
+    } finally {
+      child.kill();
+    }
+  });
+
+  it("does not touch a forge client before the rules pass", async () => {
+    const env = makePublishEnv({ plan: (t) => t.replace("Status: ready for review", "Status: review") });
+    await run(env);
+    refused(env);
+  });
+});
+
+const MISSING = (n: number) => `- Unit ${n} has no commit with its trailer and no Blocked line.`;
+const unitText = (n: number) =>
+  `### Unit ${n}: Thing ${n}\n- Minimum code: Write a${n}.\n- Refactor: None.\n- Commit message: \`feat(cli): add a${n}\`\n- Depends on: none\n\n`;
+const withUnits = (...numbers: number[]) => (t: string) =>
+  t.replace("## Documentation duties", `${numbers.map(unitText).join("")}## Documentation duties`);
+const CANNOT_TELL = "cstack cannot tell which units have a commit:";
+
+describe("cstack publish refuses while a unit is not done", () => {
+  it("refuses a unit with no commit and no Blocked line, and names it", async () => {
+    const env = makePublishEnv({ plan: withUnits(4) });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain(MISSING(4));
+    refused(env);
+  });
+
+  it("names every such unit, in the order of the plan", async () => {
+    const env = makePublishEnv({ plan: withUnits(4, 5) });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain(MISSING(4));
+    expect(out.stderr).toContain(MISSING(5));
+    expect(out.stderr.indexOf(MISSING(4))).toBeLessThan(out.stderr.indexOf(MISSING(5)));
+    refused(env);
+  });
+
+  it("never names a blocked unit", async () => {
+    const env = makePublishEnv({ plan: withUnits(4) });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain(MISSING(4));
+    expect(out.stderr).not.toContain("Unit 3 ");
+  });
+
+  it("lists the unit rule after the Status rule and before the uncommitted files rule", async () => {
+    const env = makePublishEnv({
+      plan: (t) => withUnits(4)(t.replace("Status: ready for review", "Status: review")),
+    });
+    writeFileSync(join(env.repo, "README.md"), "changed\n");
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr.startsWith("cstack publish: nothing was pushed, because 3 rule(s) are broken.")).toBe(true);
+    const status = out.stderr.indexOf("Status is `review`");
+    const unit = out.stderr.indexOf(MISSING(4));
+    const readme = out.stderr.indexOf("README.md");
+    expect(status).toBeGreaterThan(-1);
+    expect(unit).toBeGreaterThan(status);
+    expect(readme).toBeGreaterThan(unit);
+    refused(env);
+  });
+
+  it("tells how to create the local target branch when it does not exist", async () => {
+    const env = makePublishEnv();
+    git(env.repo, "branch", "-D", "main");
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr.split("\n")).toContain(
+      `- ${CANNOT_TELL} The target branch "main" does not exist. Run \`git branch --track main origin/main\`, then run \`cstack publish\` again.`,
+    );
+    refused(env);
+  });
+
+  it("reports a git log failure without the advice about the target branch", async () => {
+    const env = makePublishEnv();
+    vi.stubEnv("GIT_CONFIG_COUNT", "1");
+    vi.stubEnv("GIT_CONFIG_KEY_0", "log.date");
+    vi.stubEnv("GIT_CONFIG_VALUE_0", "bogus");
+    let result;
+    try {
+      result = await run(env);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(result.code).toBe(1);
+    expect(result.out.stderr).toContain(`- ${CANNOT_TELL} git log failed:`);
+    expect(result.out.stderr).not.toContain("git branch --track");
+    refused(env);
+  });
+});
+
+describe("cstack publish input errors", () => {
+  it("gives 3 for a broken settings file", async () => {
+    const env = makePublishEnv();
+    commitPlan(env.repo, "{", ".cstack/settings.json");
+    const { code, out } = await run(env);
+    expect(code).toBe(3);
+    expect(out.stderr).toContain("settings.json");
+  });
+
+  it("gives 3 for a missing plan file", async () => {
+    const env = makePublishEnv();
+    const { out, io } = collect();
+    expect(await publish(["--run", "404"], io, env.deps)).toBe(3);
+    expect(out.stderr).not.toBe("");
+  });
+
+  it.each([["--timeout", "0"], ["--poll", "abc"], ["--poll", "0"], ["--grace", "-1"], ["--timeout", "1.5"]])(
+    "gives 2 for %s %s",
+    async (flag, value) => {
+      const env = makePublishEnv();
+      const { code, out } = await run(env, [flag, value]);
+      expect(code).toBe(2);
+      expect(out.stderr).toContain("Usage: cstack publish");
+    },
+  );
+
+  it("gives 2 for an unknown positional argument", async () => {
+    const env = makePublishEnv();
+    expect((await run(env, ["now"])).code).toBe(2);
+  });
+});
+
+describe("cstack publish finds the forge", () => {
+  const setRemote = (env: PublishEnv, url: string) => git(env.repo, "config", "remote.origin.url", url);
+
+  it("gives 4 when gh is not logged in for github.com", async () => {
+    const env = makePublishEnv();
+    env.scenario({ "gh auth status": { code: 1 } });
+    const { code, out } = await run(env);
+    expect(code).toBe(4);
+    expect(out.stderr).toContain("github.com");
+    expect(out.stderr).toContain("gh");
+    expect(env.pushes()).toEqual([]);
+  });
+
+  it("gives 4 for an unknown host, names both clients and hides the credentials", async () => {
+    const env = makePublishEnv();
+    setRemote(env, "https://user:secret-token@gitlab.example.org/group/r.git");
+    env.scenario({ "gh auth status": { code: 1 }, "glab auth status": { code: 1 } });
+    const { code, out } = await run(env);
+    expect(code).toBe(4);
+    expect(out.stderr).toContain("gitlab.example.org");
+    expect(out.stderr).toContain("gh is not logged in");
+    expect(out.stderr).toContain("glab is not logged in");
+    expect(out.stderr).not.toContain("secret-token");
+    expect(env.pushes()).toEqual([]);
+  });
+
+  it("gives 4 and names the remote when it is a local path", async () => {
+    const env = makePublishEnv();
+    setRemote(env, "/tmp/some-bare.git");
+    const { code, out } = await run(env);
+    expect(code).toBe(4);
+    expect(out.stderr).toContain("/tmp/some-bare.git");
+    expect(env.pushes()).toEqual([]);
+  });
+
+  it("asks ssh for the real host of an alias, and finds GitLab", () => {
+    const env = makePublishEnv();
+    setRemote(env, "git@work-alias:group/r.git");
+    env.scenario({
+      "gh auth status": { code: 1 },
+      "glab auth status --hostname gitlab.example.org": { code: 0 },
+      "glab auth status": { code: 1 },
+      "ssh -G work-alias": { stdout: "user git\nhostname gitlab.example.org\n" },
+    });
+    expect(detectForge(env.repo, env.deps.env)).toEqual({
+      ok: true,
+      kind: "gitlab",
+      host: "gitlab.example.org",
+      repoArg: "https://gitlab.example.org/group/r",
+    });
+    expect(env.calls().some((c) => c.program === "ssh" && c.args.join(" ") === "-G work-alias")).toBe(true);
+  });
+
+  it("keeps the port of an https remote for glab -R, but not for gh --repo, and not for auth status", () => {
+    const glab = makePublishEnv();
+    setRemote(glab, "https://gitlab.example.org:8443/group/r.git");
+    glab.scenario({ "gh auth status": { code: 1 }, "glab auth status": { code: 0 } });
+    expect(detectForge(glab.repo, glab.deps.env)).toEqual({
+      ok: true,
+      kind: "gitlab",
+      host: "gitlab.example.org",
+      repoArg: "https://gitlab.example.org:8443/group/r",
+    });
+    expect(glab.calls().every((c) => c.args.join(" ") === "auth status --hostname gitlab.example.org")).toBe(true);
+
+    const gh = makePublishEnv();
+    setRemote(gh, "https://ghe.example.org:8443/o/r.git");
+    expect(detectForge(gh.repo, gh.deps.env)).toEqual({ ok: true, kind: "github", host: "ghe.example.org", repoArg: "ghe.example.org/o/r" });
+  });
+
+  it("uses gh on github.com with the repository argument", () => {
+    const env = makePublishEnv();
+    expect(detectForge(env.repo, env.deps.env)).toEqual({ ok: true, kind: "github", host: "github.com", repoArg: "github.com/o/r" });
+    expect(env.calls().map((c) => c.program)).toEqual(["gh"]);
+  });
+});
+
+describe("cstack publish refuses the home folder path", () => {
+  /** Writes a file with the given lines and commits it. Returns the short id of the commit. */
+  const commitLines = (env: PublishEnv, file: string, lines: string[]) => {
+    writeFileSync(join(env.repo, file), `${lines.join("\n")}\n`);
+    git(env.repo, "add", file);
+    git(env.repo, "commit", "-m", `chore: add ${file}`);
+    return git(env.repo, "log", "-1", "--format=%h");
+  };
+  const clean = (env: PublishEnv, stderr: string) => {
+    expect(stderr).not.toContain("someone");
+    expect(stderr).not.toContain(env.home);
+  };
+
+  it("refuses a commit that adds a line with the home folder, and names the file, the line and the commit", async () => {
+    const env = makePublishEnv();
+    const id = commitLines(env, "notes.md", ["first", `see ${env.home}/projects/x`]);
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(env.pushes()).toEqual([]);
+    expect(out.stderr).toContain("`notes.md` line 2");
+    expect(out.stderr).toContain(id);
+    expect(out.stderr).toContain("~/projects/x");
+    clean(env, out.stderr);
+  });
+
+  it("names git commit --fixup and the rebase onto the ref that it compared with", async () => {
+    const env = makePublishEnv();
+    commitLines(env, "notes.md", [`see ${env.home}/projects/x`]);
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain(
+      "These places hold a path in your home folder, which this push would make public. Remove the path from each place. A later commit that removes it is not enough, because the push still sends the commit that adds it. For a line of a file, remove the path in a new commit made with `git commit --fixup=<commit>`, where `<commit>` is the commit that the line names. Then run `git -c sequence.editor=: rebase -i --autosquash origin/main`, which folds that commit into the one that added the path without opening an editor. For a commit message, stop and ask the user, because git cannot reword a commit message without an editor.\n",
+    );
+    expect(out.stderr).not.toContain("so rewrite that commit");
+    clean(env, out.stderr);
+  });
+
+  it("matches only a real home folder path, not a longer name", async () => {
+    const env = makePublishEnv();
+    commitLines(env, "notes.md", [
+      "/home/user/app",
+      `${env.home}2/x`,
+      `${env.home}.old/x`,
+      `${env.home}/projects/x`,
+      `see ${env.home}.`,
+      `cd ${env.home}`,
+    ]);
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("`notes.md` line 4");
+    expect(out.stderr).toContain("`notes.md` line 5");
+    expect(out.stderr).toContain("`notes.md` line 6");
+    expect(out.stderr).not.toMatch(/line [123],/);
+    clean(env, out.stderr);
+  });
+
+  it("still names a commit whose line a later commit removes", async () => {
+    const env = makePublishEnv();
+    const id = commitLines(env, "notes.md", [`${env.home}/projects/x`]);
+    commitLines(env, "notes.md", ["gone"]);
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain(`added by commit ${id}`);
+    expect(env.pushes()).toEqual([]);
+    clean(env, out.stderr);
+  });
+
+  it("ignores a line that the target branch already had", async () => {
+    const env = makePublishEnv();
+    git(env.repo, "checkout", "main");
+    commitLines(env, "old.md", [`${env.home}/projects/old`]);
+    git(env.repo, "push", "origin", "main");
+    git(env.repo, "checkout", "gambitl/units");
+    git(env.repo, "rebase", "main");
+    commitLines(env, "new.md", [`${env.home}/projects/new`]);
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("`new.md`");
+    expect(out.stderr).not.toContain("old.md");
+    expect(env.pushes().filter((l) => l.startsWith("refs/heads/gambitl/units"))).toEqual([]);
+    clean(env, out.stderr);
+  });
+
+  it("finds the real path of a home folder that is a symbolic link", async () => {
+    const env = makePublishEnv();
+    const real = realpathSync(mkdtempSync(join(tmpdir(), "cstack-real-")));
+    const link = join(env.home, "..", "link-home");
+    symlinkSync(real, link);
+    env.deps.env!.HOME = link;
+    commitLines(env, "notes.md", [`${real}/projects/x`]);
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("`notes.md` line 1");
+    expect(out.stderr).toContain("~/projects/x");
+    expect(out.stderr).not.toContain(real);
+    expect(env.pushes()).toEqual([]);
+  });
+
+  it("refuses when there is no target ref to compare with", async () => {
+    const env = makePublishEnv();
+    git(env.repo, "update-ref", "-d", "refs/remotes/origin/main");
+    git(env.repo, "branch", "-D", "main");
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("origin/main");
+    expect(out.stderr).toContain("git fetch origin main");
+    expect(env.pushes()).toEqual([]);
+  });
+
+  it("refuses when git log fails", async () => {
+    const env = makePublishEnv();
+    Object.assign(env.deps.env!, { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "log.date", GIT_CONFIG_VALUE_0: "bogus" });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("cstack could not read the commits of the push");
+    expect(env.pushes()).toEqual([]);
+  });
+
+  it("still reads an older commit when a later commit adds a file with a NUL byte after byte 8000", async () => {
+    const env = makePublishEnv();
+    writeFileSync(join(env.repo, "leak.md"), `${env.home}/projects/x\n`);
+    git(env.repo, "add", "leak.md");
+    git(env.repo, "commit", "-m", "docs: add the leak");
+    writeFileSync(join(env.repo, "late-nul.txt"), `${"a".repeat(9000)}\0b\n`);
+    git(env.repo, "add", "late-nul.txt");
+    git(env.repo, "commit", "-m", "chore: add a file with a late NUL byte");
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(env.pushes()).toEqual([]);
+    expect(out.stderr).toContain("`leak.md` line 1");
+    clean(env, out.stderr);
+  });
+
+  it("reads the right lines when git is set to join hunks with context", async () => {
+    const env = makePublishEnv();
+    Object.assign(env.deps.env!, { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "diff.interHunkContext", GIT_CONFIG_VALUE_0: "5" });
+    const ten = Array.from({ length: 10 }, (_, i) => `line ${i + 1}`);
+    writeFileSync(join(env.repo, "a.txt"), `${ten.join("\n")}\n`);
+    writeFileSync(join(env.repo, "b.txt"), "one\ntwo\nthree\nfour\nfive\n");
+    git(env.repo, "add", "a.txt", "b.txt");
+    git(env.repo, "commit", "-m", "docs: add two files");
+    ten[1] = "changed 2";
+    ten[5] = "changed 6";
+    writeFileSync(join(env.repo, "a.txt"), `${ten.join("\n")}\n`);
+    const nine = ["1", "2", "3", "4", "5", "6", "7", "8", `${env.home}/projects/x`];
+    writeFileSync(join(env.repo, "b.txt"), `${nine.join("\n")}\n`);
+    git(env.repo, "add", "a.txt", "b.txt");
+    git(env.repo, "commit", "-m", "docs: change two files");
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(env.pushes()).toEqual([]);
+    expect(out.stderr).toContain("`b.txt` line 9");
+    clean(env, out.stderr);
+  });
+
+  it("refuses a commit message that holds the home folder", async () => {
+    const env = makePublishEnv();
+    writeFileSync(join(env.repo, "plain.md"), "nothing here\n");
+    git(env.repo, "add", "plain.md");
+    git(env.repo, "commit", "-m", `fix: move ${env.home}/x`);
+    const id = git(env.repo, "log", "-1", "--format=%h");
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(env.pushes()).toEqual([]);
+    expect(out.stderr).toContain(`the message of commit ${id}`);
+    expect(out.stderr).toContain("~/x");
+    clean(env, out.stderr);
+  });
+
+  it("stops the shown path at the end of its line", async () => {
+    const env = makePublishEnv();
+    writeFileSync(join(env.repo, "plain.md"), "nothing here\n");
+    git(env.repo, "add", "plain.md");
+    git(env.repo, "commit", "-m", `fix: move ${env.home}/x`, "-m", "next paragraph");
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(env.pushes()).toEqual([]);
+    expect(out.stderr).toContain(": `~/x`\n");
+    expect(out.stderr).not.toContain("next");
+    clean(env, out.stderr);
+  });
+
+  it("leaves out the commits that the remote branch already has", async () => {
+    const env = makePublishEnv();
+    commitLines(env, "a.md", [`${env.home}/projects/a`]);
+    git(env.repo, "push", "origin", "gambitl/units");
+    commitLines(env, "b.md", [`${env.home}/projects/b`]);
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("`b.md`");
+    expect(out.stderr).not.toContain("a.md");
+    clean(env, out.stderr);
+  });
+
+  it("lists at most 20 places", async () => {
+    const env = makePublishEnv();
+    commitLines(env, "many.md", Array.from({ length: 22 }, () => `${env.home}/x`));
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr.match(/`many\.md` line/g)).toHaveLength(20);
+    expect(out.stderr).toContain("and 2 more places");
+    clean(env, out.stderr);
+  });
+
+  it("refuses a pull request title that holds the home folder", async () => {
+    const env = makePublishEnv({ plan: (t, home) => t.replace("feat(cli): read the plan file", `feat(cli): read ${home}/t`) });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(env.pushes()).toEqual([]);
+    expect(out.stderr).toContain("the pull request title");
+    expect(out.stderr).toContain("~/t");
+    clean(env, out.stderr);
+  });
+
+  it("refuses a pull request body that holds the home folder", async () => {
+    const env = makePublishEnv({ plan: (t, home) => t.replace("It reads the plan.", `It reads \`${home}/b\`.`) });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(env.pushes()).toEqual([]);
+    expect(out.stderr).toContain("the pull request body");
+    expect(out.stderr).toContain("~/b");
+    clean(env, out.stderr);
+  });
+
+  it("does not refuse a line when the home folder is the root folder", async () => {
+    const env = makePublishEnv();
+    env.deps.env!.HOME = "/";
+    commitLines(env, "notes.md", ["a / b"]);
+    env.scenario({ "gh pr create": { stdout: "Creating pull request\nhttps://github.com/o/r/pull/7\n" } });
+    const { code } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(env.pushes()).toHaveLength(1);
+  });
+
+  it("does not refuse a line when the home folder is empty", async () => {
+    const env = makePublishEnv();
+    env.deps.env!.HOME = "";
+    commitLines(env, "notes.md", ["a / b"]);
+    env.scenario({ "gh pr create": { stdout: "Creating pull request\nhttps://github.com/o/r/pull/7\n" } });
+    const { code } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(env.pushes()).toHaveLength(1);
+  });
+
+  it("ignores a final slash of the home folder", async () => {
+    const env = makePublishEnv();
+    env.deps.env!.HOME = `${env.home}/`;
+    commitLines(env, "notes.md", [`${env.home}/projects/x`]);
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(env.pushes()).toEqual([]);
+    expect(out.stderr).toContain("~/projects/x");
+    clean(env, out.stderr);
+  });
+});
+
+describe("cstack publish checks the commit subjects", () => {
+  const LINK = "https://github.com/o/r/pull/7";
+  const created = { "gh pr create": { stdout: `${LINK}\n` } };
+  const PATTERN = "^(docs|feat)(\\([a-z]+\\))?: ";
+  const REPO_PATTERN = "^((docs|chore)(\\([a-z-]+\\))?|[a-z]+\\((cli|skill|tests)\\)): \\S";
+  const SETTINGS = ".cstack/settings.json";
+  const withPattern = (env: PublishEnv, pattern = PATTERN) => {
+    mkdirSync(join(env.repo, ".cstack"), { recursive: true });
+    writeFileSync(join(env.repo, SETTINGS), JSON.stringify({ version: 1, commitSubjectPattern: pattern }));
+  };
+  const add = (env: PublishEnv, message: string) => {
+    git(env.repo, "commit", "--allow-empty", "-m", message);
+    return git(env.repo, "log", "-1", "--format=%h");
+  };
+  const unitPushes = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"));
+
+  it("refuses a commit whose subject does not match, names its short hash and its subject, and pushes nothing", async () => {
+    const env = makePublishEnv();
+    withPattern(env);
+    const short = add(env, "wip");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    refused(env);
+    expect(out.stderr).toContain(`${short} "wip"`);
+  });
+
+  it("gives the whole reason word for word, with the pattern, the base and the advice to keep the Cstack-Unit line", async () => {
+    const env = makePublishEnv();
+    withPattern(env);
+    const short = add(env, "wip");
+    const { out } = await run(env, ["--grace", "0"]);
+    expect(out.stderr).toContain(
+      `These commits have a subject that does not match the pattern \`${PATTERN}\` of \`commitSubjectPattern\` in \`.cstack/settings.json\`: ${short} "wip". Only the user may rewrite them, because a run cannot use \`git commit --amend\`. In their own terminal, the user runs \`git rebase -i --rebase-merges ${short}^\`, marks each of these commits \`reword\`, and changes only the first line of its message. The \`Cstack-Unit\` line must stay, because \`cstack publish\` finds the commit of a unit by that line.`,
+    );
+  });
+
+  it("starts the advice at the parent of the oldest refused commit, and lists the refused commits from the oldest", async () => {
+    const env = makePublishEnv();
+    withPattern(env);
+    const first = add(env, "wip one");
+    add(env, "feat: fine");
+    const last = add(env, "wip two");
+    const { out } = await run(env, ["--grace", "0"]);
+    expect(out.stderr).toContain(`${first} "wip one", ${last} "wip two"`);
+    expect(out.stderr).toContain(`git rebase -i --rebase-merges ${first}^`);
+  });
+
+  it("pushes when every subject matches, then refuses a new commit whose subject does not match", async () => {
+    const env = makePublishEnv();
+    withPattern(env);
+    env.scenario(created);
+    const first = await run(env, ["--grace", "0"]);
+    expect(first.code).toBe(0);
+    expect(unitPushes(env)).toHaveLength(1);
+    const short = add(env, "wip");
+    const second = await run(env, ["--grace", "0"]);
+    expect(second.code).toBe(1);
+    expect(unitPushes(env)).toHaveLength(1);
+    expect(second.out.stderr).toContain(`${short} "wip"`);
+  });
+
+  it("never names a merge commit, but names a commit that the merge brings in", async () => {
+    const env = makePublishEnv();
+    withPattern(env);
+    const main = git(env.repo, "symbolic-ref", "--short", "HEAD");
+    git(env.repo, "checkout", "-q", "-b", "side");
+    add(env, "side work");
+    git(env.repo, "checkout", "-q", main);
+    git(env.repo, "merge", "--no-ff", "-m", "Merge branch side", "side");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain(`"side work"`);
+    expect(out.stderr).not.toContain("Merge branch side");
+  });
+
+  it("refuses a subject that does not match, then pushes the same commits once the settings no longer hold commitSubjectPattern", async () => {
+    const env = makePublishEnv();
+    withPattern(env);
+    env.scenario(created);
+    add(env, "wip");
+    const first = await run(env, ["--grace", "0"]);
+    expect(first.code).toBe(1);
+    expect(unitPushes(env)).toEqual([]);
+    rmSync(join(env.repo, SETTINGS));
+    const second = await run(env, ["--grace", "0"]);
+    expect(second.code).toBe(0);
+    expect(unitPushes(env)).toHaveLength(1);
+  });
+
+  it("refuses a fix commit without a scope made after the review, with the pattern of this repository", async () => {
+    const env = makePublishEnv();
+    withPattern(env, REPO_PATTERN);
+    const short = add(env, "fix: apply the review findings");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    refused(env);
+    expect(out.stderr).toContain(`${short} "fix: apply the review findings"`);
+    expect(out.stderr).not.toContain("feat(cli): unit 1");
+  });
+
+  it("quotes only the first line of a message whose first paragraph has two lines", async () => {
+    const env = makePublishEnv();
+    withPattern(env);
+    add(env, "wip first line\nsecond line");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain(`"wip first line"`);
+    expect(out.stderr).not.toContain("second line");
+  });
+
+  it("removes control characters from the subject and the pattern in the message", async () => {
+    const env = makePublishEnv();
+    withPattern(env, "^(docs|feat)(\\([a-z]+\\))?: |\u0007");
+    add(env, "wip \u001b[31mred");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain(`"wip [31mred"`);
+    expect(out.stderr).not.toContain("\u001b");
+    expect(out.stderr).not.toContain("\u0007");
+  });
+
+  it("does not let a commit message fake a record with the old separator bytes", async () => {
+    const env = makePublishEnv();
+    withPattern(env, "^(docs|feat)(\\([a-z]+\\))?: ");
+    env.scenario(created);
+    add(env, "feat(cli): fine\n\nbody\u001e\u001b[31mRED\u001fok");
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(0);
+    expect(out.stderr).not.toContain("RED");
+  });
+});

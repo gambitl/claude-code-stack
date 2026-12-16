@@ -2,9 +2,10 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { publish } from "../../src/commands/publish.js";
 import { readPlan } from "../../src/plan/read.js";
 import { createRun } from "../../src/run-state.js";
-import { commitFiles, commitPlan, git, makeRepo } from "./plan-repo.js";
+import { collect, commitFiles, commitPlan, git, makeRepo } from "./plan-repo.js";
 
 const FIXTURE = join(import.meta.dirname, "..", "fixtures", "plans", "ready-for-review.md");
 
@@ -216,3 +217,11 @@ export function makePublishEnv(options: { plan?: (text: string, home: string) =>
     },
   };
 }
+
+export async function run(env: PublishEnv, args: string[] = []) {
+  const { out, io } = collect();
+  const code = await publish(["--run", RUN_NAME, ...args], io, env.deps);
+  return { code, out };
+}
+
+export const NO_E2E_LINE = "This repository has no integration or end-to-end test, because `.cstack/settings.json` has no `testCommands.endToEnd`.";
