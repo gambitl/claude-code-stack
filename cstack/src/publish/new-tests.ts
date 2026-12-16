@@ -133,7 +133,7 @@ export interface CheckNewTestsOptions {
   /** How long each `git apply` may run. Tests make it short. */
   gitTimeoutMs?: number;
   now: () => number;
-  /** The line No new behaviour of the plan. With it, the check does not run. */
+  /** The line "no new behaviour" of the run state. With it, the check does not run. */
   noNewBehaviour?: { reason: string };
 }
 
