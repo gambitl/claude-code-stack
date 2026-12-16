@@ -17,7 +17,7 @@ Two tickets code against this record. One builds the records described below, an
 
 ### The name of a run
 
-A run takes the name of its ticket key. The tracker key `#245` and the number `245` name the same run, which is `245`. A key such as `ABC-12` stays as it is. A name is refused when it ends with `.md`, when it breaks the rule for file names of the plan, or when it is longer than 32 characters.
+A run takes the name of its ticket key. The tracker key `#245` and the number `245` name the same run, which is `245`. A key such as `ABC-12` stays as it is. A name is refused when it ends with `.md`, when it breaks the rule for file names of the plan, or when it is longer than 32 characters. A name that holds `..` anywhere is refused too, so a run name can never lead out of the folder `runs/`.
 
 The run folder is `<common git folder>/cstack/runs/<run name>/`. The file `current-run` in the git folder of each worktree holds the run name, and nothing else.
 
