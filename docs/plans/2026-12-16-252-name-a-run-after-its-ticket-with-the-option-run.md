@@ -396,7 +396,7 @@ Scope point 6 of the ticket fixes the start of the run in `ticket.md` as `cstack
 
 **Simplicity reviewer.** Three small cuts. The duplicate `repositoryRoot()` is fixed as above. Reading the state three times in `next.ts` and merging the two error branches in `readState()` are declined: they save two to four lines and would touch the messages that the plan fixes word for word.
 
-**Independent review:** the reviewer found no bug and no security problem, and made two documentation fixes.
+Independent review: the reviewer found no bug and no security problem, and made two documentation fixes.
 - 227129d3 changes the README, which still said that `cstack measure` warns about leftover markers.
 - 09392d2c adds one sentence to ADR-ART-B saying that a run name with two dots is refused.
 
