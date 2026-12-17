@@ -1247,4 +1247,200 @@ describe("cstack hook pre-tool-use", () => {
       }
     });
   });
+
+  describe("the install rule", () => {
+    const TAIL = "If you cannot go on without it, stop and report the refusal, and do not try another form of the command.";
+    const why = (what: string, safe: string, example: string) =>
+      `This cstack run refuses \`${what}\`, because it can add, remove or update a dependency, or rewrite a lock file. A new dependency, or a change of the lock file, needs the approval of the user, so it is a stop on the topic \`security\`. ${safe} After the user approves it, the user runs the install themselves, for example with \`! ${example}\` in Claude Code. ${TAIL}`;
+    const NPM = "To install what the lock file lists, use `npm ci` instead.";
+    const YARN = "To install what the lock file lists, use `yarn install --frozen-lockfile`, or `yarn install --immutable` on Yarn 2 and later, instead.";
+    const PNPM = "To install what the lock file lists, use `pnpm install --frozen-lockfile` instead.";
+    const PIP = "To install what a requirements file lists, use `pip install -r <file>` instead.";
+    const UV = "To install what the lock file lists, use `uv sync --locked` instead.";
+    const POETRY = "To install what the lock file lists, use `poetry install` instead.";
+    const CARGO = "To download what the lock file lists, use `cargo fetch` instead.";
+    const GO = "To download what `go.sum` lists, use `go mod download` instead.";
+    const MESSAGES = {
+      npm: (what: string) => why(what, NPM, "npm install <name>"),
+      yarn: (what: string) => why(what, YARN, "yarn add <name>"),
+      pnpm: (what: string) => why(what, PNPM, "pnpm add <name>"),
+      pip: (what: string) => why(what, PIP, "pip install <name>"),
+      uv: (what: string) => why(what, UV, "uv add <name>"),
+      poetry: (what: string) => why(what, POETRY, "poetry add <name>"),
+      cargo: (what: string) => why(what, CARGO, "cargo add <name>"),
+      go: (what: string) => why(what, GO, "go get <name>"),
+    };
+    const MAIN = { permission_mode: "auto" };
+
+    async function run(command: string, cwd: string, fields: Record<string, unknown> = MAIN) {
+      const { hookPreToolUse } = await load();
+      const { RULES } = await import("../src/hook/rules.js");
+      const { out, io } = capture();
+      const raw = Buffer.from(JSON.stringify({ tool_name: "Bash", tool_input: { command }, ...fields }));
+      await hookPreToolUse([], io, { cwd, readInput: async () => raw, rules: RULES });
+      return out.stdout === "" ? undefined : (JSON.parse(out.stdout) as ReturnType<typeof answer>).hookSpecificOutput;
+    }
+    async function deniedWith(command: string, cwd: string, reason: string) {
+      const a = await run(command, cwd);
+      expect(a?.permissionDecision, command).toBe("deny");
+      expect(a?.permissionDecisionReason.startsWith(`${reason} It matched this part of the command: `), command).toBe(true);
+    }
+
+    it("denies npm install of the main session with the stop, npm ci and the user's install", async () => {
+      const a = await run("npm install left-pad", runRepository());
+      expect(a?.permissionDecision).toBe("deny");
+      expect(a?.permissionDecisionReason).toContain("npm ci");
+      expect(a?.permissionDecisionReason).toContain("a stop on the topic `security`");
+      expect(a?.permissionDecisionReason).toContain("`! npm install <name>`");
+    });
+
+    it("denies each refused form of npm with its message", async () => {
+      const cwd = runRepository();
+      for (const [command, what] of [
+        ["npm install", "npm install"], ["npm i x", "npm i"], ["npm in x", "npm in"], ["npm add x", "npm add"], ["npm isntall x", "npm isntall"],
+        ["npm install-test", "npm install-test"], ["npm it", "npm it"], ["npm uninstall x", "npm uninstall"], ["npm rm x", "npm rm"],
+        ["npm un x", "npm un"], ["npm remove x", "npm remove"], ["npm unlink x", "npm unlink"], ["npm update", "npm update"],
+        ["npm up", "npm up"], ["npm upgrade", "npm upgrade"], ["npm dedupe", "npm dedupe"], ["npm prune", "npm prune"], ["npm link x", "npm link"],
+        ["npm audit fix", "npm audit fix"], ["npm audit --force fix", "npm audit fix"],
+      ] as const) await deniedWith(command, cwd, MESSAGES.npm(what));
+    });
+
+    it("allows the forms of npm that install nothing new", async () => {
+      const cwd = runRepository();
+      for (const c of ["npm ci", "npm clean-install", "npm install-ci-test", "npm run install-deps", "npm test", "npm exec x", "npm audit", "npm audit --json", "npm run build"]) {
+        expect(await run(c, cwd), c).toBeUndefined();
+      }
+    });
+
+    it("denies each refused form of yarn, pnpm and poetry with its message", async () => {
+      const cwd = runRepository();
+      for (const [command, reason] of [
+        ["yarn add x", MESSAGES.yarn("yarn add")], ["yarn remove x", MESSAGES.yarn("yarn remove")], ["yarn up", MESSAGES.yarn("yarn up")],
+        ["yarn upgrade", MESSAGES.yarn("yarn upgrade")], ["yarn upgrade-interactive", MESSAGES.yarn("yarn upgrade-interactive")],
+        ["yarn dedupe", MESSAGES.yarn("yarn dedupe")], ["yarn install", MESSAGES.yarn("yarn install")], ["yarn", MESSAGES.yarn("yarn")],
+        ["yarn --cwd app add x", MESSAGES.yarn("yarn add")],
+        ["pnpm add x", MESSAGES.pnpm("pnpm add")], ["pnpm remove x", MESSAGES.pnpm("pnpm remove")], ["pnpm rm x", MESSAGES.pnpm("pnpm rm")],
+        ["pnpm uninstall x", MESSAGES.pnpm("pnpm uninstall")], ["pnpm un x", MESSAGES.pnpm("pnpm un")], ["pnpm update", MESSAGES.pnpm("pnpm update")],
+        ["pnpm up", MESSAGES.pnpm("pnpm up")], ["pnpm upgrade", MESSAGES.pnpm("pnpm upgrade")], ["pnpm dedupe", MESSAGES.pnpm("pnpm dedupe")],
+        ["pnpm link x", MESSAGES.pnpm("pnpm link")], ["pnpm install", MESSAGES.pnpm("pnpm install")], ["pnpm i", MESSAGES.pnpm("pnpm i")],
+        ["pnpm -C app add x", MESSAGES.pnpm("pnpm add")],
+        ["poetry add x", MESSAGES.poetry("poetry add")], ["poetry remove x", MESSAGES.poetry("poetry remove")],
+        ["poetry update", MESSAGES.poetry("poetry update")], ["poetry lock", MESSAGES.poetry("poetry lock")],
+        ["poetry --directory app add x", MESSAGES.poetry("poetry add")],
+      ] as const) await deniedWith(command, cwd, reason);
+    });
+
+    it("allows the frozen forms of yarn and pnpm, and poetry install", async () => {
+      const cwd = runRepository();
+      for (const c of [
+        "yarn install --frozen-lockfile", "yarn install --immutable", "yarn --frozen-lockfile", "yarn test", "yarn run x",
+        "pnpm install --frozen-lockfile", "pnpm i --frozen-lockfile", "pnpm run x", "pnpm test", "poetry install", "poetry run pytest",
+      ]) expect(await run(c, cwd), c).toBeUndefined();
+    });
+
+    it("denies each refused form of pip with its message", async () => {
+      const cwd = runRepository();
+      for (const [command, what] of [
+        ["pip install x", "pip install"], ["pip3 install x", "pip install"], ["pip install -r r.txt x", "pip install"],
+        ["pip install -e git+https://host/x", "pip install"], ["pip install --editable=git+https://host/x", "pip install"],
+        ["pip install -egit+https://host/x", "pip install"], ["pip install x==1.0", "pip install"], ["pip uninstall x", "pip uninstall"],
+        ["pip --python py install x", "pip install"], ["python -m pip install x", "pip install"], ["python3 -m pip install x", "pip install"],
+        ["python3 -W ignore -m pip install x", "pip install"], ["python -m pip uninstall x", "pip uninstall"],
+        ["uv pip install x", "pip install"], ["uv pip uninstall x", "pip uninstall"], ["uv --directory app pip install x", "pip install"],
+      ] as const) await deniedWith(command, cwd, MESSAGES.pip(what));
+    });
+
+    it("allows the forms of pip that install a local path or a requirements file", async () => {
+      const cwd = runRepository();
+      for (const c of [
+        "pip install -r requirements.txt", "pip install -e .", "pip install ./pkg", 'pip install ".[dev]"', "pip install --editable=.", "pip install -e.",
+        "pip install -r r.txt -c c.txt", "pip list", "python -m pytest", "python3 -c 'import pip'", "python script.py install x", "python3 -m venv .venv",
+        "uv pip install -r r.txt", "uv pip list",
+      ]) expect(await run(c, cwd), c).toBeUndefined();
+    });
+
+    it("denies each refused form of uv, cargo and go with its message", async () => {
+      const cwd = runRepository();
+      for (const [command, reason] of [
+        ["uv add x", MESSAGES.uv("uv add")], ["uv remove x", MESSAGES.uv("uv remove")], ["uv lock", MESSAGES.uv("uv lock")],
+        ["uv sync", MESSAGES.uv("uv sync")], ["uv --directory app sync", MESSAGES.uv("uv sync")],
+        ["cargo add x", MESSAGES.cargo("cargo add")], ["cargo remove x", MESSAGES.cargo("cargo remove")], ["cargo rm x", MESSAGES.cargo("cargo rm")],
+        ["cargo update", MESSAGES.cargo("cargo update")], ["cargo install x", MESSAGES.cargo("cargo install")],
+        ["cargo generate-lockfile", MESSAGES.cargo("cargo generate-lockfile")], ["cargo +nightly add x", MESSAGES.cargo("cargo add")],
+        ["go get x", MESSAGES.go("go get")], ["go install x@latest", MESSAGES.go("go install")], ["go mod tidy", MESSAGES.go("go mod tidy")],
+        ["go -C mod get x", MESSAGES.go("go get")], ["go mod -x tidy", MESSAGES.go("go mod tidy")],
+      ] as const) await deniedWith(command, cwd, reason);
+    });
+
+    it("allows the forms of uv, cargo and go that change no lock file", async () => {
+      const cwd = runRepository();
+      for (const c of [
+        "uv sync --locked", "uv sync --frozen", "uv lock --check", "uv lock --locked", "uv run pytest",
+        "cargo build", "cargo test", "cargo fetch", "cargo +nightly build", "go mod download", "go build ./...", "go test ./...", "go mod verify",
+      ]) expect(await run(c, cwd), c).toBeUndefined();
+    });
+
+    it("denies the forms with an option value or a path", async () => {
+      const cwd = runRepository();
+      await deniedWith("npm --prefix cstack install x", cwd, MESSAGES.npm("npm install"));
+      await deniedWith("npm -C cstack i x", cwd, MESSAGES.npm("npm i"));
+      await deniedWith("npm --prefix=cstack install x", cwd, MESSAGES.npm("npm install"));
+      await deniedWith("pnpm -C app add x", cwd, MESSAGES.pnpm("pnpm add"));
+      await deniedWith("go -C mod get x", cwd, MESSAGES.go("go get"));
+      await deniedWith("python3 -m pip install x", cwd, MESSAGES.pip("pip install"));
+      await deniedWith("/usr/local/bin/npm install x", cwd, MESSAGES.npm("npm install"));
+    });
+
+    it("quotes the program as typed, without its path", async () => {
+      const a = await run("/usr/local/bin/npm install left-pad", runRepository());
+      expect(a?.permissionDecisionReason.endsWith(` It matched this part of the command: ${quote("npm install left-pad")}.`)).toBe(true);
+    });
+
+    it("prints nothing for text that only names an install", async () => {
+      const cwd = runRepository();
+      for (const c of ['echo "npm install x"', "git commit -m 'npm install x'", "grep -r 'pip install' docs", "ls node_modules", "cat package-lock.json"]) {
+        expect(await run(c, cwd), c).toBeUndefined();
+      }
+      const { hookPreToolUse } = await load();
+      const { RULES } = await import("../src/hook/rules.js");
+      const { out, io } = capture();
+      const edit = Buffer.from(JSON.stringify({ tool_name: "Write", tool_input: { command: "npm install x" } }));
+      await hookPreToolUse([], io, { cwd: runRepository(), readInput: async () => edit, rules: RULES });
+      expect(out.stdout).toBe("");
+    });
+
+    it("prints nothing outside a run", async () => {
+      const { hookPreToolUse } = await load();
+      const { RULES } = await import("../src/hook/rules.js");
+      const { out, io } = capture();
+      const raw = Buffer.from(JSON.stringify({ tool_name: "Bash", tool_input: { command: "npm install x" } }));
+      await hookPreToolUse([], io, { cwd: repository(), readInput: async () => raw, rules: RULES });
+      expect(out.stdout).toBe("");
+    });
+
+    it("denies a chained install from every caller in the mode auto, never asking", async () => {
+      const cwd = runRepository();
+      const callers = [
+        {},
+        { agent_type: "resolve-issue:builder", agent_id: "a" },
+        { agent_type: "resolve-issue:cto-review", agent_id: "a" },
+        { agent_type: "resolve-issue:pr-reviewer", agent_id: "a" },
+        { agent_type: "general-purpose", agent_id: "a" },
+      ];
+      for (const [command, reason] of [
+        ["cd cstack && npm install x", MESSAGES.npm("npm install")],
+        ["true; pnpm add x", MESSAGES.pnpm("pnpm add")],
+        ["(cd a && yarn add x)", MESSAGES.yarn("yarn add")],
+        ["FOO=1 npm i x", MESSAGES.npm("npm i")],
+        ["env FOO=1 npm install x", MESSAGES.npm("npm install")],
+        ["/usr/local/bin/npm install x", MESSAGES.npm("npm install")],
+      ] as const) {
+        for (const caller of callers) {
+          const a = await run(command, cwd, { ...caller, permission_mode: "auto" });
+          expect(a?.permissionDecision, `${command} ${JSON.stringify(caller)}`).toBe("deny");
+          expect(a?.permissionDecisionReason.startsWith(reason)).toBe(true);
+        }
+      }
+    });
+  });
 });
