@@ -11,6 +11,13 @@ import { collect, git, makeRepo } from "./repo.js";
 
 const FIXTURE = join(import.meta.dirname, "..", "fixtures", "pages", "ready.md");
 
+// A run in the deliver phase: understand, check and build are closed, in times before the fake clock.
+const CLOSED_PHASES: RunState["phases"] = {
+  understand: { doneAt: "2026-11-19T09:00:00.000Z" },
+  check: { doneAt: "2026-11-19T10:00:00.000Z" },
+  build: { doneAt: "2026-11-19T11:00:00.000Z" },
+};
+
 export const REMOTE_URL = "https://github.com/o/r.git";
 export const RUN_NAME = runName("#7");
 export const BRANCH = "gambitl/units";
@@ -177,7 +184,7 @@ export function makePublishEnv(
   chmodSync(hook, 0o755);
 
   git(repo, "checkout", "-b", BRANCH);
-  const state: RunState = { format: RUN_FORMAT, writtenBy: cstackVersion(), run: RUN_NAME, ticket: "#7", phases: {}, branch: BRANCH, targetBranch: "main" };
+  const state: RunState = { format: RUN_FORMAT, writtenBy: cstackVersion(), run: RUN_NAME, ticket: "#7", phases: CLOSED_PHASES, branch: BRANCH, targetBranch: "main" };
   writeState(repo, RUN_NAME, options.state ? options.state(state) : state);
   const fixture = readFileSync(FIXTURE, "utf8");
   const folder = pageFolder(runFolder(repo, RUN_NAME));

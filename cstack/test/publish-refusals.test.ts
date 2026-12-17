@@ -26,6 +26,44 @@ describe("cstack publish refusals before any push", () => {
     stops: [{ number: 1, time: "2026-12-01T10:00:00.000Z", topic: "architecture", question: "Which flag?\nA long second line.", ...extra }],
   });
 
+  const buildOpen = (state: RunState): RunState => ({ ...state, phases: { ...state.phases, build: {} } });
+
+  it("refuses while the build phase is open, with and without --checks-only, and names the commands to run", async () => {
+    for (const args of [[], ["--checks-only"]]) {
+      const env = makePublishEnv({ state: buildOpen });
+      const { code, out } = await run(env, args);
+      expect(code).toBe(1);
+      expect(out.stderr).toContain("The build phase of the run 7 is still open, so nothing was pushed.");
+      expect(out.stderr).toContain("`cstack next --done build --run 7`");
+      expect(out.stderr).toContain("`cstack publish --run 7`");
+      refused(env);
+    }
+  });
+
+  it("lists the open build and a waiting stop in the one list", async () => {
+    const env = makePublishEnv({ state: (state) => waiting()(buildOpen(state)) });
+    const { code, out } = await run(env);
+    expect(code).toBe(1);
+    expect(out.stderr).toContain("still open");
+    expect(out.stderr).toContain("Stop 1, about architecture, still waits for an answer");
+    refused(env);
+  });
+
+  it("opens no pull request and pushes nothing while the build phase is open", async () => {
+    const env = makePublishEnv({ state: buildOpen });
+    env.scenario({ "gh pr create": { stdout: "https://github.com/o/r/pull/7\n" } });
+    const { code } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(1);
+    expect(env.pushes()).toEqual([]);
+    expect(env.calls().filter((c) => c.program === "gh")).toEqual([]);
+  });
+
+  it("still publishes a run state that 0.8.0 wrote with a closed build", async () => {
+    const env = makePublishEnv({ state: (state) => ({ ...state, writtenBy: "0.8.0" }) });
+    const { code } = await run(env, ["--checks-only"]);
+    expect(code).toBe(0);
+  });
+
   it("refuses a run whose stop waits for an answer, names the stop, and pushes nothing", async () => {
     const env = makePublishEnv({ state: waiting() });
     const { code, out } = await run(env);
