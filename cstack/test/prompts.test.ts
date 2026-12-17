@@ -7,8 +7,21 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 describe("the short skill", () => {
   it("starts the run with the key of the ticket and names the four phases", () => {
     const text = read("../skills/resolve-issue/SKILL.md");
-    expect(text).toContain("Run `cstack next --run '<key>'`, with the key of the ticket and never a link.");
+    expect(text).toContain("Run `cstack next --run '<key>'`, with the key of the ticket. It prints the settings and the guide of the phase.");
+    expect(text).not.toContain("and never a link");
     for (const phase of ["understand", "check", "build", "deliver"]) expect(text).toContain(`In the ${phase} phase`);
+  });
+
+  it("holds one rule for a refusal, the install command of a missing cstack, and no list of exit codes", () => {
+    const text = read("../skills/resolve-issue/SKILL.md");
+    expect(text).toContain("## Refusals");
+    expect(text).not.toContain("## Exit codes");
+    expect(text).toContain("When `cstack` or the hook refuses a call, do what its message says, and never work around a refusal.");
+    expect(text).toContain("Exit code `5` means that a tool failed. When its message names no action, run the command once more, then tell the user what it printed.");
+    expect(text).toContain("If `cstack` is missing, say so, give this install command and stop: `npm install -g https://github.com/gambitl/claude-code-stack/releases/download/v<version>/gambitl-cstack-<version>.tgz`.");
+    for (const gone of ["Exit code `1` means", "tell the user what to install", "means the command line is wrong"]) {
+      expect(text, gone).not.toContain(gone);
+    }
   });
 });
 

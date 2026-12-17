@@ -9,9 +9,9 @@ describe("the Start work section of the understand guide", () => {
     expect(move).toContain(`cstack tracker move '<key>' --to "in progress" --tracker <name>`);
   });
 
-  it("explains the refused state name, the missing label and exit code 4", () => {
-    expect(move).toContain("exit code `4`");
-    expect(move).toContain("own connection");
+  it("keeps the rule about a missing label and describes no refusal of cstack", () => {
     expect(move).toMatch(/never create (a|the) label/i);
+    expect(move).not.toMatch(/exit code/i);
+    expect(move).not.toContain("own connection");
   });
 });

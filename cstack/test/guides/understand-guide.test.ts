@@ -38,7 +38,38 @@ describe("the understand guide", () => {
       "When this session is an Orca worker, send the question to the coordinator as `cstack guide coordinator-questions` says.",
     );
     expect(understand).toContain("`cstack report submit question --topic blocked --run <run name>`");
-    expect(understand).toContain("Record the answer with `cstack report submit answer --run <run name>`.");
+    expect(understand).not.toContain("cstack report submit answer");
+    expect(skill).toContain("Record each answer with `cstack report submit answer --run <run name>`, in the words of the user.");
+  });
+
+  it("leaves to cstack the sentences that its messages and checks carry", () => {
+    for (const gone of [
+      "and only `cstack page save` stores it",
+      "that only `cstack` writes",
+      "and never a link",
+    ]) {
+      expect(skill, gone).not.toContain(gone);
+    }
+    for (const gone of [
+      "The settings that `cstack next` printed above this guide apply.",
+      "templates/tracker-file.json",
+      "--from-file",
+      "Write the key in single quotes",
+      "It names each problem. Fix them and save again.",
+      "If cstack refuses the state name",
+    ]) {
+      expect(understand, gone).not.toContain(gone);
+    }
+  });
+
+  it("keeps the hard rules in the two files", () => {
+    expect(skill).toContain("Never read a guide ahead.");
+    expect(skill).toContain("pass no model");
+    expect(skill).toContain("If `cstack` is missing, say so");
+    expect(skill).toContain("These values win over any default that a guide gives.");
+    expect(understand).toContain("Do not fill the gaps yourself.");
+    expect(understand).toContain("You never create a label");
+    expect(understand).toContain("Never copy a secret.");
   });
 
   it("stores the page outside the worktree with cstack page save", () => {

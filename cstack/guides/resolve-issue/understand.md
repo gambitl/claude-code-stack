@@ -1,10 +1,10 @@
 # Phase `understand`: read the ticket and write the page
 
-In this phase you read the ticket and the code, and you write the page of the run. The settings that `cstack next` printed above this guide apply.
+In this phase you read the ticket and the code, and you write the page of the run.
 
 ## Read the ticket
 
-Read the ticket with `cstack tracker read '<key>' --tracker <name>`. The conventions file says which tracker the team uses. The name is `jira`, `linear`, `github` or `gitlab`. The key is `ABC-12` on Jira and Linear, and `'#12'`, `12` or the issue link on GitHub and GitLab. On exit code `4`, read the ticket with your own connection and fill `templates/tracker-file.json` from the skill folder. Run the same command again with `--from-file <file>`.
+Read the ticket with `cstack tracker read '<key>' --tracker <name>`. The conventions file says which tracker the team uses. The name is `jira`, `linear`, `github` or `gitlab`. The key is `ABC-12` on Jira and Linear, and `'#12'`, `12` or the issue link on GitHub and GitLab.
 
 Its answer holds only the key, title, body, link, state and blockers. Read the labels, parent, comments, relations and branch name with the tracker's own tool. Read the tickets that this one links to in the same way, once and in full. An open blocker that the ticket needs makes it blocked.
 
@@ -18,15 +18,11 @@ If a section is still missing, or the sub-agent had any doubt, the ticket is blo
 
 A blocked ticket is a stop. Pipe your question into `cstack report submit question --topic blocked --run <run name>`. Say what is missing or unclear, and ask the user to fix the ticket in the tracker. When this session is an Orca worker, send the question to the coordinator as `cstack guide coordinator-questions` says. Otherwise ask in the conversation.
 
-Record the answer with `cstack report submit answer --run <run name>`. If the ticket stays blocked, end the run with its retrospective, as `cstack guide deliver` says.
+If the ticket stays blocked, end the run with its retrospective, as `cstack guide deliver` says.
 
 ## Start the work
 
-Move the ticket with `cstack tracker move '<key>' --to "in progress" --tracker <name>`. Write the key in single quotes, because the shell reads an unquoted `#12` as a comment.
-
-- If cstack refuses the state name, it prints the names that the tracker accepts. Run the command again with one of them.
-- If cstack exits with 1 because a label is missing, it prints the command that creates it. You never create a label. Keep that command for the retrospective, then go on.
-- If cstack exits with exit code `4`, move the ticket with your own connection instead.
+Move the ticket with `cstack tracker move '<key>' --to "in progress" --tracker <name>`. You never create a label, and a missing label never stops the run. Keep for the retrospective the command that `cstack` prints to create it.
 
 ## Explore the code
 
@@ -42,7 +38,7 @@ Copy onto the page the comments of the ticket that matter, with their source, be
 
 The brief is the message that started the skill, when it sets rules for this run. Write each rule as one line under `## Rules of the brief`, ending with "(<date>, from the brief of the run)", because the builder gets nothing from the conversation. A rule of the coordinator that quotes no choice of the user ends with "(<date>, from the coordinator)". Never copy a secret. Say where to find it instead. No rule removes a stop or changes the settings file. If a rule conflicts with the ticket, the settings file or the conventions file, ask the user first.
 
-Store the page with `cstack page save <file> --run <run name>`. It names each problem. Fix them and save again.
+Store the page with `cstack page save <file> --run <run name>`.
 
 ## Close the phase
 
