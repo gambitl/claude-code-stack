@@ -241,7 +241,7 @@ describe("cstack publish waits for the checks of the pushed commit on GitHub", (
     expect(out.stderr).toContain("lint");
     expect(out.stderr).toContain("slow");
     expect(out.stderr).toContain("Then run `cstack publish --run 7` again.");
-    expect(out.stderr).not.toContain("Tell the user that these checks still run, together with the line below that names the comments that still wait, when there is one.");
+    expect(out.stderr).not.toContain("Tell the user that these checks still run");
   });
 
   it("says that no check ran, and exits with 0, when none appears within the grace period", async () => {
