@@ -83,6 +83,12 @@ describe("cstack publish brings the branch up to date and runs the tests", () =>
       const { code, out } = await run(env, ["--grace", "0"]);
       expect(code).toBe(8);
       expect(out.stderr).toContain("clash.txt");
+      expect(out.stderr).toContain(`\`git ${integration} origin/main\``);
+      expect(out.stderr).toContain(`\`git ${integration} --continue\``);
+      expect(out.stderr).toContain("testCommands.endToEnd");
+      expect(out.stderr).toContain("`cstack report submit question --topic blocked --run 7`");
+      expect(out.stderr).toContain("`cstack publish --run 7`");
+      expect(out.stderr).toContain("do not guess");
       expect(head(env)).toBe(before);
       expect(existsSync(join(env.repo, ".git", "rebase-merge"))).toBe(false);
       expect(existsSync(join(env.repo, ".git", "MERGE_HEAD"))).toBe(false);
@@ -453,6 +459,31 @@ describe("cstack publish exits with 5 when git cannot read HEAD in the push or t
     expectToolFailedAction(out.stderr);
     expect(out.stderr).toContain("has a conflict in: conflict.txt. Nothing was pushed. Then git could not read HEAD after the abort, so cstack cannot say whether the branch is as it was.");
     expect(out.stderr).not.toContain("could not be put back");
+    expect(branchPushes(env)).toEqual([]);
+  });
+
+  it("exits with 8 and tells the agent to tell the user when the abort leaves the branch on another commit", async () => {
+    const env = makePublishEnv();
+    env.scenario(scenario);
+    git(env.repo, "checkout", "-q", "main");
+    commitText(env, "main");
+    git(env.repo, "push", "-q", "origin", "main");
+    git(env.repo, "checkout", "-q", "gambitl/units");
+    commitText(env, "branch");
+    const fakes = mkdtempSync(join(tmpdir(), "cstack-fake-git-"));
+    writeFileSync(
+      join(fakes, "git"),
+      `#!/bin/sh\nif [ "$2" = --abort ]; then\n  '${realGit()}' "$@"; c=$?\n  '${realGit()}' reset -q --hard origin/main\n  exit $c\nfi\nexec '${realGit()}' "$@"\n`,
+    );
+    chmodSync(join(fakes, "git"), 0o755);
+    env.deps.env.PATH = `${fakes}:${env.deps.env.PATH ?? ""}`;
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(8);
+    expect(out.stderr).toContain("The branch could not be put back on");
+    expect(out.stderr).toContain("Do not resolve the conflicting files.");
+    expect(out.stderr).toContain("tell the user that the branch is no longer on that commit");
+    expect(out.stderr).not.toContain("--continue");
+    expect(out.stderr).not.toContain("cstack publish --run 7");
     expect(branchPushes(env)).toEqual([]);
   });
 

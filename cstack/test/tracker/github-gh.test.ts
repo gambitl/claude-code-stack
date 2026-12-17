@@ -163,7 +163,7 @@ describe("githubGhTracker.moveState and addComment", () => {
     });
     await expect(tracker.moveState("#12", "in progress")).rejects.toMatchObject({
       exitCode: 1,
-      message: `The label "in progress" does not exist in ${REPO}. cstack never creates a label. Run this command, then move the ticket again: gh label create "in progress" --repo ${REPO}`,
+      message: `The label "in progress" does not exist in ${REPO}, so cstack did not move the ticket. Never create a label yourself. Give the user this command, which creates it: gh label create "in progress" --repo ${REPO}. Then go on without the move.`,
     });
     expect(calls.some((a) => a[0] === "issue")).toBe(false);
   });
@@ -175,7 +175,7 @@ describe("githubGhTracker.moveState and addComment", () => {
     });
     await expect(tracker.moveState("#12", "in progress")).rejects.toMatchObject({
       exitCode: 1,
-      message: expect.stringContaining(`gh label create "in review" --repo ${REPO}`),
+      message: `The label "in review" does not exist in ${REPO}, so cstack did not move the ticket. Never create a label yourself. Give the user this command, which creates it: gh label create "in review" --repo ${REPO}. Then go on without the move.`,
     });
   });
 

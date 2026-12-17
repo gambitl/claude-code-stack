@@ -66,11 +66,11 @@ describe("the hook of the plugin", () => {
     return dir;
   }
 
-  it("declares one PreToolUse command hook on Bash, Edit and Write with onFailure block and a timeout of 30 seconds", () => {
+  it("declares one PreToolUse command hook on Bash, Edit, Write and the launch of a sub-agent with onFailure block and a timeout of 30 seconds", () => {
     const json = JSON.parse(readFileSync(hooksFile, "utf8"));
     expect(json.hooks.PreToolUse).toHaveLength(1);
     const entry = json.hooks.PreToolUse[0];
-    expect(entry.matcher).toBe("Bash|Edit|Write");
+    expect(entry.matcher).toBe("Bash|Edit|Write|Agent");
     expect(entry.hooks).toHaveLength(1);
     expect(entry.hooks[0]).toMatchObject({ type: "command", timeout: 30, onFailure: "block" });
   });

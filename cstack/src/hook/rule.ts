@@ -1,8 +1,9 @@
-// WHY: ADR-PVL-D, docs/decisions/ADR-PVL-D-the-shape-of-a-hook-rule.md. A rule returns one answer, or a table
+// WHY: ADR-PVL-D, docs/decisions/ADR-PVL-D-the-shape-of-a-hook-rule.md, and ADR-CCR-B,
+// docs/decisions/ADR-CCR-B-what-the-hook-refuses-during-a-run.md. A rule returns one answer, or a table
 // with one answer for each known role, and judge() alone picks the row. So the "ask when the role is unknown"
 // decision lives in one place.
 
-export type KnownRole = "main session" | "plugin helper";
+export type KnownRole = "main session" | "builder" | "CTO advisor" | "independent reviewer" | "plugin helper";
 export type Role = KnownRole | "unknown";
 
 export interface ToolCall {
@@ -21,7 +22,10 @@ export interface RunContext {
 // WHY: ADR-PVL-D and its amendment of 2026-12-07. The optional quote is the part of the call that the rule matched.
 // The user sees it, but the hook log never holds it.
 export type Answer = { decision: "allow" } | { decision: "deny" | "ask"; reason: string; quote?: string };
-export type RuleResult = Answer | { byRole: Readonly<Record<KnownRole, Answer>> };
+export type Refusal = { decision: "deny"; reason: string; quote?: string };
+// WHY: ADR-CCR-B. The optional otherAgent is the only answer a table can give to an unknown agent, and it can only
+// be a "deny". So an unknown agent never gets a looser answer than an "ask".
+export type RuleResult = Answer | { byRole: Readonly<Record<KnownRole, Answer>>; otherAgent?: Refusal };
 
 export interface Rule {
   name: string;
@@ -42,7 +46,7 @@ export function judge(call: ToolCall, role: Role, run: RunContext, rules: readon
     let answer: Answer;
     try {
       const result = rule.check(call, run);
-      answer = known(rule.name, "byRole" in result ? pickRow(rule.name, result.byRole, role) : result);
+      answer = known(rule.name, "byRole" in result ? pickRow(rule.name, result, role) : result);
     } catch {
       answer = { decision: "ask", reason: guardFailed(`Its rule ${rule.name} failed.`) };
     }
@@ -66,13 +70,23 @@ function known(name: string, answer: unknown): Answer {
   return { decision: "ask", reason: guardFailed(`Its rule ${name} gave an answer that cstack does not know.`) };
 }
 
-/** Picks the row of the role. An unknown role gets an "ask", unless every row says the same thing. */
-function pickRow(name: string, table: Readonly<Record<KnownRole, Answer>>, role: Role): Answer {
+/** Picks the row of the role. An unknown role gets the otherAgent refusal of the table. Without one, it gets an "ask",
+ *  unless every row says the same thing. */
+function pickRow(name: string, result: { byRole: Readonly<Record<KnownRole, Answer>>; otherAgent?: Refusal }, role: Role): Answer {
+  const table = result.byRole;
   if (role !== "unknown") return table[role];
+  if (result.otherAgent !== undefined) return refusal(name, result.otherAgent);
   const rows = Object.values(table);
   if (rows.every((row) => JSON.stringify(row) === JSON.stringify(rows[0]))) return rows[0];
   return {
     decision: "ask",
     reason: `cstack cannot tell which agent made this call, so its rule ${name} cannot decide. Look at the call before you answer.`,
   };
+}
+
+// WHY: otherAgent goes through known() like any row, and only a "deny" is allowed there.
+function refusal(name: string, answer: unknown): Answer {
+  const checked = known(name, answer);
+  if (checked.decision === "deny") return checked;
+  return { decision: "ask", reason: guardFailed(`Its rule ${name} gave an answer that cstack does not know.`) };
 }

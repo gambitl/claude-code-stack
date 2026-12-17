@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { trackerTemplatePath } from "../../src/commands/tracker-common.js";
 import { trackerMove } from "../../src/commands/tracker-move.js";
 import { trackerRead } from "../../src/commands/tracker-read.js";
 import type { RunResult, Runner } from "../../src/orca/run.js";
@@ -65,7 +66,8 @@ describe("cstack tracker read reaches Jira and Linear through Orca", () => {
     const { calls, out, io, deps } = setup({ "orca jira connection --json": ok("jira-connection.empty.json") });
     expect(await trackerRead(["EXA-2", "--tracker", "jira"], io, deps)).toBe(4);
     expect(out.stderr).toContain("Orca has no saved Jira site.");
-    expect(out.stderr).toContain("--from-file");
+    expect(out.stderr).toContain(trackerTemplatePath());
+    expect(out.stderr).toContain("Then run the same command again with --from-file <file>.");
     expect(out.stderr).not.toContain("#25");
     expect(calls.some((c) => c.startsWith("orca jira issue"))).toBe(false);
   });

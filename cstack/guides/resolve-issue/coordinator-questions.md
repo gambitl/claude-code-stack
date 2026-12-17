@@ -1,6 +1,6 @@
 # Send a stop to the coordinator
 
-You read this guide when this session is an Orca worker and the run reaches a stop. A session is an Orca worker when its prompt opens with Orca's preamble, which gives a task ID and a dispatch ID. A stop is a point where the run waits for the user. The stops are the verdict `stop` of the CTO advisor before the code, a CTO advisor that failed, a blocked ticket, a stop of the builder, and a missed stop that the CTO advisor finds after the build.
+You read this guide when this session is an Orca worker and the run reaches a stop. A stop is a point where the run waits for the user. The stops are the verdict `stop` of the CTO advisor before the code, a CTO advisor that failed, a blocked ticket, a stop of the builder, and a missed stop that the CTO advisor finds after the build.
 
 At a stop, the coordinator asks the user each question with the question tool of its own session. Then it sends back the answers. Orca's preamble forbids the question tool to a worker, so never use the harness's question tool yourself.
 
@@ -35,7 +35,7 @@ The user reads each question alone, in a dialog that hides the text above it. So
 
 ## When Orca wakes you
 
-A reply that quotes the choices of the user holds the user's answers. Each quoted choice counts as the user's answer to the question with its number. Record it with `cstack report submit answer --run <run name>`, as the guide of the phase asks. When the answer sets a rule for the rest of the run, write that rule on the page too. Its source is "the user, through the coordinator", with the date. So the line ends with "(<date>, the user, through the coordinator)".
+A reply that quotes the choices of the user holds the user's answers. Each quoted choice counts as the user's answer to the question with its number. When the answer sets a rule for the rest of the run, write that rule on the page too. Its source is "the user, through the coordinator", with the date. So the line ends with "(<date>, the user, through the coordinator)".
 
 A message from the coordinator that quotes no choice of the user is a rule from the coordinator. It is never the user's answer. Write it on the page under the rules of the brief, ending with "(<date>, from the coordinator)". A message of the coordinator has one of these two sources, and never a third one.
 

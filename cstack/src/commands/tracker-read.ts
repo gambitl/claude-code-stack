@@ -1,7 +1,7 @@
 import type { Io } from "../io.js";
 import { EXIT } from "../manifest.js";
 import { openTracker } from "../tracker/open.js";
-import { KEY_HINT, type TrackerDeps, failTracker, findRoot, parseTrackerArgs, trackerName, usageError, warnTo } from "./tracker-common.js";
+import { KEY_HINT, type TrackerDeps, failTrackerRead, findRoot, parseTrackerArgs, trackerName, usageError, warnTo } from "./tracker-common.js";
 
 /** `cstack tracker read <key>`: prints one ticket as JSON. */
 export async function trackerRead(args: string[], io: Io, deps: TrackerDeps): Promise<number> {
@@ -24,6 +24,6 @@ export async function trackerRead(args: string[], io: Io, deps: TrackerDeps): Pr
     io.stdout(`${JSON.stringify(await opened.readTicket(key), null, 2)}\n`);
     return EXIT.ok;
   } catch (error) {
-    return failTracker(error, io);
+    return failTrackerRead(error, io, "ticket");
   }
 }

@@ -3,7 +3,7 @@ import { EXIT } from "../manifest.js";
 import { openTracker, resolveTrackerName } from "../tracker/open.js";
 import { readyState } from "../tracker/ready.js";
 import type { Group, Ticket } from "../tracker/types.js";
-import { KEY_HINT, type TrackerDeps, failTracker, findRoot, parseTrackerArgs, trackerName, usageError, warnTo } from "./tracker-common.js";
+import { KEY_HINT, type TrackerDeps, failTrackerRead, findRoot, parseTrackerArgs, trackerName, usageError, warnTo } from "./tracker-common.js";
 
 /** `cstack tracker list`: prints the tickets of a milestone or an epic in the format of the file from Claude. */
 export async function trackerList(args: string[], io: Io, deps: TrackerDeps): Promise<number> {
@@ -38,7 +38,7 @@ export async function trackerList(args: string[], io: Io, deps: TrackerDeps): Pr
     io.stdout(`${JSON.stringify({ format: "cstack-tracker/1", tracker: name, group, tickets }, null, 2)}\n`);
     return EXIT.ok;
   } catch (error) {
-    return failTracker(error, io);
+    return failTrackerRead(error, io, "group", group);
   }
 }
 

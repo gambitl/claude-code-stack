@@ -6,6 +6,7 @@ import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { quote } from "../src/settings.js";
 import { cstackVersion, runFolder, writeCurrentRun } from "../src/run-state.js";
+import type { Answer, KnownRole, RuleResult } from "../src/hook/rule.js";
 
 function repository(): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "cstack-hook-")));
@@ -383,6 +384,64 @@ describe("cstack hook pre-tool-use", () => {
       const a = await roleRun({ agent_type: "Explore", agent_id: "a", permission_mode: "auto" });
       expect(a.hookSpecificOutput.permissionDecision).toBe("ask");
       expect(reasonOf(a)).toBe(UNKNOWN);
+    });
+    const five = {
+      "main session": { decision: "deny", reason: "main" },
+      builder: { decision: "deny", reason: "builder" },
+      "CTO advisor": { decision: "deny", reason: "cto" },
+      "independent reviewer": { decision: "deny", reason: "reviewer" },
+      "plugin helper": { decision: "deny", reason: "helper" },
+    };
+    const fiveRows = { name: "t", check: () => ({ byRole: five }) };
+    it("gives the builder, the CTO advisor and the independent reviewer their own rows", async () => {
+      const types: [string, string][] = [
+        ["resolve-issue:builder", "builder"],
+        ["resolve-issue:cto-review", "cto"],
+        ["resolve-issue:pr-reviewer", "reviewer"],
+        ["resolve-issue:code-reviewer", "helper"],
+      ];
+      for (const [agent_type, reason] of types) {
+        expect(reasonOf(await roleRun({ agent_type, agent_id: "a" }, [fiveRows]))).toBe(reason);
+      }
+      expect(reasonOf(await roleRun({}, [fiveRows]))).toBe("main");
+    });
+    it("gives the otherAgent refusal to an unknown agent", async () => {
+      const refuse = { name: "t", check: () => ({ byRole: five, otherAgent: { decision: "deny", reason: "other" } }) };
+      for (const fields of [{ agent_type: "general-purpose", agent_id: "a" }, { agent_type: "Explore", agent_id: "a" }, { agent_id: "a" }]) {
+        const a = await roleRun(fields, [refuse]);
+        expect(a.hookSpecificOutput.permissionDecision).toBe("deny");
+        expect(reasonOf(a)).toBe("other");
+      }
+      expect(reasonOf(await roleRun({ agent_type: "resolve-issue:builder", agent_id: "a" }, [refuse]))).toBe("builder");
+    });
+    it("still asks an unknown agent when the table has no otherAgent", async () => {
+      for (const fields of [{ agent_type: "general-purpose", agent_id: "a", permission_mode: "auto" }, { agent_id: "a", permission_mode: "auto" }]) {
+        expect(reasonOf(await roleRun(fields, [fiveRows]))).toBe(UNKNOWN);
+      }
+    });
+    it("asks when otherAgent is not a deny with a string reason and an optional string quote", async () => {
+      const bad: unknown[] = [
+        { decision: "allow" },
+        { decision: "ask", reason: "x" },
+        { decision: "deny", reason: 3 },
+        { decision: "deny", reason: "x", quote: 3 },
+      ];
+      for (const otherAgent of bad) {
+        const rule = { name: "t", check: () => ({ byRole: five, otherAgent }) };
+        const a = await roleRun({ agent_type: "Explore", agent_id: "a", permission_mode: "auto" }, [rule]);
+        expect(a.hookSpecificOutput.permissionDecision).toBe("ask");
+        expect(reasonOf(a)).toContain("Its rule t gave an answer that cstack does not know.");
+      }
+    });
+    it("refuses an otherAgent that is not a deny at compile time", () => {
+      const deny: Answer = { decision: "deny", reason: "x" };
+      const rows: Record<KnownRole, Answer> = { "main session": deny, builder: deny, "CTO advisor": deny, "independent reviewer": deny, "plugin helper": deny };
+      // @ts-expect-error otherAgent can only be a "deny", so npm run typecheck fails if the type accepts an "allow".
+      const allow: RuleResult = { byRole: rows, otherAgent: { decision: "allow" } };
+      // @ts-expect-error otherAgent can only be a "deny", so npm run typecheck fails if the type accepts an "ask".
+      const ask: RuleResult = { byRole: rows, otherAgent: { decision: "ask", reason: "x" } };
+      const refuse: RuleResult = { byRole: rows, otherAgent: { decision: "deny", reason: "x" } };
+      expect([allow, ask, refuse]).toHaveLength(3);
     });
     it("uses the answer of a table whose rows all agree when the role is unknown", async () => {
       const same = { decision: "deny", reason: "same" };
@@ -1000,6 +1059,192 @@ describe("cstack hook pre-tool-use", () => {
         expect((await submit(`cstack report submit ${kind}`, UNKNOWN))?.permissionDecision).toBe("ask");
       }
       expect(await submit("cstack report submit question", UNKNOWN)).toBeUndefined();
+    });
+  });
+
+  describe("the Orca workers", () => {
+    const BUILDER = { agent_type: "resolve-issue:builder", agent_id: "b", permission_mode: "auto" };
+    const HELPER = { agent_type: "general-purpose", agent_id: "h", permission_mode: "auto" };
+    const SUBS = [
+      BUILDER,
+      { agent_type: "resolve-issue:cto-review", agent_id: "c", permission_mode: "auto" },
+      { agent_type: "resolve-issue:pr-reviewer", agent_id: "r", permission_mode: "auto" },
+      HELPER,
+    ];
+    const START = "orca orchestration worker-start --environment local --spec-file f --worktree current --agent codex";
+    const REASON = "because a helper of a run is always a sub-agent of the harness, never an Orca worker.";
+    async function orcaRun(command: string, fields: Record<string, unknown> = {}, cwd = runRepository()) {
+      const { hookPreToolUse } = await load();
+      const { RULES } = await import("../src/hook/rules.js");
+      const { out, io } = capture();
+      const raw = Buffer.from(JSON.stringify({ tool_name: "Bash", tool_input: { command }, ...fields }));
+      await hookPreToolUse([], io, { cwd, readInput: async () => raw, rules: RULES });
+      return out.stdout === "" ? undefined : (JSON.parse(out.stdout) as ReturnType<typeof answer>).hookSpecificOutput;
+    }
+    const settings = (cwd: string, text: string) => {
+      mkdirSync(join(cwd, ".cstack"), { recursive: true });
+      writeFileSync(join(cwd, ".cstack", "settings.json"), text);
+    };
+    const CODEX = JSON.stringify({ version: 1, review: { agent: "codex", model: "gpt-5" } });
+
+    it("denies the builder that starts a worker, and says that a helper is always a sub-agent", async () => {
+      const r = await orcaRun('orca orchestration worker-start --spec "x" --worktree current --agent claude', BUILDER);
+      expect(r?.permissionDecision).toBe("deny");
+      expect(r?.permissionDecisionReason).toContain(REASON);
+      expect(r?.permissionDecisionReason).toContain("Launch a sub-agent with the `Agent` tool instead.");
+      expect(r?.permissionDecisionReason).toContain("This cstack run refuses `orca orchestration worker-start`, because");
+      expect(r?.permissionDecisionReason.split(" It matched this part")[0]).not.toContain("--spec");
+    });
+
+    it("denies each command that starts an agent for the main session, with no review setting", async () => {
+      const commands = [
+        "orca orchestration worker-start --spec x --agent claude",
+        "orca orchestration dispatch --task t --to term",
+        "orca orchestration coordinator-start --spec x",
+        "orca agent launch --agent codex",
+        "orca terminal create --command codex",
+        "orca terminal split --command codex",
+        "orca claude-teams",
+        "orca automations create --prompt p",
+        "orca automations run --id a",
+        "orca automations watch-pr --pr 1",
+        "orca worktree create --name w --agent codex",
+        "orca worktree create --name w --prompt=p",
+      ];
+      for (const c of commands) expect((await orcaRun(c))?.permissionDecision, c).toBe("deny");
+    });
+
+    it("finds the program under every spelling and the command words behind options", async () => {
+      const commands = [
+        "orca-dev agent launch",
+        "orca-ide terminal create",
+        "/Applications/Orca.app/Contents/Resources/bin/orca agent launch",
+        "$ORCA_CLI_COMMAND agent launch",
+        "${ORCA_CLI_COMMAND} agent launch",
+        "cd x && orca agent launch",
+        "ORCA_X=1 orca agent launch",
+        "orca --environment local agent launch",
+        "orca --environment=local agent launch",
+        "orca --json orchestration worker-start --spec x --agent claude",
+        "orca agent --json launch",
+        "ls | orca terminal split",
+      ];
+      for (const c of commands) expect((await orcaRun(c))?.permissionDecision, c).toBe("deny");
+    });
+
+    it("lets the other orca commands pass, the ones of a worker and of a tracker included", async () => {
+      const commands = [
+        "orca orchestration ask --from t --question q",
+        "orca orchestration send --type escalation --subject s --body b",
+        "orca orchestration send --type worker_done --subject s --body b",
+        "orca orchestration check",
+        "orca orchestration reply --id m --body b",
+        "orca orchestration task-update --note n",
+        "orca linear issue EXA-1 --json",
+        "orca jira issue X-1",
+        "orca worktree create --name w",
+        "orca worktree list --agent",
+        "orca agent send --text hi",
+        "orca terminal send --text hi",
+        "orca bot create",
+        "orca --environment local agent installed",
+        "orca agent --json installed",
+        "orca",
+      ];
+      for (const c of commands) expect(await orcaRun(c), c).toBeUndefined();
+    });
+
+    it("lets the main session start the independent reviewer that the settings name, and nobody else", async () => {
+      const cwd = runRepository();
+      settings(cwd, CODEX);
+      expect(await orcaRun(START, {}, cwd)).toBeUndefined();
+      expect(await orcaRun(START.replace("--agent codex", "--agent=codex"), {}, cwd)).toBeUndefined();
+      for (const c of [START.replace("codex", "claude"), START.replace("codex", "gemini"), `${START} --agent claude`, `${START} --agent=claude`, START.replace("--agent codex", "--terminal t")]) {
+        expect((await orcaRun(c, {}, cwd))?.permissionDecision, c).toBe("deny");
+      }
+      expect((await orcaRun(START, {}, runRepository()))?.permissionDecision).toBe("deny");
+      const noReview = runRepository();
+      settings(noReview, "{\"version\": 1}");
+      expect((await orcaRun(START, {}, noReview))?.permissionDecision).toBe("deny");
+    });
+
+    it("denies the reviewer form for every sub-agent, and for an agent that the hook cannot tell", async () => {
+      const cwd = runRepository();
+      settings(cwd, CODEX);
+      for (const fields of [...SUBS, { agent_id: "x", permission_mode: "auto" }]) {
+        const r = await orcaRun(START, fields, cwd);
+        expect(r?.permissionDecision, JSON.stringify(fields)).toBe("deny");
+        expect(r?.permissionDecisionReason).toContain(REASON);
+      }
+    });
+
+    it("asks the main session when the settings cannot be read, and still denies every sub-agent", async () => {
+      const cwd = runRepository();
+      settings(cwd, "{ not json");
+      const r = await orcaRun(START, {}, cwd);
+      expect(r?.permissionDecision).toBe("ask");
+      expect(r?.permissionDecisionReason).toContain("cannot read `.cstack/settings.json`");
+      for (const fields of [...SUBS, { agent_id: "x", permission_mode: "auto" }]) {
+        expect((await orcaRun(START, fields, cwd))?.permissionDecision, JSON.stringify(fields)).toBe("deny");
+      }
+    });
+
+    it("reads no settings for a call that cannot be the reviewer", async () => {
+      const cwd = runRepository();
+      settings(cwd, "{ not json");
+      expect((await orcaRun("orca orchestration worker-start --spec x --agent claude", {}, cwd))?.permissionDecision).toBe("deny");
+      expect((await orcaRun("orca agent launch --agent codex", {}, cwd))?.permissionDecision).toBe("deny");
+    });
+
+    it("keeps the strictest answer when a call holds several orca commands", async () => {
+      const cwd = runRepository();
+      settings(cwd, CODEX);
+      expect((await orcaRun(`${START} && orca agent launch`, {}, cwd))?.permissionDecision).toBe("deny");
+      expect(await orcaRun(`${START} && orca orchestration check`, {}, cwd)).toBeUndefined();
+    });
+  });
+
+  describe("the launch of a sub-agent", () => {
+    async function launched(call: { tool: string; input: Record<string, unknown> }) {
+      const { launchedAgent } = await import("../src/hook/launch.js");
+      return launchedAgent(call);
+    }
+    it("reads the subagent_type of an Agent call", async () => {
+      expect(await launched({ tool: "Agent", input: { subagent_type: "Explore" } })).toBe("Explore");
+    });
+    it("gives general-purpose when subagent_type is missing", async () => {
+      expect(await launched({ tool: "Agent", input: { prompt: "x" } })).toBe("general-purpose");
+    });
+    it("returns undefined for another tool", async () => {
+      expect(await launched({ tool: "Bash", input: { subagent_type: "Explore" } })).toBeUndefined();
+    });
+    it("makes the hook ask when a rule reads a subagent_type that is a number", async () => {
+      const { launchedAgent } = await import("../src/hook/launch.js");
+      const rule = { name: "l", check: (call: never) => (launchedAgent(call), { decision: "allow" }) };
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      const raw = Buffer.from(JSON.stringify({ tool_name: "Agent", tool_input: { subagent_type: 3 } }));
+      await hookPreToolUse([], io, { cwd: runRepository(), readInput: async () => raw, rules: [rule] as never });
+      expect(JSON.parse(out.stdout).hookSpecificOutput.permissionDecision).toBe("ask");
+    });
+    it("lets the builder and its helpers launch any sub-agent with no refusal, no question and no log line", async () => {
+      const { hookPreToolUse } = await load();
+      const { RULES } = await import("../src/hook/rules.js");
+      const callers = [
+        { agent_type: "resolve-issue:builder", agent_id: "b", permission_mode: "auto" },
+        { agent_type: "general-purpose", agent_id: "h", permission_mode: "auto" },
+      ];
+      for (const caller of callers) {
+        for (const subagent_type of ["general-purpose", "Explore", "resolve-issue:cto-review", "nobody-knows-this"]) {
+          const { out, io } = capture();
+          const cwd = runRepository();
+          const raw = Buffer.from(JSON.stringify({ tool_name: "Agent", tool_input: { subagent_type, prompt: "p" }, ...caller }));
+          const code = await hookPreToolUse([], io, { cwd, readInput: async () => raw, rules: RULES });
+          expect(code).toBe(0);
+          expect(out).toEqual({ stdout: "", stderr: "" });
+          expect(existsSync(join(runFolder(cwd, RUN), "hook-log.jsonl"))).toBe(false);
+        }
+      }
     });
   });
 });

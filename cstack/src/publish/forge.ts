@@ -95,10 +95,15 @@ export function editGitlabBody(forge: { repoArg: string }, iid: string, body: st
   editBody("glab", "mr update", (file) => ["mr", "update", iid, "-R", forge.repoArg, "--description-file", file, "--yes"], body, options);
 }
 
+/** The URL of `origin` and its parsed remote, which is undefined when `origin` has no host. It calls no forge client. */
+export function readOrigin(root: string, env?: NodeJS.ProcessEnv): { url: string; remote: ReturnType<typeof parseRemote> | undefined } {
+  const url = runProgram("git", ["config", "--get", "remote.origin.url"], { cwd: root, env }).stdout.trim();
+  return { url, remote: url === "" ? undefined : parseRemote(url) };
+}
+
 /** Finds the forge of `origin` and a client that is logged in for its host. */
 export function detectForge(root: string, env?: NodeJS.ProcessEnv): ForgeFound {
-  const url = runProgram("git", ["config", "--get", "remote.origin.url"], { cwd: root, env }).stdout.trim();
-  const remote = url === "" ? undefined : parseRemote(url);
+  const { url, remote } = readOrigin(root, env);
   if (!remote) {
     return {
       ok: false,

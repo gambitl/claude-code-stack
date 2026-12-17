@@ -197,6 +197,13 @@ describe("cstack publish waits for the checks of the pushed commit on GitHub", (
     expect(code).toBe(6);
     expect(out.stderr).toContain("lint");
     expect(out.stderr).toContain("https://ci.example/lint");
+    expect(out.stderr).toContain("Fix the cause test-first, in a new commit.");
+    expect(out.stderr).toContain('Add one item to the "Improve" heading of the retrospective in the same commit.');
+    expect(out.stderr).toContain("Fix a real security finding the same way.");
+    expect(out.stderr).toContain("`gh pr edit`");
+    expect(out.stderr).toContain("so a change of the page does not reach an open pull request");
+    expect(out.stderr).toContain("Then run `cstack publish --run 7` again.");
+    expect(out.stderr).toContain("tell the user which check fails and why");
     expect(record(env).checks).toMatch(/failed/);
   });
 
@@ -224,6 +231,7 @@ describe("cstack publish waits for the checks of the pushed commit on GitHub", (
     expect(code).toBe(7);
     expect(out.stderr).toContain("slow");
     expect(out.stderr).not.toContain("build");
+    expect(out.stderr).toContain("Tell the user that these checks still run, together with the line below that names the comments that still wait, when there is one.");
     expect(record(env).checks).toMatch(/timed out/);
   });
 
@@ -234,6 +242,8 @@ describe("cstack publish waits for the checks of the pushed commit on GitHub", (
     expect(code).toBe(6);
     expect(out.stderr).toContain("lint");
     expect(out.stderr).toContain("slow");
+    expect(out.stderr).toContain("Then run `cstack publish --run 7` again.");
+    expect(out.stderr).not.toContain("Tell the user that these checks still run");
   });
 
   it("says that no check ran, and exits with 0, when none appears within the grace period", async () => {
@@ -272,6 +282,7 @@ describe("cstack publish waits for the checks of the pushed commit on GitHub", (
     const { code, out } = await run(env, ["--grace", "0", "--timeout", "1", "--poll", "20"]);
     expect(code).toBe(7);
     expect(out.stderr).toContain(head(env).slice(0, 7));
+    expect(out.stderr).toContain("Tell the user that the pull request never showed the pushed commit");
     expect(env.calls().filter((c) => c.args.slice(0, 2).join(" ") === "pr checks")).toHaveLength(0);
   });
 
@@ -331,6 +342,8 @@ describe("cstack publish posts the waiting comments", () => {
     expect(code).toBe(6);
     expect(out.stderr).toContain("lint");
     expect(out.stderr).toContain("These waiting comments wait for green checks, and the next cstack publish posts them: '#12', '#13'.");
+    expect(out.stderr.indexOf("Then run `cstack publish --run 7` again.")).toBeGreaterThan(-1);
+    expect(out.stderr.indexOf("Then run `cstack publish --run 7` again.")).toBeLessThan(out.stderr.indexOf("These waiting comments"));
     expect(env.calls().filter((c) => c.args[0] === "issue")).toEqual([]);
   });
 
@@ -466,6 +479,8 @@ describe("cstack publish updates the section of the checks at every push", () =>
     expect(code).toBe(5);
     expect(pushedUnits(env)).toHaveLength(1);
     expect(out.stderr).toContain("cstack publish: the section of the checks in the pull request is out of date, because gh pr edit failed: edit boom.");
-    expect(out.stderr).toContain("The next cstack publish updates it.");
+    expect(out.stderr).toContain("The push is done and the pull request is open.");
+    expect(out.stderr).toContain("Run `cstack publish --run 7` once more.");
+    expect(out.stderr).toContain("When it fails again, tell the user that the section of the checks is out of date.");
   });
 });
