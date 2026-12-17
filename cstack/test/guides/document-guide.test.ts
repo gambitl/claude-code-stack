@@ -26,6 +26,12 @@ describe("the documentation part of the deliver guide", () => {
     expect(text).toContain("The title follows the commit format of the conventions file.");
   });
 
+  it("keeps the hard rules of the comments, the retrospective and the digest that nothing enforces", () => {
+    expect(section("## Write the documentation")).toContain("Never quote in a comment a question that the build or the reviews raised.");
+    expect(section("## The retrospective")).toContain("You never edit a skill, an agent prompt or the conventions file here");
+    expect(section("## Publish")).toContain("Do not run the digest in this session.");
+  });
+
   it("never holds the word audit", () => {
     expect(raw.toLowerCase()).not.toContain("audit");
   });
