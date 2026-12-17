@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { realpathSync } from "node:fs";
+import { toolFailedAction } from "./next-step.js";
 import type { ProgramResult } from "./program.js";
 import { redact } from "./remote.js";
 
@@ -90,7 +91,7 @@ function addedLines(patch: string): { file: string; line: number; text: string }
 }
 
 /** Gives the refusals for a push that would make a path of the home folder public. The list is empty when the push is fine. */
-export function homeFolderProblems(git: Git, home: string | undefined, target: string, pullRequest?: { title: string; body: string }): string[] {
+export function homeFolderProblems(git: Git, home: string | undefined, target: string, run: string, pullRequest?: { title: string; body: string }): string[] {
   // brokenRules() refuses a checked-out branch that differs from the run state, so HEAD names the branch.
   const branch = git(["symbolic-ref", "--short", "-q", "HEAD"]).stdout.trim();
   const forms = homeForms(home);
@@ -99,7 +100,7 @@ export function homeFolderProblems(git: Git, home: string | undefined, target: s
   const ref = [`refs/remotes/origin/${target}`, `refs/heads/${target}`].find(verify);
   if (ref === undefined) {
     return [
-      `cstack cannot tell which commits the push would send, because neither \`origin/${target}\` nor \`${target}\` exists. Run \`git fetch origin ${target}\`, then run \`cstack publish\` again.`,
+      `cstack cannot tell which commits the push would send, because neither \`origin/${target}\` nor \`${target}\` exists. Run \`git fetch origin ${target}\`, then run \`cstack publish --run ${run}\` again.`,
     ];
   }
   // A random separator cannot appear in a patch, unlike a NUL byte, which git prints for a file that only holds a NUL late.
@@ -115,7 +116,7 @@ export function homeFolderProblems(git: Git, home: string | undefined, target: s
   const show = matcher(forms);
   if (!log.ok) {
     const reason = hideHome(forms, redact(log.stderr.split("\n")[0]));
-    return [`cstack could not read the commits of the push to look for a path in your home folder: ${reason}.`];
+    return [`cstack could not read the commits of the push to look for a path in your home folder: ${reason}. ${toolFailedAction(run)}`];
   }
   const parts = log.stdout.split(separator);
   const commits: { id: string; message: string; patch: string }[] = [];

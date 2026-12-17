@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { expect } from "vitest";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -14,6 +15,16 @@ const FIXTURE = join(import.meta.dirname, "..", "fixtures", "pages", "ready.md")
 export const REMOTE_URL = "https://github.com/o/r.git";
 export const RUN_NAME = runName("#7");
 export const BRANCH = "gambitl/units";
+
+/** The action that every message of exit code 5 ends with, for the run of `makePublishEnv()`. */
+export const TOOL_FAILED_ACTION = `Run \`cstack publish --run ${RUN_NAME}\` once more. If it fails again, tell the user what it printed.`;
+
+/** Expects the action of exit code 5 once, and the old advice to check the repository nowhere. */
+export function expectToolFailedAction(stderr: string): void {
+  expect(stderr).toContain(TOOL_FAILED_ACTION);
+  expect(stderr.split(TOOL_FAILED_ACTION)).toHaveLength(2);
+  expect(stderr).not.toContain("Check the repository");
+}
 
 /** What a fake program answers. `stdout`, `stderr` and `code` are optional. */
 export interface Answer {

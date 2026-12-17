@@ -31,7 +31,7 @@ describe("cstack publish refusals before any push", () => {
     const { code, out } = await run(env);
     expect(code).toBe(1);
     expect(out.stderr).toContain(
-      'Stop 1, about architecture, still waits for an answer: "Which flag?". Record the answer with `cstack report submit answer`, then run `cstack publish` again.',
+      'Stop 1, about architecture, still waits for an answer: "Which flag?". Ask the user for the answer first, as the verdict `stop` of `cstack guide check` says. Then record it with `cstack report submit answer --run 7`, and run `cstack publish --run 7` again.',
     );
     expect(out.stderr).not.toContain("A long second line.");
     refused(env);
@@ -58,7 +58,8 @@ describe("cstack publish refusals before any push", () => {
     const { code, out } = await run(env);
     expect(code).toBe(1);
     expect(out.stderr).toContain("holds no saved report of the independent reviewer");
-    expect(out.stderr).toContain("`cstack report submit independent-review`");
+    expect(out.stderr).toContain("`cstack report submit independent-review --run 7`");
+    expect(out.stderr).toContain("Launch the independent reviewer, as `cstack guide build` says, then run `cstack publish --run 7` again.");
     refused(env);
   });
 
@@ -67,7 +68,7 @@ describe("cstack publish refusals before any push", () => {
     const { code, out } = await run(env);
     expect(code).toBe(1);
     expect(out.stderr).toContain('records the line "no new behaviour" at 2999-01-01T00:00:00.000Z, after the newest report of the independent reviewer at ');
-    expect(out.stderr).toContain("Launch the independent reviewer again, so that it checks the reason");
+    expect(out.stderr).toContain("Launch the independent reviewer again, so that it checks the reason, then run `cstack publish --run 7` again.");
     refused(env);
   });
 
@@ -83,6 +84,7 @@ describe("cstack publish refusals before any push", () => {
     const { code, out } = await run(env);
     expect(code).toBe(1);
     expect(out.stderr).toContain("The place `## Pull request` of the page still holds `not yet`.");
+    expect(out.stderr).toContain("then store the page again with `cstack page save <file> --run 7`.");
     refused(env);
   });
 
@@ -92,6 +94,7 @@ describe("cstack publish refusals before any push", () => {
     const { code, out } = await run(env);
     expect(code).toBe(1);
     expect(out.stderr).toContain(`No page is stored for the run ${RUN_NAME}`);
+    expect(out.stderr).toContain("Store the page with `cstack page save <file> --run 7`.");
     refused(env);
   });
 
@@ -122,11 +125,34 @@ describe("cstack publish refusals before any push", () => {
     for (const file of files) expect(readFileSync(file, "utf8")).not.toMatch(/readPlan|planOfRun|approved\.js/);
   });
 
+  // Each entry names an order that no message of `cstack publish` may give. Add the next rule as one more entry.
+  const FORBIDDEN_ORDERS: { name: string; matches: (sentence: string) => boolean }[] = [
+    {
+      name: "an order to change .cstack/settings.json",
+      matches: (sentence) =>
+        sentence.includes(".cstack/settings.json") &&
+        /^(?:["'`]|\$\{[^}]*\})*(?:add|raise|set|change|edit|update)\b/i.test(sentence.trim()),
+    },
+  ];
+
+  it("never tells the reader in a message of the command to change the settings file", () => {
+    const folder = join(import.meta.dirname, "..", "src");
+    const files = [join(folder, "commands", "publish.ts"), ...readdirSync(join(folder, "publish")).map((name) => join(folder, "publish", name))];
+    const found: string[] = [];
+    for (const file of files) {
+      const sentences = readFileSync(file, "utf8").split(/(?<=[.!?])\s+|\n/);
+      for (const sentence of sentences) {
+        for (const rule of FORBIDDEN_ORDERS) if (rule.matches(sentence)) found.push(`${file}: ${rule.name}: ${sentence.trim()}`);
+      }
+    }
+    expect(found).toEqual([]);
+  });
+
   it("refuses a page whose place Pull request has an empty body", async () => {
     const env = makePublishEnv({ page: (t) => t.replace(/````markdown[\s\S]*````/, "````markdown\n \n````") });
     const { code, out } = await run(env);
     expect(code).toBe(1);
-    expect(out.stderr).toContain("has an empty body");
+    expect(out.stderr).toContain("has an empty body. Write the body, then store the page again with `cstack page save <file> --run 7`.");
     refused(env);
   });
 
@@ -134,7 +160,7 @@ describe("cstack publish refusals before any push", () => {
     const env = makePublishEnv({ state: ({ targetBranch: _target, ...rest }) => rest });
     const { code, out } = await run(env);
     expect(code).toBe(1);
-    expect(out.stderr).toContain("The run state holds no target branch. `cstack next` records the branch and the target branch of the run.");
+    expect(out.stderr).toContain("The run state holds no target branch. `cstack next` records the branch and the target branch of the run. You cannot write the run state, so tell the user.");
     refused(env);
   });
 
@@ -142,7 +168,7 @@ describe("cstack publish refusals before any push", () => {
     const env = makePublishEnv({ state: ({ branch: _branch, ...rest }) => rest });
     const { code, out } = await run(env);
     expect(code).toBe(1);
-    expect(out.stderr).toContain("The run state holds no branch.");
+    expect(out.stderr).toContain("The run state holds no branch. `cstack next` records the branch and the target branch of the run. You cannot write the run state, so tell the user.");
     refused(env);
   });
 
@@ -150,7 +176,7 @@ describe("cstack publish refusals before any push", () => {
     const env = makePublishEnv({ state: (state) => ({ ...state, branch: "other/branch" }) });
     const { code, out } = await run(env);
     expect(code).toBe(1);
-    expect(out.stderr).toContain("The checked-out branch is gambitl/units, but the run state names the branch other/branch.");
+    expect(out.stderr).toContain("The checked-out branch is gambitl/units, but the run state names the branch other/branch. Check out the branch other/branch, then run `cstack publish --run 7` again.");
     refused(env);
   });
 
@@ -164,6 +190,7 @@ describe("cstack publish refusals before any push", () => {
     expect(code).toBe(1);
     expect(out.stderr).toContain("README.md");
     expect(out.stderr).toContain("other/branch");
+    expect(out.stderr).toContain("Commit each of them, or restore it with `git restore -- <file>`, then run `cstack publish --run 7` again.");
     expect(out.stderr).toMatch(/body/i);
     refused(env);
   });
@@ -173,6 +200,7 @@ describe("cstack publish refusals before any push", () => {
     const { code, out } = await run(env);
     expect(code).toBe(1);
     expect(out.stderr).toContain("same branch");
+    expect(out.stderr).toContain("You cannot write the run state, so tell the user.");
     expect(env.pushes()).toEqual([]);
   });
 
@@ -180,7 +208,7 @@ describe("cstack publish refusals before any push", () => {
     const env = makePublishEnv({ state: (state) => ({ ...state, targetBranch: "bad..name" }) });
     const { code, out } = await run(env);
     expect(code).toBe(1);
-    expect(out.stderr).toContain('The run state names the target branch "bad..name", which git does not accept as a branch name.');
+    expect(out.stderr).toContain('The run state names the target branch "bad..name", which git does not accept as a branch name. You cannot write the run state, so tell the user.');
     refused(env);
   });
 
@@ -190,7 +218,7 @@ describe("cstack publish refusals before any push", () => {
     const { code, out } = await run(env);
     expect(code).toBe(1);
     expect(out.stderr.split("\n")).toContain(
-      "- The target branch main does not exist in this repository. Run `git branch --track main origin/main`, then run `cstack publish` again.",
+      "- The target branch main does not exist in this repository. Run `git branch --track main origin/main`, then run `cstack publish --run 7` again.",
     );
     refused(env);
   });
@@ -203,6 +231,7 @@ describe("cstack publish refusals before any push", () => {
     const result = await run(env);
     expect(result.code).toBe(1);
     expect(result.out.stderr).toContain("- cstack could not read the commits of the branch to check their subjects: git log failed:");
+    expect(result.out.stderr).toContain("Run `cstack publish --run 7` once more. If it fails again, tell the user what it printed.");
     expect(result.out.stderr).not.toContain("git branch --track");
     refused(env);
   });
@@ -326,6 +355,7 @@ describe("cstack publish finds the forge", () => {
     expect(code).toBe(4);
     expect(out.stderr).toContain("github.com");
     expect(out.stderr).toContain("gh");
+    expect(out.stderr).toContain("Tell the user what to install or what to log in to: `gh` for GitHub with `gh auth login`, or `glab` for GitLab with `glab auth login`. Then run `cstack publish --run 7` again.");
     expect(env.pushes()).toEqual([]);
   });
 
@@ -339,6 +369,7 @@ describe("cstack publish finds the forge", () => {
     expect(out.stderr).toContain("gh is not logged in");
     expect(out.stderr).toContain("glab is not logged in");
     expect(out.stderr).not.toContain("secret-token");
+    expect(out.stderr).toContain("Tell the user what to install or what to log in to:");
     expect(env.pushes()).toEqual([]);
   });
 
@@ -348,6 +379,8 @@ describe("cstack publish finds the forge", () => {
     const { code, out } = await run(env);
     expect(code).toBe(4);
     expect(out.stderr).toContain("/tmp/some-bare.git");
+    expect(out.stderr).toContain("Tell the user that cstack finds no forge for this repository.");
+    expect(out.stderr).not.toContain("log in");
     expect(env.pushes()).toEqual([]);
   });
 
@@ -499,6 +532,7 @@ describe("cstack publish refuses the home folder path", () => {
     expect(code).toBe(1);
     expect(out.stderr).toContain("origin/main");
     expect(out.stderr).toContain("git fetch origin main");
+    expect(out.stderr).toContain("`cstack publish --run 7` again");
     expect(env.pushes()).toEqual([]);
   });
 
@@ -508,6 +542,7 @@ describe("cstack publish refuses the home folder path", () => {
     const { code, out } = await run(env);
     expect(code).toBe(1);
     expect(out.stderr).toContain("cstack could not read the commits of the push");
+    expect(out.stderr).toContain("Run `cstack publish --run 7` once more. If it fails again, tell the user what it printed.");
     expect(env.pushes()).toEqual([]);
   });
 
@@ -681,7 +716,7 @@ describe("cstack publish checks the commit subjects", () => {
     const short = add(env, "wip");
     const { out } = await run(env, ["--grace", "0"]);
     expect(out.stderr).toContain(
-      `These commits have a subject that does not match the pattern \`${PATTERN}\` of \`commitSubjectPattern\` in \`.cstack/settings.json\`: ${short} "wip". Only the user may rewrite them, because a run cannot use \`git commit --amend\`. In their own terminal, the user runs \`git rebase -i --rebase-merges ${short}^\`, marks each of these commits \`reword\`, and changes only the first line of its message.`,
+      `These commits have a subject that does not match the pattern \`${PATTERN}\` of \`commitSubjectPattern\` in \`.cstack/settings.json\`: ${short} "wip". Only the user may rewrite them, because a run cannot use \`git commit --amend\`. In their own terminal, the user runs \`git rebase -i --rebase-merges ${short}^\`, marks each of these commits \`reword\`, and changes only the first line of its message. Stop and ask the user to reword these commits. Run \`cstack publish --run 7\` again only after the answer of the user.`,
     );
   });
 

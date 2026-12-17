@@ -32,6 +32,7 @@ import { readPublishRecord, readTestMarker, removeTestMarker, writePublishRecord
 import { postWaitingComments, waitingLine } from "../publish/comments.js";
 import { checksSection, withSection } from "../publish/section.js";
 import { commitSubjectProblems } from "../publish/commit-subjects.js";
+import { publishCommand, toolFailedAction } from "../publish/next-step.js";
 import { homeFolderProblems, plain } from "../publish/home-folder.js";
 import { runProgram } from "../publish/program.js";
 import { redact } from "../publish/remote.js";
@@ -93,21 +94,21 @@ function brokenRules(root: string, run: LocatedRun, pageText: string | undefined
 
   for (const stop of (run.state.stops ?? []).filter((s) => s.answer === undefined)) {
     problems.push(
-      `Stop ${stop.number}, about ${plain(stop.topic)}, still waits for an answer: "${plain(stop.question.split("\n")[0])}". Record the answer with \`cstack report submit answer\`, then run \`cstack publish\` again.`,
+      `Stop ${stop.number}, about ${plain(stop.topic)}, still waits for an answer: "${plain(stop.question.split("\n")[0])}". Ask the user for the answer first, as the verdict \`stop\` of \`cstack guide check\` says. Then record it with \`cstack report submit answer --run ${run.run}\`, and run ${publishCommand(run.run)} again.`,
     );
   }
 
   const reviewer = newestReviewerReport({ root, run: run.run });
   if (reviewer === undefined) {
-    problems.push(`The run ${run.run} holds no saved report of the independent reviewer. The reviewer saves it with \`cstack report submit independent-review\`.`);
+    problems.push(`The run ${run.run} holds no saved report of the independent reviewer. The reviewer saves it with \`cstack report submit independent-review --run ${run.run}\`. Launch the independent reviewer, as \`cstack guide build\` says, then run ${publishCommand(run.run)} again.`);
   } else if (noNewBehaviour !== undefined && Date.parse(noNewBehaviour.time) > Date.parse(reviewer.report.time)) {
     problems.push(
-      `The run state records the line "no new behaviour" at ${noNewBehaviour.time}, after the newest report of the independent reviewer at ${reviewer.report.time}. Launch the independent reviewer again, so that it checks the reason, then run \`cstack publish\` again.`,
+      `The run state records the line "no new behaviour" at ${noNewBehaviour.time}, after the newest report of the independent reviewer at ${reviewer.report.time}. Launch the independent reviewer again, so that it checks the reason, then run ${publishCommand(run.run)} again.`,
     );
   }
 
-  if (branch === undefined) problems.push("The run state holds no branch. `cstack next` records the branch and the target branch of the run.");
-  if (target === undefined) problems.push("The run state holds no target branch. `cstack next` records the branch and the target branch of the run.");
+  if (branch === undefined) problems.push(`The run state holds no branch. \`cstack next\` records the branch and the target branch of the run. You cannot write the run state, so tell the user.`);
+  if (target === undefined) problems.push(`The run state holds no target branch. \`cstack next\` records the branch and the target branch of the run. You cannot write the run state, so tell the user.`);
 
   const entries = git(["status", "--porcelain=v1", "-z", "--untracked-files=no"]).stdout.split("\0").filter((e) => e !== "");
   const changed: string[] = [];
@@ -118,21 +119,21 @@ function brokenRules(root: string, run: LocatedRun, pageText: string | undefined
     else changed.push(path);
   }
   if (changed.length > 0) {
-    problems.push(`These tracked files have uncommitted changes, and they would not leave with the push: ${changed.join(", ")}.`);
+    problems.push(`These tracked files have uncommitted changes, and they would not leave with the push: ${changed.join(", ")}. Commit each of them, or restore it with \`git restore -- <file>\`, then run ${publishCommand(run.run)} again.`);
   }
 
   let pullRequest: { title: string; body: string } | undefined;
   if (pageText === undefined) {
-    problems.push(`No page is stored for the run ${run.run}, so the pull request has no title and no body. Store the page with \`cstack page save <file>\`.`);
+    problems.push(`No page is stored for the run ${run.run}, so the pull request has no title and no body. Store the page with \`cstack page save <file> --run ${run.run}\`.`);
   } else {
     const page = readPage(pageText);
     if (page.pullRequest === "not yet") {
-      problems.push("The place `## Pull request` of the page still holds `not yet`. Write the title and the body of the pull request there, then store the page again with `cstack page save <file>`.");
+      problems.push(`The place \`## Pull request\` of the page still holds \`not yet\`. Write the title and the body of the pull request there, then store the page again with \`cstack page save <file> --run ${run.run}\`.`);
     } else if (page.pullRequest === undefined) {
       const lines = page.problems.filter((p) => p.place === "Pull request").map((p) => `\n  - line ${p.line}: ${p.rule}`);
-      problems.push(`The place \`## Pull request\` of the page is missing or badly written:${lines.join("")}`);
+      problems.push(`The place \`## Pull request\` of the page is missing or badly written. Fix it, then store the page again with \`cstack page save <file> --run ${run.run}\`.${lines.join("")}`);
     } else if (page.pullRequest.body.trim() === "") {
-      problems.push("The place `## Pull request` of the page has an empty body.");
+      problems.push(`The place \`## Pull request\` of the page has an empty body. Write the body, then store the page again with \`cstack page save <file> --run ${run.run}\`.`);
     } else {
       pullRequest = page.pullRequest;
     }
@@ -143,7 +144,7 @@ function brokenRules(root: string, run: LocatedRun, pageText: string | undefined
     if (!current.ok) {
       problems.push(`HEAD is detached, but the run state names the branch ${branch}. Check out that branch.`);
     } else if (current.stdout.trim() !== branch) {
-      problems.push(`The checked-out branch is ${current.stdout.trim()}, but the run state names the branch ${branch}.`);
+      problems.push(`The checked-out branch is ${current.stdout.trim()}, but the run state names the branch ${branch}. Check out the branch ${branch}, then run ${publishCommand(run.run)} again.`);
     }
   }
 
@@ -151,20 +152,20 @@ function brokenRules(root: string, run: LocatedRun, pageText: string | undefined
   for (const [label, name] of [["branch", branch], ["target branch", target]]) {
     if (name === undefined) continue;
     if (name.startsWith("-") || !git(["check-ref-format", "--branch", name]).ok) {
-      problems.push(`The run state names the ${label} "${name}", which git does not accept as a branch name.`);
+      problems.push(`The run state names the ${label} "${name}", which git does not accept as a branch name. You cannot write the run state, so tell the user.`);
     } else if (label === "target branch") {
       targetUsable = true;
     }
   }
-  if (branch !== undefined && branch === target) problems.push(`The run state names the same branch, ${branch}, as the branch and the target branch.`);
+  if (branch !== undefined && branch === target) problems.push(`The run state names the same branch, ${branch}, as the branch and the target branch. You cannot write the run state, so tell the user.`);
   if (target !== undefined && targetUsable && !git(["rev-parse", "--verify", "--quiet", `refs/heads/${target}`]).ok) {
-    problems.push(`The target branch ${target} does not exist in this repository. Run \`git branch --track ${target} origin/${target}\`, then run \`cstack publish\` again.`);
+    problems.push(`The target branch ${target} does not exist in this repository. Run \`git branch --track ${target} origin/${target}\`, then run ${publishCommand(run.run)} again.`);
   }
 
   if (target !== undefined) {
-    problems.push(...commitSubjectProblems(git, root, target, readSettings(root).values.commitSubjectPattern));
+    problems.push(...commitSubjectProblems(git, root, target, readSettings(root).values.commitSubjectPattern, run.run));
     const home = deps.env ? deps.env.HOME : homedir();
-    problems.push(...homeFolderProblems(git, home, target, pullRequest));
+    problems.push(...homeFolderProblems(git, home, target, run.run, pullRequest));
   }
   return problems;
 }
@@ -258,7 +259,10 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
     const checksOnly = parsed.values["checks-only"] === true;
     const detected = checksOnly ? undefined : detectForge(located.root, deps.env);
     if (detected !== undefined && !detected.ok) {
-      io.stderr(`cstack publish: nothing was pushed.\n${detected.reasons.map((r) => `- ${r}\n`).join("")}`);
+      const action = detected.noHost
+        ? "Tell the user that cstack finds no forge for this repository."
+        : `Tell the user what to install or what to log in to: \`gh\` for GitHub with \`gh auth login\`, or \`glab\` for GitLab with \`glab auth login\`. Then run ${publishCommand(run.run)} again.`;
+      io.stderr(`cstack publish: nothing was pushed.\n${detected.reasons.map((r) => `- ${r}\n`).join("")}${action}\n`);
       return 4;
     }
     // brokenRules() has refused a run with no branch, no target branch or no usable pull request place.
@@ -283,12 +287,15 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
             const why = tests.timedOut ? "The tests timed out." : "The tests failed.";
             if ("error" in read) {
               throw new PublishFailure(
-                `${why} Then git could not read HEAD, so nothing was pushed. The branch now holds the update, and the next run will test again. Check the repository, then run cstack publish again.\n${redact(lastLines(tests.output))}\n${read.error}`,
+                `${why} Then git could not read HEAD, so nothing was pushed. The branch now holds the update, and the next run will test again.\n${redact(lastLines(tests.output))}\n${read.error}`,
                 5,
               );
             }
+            const fix = tests.timedOut
+              ? `Run ${publishCommand(run.run)} once more. If the tests time out again, tell the user.`
+              : `Fix the code test-first on top of the target branch, in a new commit, then run ${publishCommand(run.run)} again.`;
             io.stderr(
-              `cstack publish: ${why} Nothing was pushed. The branch now holds the update, and the next run will test again.\n${redact(lastLines(tests.output))}\n${summary(record, madeNow)}`,
+              `cstack publish: ${why} Nothing was pushed. The branch now holds the update, and the next run will test again. ${fix}\n${redact(lastLines(tests.output))}\n${summary(record, madeNow)}`,
             );
             return 1;
           }
@@ -298,14 +305,14 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       const headRead = readHead(options);
       if ("error" in headRead) {
         throw new PublishFailure(
-          `git could not read HEAD before the integration and end-to-end tests, so nothing was pushed. Check the repository, then run cstack publish again.\n${headRead.error}`,
+          `git could not read HEAD before the integration and end-to-end tests, so nothing was pushed.\n${headRead.error}`,
           5,
         );
       }
       const head = headRead.commit;
-      const endToEnd = await checkEndToEnd({ root: located.root, commands: settings.testCommands, head, passedOn: record.endToEndPassed });
+      const endToEnd = await checkEndToEnd({ root: located.root, run: run.run, commands: settings.testCommands, head, passedOn: record.endToEndPassed });
       if (endToEnd.kind === "refused" || endToEnd.kind === "tool failed") {
-        io.stderr(`cstack publish: ${endToEnd.message}\n${summary(record, madeNow)}`);
+        io.stderr(`cstack publish: ${endToEnd.message}\n${endToEnd.kind === "tool failed" ? `${toolFailedAction(run.run)}\n` : ""}${summary(record, madeNow)}`);
         return endToEnd.kind === "refused" ? 1 : 5;
       }
       if (endToEnd.kind === "passed") {
@@ -316,6 +323,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       const checkIo: Io = { stdout: (t) => io.stdout(redact(t)), stderr: (t) => io.stderr(redact(t)) };
       const checkOptions = {
         root: located.root,
+        run: run.run,
         runDir: folder,
         targetBranch,
         commands: settings.testCommands,
@@ -353,7 +361,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         return 0;
       }
       const forge = detected;
-      const pushed = pushBranch(branch, options);
+      const pushed = pushBranch(branch, options, { run: run.run, integration: settings.integration });
       if (pushed !== undefined) {
         record.pushes.push({ commit: pushed, time: new Date(deps.now()).toISOString() });
         // The checks result belongs to the last push, so the result of the previous push no longer applies.
@@ -391,7 +399,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       const pushedRead = readHead(options);
       if ("error" in pushedRead) {
         throw new PublishFailure(
-          `git could not read HEAD after the push, so cstack publish did not wait for the checks. The push is done and the pull request is open. Run cstack publish again to wait for the checks.\n${pushedRead.error}`,
+          `git could not read HEAD after the push, so cstack publish did not wait for the checks. The push is done and the pull request is open.\n${pushedRead.error}`,
           5,
         );
       }
@@ -423,7 +431,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       if (comments.failed.length > 0) {
         const lines = comments.failed.map((f) => `- '${f.key}': ${f.reason}\n`).join("");
         io.stderr(
-          `cstack publish: ${verdict.message} The pull request is open, but ${comments.failed.length} waiting comment(s) could not be posted. The next cstack publish posts them.\n${lines}${summary(record, madeNow)}`,
+          `cstack publish: ${verdict.message} The pull request is open, but ${comments.failed.length} waiting comment(s) could not be posted. Run ${publishCommand(run.run)} once more to post them. If they still fail, tell the user which waiting comments still wait.\n${lines}${summary(record, madeNow)}`,
         );
         return 5;
       }
@@ -433,7 +441,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       return 0;
     } catch (error) {
       if (!(error instanceof PublishFailure)) throw error;
-      io.stderr(`cstack publish: ${error.message}\n${summary(record, madeNow)}`);
+      io.stderr(`cstack publish: ${error.message}\n${error.exitCode === 5 ? `${toolFailedAction(run.run)}\n` : ""}${summary(record, madeNow)}`);
       return error.exitCode;
     }
   } catch (error) {

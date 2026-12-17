@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runFolder } from "../src/run-state.js";
-import { RUN_NAME, makePublishEnv, run, NO_E2E_LINE, type PublishEnv } from "./helpers/publish-env.js";
+import { RUN_NAME, makePublishEnv, run, NO_E2E_LINE, expectToolFailedAction, type PublishEnv } from "./helpers/publish-env.js";
 import { commitFiles, commitText, git } from "./helpers/repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
@@ -99,6 +99,7 @@ describe("cstack publish brings the branch up to date and runs the tests", () =>
     expect(code).toBe(1);
     expect(out.stderr).toContain("boom-line");
     expect(out.stderr).toContain("next run will test again");
+    expect(out.stderr).toContain("Fix the code test-first on top of the target branch, in a new commit, then run `cstack publish --run 7` again.");
     expect(branchPushes(env)).toEqual([]);
     expect(JSON.parse(readFileSync(marker(env), "utf8"))).toMatchObject({ commit: head(env) });
   });
@@ -245,6 +246,7 @@ describe("cstack publish exits with 5 when git fails after the integration and e
     withEndToEnd(env, "touch e2e-ran && echo broken > .git/index");
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(5);
+    expectToolFailedAction(out.stderr);
     expect(existsSync(join(env.repo, "e2e-ran"))).toBe(true);
     expect(out.stderr).toContain("cstack publish: git could not list the tracked files that the integration and end-to-end tests changed, so nothing was pushed.");
     expect(env.pushes().filter((p) => p.startsWith(branchRef))).toEqual([]);
@@ -256,6 +258,7 @@ describe("cstack publish exits with 5 when git fails after the integration and e
     withEndToEnd(env, "echo 'ref: refs/heads/missing' > .git/HEAD");
     const { code, out } = await run(env, ["--checks-only"]);
     expect(code).toBe(5);
+    expectToolFailedAction(out.stderr);
     expect(out.stderr).toContain("cstack publish: git could not read HEAD after the integration and end-to-end tests, so nothing was pushed.");
     expect(all(out)).not.toContain("the checks are done");
     expect(env.pushes()).toEqual([]);
@@ -292,6 +295,7 @@ describe("cstack publish exits with 5 when git cannot read HEAD", () => {
     moveMain(env);
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(5);
+    expectToolFailedAction(out.stderr);
     expect(existsSync(join(env.repo, "all-ran"))).toBe(true);
     expect(existsSync(join(env.repo, "e2e-ran"))).toBe(false);
     expect(out.stderr).toContain("cstack publish: git could not read HEAD before the integration and end-to-end tests, so nothing was pushed.");
@@ -312,6 +316,7 @@ describe("cstack publish exits with 5 when git cannot read HEAD", () => {
     settings(env, { testCommands: { ...env.runner.commands, all: "true", endToEnd: "touch e2e-ran" } });
     const { code, out } = await run(env, ["--checks-only"]);
     expect(code).toBe(5);
+    expectToolFailedAction(out.stderr);
     expect(out.stderr).toContain("cstack publish: git could not read HEAD before the integration and end-to-end tests, so nothing was pushed.");
     expect(existsSync(join(env.repo, "e2e-ran"))).toBe(false);
     expect(env.runner.log()).toEqual([]);
@@ -326,6 +331,7 @@ describe("cstack publish exits with 5 when git cannot read HEAD", () => {
     appendFileSync(join(env.bare, "hooks", "post-receive"), `printf 'ref: refs/heads/missing\\n' > '${join(env.repo, ".git", "HEAD")}'\n`);
     const { code, out } = await run(env, ["--grace", "0", "--timeout", "1", "--poll", "30"]);
     expect(code).toBe(5);
+    expectToolFailedAction(out.stderr);
     expect(branchPushes(env)).toHaveLength(1);
     expect(out.stderr).toContain("cstack publish: git could not read HEAD after the push, so cstack publish did not wait for the checks. The push is done and the pull request is open.");
     expect(env.calls().filter((c) => c.program === "gh" && ["pr checks", "pr view"].includes(c.args.slice(0, 2).join(" ")))).toEqual([]);
@@ -343,6 +349,7 @@ describe("cstack publish exits with 5 when git cannot read HEAD", () => {
     writeFileSync(join(env.repo, "break-head"), "x\n");
     const second = await run(env, ["--grace", "0"]);
     expect(second.code).toBe(5);
+    expectToolFailedAction(second.out.stderr);
     expect(second.out.stderr).toContain("cstack publish: The tests failed. Then git could not read HEAD, so nothing was pushed.");
     expect(second.out.stderr).toContain("boom-line");
     const file = join(runFolder(env.repo, RUN_NAME), "publish-tests.json");
@@ -402,6 +409,7 @@ describe("cstack publish exits with 5 when git cannot read HEAD in the push or t
     installBreakAtSecondRead(env);
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(5);
+    expectToolFailedAction(out.stderr);
     expect(out.stderr).toContain("cstack publish: git could not read HEAD before the push, so nothing was pushed.");
     expect(out.stderr).not.toContain("has a commit that your local branch does not have");
     expect(env.pushes()).toHaveLength(before);
@@ -419,6 +427,7 @@ describe("cstack publish exits with 5 when git cannot read HEAD in the push or t
     failEveryRead(env);
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(5);
+    expectToolFailedAction(out.stderr);
     expect(out.stderr).toContain("cstack publish: git could not read HEAD before the update onto main, so nothing was pushed and the branch did not change.");
     expect(git(env.repo, "rev-parse", "HEAD")).toBe(saved);
     expect(branchPushes(env)).toEqual([]);
@@ -441,6 +450,7 @@ describe("cstack publish exits with 5 when git cannot read HEAD in the push or t
     env.deps.env.PATH = `${fakes}:${env.deps.env.PATH ?? ""}`;
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(5);
+    expectToolFailedAction(out.stderr);
     expect(out.stderr).toContain("has a conflict in: conflict.txt. Nothing was pushed. Then git could not read HEAD after the abort, so cstack cannot say whether the branch is as it was.");
     expect(out.stderr).not.toContain("could not be put back");
     expect(branchPushes(env)).toEqual([]);
@@ -458,9 +468,11 @@ describe("cstack publish exits with 5 when git cannot read HEAD in the push or t
     expect(first.code).toBe(1);
     expect(first.out.stderr).toContain("never forces a push");
     expect(first.out.stderr).toContain("has a commit that your local branch does not have");
+    expect(first.out.stderr).toContain("Run `git rebase origin/gambitl/units` to bring the remote commits into your branch, then run `cstack publish --run 7` again.");
     installBreakAtSecondRead(env);
     const second = await run(env, ["--grace", "0"]);
     expect(second.code).toBe(5);
+    expectToolFailedAction(second.out.stderr);
     expect(second.out.stderr).toContain("cstack publish: git could not read HEAD before the push, so nothing was pushed.");
     expect(env.pushes()).toHaveLength(before);
   });
@@ -475,6 +487,7 @@ describe("cstack publish exits with 5 when git cannot read HEAD in the push or t
     install(env, FAIL_MERGE_BASE);
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(5);
+    expectToolFailedAction(out.stderr);
     expect(out.stderr).toContain("cstack publish: git could not check whether the branch gambitl/units on origin is part of your local branch, so nothing was pushed.");
     expect(out.stderr).toContain("fatal: the fake git cannot run merge-base");
     expect(out.stderr).not.toContain("has a commit that your local branch does not have");
@@ -493,6 +506,7 @@ describe("cstack publish exits with 5 when git cannot read HEAD in the push or t
     install(env, FAIL_MERGE_BASE);
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(5);
+    expectToolFailedAction(out.stderr);
     expect(out.stderr).toContain("cstack publish: git could not check whether main is part of your branch before the update, so nothing was pushed and the branch did not change.");
     expect(out.stderr).toContain("fatal: the fake git cannot run merge-base");
     expect(git(env.repo, "rev-parse", "HEAD")).toBe(saved);

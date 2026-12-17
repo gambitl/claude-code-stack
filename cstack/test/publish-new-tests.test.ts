@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runFolder } from "../src/run-state.js";
 import { publish } from "../src/commands/publish.js";
-import { RUN_NAME, makePublishEnv, run, type PublishEnv } from "./helpers/publish-env.js";
+import { RUN_NAME, expectToolFailedAction, makePublishEnv, run, type PublishEnv } from "./helpers/publish-env.js";
 import type { RunState } from "../src/run-state.js";
 import { collect, commitText, git } from "./helpers/repo.js";
 
@@ -39,7 +39,7 @@ describe("cstack publish runs the new tests on the old code before the push", ()
   const pushedUnits = (env: PublishEnv) => env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"));
   const marker = (env: PublishEnv) => join(runFolder(env.repo, RUN_NAME), "publish-pending");
   const WAYS_OUT =
-    "Write or fix a test that fails without the code of this branch. When the ticket adds no new behaviour, such as a refactoring or a change of documentation, record it with `cstack report submit no-new-behaviour`, with the reason on standard input.";
+    "Write or fix a test that fails without the code of this branch, in a fix commit, then run `cstack publish --run 7` again. When the ticket adds no new behaviour, such as a refactoring or a change of documentation, record it with `cstack report submit no-new-behaviour --run 7`, with the reason on standard input. The summary and the pull request show this reason.";
 
   it("refuses a branch whose new and changed tests all pass on the old code, lists the cases and pushes nothing", async () => {
     const env = envWith();
@@ -121,7 +121,7 @@ describe("cstack publish runs the new tests on the old code before the push", ()
     expect(record(env).oldTests).toBeUndefined();
     expect(out.stderr).toContain("src/value.txt");
     expect(out.stderr).toContain(
-      `Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker(env)}. Until then, \`cstack publish\` refuses to run. Nothing was pushed.\n`,
+      `Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker(env)}. Until then, \`cstack publish\` refuses to run. If \`cstack marker fix\` refuses, tell the user, and name the marker ${marker(env)} and these files. Nothing was pushed.\n`,
     );
     expect(existsSync(marker(env))).toBe(true);
     expect(pushedUnits(env)).toEqual([]);
@@ -287,7 +287,7 @@ describe("cstack publish stops a git apply that does not end", () => {
     const env = envWith();
     const { code, out, seconds } = await publishWithFakeGit(env, "--check");
     expect(code).toBe(5);
-    expect(out.stderr).toContain("cstack publish: `git apply --check` did not end within 0.5 seconds, so cstack stopped it. Every file is back. Nothing was pushed.");
+    expect(out.stderr).toContain("cstack publish: `git apply --check` did not end within 0.5 seconds, so cstack stopped it. Every file is back. Nothing was pushed. Run `cstack publish --run 7` once more. If it fails again, tell the user what it printed.");
     expect(seconds).toBeLessThan(15);
     expect(git(env.repo, "status", "--porcelain")).toBe("");
     expect(readFileSync(join(env.repo, "src/value.txt"), "utf8")).toBe("bad\n");

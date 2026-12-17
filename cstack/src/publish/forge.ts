@@ -15,7 +15,7 @@ export type ForgeFound =
       /** The value for `--repo` of `gh` (`<host>/<path>`) or for `-R` of `glab` (`https://<host>[:<port>]/<path>`). */
       repoArg: string;
     }
-  | { ok: false; reasons: string[] };
+  | { ok: false; reasons: string[]; /** True when `origin` has no host, so no client can help. */ noHost?: true };
 
 type Client = "gh" | "glab";
 
@@ -103,6 +103,7 @@ export function detectForge(root: string, env?: NodeJS.ProcessEnv): ForgeFound {
     return {
       ok: false,
       reasons: [`The remote origin (${url === "" ? "not set" : redact(url)}) has no host, so cstack cannot find a forge.`],
+      noHost: true,
     };
   }
 

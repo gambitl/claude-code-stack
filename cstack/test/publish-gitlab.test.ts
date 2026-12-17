@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runFolder } from "../src/run-state.js";
-import { RUN_NAME, makePublishEnv, run, NO_E2E_LINE, storedPullRequest, type Answer, type PublishEnv } from "./helpers/publish-env.js";
+import { RUN_NAME, makePublishEnv, run, NO_E2E_LINE, expectToolFailedAction, storedPullRequest, type Answer, type PublishEnv } from "./helpers/publish-env.js";
 import { git } from "./helpers/repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
@@ -168,7 +168,9 @@ describe("cstack publish on GitLab", () => {
 
   it("gives 5 when glab ci get fails for another reason", async () => {
     const env = gitlabEnv({ "glab ci get": { stderr: "boom\n", code: 1 } });
-    expect((await run(env, ["--grace", "0"])).code).toBe(5);
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(5);
+    expectToolFailedAction(out.stderr);
   });
 
   it("reuses a merge request of this project and ignores one from a fork", async () => {
@@ -203,8 +205,10 @@ describe("cstack publish on GitLab", () => {
 
   it("gives 4 when neither client is logged in", async () => {
     const env = gitlabEnv({ "glab auth status": { code: 1 } });
-    const { code } = await run(env);
+    const { code, out } = await run(env);
     expect(code).toBe(4);
+    expect(out.stderr).toContain("Tell the user what to install or what to log in to:");
+    expect(out.stderr).toContain("`glab auth login`");
     expect(env.pushes()).toEqual([]);
   });
 });
