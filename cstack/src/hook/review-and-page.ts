@@ -41,7 +41,7 @@ export const reviewLaunch: Rule = {
       hit = quote !== undefined;
     }
     if (!hit) return { decision: "allow" };
-    const deny: Refusal = quote === undefined ? { decision: "deny", reason: REVIEW_REASON } : { decision: "deny", reason: REVIEW_REASON, quote };
+    const deny: Refusal = { decision: "deny", reason: REVIEW_REASON, quote };
     const allow: Answer = { decision: "allow" };
     return {
       byRole: { "main session": allow, builder: deny, "CTO advisor": deny, "independent reviewer": deny, "plugin helper": deny },
