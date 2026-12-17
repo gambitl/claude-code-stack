@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { ownedValueProblems } from "./helpers/owned-values.js";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -65,10 +66,10 @@ describe("the wording check script", () => {
     expect(right.stdout).toContain(':1: "in English" belongs to the settings file');
   });
 
-  it("lets a draft that says rebase pass when the existing file at the place names the integration setting", () => {
+  it("lets a draft that says rebase pass when the existing text at the place names the integration setting", () => {
     const draft = "Then rebase the branch onto the target.\n";
-    const known = check(draft, "cstack/guides/resolve-issue/deliver.md");
-    expect(known.code).toBe(0);
+    expect(ownedValueProblems(draft)).toHaveLength(1);
+    expect(ownedValueProblems(draft, "Resolve each file as the `integration` setting says.")).toEqual([]);
     const unknown = check(draft, "cstack/guides/resolve-issue/no-such-phase.md");
     expect(unknown.code).toBe(1);
     expect(unknown.stdout).toContain(':1: "rebase" without the integration setting');

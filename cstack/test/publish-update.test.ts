@@ -364,10 +364,11 @@ describe("cstack publish exits with 5 when git cannot read HEAD", () => {
     expect(branchPushes(env)).toEqual([]);
   });
 
-  it("names a git command that reads HEAD and a waiting comment among the causes of code 5 in the manifest", async () => {
+  it("names a git command that reads HEAD, a test file and a waiting comment among the causes of code 5 in the manifest", async () => {
     const { COMMANDS } = await import("../src/manifest.js");
     const entry = COMMANDS.find((c) => c.usage.startsWith("cstack publish"))!;
     expect(entry.exitCodes[5]).toContain("It can be a push, a forge call, a git command that reads `HEAD` or updates the branch, a git command of a check, or a git command after the integration and end-to-end tests.");
+    expect(entry.exitCodes[5]).toContain("It can also be a test file that could not run in a check, or test files that are not back after a check.");
     expect(entry.exitCodes[5]).toContain("After a push, it can also be a section of the checks in the pull request that could not be updated, or a waiting comment that could not be posted.");
   });
 });
