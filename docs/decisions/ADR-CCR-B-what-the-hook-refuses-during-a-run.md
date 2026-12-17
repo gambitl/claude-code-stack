@@ -47,6 +47,6 @@ A main session started with `claude --agent <name>` carries an `agent_type`, so 
 
 The new matcher applies only after `cstack skills install` runs again and a new Claude Code session starts. Before that, the hook never sees the launch of a sub-agent.
 
-Every launch of a sub-agent now goes through the hook. When the hook itself fails, a sub-agent whose permission mode cannot show a prompt gets a "deny" for that launch. This is the fail-closed behaviour of ADR-PVL-D.
+Every launch of a sub-agent now goes through the hook. When a rule fails, or when the hook cannot write its trace or its log, a sub-agent whose permission mode cannot show a prompt gets a "deny" for that launch. This is the fail-closed behaviour of ADR-PVL-D. When the hook cannot read its input or the git folders, it asks, even for such a sub-agent.
 
 When someone adds a known role later, every table stops compiling until its rule decides for that role.
