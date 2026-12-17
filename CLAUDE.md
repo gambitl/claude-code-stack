@@ -31,4 +31,6 @@ The minimum Node version is written in one place only, which is `engines.node` i
 
 A command prints through the `io` argument of `run` and returns its exit code. No code calls `process.exit()`, because on macOS it can cut output that goes into a pipe. Set `process.exitCode` instead.
 
+When a `cstack` command or the hook refuses an action, its message says what happened and what to do next. A guide or an agent prompt never describes a refusal. So a new or changed refusal changes no guide. A late refusal is the one exception. It comes long after the action that caused it, such as a commit subject that is checked only at the push. For a late refusal, the prose keeps one line that prevents the mistake, and this line does not explain the refusal. The messages of the commands that take `--run` may name the steps of `resolve-issue`. The messages of `cstack tracker` stay generic, because another skill can call these commands. [ADR-CCR-A](docs/decisions/ADR-CCR-A-where-the-action-after-a-refusal-lives.md) explains this rule.
+
 The maintainer works on macOS, whose `sed` is the BSD one. An in-place edit there needs `sed -i ''`, and the GNU form `sed -i` fails.

@@ -18,6 +18,20 @@ describe("the documentation part of the deliver guide", () => {
     expect(text).toContain("Write the short name of the record on the same line as `WHY:`.");
   });
 
+  it("keeps the two hard rules of the pull request that nothing enforces", () => {
+    const text = section("## Complete the page");
+    expect(text).toContain(
+      "End it with the closing reference that the tracker understands: `Fixes ENG-123` for Linear, `Fixes #123` for GitHub and `Closes #123` for GitLab.",
+    );
+    expect(text).toContain("The title follows the commit format of the conventions file.");
+  });
+
+  it("keeps the hard rules of the comments, the retrospective and the digest that nothing enforces", () => {
+    expect(section("## Write the documentation")).toContain("Never quote in a comment a question that the build or the reviews raised.");
+    expect(section("## The retrospective")).toContain("You never edit a skill, an agent prompt or the conventions file here");
+    expect(section("## Publish")).toContain("Do not run the digest in this session.");
+  });
+
   it("never holds the word audit", () => {
     expect(raw.toLowerCase()).not.toContain("audit");
   });
