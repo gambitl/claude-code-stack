@@ -384,6 +384,54 @@ describe("cstack hook pre-tool-use", () => {
       expect(a.hookSpecificOutput.permissionDecision).toBe("ask");
       expect(reasonOf(a)).toBe(UNKNOWN);
     });
+    const five = {
+      "main session": { decision: "deny", reason: "main" },
+      builder: { decision: "deny", reason: "builder" },
+      "CTO advisor": { decision: "deny", reason: "cto" },
+      "independent reviewer": { decision: "deny", reason: "reviewer" },
+      "plugin helper": { decision: "deny", reason: "helper" },
+    };
+    const fiveRows = { name: "t", check: () => ({ byRole: five }) };
+    it("gives the builder, the CTO advisor and the independent reviewer their own rows", async () => {
+      const types: [string, string][] = [
+        ["resolve-issue:builder", "builder"],
+        ["resolve-issue:cto-review", "cto"],
+        ["resolve-issue:pr-reviewer", "reviewer"],
+        ["resolve-issue:code-reviewer", "helper"],
+      ];
+      for (const [agent_type, reason] of types) {
+        expect(reasonOf(await roleRun({ agent_type, agent_id: "a" }, [fiveRows]))).toBe(reason);
+      }
+      expect(reasonOf(await roleRun({}, [fiveRows]))).toBe("main");
+    });
+    it("gives the otherAgent refusal to an unknown agent", async () => {
+      const refuse = { name: "t", check: () => ({ byRole: five, otherAgent: { decision: "deny", reason: "other" } }) };
+      for (const fields of [{ agent_type: "general-purpose", agent_id: "a" }, { agent_type: "Explore", agent_id: "a" }, { agent_id: "a" }]) {
+        const a = await roleRun(fields, [refuse]);
+        expect(a.hookSpecificOutput.permissionDecision).toBe("deny");
+        expect(reasonOf(a)).toBe("other");
+      }
+      expect(reasonOf(await roleRun({ agent_type: "resolve-issue:builder", agent_id: "a" }, [refuse]))).toBe("builder");
+    });
+    it("still asks an unknown agent when the table has no otherAgent", async () => {
+      for (const fields of [{ agent_type: "general-purpose", agent_id: "a", permission_mode: "auto" }, { agent_id: "a", permission_mode: "auto" }]) {
+        expect(reasonOf(await roleRun(fields, [fiveRows]))).toBe(UNKNOWN);
+      }
+    });
+    it("asks when otherAgent is not a deny with a string reason and an optional string quote", async () => {
+      const bad: unknown[] = [
+        { decision: "allow" },
+        { decision: "ask", reason: "x" },
+        { decision: "deny", reason: 3 },
+        { decision: "deny", reason: "x", quote: 3 },
+      ];
+      for (const otherAgent of bad) {
+        const rule = { name: "t", check: () => ({ byRole: five, otherAgent }) };
+        const a = await roleRun({ agent_type: "Explore", agent_id: "a", permission_mode: "auto" }, [rule]);
+        expect(a.hookSpecificOutput.permissionDecision).toBe("ask");
+        expect(reasonOf(a)).toContain("Its rule t gave an answer that cstack does not know.");
+      }
+    });
     it("uses the answer of a table whose rows all agree when the role is unknown", async () => {
       const same = { decision: "deny", reason: "same" };
       const agree = { name: "t", check: () => ({ byRole: { "main session": same, "plugin helper": same } }) };
@@ -1000,6 +1048,50 @@ describe("cstack hook pre-tool-use", () => {
         expect((await submit(`cstack report submit ${kind}`, UNKNOWN))?.permissionDecision).toBe("ask");
       }
       expect(await submit("cstack report submit question", UNKNOWN)).toBeUndefined();
+    });
+  });
+
+  describe("the launch of a sub-agent", () => {
+    async function launched(call: { tool: string; input: Record<string, unknown> }) {
+      const { launchedAgent } = await import("../src/hook/launch.js");
+      return launchedAgent(call);
+    }
+    it("reads the subagent_type of an Agent call", async () => {
+      expect(await launched({ tool: "Agent", input: { subagent_type: "Explore" } })).toBe("Explore");
+    });
+    it("gives general-purpose when subagent_type is missing", async () => {
+      expect(await launched({ tool: "Agent", input: { prompt: "x" } })).toBe("general-purpose");
+    });
+    it("returns undefined for another tool", async () => {
+      expect(await launched({ tool: "Bash", input: { subagent_type: "Explore" } })).toBeUndefined();
+    });
+    it("makes the hook ask when a rule reads a subagent_type that is a number", async () => {
+      const { launchedAgent } = await import("../src/hook/launch.js");
+      const rule = { name: "l", check: (call: never) => (launchedAgent(call), { decision: "allow" }) };
+      const { hookPreToolUse } = await load();
+      const { out, io } = capture();
+      const raw = Buffer.from(JSON.stringify({ tool_name: "Agent", tool_input: { subagent_type: 3 } }));
+      await hookPreToolUse([], io, { cwd: runRepository(), readInput: async () => raw, rules: [rule] as never });
+      expect(JSON.parse(out.stdout).hookSpecificOutput.permissionDecision).toBe("ask");
+    });
+    it("lets the builder and its helpers launch any sub-agent with no refusal, no question and no log line", async () => {
+      const { hookPreToolUse } = await load();
+      const { RULES } = await import("../src/hook/rules.js");
+      const callers = [
+        { agent_type: "resolve-issue:builder", agent_id: "b", permission_mode: "auto" },
+        { agent_type: "general-purpose", agent_id: "h", permission_mode: "auto" },
+      ];
+      for (const caller of callers) {
+        for (const subagent_type of ["general-purpose", "Explore", "resolve-issue:cto-review", "nobody-knows-this"]) {
+          const { out, io } = capture();
+          const cwd = runRepository();
+          const raw = Buffer.from(JSON.stringify({ tool_name: "Agent", tool_input: { subagent_type, prompt: "p" }, ...caller }));
+          const code = await hookPreToolUse([], io, { cwd, readInput: async () => raw, rules: RULES });
+          expect(code).toBe(0);
+          expect(out).toEqual({ stdout: "", stderr: "" });
+          expect(existsSync(join(runFolder(cwd, RUN), "hook-log.jsonl"))).toBe(false);
+        }
+      }
     });
   });
 });
