@@ -101,7 +101,7 @@ export async function openTracker(capability: Capability, options: OpenTrackerOp
     const reason = feature.available ? "" : ` ${feature.reason}`;
     throw new NoClientError(
       reads
-        ? `Orca cannot reach ${name}.${reason} Ask Claude to read the tracker with its own connection and write a file in the format cstack-tracker/1, then pass it with --from-file <path>.`
+        ? `Orca cannot reach ${name}.${reason}`
         : `Orca cannot reach ${name}.${reason} So cstack cannot change the tracker.`,
     );
   }
@@ -113,7 +113,7 @@ export async function openTracker(capability: Capability, options: OpenTrackerOp
   const forge = name === "github" ? "gh" : "glab";
   throw new NoClientError(
     reads
-      ? `${forge} is not logged in for ${host}. Ask Claude to read the tracker with its own connection and write a file in the format cstack-tracker/1, then pass it with --from-file <path>.`
+      ? `${forge} is not logged in for ${host}.`
       : `${forge} is not logged in for ${host}, so cstack cannot change the tracker.`,
   );
 }

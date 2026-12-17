@@ -81,7 +81,7 @@ export function linearOrcaTracker(run: Runner, env: Env): Tracker {
     async listGroup(group: Group): Promise<Ticket[]> {
       if (!("epic" in group)) {
         throw new NoClientError(
-          "Orca cannot filter Linear issues by project milestone. With your own connection, list the issues of that milestone and write the file yourself.",
+          "Orca cannot filter Linear issues by project milestone.",
         );
       }
       const epic = (await readIssue(group.epic)).issue as LinearAnswer["issue"] | undefined;

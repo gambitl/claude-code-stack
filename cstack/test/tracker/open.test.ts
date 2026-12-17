@@ -58,7 +58,8 @@ describe("openTracker", () => {
       expect((error as NoClientError).exitCode).toBe(4);
     }
     const { options } = setup("https://github.com/o/r.git", false);
-    await expect(openTracker("read", options)).rejects.toThrow(/cstack-tracker\/1.*--from-file/);
+    await expect(openTracker("read", options)).rejects.toThrow("gh is not logged in for github.com.");
+    await expect(openTracker("read", options)).rejects.not.toThrow("Ask Claude");
   });
 
   it("exits with 4 for Jira and Linear when Orca cannot reach them, except a read from a file", async () => {
@@ -66,7 +67,8 @@ describe("openTracker", () => {
     const error = await openTracker("read", { ...options, tracker: "jira" }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(NoClientError);
     expect((error as NoClientError).exitCode).toBe(4);
-    expect((error as Error).message).toContain("--from-file");
+    expect((error as Error).message).toContain("Orca cannot reach jira.");
+    expect((error as Error).message).not.toContain("Ask Claude");
     expect((error as Error).message).not.toContain("#25");
     expect(calls.some((c) => c.startsWith("git config"))).toBe(false);
     await expect(openTracker("move", { ...options, tracker: "linear", fromFile: "/x.json" })).rejects.toBeInstanceOf(NoClientError);

@@ -142,7 +142,7 @@ export function gitlabGlabTracker(run: Runner, root: string, warn: (message: str
       };
       if (!(await exists(stateName))) {
         throw new RefusedArgumentError(
-          `The label "${stateName}" does not exist in this project, so cstack did not move the ticket. cstack never creates a label. To create it, run: glab label create --name "${stateName}" -R ${t.repo}`,
+          `The label "${stateName}" does not exist in ${t.repo}, so cstack did not move the ticket. Never create a label yourself. Give the user this command, which creates it: glab label create --name "${stateName}" -R ${t.repo}. Then go on without the move.`,
         );
       }
       const unlabel = (await exists(other)) ? ["--unlabel", other] : [];
