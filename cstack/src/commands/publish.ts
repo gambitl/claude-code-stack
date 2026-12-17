@@ -4,6 +4,8 @@ import type { Io } from "../io.js";
 import { locateRun, type LocatedRun } from "../run-locate.js";
 import { readPage } from "../page/read.js";
 import { readStoredPage } from "../page/store.js";
+import { buildRunHtml } from "../page/run-html.js";
+import { copySubjectProblems, pageHomeProblems, planCopy, writePageCopy } from "../publish/page-copy.js";
 import { isDone, markDone } from "../run-progress.js";
 import { readState } from "../run-state.js";
 import { newestReviewerReport } from "../report/reports.js";
@@ -146,6 +148,8 @@ function brokenRules(root: string, run: LocatedRun, pageText: string | undefined
     }
   }
 
+  problems.push(...pageHomeProblems(run.folder, run.run, deps.env ? deps.env.HOME : homedir(), noNewBehaviour?.reason));
+
   if (branch !== undefined) {
     const current = git(["symbolic-ref", "--short", "-q", "HEAD"]);
     if (!current.ok) {
@@ -173,6 +177,9 @@ function brokenRules(root: string, run: LocatedRun, pageText: string | undefined
     problems.push(...commitSubjectProblems(git, root, target, readSettings(root).values.commitSubjectPattern, run.run));
     const home = deps.env ? deps.env.HOME : homedir();
     problems.push(...homeFolderProblems(git, home, target, run.run, pullRequest));
+    if (pullRequest !== undefined && targetUsable) {
+      problems.push(...copySubjectProblems(planCopy(git, root, run.state, pullRequest.title, deps.now()), readSettings(root).values.commitSubjectPattern, run.run));
+    }
   }
   return problems;
 }
@@ -374,6 +381,26 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         io.stderr(`${redact(fresh.refusal)}${summary(record, madeNow)}`);
         return fresh.exitCode;
       }
+      const git = (args: string[]) => runProgram("git", args, { cwd: located.root, env: deps.env });
+      const plan = planCopy(git, located.root, run.state, pullRequest.title, deps.now());
+      let copyCommitted = false;
+      if (plan !== undefined) {
+        const html = buildRunHtml({ run: run.run, runFolder: folder, page: pageText as string, state: run.state });
+        const copy = await writePageCopy({ root: located.root, run: run.run, git, plan, html, lockWaitMs: deps.lockWaitMs ?? DEFAULT_LOCK_WAIT_MS });
+        io.stdout(`cstack publish: the copy of the page is ${copy.path} (${copy.kind}).\n`);
+        if (copy.committed) {
+          copyCommitted = true;
+          // The copy commit changes one file under docs/plans, so the end-to-end result of its parent holds for it too.
+          if ((endToEnd.kind === "passed" || endToEnd.kind === "passed before") && endToEnd.commit === head) {
+            const after = readHead(options);
+            if ("error" in after) {
+              throw new PublishFailure(`git could not read HEAD after the commit of the copy of the page, so nothing was pushed.\n${after.error}`, 5);
+            }
+            record.endToEndPassed = after.commit;
+            writePublishRecord(folder, record);
+          }
+        }
+      }
       if (checksOnly || detected === undefined) {
         const forgeless = readOrigin(located.root, deps.env).remote === undefined;
         io.stdout(
@@ -394,7 +421,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       const github = forge.kind === "github";
       const found = github ? findGithubPullRequest(forge, branch, options) : findGitlabMergeRequest(forge, branch, options);
       const create = github ? createGithubPullRequest : createGitlabMergeRequest;
-      const section = checksSection(fresh.record, old.record, endToEnd.pullRequestLine);
+      const section = checksSection(fresh.record, old.record, endToEnd.pullRequestLine, copyCommitted);
       let sectionFailure: string | undefined;
       if (found === undefined) {
         record.pullRequest = create(

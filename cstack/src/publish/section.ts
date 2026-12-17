@@ -70,8 +70,11 @@ function oldTestsPart(record: OldTestsRecord): string {
   return parts.join("\n\n");
 }
 
+/** The sentence that keeps the section true when `cstack publish` committed the copy of the page after the checks. */
+export const COPY_COMMIT_LINE = "After these checks, `cstack publish` committed the copy of the page of the run. The pushed commit only adds or changes that copy.";
+
 /** The section of the pull request that tells the result of the checks of the push, with the line of the integration and end-to-end tests when there is one. */
-export function checksSection(newTests: NewTestsRecord, oldTests: OldTestsRecord, endToEndLine = ""): string {
+export function checksSection(newTests: NewTestsRecord, oldTests: OldTestsRecord, endToEndLine = "", copyCommitted = false): string {
   return [
     SECTION_START,
     "## Checks at the push",
@@ -86,6 +89,7 @@ export function checksSection(newTests: NewTestsRecord, oldTests: OldTestsRecord
     "",
     oldTestsPart(oldTests),
     ...(endToEndLine === "" ? [] : ["", endToEndLine]),
+    ...(copyCommitted ? ["", COPY_COMMIT_LINE] : []),
     SECTION_END,
   ].join("\n");
 }
