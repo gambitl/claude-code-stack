@@ -22,7 +22,7 @@ const labelNames = (issue: Json): string[] =>
 
 const missingLabel = (name: string, repo: string) =>
   new RefusedArgumentError(
-    `The label "${name}" does not exist in ${repo}. cstack never creates a label. Run this command, then move the ticket again: gh label create "${name}" --repo ${repo}`,
+    `The label "${name}" does not exist in ${repo}, so cstack did not move the ticket. Never create a label yourself. Give the user this command, which creates it: gh label create "${name}" --repo ${repo}. Then go on without the move.`,
   );
 
 /** Reads tickets and groups of the `origin` repository on GitHub through `gh`. Moves a ticket with labels and adds comments. */

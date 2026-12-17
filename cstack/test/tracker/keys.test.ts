@@ -104,6 +104,10 @@ describe("tracker errors", () => {
     expect(new RefusedArgumentError("x").exitCode).toBe(1);
     expect(new InvalidFileError("x").exitCode).toBe(3);
     expect(NoClientError.forMove("ABC-1", "Done").exitCode).toBe(4);
+    expect(NoClientError.forMove("ABC-1", "Done").message).toBe(`No client can move tickets. With your own connection, move ABC-1 to the state "Done".`);
+    expect(NoClientError.forComment("ABC-1", "/tmp/c.md").message).toBe(
+      "No client can add comments. With your own connection, add the text of /tmp/c.md as a comment on ABC-1.",
+    );
     expect(NoClientError.forMove("ABC-1", "Done").message).toContain("ABC-1");
     expect(NoClientError.forMove("ABC-1", "Done").message).toContain("Done");
     expect(NoClientError.forComment("ABC-1", "/tmp/c.md").message).toContain("/tmp/c.md");

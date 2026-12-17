@@ -1,9 +1,10 @@
 // WHY: the four tracker commands parse the same options, find the same root and end the same way. One file keeps their messages and exit codes equal.
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import type { Io } from "../io.js";
 import { COMMANDS, EXIT } from "../manifest.js";
 import type { Runner } from "../orca/run.js";
-import { TrackerError } from "../tracker/errors.js";
+import { NoClientError, TrackerError } from "../tracker/errors.js";
 import type { TrackerName } from "../tracker/types.js";
 
 /** What a tracker command needs from the outside. Tests pass a fake runner. */
@@ -68,4 +69,21 @@ export function failTracker(error: unknown, io: Io): number {
     return error.exitCode;
   }
   throw error;
+}
+
+/** The template of the file from your own connection, inside the package. It is the same path from `src/` and from `dist/`. */
+export function trackerTemplatePath(): string {
+  return fileURLToPath(new URL("../../skills/resolve-issue/templates/tracker-file.json", import.meta.url));
+}
+
+/** Prints the error of a read or a list. When no client can read, the message ends with what to do next. */
+export function failTrackerRead(error: unknown, io: Io, what: "ticket" | "group", group?: unknown): number {
+  if (error instanceof NoClientError) {
+    const target = what === "ticket" ? "the ticket" : "the tickets of the group";
+    const groupText = what === "group" ? ` Add the key "group" with the exact value ${JSON.stringify(group)}, because cstack refuses a list file without it or with another group.` : "";
+    const action = `Read ${target} with your own connection. Write ${what === "ticket" ? "it" : "them"} into a file in the format cstack-tracker/1, as the template ${trackerTemplatePath()} shows.${groupText} Then run the same command again with --from-file <file>.`;
+    io.stderr(`cstack: ${error.message} ${action}\n`);
+    return error.exitCode;
+  }
+  return failTracker(error, io);
 }
