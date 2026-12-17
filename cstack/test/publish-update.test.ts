@@ -364,10 +364,11 @@ describe("cstack publish exits with 5 when git cannot read HEAD", () => {
     expect(branchPushes(env)).toEqual([]);
   });
 
-  it("names a git command that reads HEAD and a waiting comment among the causes of code 5 in the manifest", async () => {
+  it("names a git command that reads HEAD, a test file and a waiting comment among the causes of code 5 in the manifest", async () => {
     const { COMMANDS } = await import("../src/manifest.js");
     const entry = COMMANDS.find((c) => c.usage.startsWith("cstack publish"))!;
     expect(entry.exitCodes[5]).toContain("It can be a push, a forge call, a git command that reads `HEAD` or updates the branch, a git command of a check, or a git command after the integration and end-to-end tests.");
+    expect(entry.exitCodes[5]).toContain("It can also be a test file that could not run in a check, or test files that are not back after a check.");
     expect(entry.exitCodes[5]).toContain("After a push, it can also be a section of the checks in the pull request that could not be updated, or a waiting comment that could not be posted.");
   });
 });
@@ -483,6 +484,30 @@ describe("cstack publish exits with 5 when git cannot read HEAD in the push or t
     expect(out.stderr).toContain("Do not resolve the conflicting files.");
     expect(out.stderr).toContain("tell the user that the branch is no longer on that commit");
     expect(out.stderr).not.toContain("--continue");
+    expect(out.stderr).not.toContain("cstack publish --run 7");
+    expect(branchPushes(env)).toEqual([]);
+  });
+
+  it("exits with 5 and only tells the agent to tell the user when the update fails without a conflict and the abort leaves the branch on another commit", async () => {
+    const env = makePublishEnv();
+    env.scenario(scenario);
+    git(env.repo, "checkout", "-q", "main");
+    commitText(env, "main");
+    git(env.repo, "push", "-q", "origin", "main");
+    git(env.repo, "checkout", "-q", "gambitl/units");
+    commitText(env, "branch");
+    const fakes = mkdtempSync(join(tmpdir(), "cstack-fake-git-"));
+    writeFileSync(
+      join(fakes, "git"),
+      `#!/bin/sh\nif [ "$1" = rebase ] && [ "$2" = --end-of-options ]; then\n  echo "fatal: the fake git cannot rebase" >&2\n  exit 1\nfi\nif [ "$2" = --abort ]; then\n  '${realGit()}' reset -q --hard origin/main\n  exit 0\nfi\nexec '${realGit()}' "$@"\n`,
+    );
+    chmodSync(join(fakes, "git"), 0o755);
+    env.deps.env.PATH = `${fakes}:${env.deps.env.PATH ?? ""}`;
+    const { code, out } = await run(env, ["--grace", "0"]);
+    expect(code).toBe(5);
+    expect(out.stderr).toContain("failed: fatal: the fake git cannot rebase The branch could not be put back on");
+    expect(out.stderr).toContain("Run `git status`, and tell the user that the branch is no longer on that commit.");
+    expect(out.stderr).not.toContain("conflicting files");
     expect(out.stderr).not.toContain("cstack publish --run 7");
     expect(branchPushes(env)).toEqual([]);
   });

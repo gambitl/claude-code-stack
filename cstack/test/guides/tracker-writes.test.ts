@@ -6,15 +6,14 @@ const deliver = readFileSync(new URL("../../guides/resolve-issue/deliver.md", im
 const section = (text: string, from: string, to: string) =>
   text.slice(text.indexOf(from), text.indexOf(to));
 const documentation = section(deliver, "## Write the documentation", "## The retrospective");
-const exitZero = section(deliver, "### Exit code 0", "### Exit code 6");
+const publish = section(deliver, "## Publish", "## Report the end of the run");
+const afterPush = section(deliver, "When it exits with 0, the checks are green", "## Report the end of the run");
 
 const comment = `cstack tracker comment '<key>' --body-file <file> --tracker <name>`;
 
 describe("the tracker writes of the deliver guide", () => {
-  it("posts the comment with cstack, and falls back to the own connection at exit code 4", () => {
+  it("posts the comment with cstack", () => {
     expect(documentation).toContain(comment);
-    expect(documentation).toContain("exit code `4`");
-    expect(documentation).toContain("own connection");
   });
 
   it("adds a comment to the ticket and one to each dependent ticket", () => {
@@ -31,12 +30,20 @@ describe("the tracker writes of the deliver guide", () => {
   });
 });
 
+describe("the part Publish of the deliver guide", () => {
+  it("says to do what the message says, and when the phase is done", () => {
+    expect(publish).toContain("When it refuses or fails, do what its message says.");
+    expect(publish).toContain("When it exits with 0, the checks are green and the deliver phase is done.");
+  });
+
+  it("holds no part per exit code", () => {
+    expect(deliver).not.toMatch(/^### Exit code/m);
+  });
+});
+
 describe("the move to in review in the deliver guide", () => {
-  it("uses cstack tracker move in step 1 of exit code 0", () => {
-    const step1 = exitZero.split("\n").find((l) => l.startsWith("1."))!;
+  it("uses cstack tracker move in step 1 after the push", () => {
+    const step1 = afterPush.split("\n").find((l) => l.startsWith("1."))!;
     expect(step1).toContain(`cstack tracker move '<key>' --to "in review" --tracker <name>`);
-    expect(exitZero).toContain("exit code `4`");
-    expect(exitZero).toContain("own connection");
-    expect(exitZero).toMatch(/never create (a|the) label/i);
   });
 });

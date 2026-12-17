@@ -49,13 +49,10 @@ describe("checkStateName", () => {
   });
   it("refuses any other name on a forge and lists the offered names", () => {
     expect(() => checkStateName("github", "done")).toThrow(RefusedArgumentError);
-    expect(() => checkStateName("github", "done")).toThrow(/in progress, in review/);
-  });
-  it("tells the reader to run the command again with one of the offered names", () => {
-    expect(() => checkStateName("github", "done")).toThrow(/Run the same command again with one of them\./);
+    expect(() => checkStateName("github", "done")).toThrow(/in progress, in review\. Run the command again with one of these names\./);
   });
   it("refuses a name the tracker does not offer, and lists the offered names", () => {
-    expect(() => checkStateName("jira", "Nope", ["To Do", "Done"])).toThrow(/To Do, Done/);
+    expect(() => checkStateName("jira", "Nope", ["To Do", "Done"])).toThrow(/To Do, Done\. Run the command again with one of these names\./);
     expect(() => checkStateName("linear", "Done", ["To Do", "Done"])).not.toThrow();
   });
 });

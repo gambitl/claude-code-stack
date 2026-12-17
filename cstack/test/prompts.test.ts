@@ -195,14 +195,6 @@ describe("the independent reviewer prompt", () => {
   });
 });
 
-describe("the guides that skip testCommands.endToEnd", () => {
-  it("deliver.md says in the part Exit code 8 to skip testCommands.endToEnd, because cstack publish runs it", () => {
-    expect(read("../guides/resolve-issue/deliver.md")).toContain(
-      "Run the commands of the `testCommands` setting again. Skip `testCommands.endToEnd`, because `cstack publish` runs it before the push.",
-    );
-  });
-});
-
 describe("the builder prompt", () => {
   const path = "../skills/resolve-issue/agents/builder.md";
 
