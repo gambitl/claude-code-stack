@@ -7,12 +7,12 @@ const guide = readFileSync(fileURLToPath(new URL("../../guides/resolve-issue/und
 const examplePath = fileURLToPath(new URL("../../skills/resolve-issue/templates/tracker-file.json", import.meta.url));
 
 describe("the understand guide reads the ticket with cstack tracker read", () => {
-  it("names the command, exit code 4, the example file and --from-file in one paragraph", () => {
+  it("names the command, and leaves exit code 4, the example file and --from-file to the message", () => {
     const paragraph = guide.split("\n\n").find((p) => p.includes("cstack tracker read '<key>' --tracker <name>"));
     expect(paragraph, "no paragraph names the read command").toBeDefined();
-    expect(paragraph).toContain("`4`");
-    expect(paragraph).toContain("templates/tracker-file.json");
-    expect(paragraph).toContain("--from-file <file>");
+    expect(paragraph).not.toContain("`4`");
+    expect(paragraph).not.toContain("templates/tracker-file.json");
+    expect(paragraph).not.toContain("--from-file");
   });
 
   it("names the key forms of each tracker in the paragraph of the read command", () => {
