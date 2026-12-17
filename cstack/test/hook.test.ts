@@ -1451,12 +1451,16 @@ describe("cstack hook pre-tool-use", () => {
     const REVIEWER = { agent_type: "resolve-issue:pr-reviewer", agent_id: "r", permission_mode: "auto" };
     const HELPER = { agent_type: "general-purpose", agent_id: "h", permission_mode: "auto" };
     const COMMON = "If you cannot go on without it, stop and report the refusal, and do not try another form of the command.";
+    // One repository for the whole section: a case makes up to 21 calls, and a new git repository for each one can pass
+    // the five-second timeout of vitest on a busy machine. No case here reads the log or the trace.
+    let cwd: string | undefined;
     async function call(tool: string, input: Record<string, unknown>, fields: Record<string, unknown>) {
       const { hookPreToolUse } = await load();
       const { RULES } = await import("../src/hook/rules.js");
       const { out, io } = capture();
       const raw = Buffer.from(JSON.stringify({ tool_name: tool, tool_input: input, ...fields }));
-      await hookPreToolUse([], io, { cwd: runRepository(), readInput: async () => raw, rules: RULES });
+      cwd ??= runRepository();
+      await hookPreToolUse([], io, { cwd, readInput: async () => raw, rules: RULES });
       return out.stdout === "" ? undefined : (JSON.parse(out.stdout) as ReturnType<typeof answer>).hookSpecificOutput;
     }
     const launch = (subagent_type: string, fields: Record<string, unknown>) => call("Agent", { subagent_type, prompt: "review" }, fields);
