@@ -85,7 +85,14 @@ const CHECKS: Record<string, (args: string[]) => Refused | undefined> = {
     return NPM.has(sub) ? { tool: "npm", what: `npm ${sub}` } : undefined;
   },
   yarn(args) {
-    const sub = args[subcommandAt(args, ["--cwd"])];
+    const i = subcommandAt(args, ["--cwd"]);
+    const sub = args[i];
+    if (sub === "workspace") {
+      // `yarn workspace <name> add x` adds a dependency to one workspace of the project.
+      const rest = args.slice(i + 2);
+      const inner = rest[subcommandAt(rest, [])];
+      return inner !== undefined && YARN.has(inner) ? { tool: "yarn", what: `yarn ${inner}` } : undefined;
+    }
     if (sub !== undefined && YARN.has(sub)) return { tool: "yarn", what: `yarn ${sub}` };
     if ((sub === undefined || sub === "install") && !has(args, "--frozen-lockfile", "--immutable")) return { tool: "yarn", what: sub === undefined ? "yarn" : "yarn install" };
     return undefined;

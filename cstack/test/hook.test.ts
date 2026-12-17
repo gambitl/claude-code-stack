@@ -1318,7 +1318,7 @@ describe("cstack hook pre-tool-use", () => {
         ["yarn add x", MESSAGES.yarn("yarn add")], ["yarn remove x", MESSAGES.yarn("yarn remove")], ["yarn up", MESSAGES.yarn("yarn up")],
         ["yarn upgrade", MESSAGES.yarn("yarn upgrade")], ["yarn upgrade-interactive", MESSAGES.yarn("yarn upgrade-interactive")],
         ["yarn dedupe", MESSAGES.yarn("yarn dedupe")], ["yarn install", MESSAGES.yarn("yarn install")], ["yarn", MESSAGES.yarn("yarn")],
-        ["yarn --cwd app add x", MESSAGES.yarn("yarn add")],
+        ["yarn --cwd app add x", MESSAGES.yarn("yarn add")], ["yarn workspace app add x", MESSAGES.yarn("yarn add")],
         ["pnpm add x", MESSAGES.pnpm("pnpm add")], ["pnpm remove x", MESSAGES.pnpm("pnpm remove")], ["pnpm rm x", MESSAGES.pnpm("pnpm rm")],
         ["pnpm uninstall x", MESSAGES.pnpm("pnpm uninstall")], ["pnpm un x", MESSAGES.pnpm("pnpm un")], ["pnpm update", MESSAGES.pnpm("pnpm update")],
         ["pnpm up", MESSAGES.pnpm("pnpm up")], ["pnpm upgrade", MESSAGES.pnpm("pnpm upgrade")], ["pnpm dedupe", MESSAGES.pnpm("pnpm dedupe")],
@@ -1333,7 +1333,7 @@ describe("cstack hook pre-tool-use", () => {
     it("allows the frozen forms of yarn and pnpm, and poetry install", async () => {
       const cwd = runRepository();
       for (const c of [
-        "yarn install --frozen-lockfile", "yarn install --immutable", "yarn --frozen-lockfile", "yarn test", "yarn run x",
+        "yarn install --frozen-lockfile", "yarn install --immutable", "yarn --frozen-lockfile", "yarn test", "yarn run x", "yarn workspace app test",
         "pnpm install --frozen-lockfile", "pnpm i --frozen-lockfile", "pnpm run x", "pnpm test", "poetry install", "poetry run pytest",
       ]) expect(await run(c, cwd), c).toBeUndefined();
     });
