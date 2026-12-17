@@ -298,7 +298,7 @@ When no decision was taken alone, the delivery page says so in one sentence.
 
 6. **Where the page lives.** The default is the run folder, written through a `cstack` command. The hook already refuses the agents' writes there, so only `cstack` changes the page.
 7. **The model of the builder.** The default is the model of the executor today, Sonnet at a medium thinking level. When the builder is stuck, it launches a helper on Opus, as the escalation implementer does today.
-8. **The size of the page.** The default is no hard limit. Runs 9 and 10 measure the size of their pages before anything is decided.
+8. **The size of the page.** The default is no hard limit. Runs 9 and 10 measure the size of their pages before anything is decided. On 2026-12-17, the maintainer kept the default after reading their results, as ADR-ART-E records.
 9. **Runs in progress during the upgrade.** A run started with 0.7.0 cannot finish with 0.8.0. The recommendation is to accept this and to say it in the release notes, as AC1 of US-12 does.
 10. **Front-end work without a design.** Today, a front-end unit without an approved design specification is blocked. The default is to keep this rule as a case of a blocked ticket.
 
@@ -308,7 +308,7 @@ When no decision was taken alone, the delivery page says so in one sentence.
 - **ADR-ART-B, "What the run state holds"**, [written in A1](../decisions/ADR-ART-B-what-the-run-state-holds.md). It amends ADR-SIC-B.
 - **ADR-ART-C, "When a run stops for the maintainer"**, [written in A1](../decisions/ADR-ART-C-when-a-run-stops-for-the-maintainer.md). It records the four topics and their limits, the verdicts of the CTO advisor, and the missed stop.
 - **ADR-ART-D, "The shape of a run"**, [written in A1](../decisions/ADR-ART-D-the-shape-of-a-run.md). It records the four phases, the builder, the one required review and the roles that go.
-- **ADR-ART-E, "Results of step 3"**, to create in A3. Like ADR-MFR-A, it records results and a decision.
+- **ADR-ART-E, "Results of step 3"**, was created in A3 by #266. The record is in [`docs/decisions/ADR-ART-E-results-of-step-3.md`](../decisions/ADR-ART-E-results-of-step-3.md). Like ADR-MFR-A, it records results and a decision.
 
 ## 10. Challenged choices
 
