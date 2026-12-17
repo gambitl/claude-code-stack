@@ -121,6 +121,10 @@ describe("cstack publish on GitLab", () => {
     expect(out.stderr).toContain("e2e");
     expect(out.stderr).not.toContain("lint");
     expect(out.stderr).toContain("https://gitlab.example.org/group/sub/r/-/pipelines/5");
+    expect(out.stderr).toContain("Fix the cause test-first, in a new commit.");
+    expect(out.stderr).toContain("`glab mr update`");
+    expect(out.stderr).not.toContain("gh pr edit");
+    expect(out.stderr).toContain("Then run `cstack publish --run 7` again.");
   });
 
   it("gives 7 when the pipeline is still running at the timeout, and counts manual as running", async () => {
@@ -132,8 +136,9 @@ describe("cstack publish on GitLab", () => {
         "glab mr create": { stdout: `${LINK}\n` },
         "glab ci get": pipeline(head(env), status),
       });
-      const { code } = await run(env, ["--grace", "0", "--timeout", "1", "--poll", "20"]);
+      const { code, out } = await run(env, ["--grace", "0", "--timeout", "1", "--poll", "20"]);
       expect(code).toBe(7);
+      expect(out.stderr).toContain("Tell the user that these checks still run.");
     }
   });
 

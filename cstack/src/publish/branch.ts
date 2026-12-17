@@ -70,11 +70,26 @@ export function pushBranch(branch: string, options: Options): string | undefined
   return head;
 }
 
+function conflictAction(target: string, integration: "merge" | "rebase", runName: string): string {
+  const ends = integration === "rebase" ? "`git rebase --continue`" : "`git merge --continue`";
+  return (
+    `Start the update again with \`git ${integration} origin/${target}\`. ` +
+    `Resolve each conflicting file by keeping the intent of the branch on top of the target. ` +
+    `Apply any rule that the conventions file gives for files that conflict often. ` +
+    `Mark each file as resolved with \`git add <file>\`, then continue with ${ends}.` +
+    (integration === "rebase" ? " A rebase can stop on a conflict again at a later commit, so repeat these steps until the rebase ends." : "") +
+    ` Run the commands of the \`testCommands\` setting again, except \`testCommands.endToEnd\`, because \`cstack publish\` runs that one before the push. ` +
+    `Then run \`cstack publish --run ${runName}\` again. ` +
+    `When both sides changed the same logic in ways that cannot both hold, do not guess. ` +
+    `Open a stop with \`cstack report submit question --topic blocked --run ${runName}\`, describe the conflicting parts of each file, and ask the user as \`cstack guide check\` says at the verdict \`stop\`.`
+  );
+}
+
 /**
  * Brings `HEAD` up to date with `origin/<target>`. Gives true when the update changed the branch.
  * On a conflict it aborts, checks that `HEAD` is where it was, and fails with exit code 8.
  */
-export function updateBranch(target: string, integration: "merge" | "rebase", options: Options): boolean {
+export function updateBranch(target: string, integration: "merge" | "rebase", runName: string, options: Options): boolean {
   const git = (args: string[]) => runProgram("git", args, options);
   const ref = `refs/remotes/origin/${target}`;
   const fetched = git(["fetch", "origin", `+refs/heads/${target}:${ref}`]);
@@ -105,16 +120,18 @@ export function updateBranch(target: string, integration: "merge" | "rebase", op
   const files = git(["diff", "--name-only", "--diff-filter=U"]).stdout.split("\n").filter(Boolean);
   git([integration === "rebase" ? "rebase" : "merge", "--abort"]);
   const after = readHead(options);
+  const restored = !("error" in after) && after.commit === before;
   const state =
     "error" in after
       ? `Then git could not read HEAD after the abort, so cstack cannot say whether the branch is as it was. Check it with git status.\n${after.error}`
-      : after.commit === before
+      : restored
         ? "The branch is as it was."
-        : `The branch could not be put back on ${before}. Check it with git status.`;
+        : `The branch could not be put back on ${before}. Do not resolve the conflicting files. Run \`git status\`, and tell the user that the branch is no longer on that commit.`;
   const code = "error" in after ? 5 : 8;
   if (files.length > 0) {
     throw new PublishFailure(
-      `Updating the branch onto ${target} with ${integration} has a conflict in: ${files.join(", ")}. Nothing was pushed. ${state}`,
+      `Updating the branch onto ${target} with ${integration} has a conflict in: ${files.join(", ")}. Nothing was pushed. ${state}` +
+        (restored ? `\n${conflictAction(target, integration, runName)}` : ""),
       code,
     );
   }
