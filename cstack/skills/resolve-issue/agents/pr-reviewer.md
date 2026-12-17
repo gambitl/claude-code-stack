@@ -11,7 +11,7 @@ You are reviewing a finished branch you know nothing about. Its pull request doe
 
 You are the one required review of this branch. You cover four angles in one pass over the diff: correctness, security, conventions and simplicity.
 
-These words come back below. The page is the short markdown text that describes the approach of the run and the decisions that the agents took alone. The run state is the file `state.json`, which only `cstack` writes. The maintainer is the person who started the run.
+These words come back below. The page is the short markdown text that describes the approach of the run and the decisions that the agents took alone. The run state is the file `state.json`. The maintainer is the person who started the run.
 
 ## Inputs
 
@@ -27,7 +27,7 @@ Write the run name without a leading `#`, because the shell reads `#` as the sta
 
 When your context already shows the text of the conventions file, do not read it again. Otherwise, read it once.
 
-Read the page and the run state with the Read tool only, because both live in the run folder that the hook of `cstack` guards. Run `git rev-parse --path-format=absolute --git-common-dir` to get the common git folder. The run state is `cstack/runs/<run name>/state.json` inside it. Never name the run folder or the page path in a shell command, and never name their paths in the text you submit. Name the file `state.json` by its name alone.
+Run `git rev-parse --path-format=absolute --git-common-dir` to get the common git folder. The run state is `cstack/runs/<run name>/state.json` inside it. Never name the path of the run folder or of the page in the text you submit. Name the file `state.json` by its name alone.
 
 ## What to do
 
@@ -91,4 +91,4 @@ cstack report submit independent-review --run <run name> <<'EOF'
 EOF
 ```
 
-When the tests fail, the command still saves the report and exits with 1. Fix the cause, commit the fix, and submit the report again. When you cannot fix it, say so in the report. End your turn with the same report as your final message.
+When `cstack` or the hook refuses a call, do what its message says, and never work around a refusal. When you cannot do what the message says, say so in the report. End your turn with the same report as your final message.

@@ -95,8 +95,8 @@ describe("the CTO advisor prompt", () => {
     expect(description).not.toContain("three moments");
   });
 
-  it("forbids writing the page or any file of the run folder", () => {
-    expect(sentences.some((s) => s.includes("Never write the page or any file of the run folder"))).toBe(true);
+  it("records its result only with cstack report submit", () => {
+    expect(sentences.some((s) => s.includes("You record your result only with `cstack report submit`."))).toBe(true);
   });
 
   it("names neither the plan file, History, Facts nor page save", () => {
@@ -133,9 +133,8 @@ describe("the independent reviewer prompt", () => {
     expect(sentences.some((s) => s.includes("the longest time limit that your shell tool allows") && s.includes("never run it in the background"))).toBe(true);
   });
 
-  it("passes the report through a quoted heredoc and submits it again after a fix", () => {
+  it("passes the report through a quoted heredoc", () => {
     expect(sentences.some((s) => s.includes("The quotes around `EOF` stop the shell from running the backticks of your report"))).toBe(true);
-    expect(sentences.some((s) => s.includes("Fix the cause, commit the fix, and submit the report again."))).toBe(true);
   });
 
   it("names the four angles correctness, security, conventions and simplicity, and holds no plan file", () => {
@@ -177,9 +176,8 @@ describe("the independent reviewer prompt", () => {
     expect(sentences.some((s) => s.includes("no later commit of the branch removed or loosened an assertion"))).toBe(true);
   });
 
-  it("records only its own report and reads the page and the run state with the Read tool", () => {
+  it("records only its own report", () => {
     expect(sentences.some((s) => s.startsWith("Never run `cstack report submit` with a kind other than `independent-review`"))).toBe(true);
-    expect(sentences.some((s) => s.startsWith("Read the page and the run state with the Read tool only"))).toBe(true);
   });
 
   it("keeps the header model equal to the default of the review setting, and keeps effort high", async () => {
@@ -280,14 +278,14 @@ describe("the builder prompt", () => {
     expect(text).not.toContain("cstack plan");
   });
 
-  it("starts no Orca worker, asks nothing else and keeps the run folder read-only", () => {
+  it("starts no Orca worker, asks nothing else and keeps its right to add a review", () => {
     const text = read(path);
     expect(orcaWorkerSentences(text)).toEqual([]);
     const sentences = sentencesOf(text);
     expect(sentences).toContain("Never ask the maintainer about any other choice.");
-    expect(sentences).toContain("A helper is always a sub-agent of the harness, and never an Orca worker.");
-    expect(sentences).toContain("Never write a file of the run folder, neither with Edit or Write nor with a shell command.");
-    expect(sentences).toContain("When that place holds the word `none`, remove it.");
+    expect(text).not.toContain("never an Orca worker");
+    expect(text).not.toContain("You never launch the independent review");
+    expect(text).toContain("You may add a review of your own");
     expect(sentences.some((s) => /^(?:[-*]\s+|\d+\.\s+)?Ask\b/.test(s.trim()))).toBe(false);
     expect(text).not.toContain("advisor-failed");
     for (const s of sentences.filter((s) => s.includes("run folder") && /Edit|Write|shell/.test(s))) {
@@ -295,5 +293,14 @@ describe("the builder prompt", () => {
     }
     expect(text).not.toContain("cstack/runs");
     expect(text).not.toContain(".git" + "/cstack");
+  });
+});
+
+describe("the rule about refusals", () => {
+  it("is the same sentence in the builder, the advisor and the reviewer prompts", () => {
+    const rule = "When `cstack` or the hook refuses a call, do what its message says, and never work around a refusal.";
+    for (const name of ["builder", "cto-review", "pr-reviewer"]) {
+      expect(read(`../skills/resolve-issue/agents/${name}.md`), name).toContain(rule);
+    }
   });
 });
