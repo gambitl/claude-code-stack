@@ -70,6 +70,7 @@ export function pushBranch(branch: string, options: Options): string | undefined
   return head;
 }
 
+// WHY: ADR-CCR-A (docs/decisions/ADR-CCR-A-where-the-action-after-a-refusal-lives.md). The message of exit code 8 says what to do next, so no guide describes it.
 function conflictAction(target: string, integration: "merge" | "rebase", runName: string): string {
   const ends = integration === "rebase" ? "`git rebase --continue`" : "`git merge --continue`";
   return (

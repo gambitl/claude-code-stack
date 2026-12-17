@@ -173,6 +173,7 @@ function brokenRules(root: string, run: LocatedRun, pageText: string | undefined
 const names = (list: { name: string }[]) => list.map((c) => plain(c.name)).join(", ");
 const listChecks = (list: { name: string; link: string }[]) => list.map((c) => `  - ${plain(c.name)} ${plain(c.link)}`.trimEnd()).join("\n");
 
+// WHY: ADR-CCR-A (docs/decisions/ADR-CCR-A-where-the-action-after-a-refusal-lives.md). The message says what to do next, so no guide describes these exit codes.
 function describeOutcome(
   outcome: ChecksOutcome,
   pushed: string,
