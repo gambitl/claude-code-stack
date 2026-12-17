@@ -189,9 +189,10 @@ describe("oldTestRuns", () => {
   });
 });
 
-describe("checkOldTests stops with code 5 when git cannot read HEAD", () => {
+describe("checkOldTests stops with code 5 when git cannot read HEAD, and with code 3 without a per-case report", () => {
   const options = (dir: string, io: ReturnType<typeof collect>["io"], commands: import("../src/settings.js").TestCommands | undefined) => ({
     root: dir,
+    run: "7",
     runDir: mkdtempSync(join(tmpdir(), "cstack-run-")),
     targetBranch: "main",
     commands,
@@ -228,6 +229,19 @@ describe("checkOldTests stops with code 5 when git cannot read HEAD", () => {
     expect(error?.message).toContain("git could not read HEAD at the end of the check of the old tests, so cstack cannot say whether HEAD moved.");
     expect(out.stderr).not.toContain("HEAD moved");
     expect(readFileSync(join(dir, "test/a.test.ts"), "utf8")).toBe("a1\n");
+  });
+
+  it("stops with code 3 when the settings declare no per-case report, and asks the user for the change instead of ordering it", async () => {
+    const { checkOldTests } = await load();
+    const { dir } = repoWith({ "test/a.test.ts": "a0\n" });
+    commit(dir, { "test/a.test.ts": "a1\n" });
+    const { io, out } = collect();
+    const result = await checkOldTests(options(dir, io, { all: "true", file: "true" }));
+    expect(result.exitCode).toBe(3);
+    expect(out.stderr).toContain("cstack publish: an old test needs checking, but the settings declare no per-case report, so cstack cannot see which case fails.");
+    expect(out.stderr).toContain('Ask the user for this change to .cstack/settings.json: add {report} to testCommands.file and "report": "junit" to testCommands.');
+    expect(out.stderr).toContain("Open that stop with `cstack report submit question --topic security --run 7`.");
+    expect(out.stderr).not.toMatch(/(?:^|\. )Add \{report\}/);
   });
 });
 

@@ -9,6 +9,7 @@ import { failsWithError, type TestCase } from "../junit-report.js";
 import type { NewTestsRecord } from "../run-state.js";
 import { caseName, caseTitle, isTestFile } from "../test-files.js";
 import { PublishFailure, readHead } from "./branch.js";
+import { publishCommand, settingsFileAction, toolFailedAction } from "./next-step.js";
 import { homeForms, hideHome } from "./home-folder.js";
 import { redact } from "./remote.js";
 
@@ -122,6 +123,8 @@ export function newTestLines(record: NewTestsRecord): string[] {
 
 export interface CheckNewTestsOptions {
   root: string;
+  /** The name of the run, for the commands that a message names. */
+  run: string;
   /** The run folder, which `runFolder()` gives. */
   runDir: string;
   targetBranch: string;
@@ -140,9 +143,9 @@ export interface CheckNewTestsOptions {
 const PREFIX = "cstack publish: ";
 const stoppedBack = "cstack was stopped, and the files of the branch are back. Nothing was pushed.";
 const notBack = (marker: string, files: string[]) =>
-  `These files do not match the branch after cstack put back the old code:\n${fileList(files)}Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Until then, \`cstack publish\` refuses to run. Nothing was pushed.\n`;
-const WAYS_OUT =
-  "Write or fix a test that fails without the code of this branch. When the ticket adds no new behaviour, such as a refactoring or a change of documentation, record it with `cstack report submit no-new-behaviour`, with the reason on standard input.\n";
+  `These files do not match the branch after cstack put back the old code:\n${fileList(files)}Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Until then, \`cstack publish\` refuses to run. If \`cstack marker fix\` refuses, tell the user, and name the marker ${marker} and these files. Nothing was pushed.\n`;
+const waysOut = (run: string) =>
+  `Write or fix a test that fails without the code of this branch, in a fix commit, then run ${publishCommand(run)} again. When the ticket adds no new behaviour, such as a refactoring or a change of documentation, record it with \`cstack report submit no-new-behaviour --run ${run}\`, with the reason on standard input. The summary and the pull request show this reason.\n`;
 
 /**
  * Runs each new or changed test file on the old code. The push may go on only when one case fails there.
@@ -153,7 +156,7 @@ export async function checkNewTests(o: CheckNewTestsOptions): Promise<{ exitCode
   const first = readHead({ cwd: root });
   if ("error" in first) {
     throw new PublishFailure(
-      `git could not read HEAD at the start of the check of the new tests, so nothing was pushed. Check the repository, then run cstack publish again.\n${first.error}`,
+      `git could not read HEAD at the start of the check of the new tests, so nothing was pushed.\n${first.error}`,
       5,
     );
   }
@@ -167,7 +170,7 @@ export async function checkNewTests(o: CheckNewTestsOptions): Promise<{ exitCode
   };
   const refuse = (result: "nothing fails" | "no test file", text: string) => {
     record.result = result;
-    return { exitCode: 1, record, refusal: `${PREFIX}nothing was pushed, because ${text}\n${WAYS_OUT}` };
+    return { exitCode: 1, record, refusal: `${PREFIX}nothing was pushed, because ${text}\n${waysOut(o.run)}` };
   };
   if (o.noNewBehaviour !== undefined) {
     record.result = "no new behaviour";
@@ -185,7 +188,7 @@ export async function checkNewTests(o: CheckNewTestsOptions): Promise<{ exitCode
     return stopHere(
       "the settings declare no per-case report",
       3,
-      `${PREFIX}a new or changed test needs checking on the old code, but the settings declare no per-case report, so cstack cannot see which case fails. Add {report} to testCommands.file and "report": "junit" to testCommands in .cstack/settings.json. Nothing was pushed.\n`,
+      `${PREFIX}a new or changed test needs checking on the old code, but the settings declare no per-case report, so cstack cannot see which case fails. ${settingsFileAction(o.run, 'add {report} to testCommands.file and "report": "junit" to testCommands')} Nothing was pushed.\n`,
     );
   }
   const marker = join(o.runDir, "publish-pending");
@@ -212,10 +215,10 @@ export async function checkNewTests(o: CheckNewTestsOptions): Promise<{ exitCode
           words: { stoppedBack, notBack },
         });
     if (result.kind === "stopped") return stopHere("another marker stopped the check", result.code, "");
-    if (result.kind === "locked") return stopHere("the commit lock is held", 1, `${PREFIX}${result.message}\n`);
-    if (result.kind === "timed out") return stopHere("a git command did not end within its time limit", 5, `${PREFIX}${result.says} Every file is back. Nothing was pushed.\n`);
+    if (result.kind === "locked") return stopHere("the commit lock is held", 1, `${PREFIX}${result.message} Wait until that process ends, then run ${publishCommand(o.run)} again. Nothing was pushed.\n`);
+    if (result.kind === "timed out") return stopHere("a git command did not end within its time limit", 5, `${PREFIX}${result.says} Every file is back. Nothing was pushed. ${toolFailedAction(o.run)}\n`);
     if (result.kind === "does not apply") {
-      return stopHere("git cannot put back the old code", 1, `${PREFIX}git cannot put back the old code: ${result.says}\nNothing was applied, and nothing was pushed.\n`);
+      return stopHere("git cannot put back the old code", 1, `${PREFIX}git cannot put back the old code: ${result.says}\nNothing was applied, and nothing was pushed. Tell the user what git says.\n`);
     }
     if (result.kind === "not back") return stopHere("the files are not back", 5, "");
     const run = result.run;
@@ -227,14 +230,14 @@ export async function checkNewTests(o: CheckNewTestsOptions): Promise<{ exitCode
           ? undefined
           : `it wrote no report that cstack can read: ${run.report === undefined ? "the run gave no report." : run.report.message}`;
     if (problem !== undefined || run.report === undefined || !("cases" in run.report)) {
-      return stopHere(problem ?? "no report", 5, `${PREFIX}the test file ${f.file} could not run on the old code, because ${problem}. Every file is back. Nothing was pushed.\n`);
+      return stopHere(problem ?? "no report", 5, `${PREFIX}the test file ${f.file} could not run on the old code, because ${problem}. Every file is back. Nothing was pushed. ${toolFailedAction(o.run)}\n`);
     }
     reports.push({ ...f, cases: run.report.cases });
   }
   const last = readHead({ cwd: root });
   if ("error" in last) {
     throw new PublishFailure(
-      `git could not read HEAD at the end of the check of the new tests, so cstack cannot say whether HEAD moved. Every file is back. Nothing was pushed. Check the repository, then run cstack publish again.\n${last.error}`,
+      `git could not read HEAD at the end of the check of the new tests, so cstack cannot say whether HEAD moved. Every file is back. Nothing was pushed.\n${last.error}`,
       5,
     );
   }
@@ -243,7 +246,7 @@ export async function checkNewTests(o: CheckNewTestsOptions): Promise<{ exitCode
     return stopHere(
       "HEAD moved",
       1,
-      `${PREFIX}HEAD moved from ${start.slice(0, 7)} to ${after.slice(0, 7)} while the new tests ran on the old code, so the check does not cover the commit to push. Run cstack publish again. Nothing was pushed.\n`,
+      `${PREFIX}HEAD moved from ${start.slice(0, 7)} to ${after.slice(0, 7)} while the new tests ran on the old code, so the check does not cover the commit to push. Run ${publishCommand(o.run)} again. Nothing was pushed.\n`,
     );
   }
   const forms = homeForms(o.home);

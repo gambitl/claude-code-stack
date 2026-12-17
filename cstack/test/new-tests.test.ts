@@ -134,6 +134,7 @@ describe("newTestLines", () => {
 describe("checkNewTests stops with code 5 when git cannot read HEAD", () => {
   const options = (dir: string, io: ReturnType<typeof collect>["io"], commands: import("../src/settings.js").TestCommands | undefined) => ({
     root: dir,
+    run: "7",
     runDir: mkdtempSync(join(tmpdir(), "cstack-run-")),
     targetBranch: "main",
     commands,

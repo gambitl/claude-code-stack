@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runFolder } from "../src/run-state.js";
-import { RUN_NAME, makePublishEnv, run, NO_E2E_LINE, storedPullRequest, type Answer, type PublishEnv } from "./helpers/publish-env.js";
+import { RUN_NAME, makePublishEnv, run, NO_E2E_LINE, expectToolFailedAction, storedPullRequest, type Answer, type PublishEnv } from "./helpers/publish-env.js";
 import { commitFiles, commitText, git } from "./helpers/repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
@@ -83,8 +83,9 @@ describe("cstack publish pushes once and opens the pull request on GitHub", () =
     expect(record(env).checks).toBe("no check ran");
     commitFiles(env.repo, ["a.txt"]);
     env.scenario({ "gh pr list": { code: 1, stderr: "boom\n" } });
-    const { code } = await run(env, ["--grace", "0"]);
+    const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(5);
+    expectToolFailedAction(out.stderr);
     expect(record(env).pushes).toHaveLength(2);
     expect(record(env).checks).toBeUndefined();
   });
@@ -153,6 +154,7 @@ describe("cstack publish pushes once and opens the pull request on GitHub", () =
     env.scenario({ "gh pr create": { code: 1, stderr: "boom https://user:tok@github.com/x\n" } });
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(5);
+    expectToolFailedAction(out.stderr);
     expect(out.stderr).toContain("boom");
     expect(out.stderr).not.toContain("tok@");
     expect(record(env)).toMatchObject({ pullRequest: "", pushes: [{ commit: head(env) }] });
@@ -287,8 +289,9 @@ describe("cstack publish waits for the checks of the pushed commit on GitHub", (
   it("gives 5 when gh pr checks fails without JSON and without the no checks message", async () => {
     const env = makePublishEnv();
     env.scenario({ ...base, "gh pr checks": { stderr: "boom\n", code: 1 } });
-    const { code } = await run(env, ["--grace", "0"]);
+    const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(5);
+    expectToolFailedAction(out.stderr);
   });
 });
 
@@ -354,7 +357,7 @@ describe("cstack publish posts the waiting comments", () => {
     });
     const first = await run(env, ["--grace", "0"]);
     expect(first.code).toBe(5);
-    expect(first.out.stderr).toContain("cstack publish: All checks passed. The pull request is open, but 1 waiting comment(s) could not be posted. The next cstack publish posts them.\n- '#12': ");
+    expect(first.out.stderr).toContain("cstack publish: All checks passed. The pull request is open, but 1 waiting comment(s) could not be posted. Run `cstack publish --run 7` once more to post them. If they still fail, tell the user which waiting comments still wait.\n- '#12': ");
     expect(first.out.stderr).not.toContain("\u001b");
     expect(record(env).comments ?? []).toEqual([]);
     const second = await run(env, ["--grace", "0"]);

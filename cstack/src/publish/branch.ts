@@ -1,4 +1,5 @@
 import { runProgram, type ProgramOptions as Options } from "./program.js";
+import { publishCommand } from "./next-step.js";
 import { redact } from "./remote.js";
 
 export class PublishFailure extends Error {
@@ -35,12 +36,12 @@ export function remoteBranchHead(branch: string, options: Options): string | und
  * Pushes `HEAD` as the branch, only when the remote branch is missing or is an ancestor of `HEAD`.
  * Gives the pushed commit, or undefined when the remote already has `HEAD`.
  */
-export function pushBranch(branch: string, options: Options): string | undefined {
+export function pushBranch(branch: string, options: Options, next: { run: string; integration: "merge" | "rebase" }): string | undefined {
   const git = (args: string[]) => runProgram("git", args, options);
   const read = readHead(options);
   if ("error" in read) {
     throw new PublishFailure(
-      `git could not read HEAD before the push, so nothing was pushed. Check the repository, then run cstack publish again.\n${read.error}`,
+      `git could not read HEAD before the push, so nothing was pushed.\n${read.error}`,
       5,
     );
   }
@@ -53,13 +54,13 @@ export function pushBranch(branch: string, options: Options): string | undefined
     const ancestor = isAncestor(remote, options);
     if (typeof ancestor === "object") {
       throw new PublishFailure(
-        `git could not check whether the branch ${branch} on origin is part of your local branch, so nothing was pushed. Check the repository, then run cstack publish again.\n${ancestor.error}`,
+        `git could not check whether the branch ${branch} on origin is part of your local branch, so nothing was pushed.\n${ancestor.error}`,
         5,
       );
     }
     if (!ancestor) {
       throw new PublishFailure(
-        `The branch ${branch} on origin has a commit that your local branch does not have. cstack never forces a push, so nothing was pushed. Bring the remote commits into your branch first.`,
+        `The branch ${branch} on origin has a commit that your local branch does not have. cstack never forces a push, so nothing was pushed. Run \`git ${next.integration} origin/${branch}\` to bring the remote commits into your branch, then run ${publishCommand(next.run)} again.`,
         1,
       );
     }
@@ -98,7 +99,7 @@ export function updateBranch(target: string, integration: "merge" | "rebase", ru
   const ancestor = isAncestor(ref, options);
   if (typeof ancestor === "object") {
     throw new PublishFailure(
-      `git could not check whether ${target} is part of your branch before the update, so nothing was pushed and the branch did not change. Check the repository, then run cstack publish again.\n${ancestor.error}`,
+      `git could not check whether ${target} is part of your branch before the update, so nothing was pushed and the branch did not change.\n${ancestor.error}`,
       5,
     );
   }
@@ -107,7 +108,7 @@ export function updateBranch(target: string, integration: "merge" | "rebase", ru
   const start = readHead(options);
   if ("error" in start) {
     throw new PublishFailure(
-      `git could not read HEAD before the update onto ${target}, so nothing was pushed and the branch did not change. Check the repository, then run cstack publish again.\n${start.error}`,
+      `git could not read HEAD before the update onto ${target}, so nothing was pushed and the branch did not change.\n${start.error}`,
       5,
     );
   }

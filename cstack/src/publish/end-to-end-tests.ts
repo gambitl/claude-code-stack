@@ -1,5 +1,6 @@
 import type { TestCommands } from "../settings.js";
 import { lastLines, runTests } from "../test-run.js";
+import { publishCommand, settingsFileAction } from "./next-step.js";
 import { runProgram } from "./program.js";
 import { redact } from "./remote.js";
 
@@ -16,6 +17,7 @@ export type EndToEndResult =
  */
 export async function checkEndToEnd(o: {
   root: string;
+  run: string;
   commands: TestCommands | undefined;
   head: string;
   passedOn: string | undefined;
@@ -45,24 +47,24 @@ export async function checkEndToEnd(o: {
   if (run.timedOut) {
     return {
       kind: "refused",
-      message: `The integration and end-to-end tests reached their time limit of ${minutes} minute(s), so nothing was pushed. Raise testCommands.endToEndTimeoutMinutes in .cstack/settings.json if they need more time.\n${tail}`,
+      message: `The integration and end-to-end tests reached their time limit of ${minutes} minute(s), so nothing was pushed. ${settingsFileAction(o.run, "if the tests need more time, raise testCommands.endToEndTimeoutMinutes")}\n${tail}`,
     };
   }
   if (run.exitCode !== 0) {
-    return { kind: "refused", message: `The integration and end-to-end tests failed, so nothing was pushed. Fix them, commit, and run cstack publish again.\n${tail}` };
+    return { kind: "refused", message: `The integration and end-to-end tests failed, so nothing was pushed. Fix them, commit, and run ${publishCommand(o.run)} again.\n${tail}` };
   }
   const headNow = runProgram("git", ["rev-parse", "--verify", "HEAD"], { cwd: o.root });
   if (!headNow.ok) {
     return {
       kind: "tool failed",
-      message: `git could not read HEAD after the integration and end-to-end tests, so nothing was pushed. Check the repository, then run cstack publish again.\n${redact(headNow.stderr.trim())}`,
+      message: `git could not read HEAD after the integration and end-to-end tests, so nothing was pushed.\n${redact(headNow.stderr.trim())}`,
     };
   }
   const after = headNow.stdout.trim();
   if (after !== o.head) {
     return {
       kind: "refused",
-      message: `HEAD moved from ${short} to ${after.slice(0, 7)} while the integration and end-to-end tests ran, so the check does not cover the commit to push. Run cstack publish again. Nothing was pushed.`,
+      message: `HEAD moved from ${short} to ${after.slice(0, 7)} while the integration and end-to-end tests ran, so the check does not cover the commit to push. Run ${publishCommand(o.run)} again. Nothing was pushed.`,
     };
   }
   const diff = runProgram("git", ["diff", "--name-only", "-z", "HEAD", "--"], { cwd: o.root });
@@ -70,14 +72,14 @@ export async function checkEndToEnd(o: {
   if (!diff.ok) {
     return {
       kind: "tool failed",
-      message: `git could not list the tracked files that the integration and end-to-end tests changed, so nothing was pushed. Check the repository, then run cstack publish again.\n${redact(diff.stderr.trim())}`,
+      message: `git could not list the tracked files that the integration and end-to-end tests changed, so nothing was pushed.\n${redact(diff.stderr.trim())}`,
     };
   }
   const files = diff.stdout.split("\0").filter((f) => f !== "");
   if (files.length > 0) {
     return {
       kind: "refused",
-      message: `The integration and end-to-end tests changed these tracked files, so nothing was pushed: ${files.join(", ")}. Commit them or put them back, then run cstack publish again.`,
+      message: `The integration and end-to-end tests changed these tracked files, so nothing was pushed: ${files.join(", ")}. Commit them or put them back, then run ${publishCommand(o.run)} again.`,
     };
   }
   return { kind: "passed", line: `publish: integration and end-to-end tests: passed on commit ${short}`, pullRequestLine, commit: o.head };

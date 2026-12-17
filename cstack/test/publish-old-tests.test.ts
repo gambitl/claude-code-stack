@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runFolder } from "../src/run-state.js";
 import { isTestFile } from "../src/test-files.js";
-import { RUN_NAME, makePublishEnv, run, type PublishEnv } from "./helpers/publish-env.js";
+import { RUN_NAME, expectToolFailedAction, makePublishEnv, run, type PublishEnv } from "./helpers/publish-env.js";
 import { commitText, git } from "./helpers/repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
@@ -162,6 +162,9 @@ describe("cstack publish runs the old tests before the push", () => {
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(3);
     expect(out.stderr).toContain("cstack publish: a new or changed test needs checking on the old code, but the settings declare no per-case report, so cstack cannot see which case fails.");
+    expect(out.stderr).toContain("Ask the user for this change to .cstack/settings.json: add {report} to testCommands.file and \"report\": \"junit\" to testCommands.");
+    expect(out.stderr).toContain("Never edit that file yourself, because a branch that edits it needs a stop about security. Open that stop with `cstack report submit question --topic security --run 7`.");
+    expect(out.stderr).not.toMatch(/(?:^|\. )Add \{report\}/);
     expect(out.stderr).toContain("Nothing was pushed.");
     expect(ran(env)).toEqual([]);
     expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
@@ -177,6 +180,7 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(code).toBe(5);
     expect(out.stderr).toContain(`cstack publish: the old version of ${OLD} could not run, because it wrote no report that cstack can read:`);
     expect(out.stderr).toContain("Every file is back. Nothing was pushed.");
+    expectToolFailedAction(out.stderr);
     expect(readFileSync(join(env.repo, OLD), "utf8")).toBe(before);
     expect(existsSync(join(runFolder(env.repo, RUN_NAME), "publish-pending"))).toBe(false);
     expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
@@ -190,6 +194,7 @@ describe("cstack publish runs the old tests before the push", () => {
     const first = await run(env, ["--grace", "0"]);
     expect(first.code).toBe(5);
     expect(first.out.stderr).toContain("These test files do not match the branch after cstack removed the old versions:");
+    expect(first.out.stderr).toContain("If `cstack marker fix` refuses, tell the user, and name the marker ");
     expect(first.out.stderr).toContain(OLD);
     expect(existsSync(join(runFolder(env.repo, RUN_NAME), "publish-pending"))).toBe(true);
     expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
@@ -209,7 +214,7 @@ describe("cstack publish runs the old tests before the push", () => {
     const marker = join(runFolder(env.repo, RUN_NAME), "publish-pending");
     expect(first.out.stderr).toContain(OLD);
     expect(first.out.stderr).toContain(
-      `Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Until then, \`cstack publish\` refuses to run. Nothing was pushed.\n`,
+      `Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Until then, \`cstack publish\` refuses to run. If \`cstack marker fix\` refuses, tell the user, and name the marker ${marker} and these files. Nothing was pushed.\n`,
     );
     expect(first.out.stderr).not.toContain("git apply -R --recount");
     expect(first.out.stderr).not.toContain(`${marker}/files`);
@@ -223,7 +228,7 @@ describe("cstack publish runs the old tests before the push", () => {
     const { code, out } = await run(env, ["--grace", "0"]);
     expect(code).toBe(1);
     expect(out.stderr).toContain(`cstack publish: HEAD moved from ${before.slice(0, 7)} to `);
-    expect(out.stderr).toContain("while the old tests ran, so the check does not cover the commit to push. Run cstack publish again. Nothing was pushed.");
+    expect(out.stderr).toContain("while the old tests ran, so the check does not cover the commit to push. Run `cstack publish --run 7` again. Nothing was pushed.");
     expect(ran(env)).toEqual([OLD]);
     expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toEqual([]);
   });
@@ -311,6 +316,7 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(code).toBe(5);
     expect(out.stderr).toContain(`cstack publish: the test file ${SNAP}, with its snapshot \`${SNAP_FILE}\` in the version on the target branch, could not run, because it wrote no report that cstack can read:`);
     expect(out.stderr).toContain("Every file is back. Nothing was pushed.");
+    expectToolFailedAction(out.stderr);
   });
 
   it("runs a failing file once more, lets a case that fails and then passes through, and lists it as unstable in the body of the new pull request", async () => {

@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { targetRef } from "../branches.js";
 import { caseName, isTestFile } from "../test-files.js";
 import { PublishFailure, readHead } from "./branch.js";
+import { publishCommand, settingsFileAction, toolFailedAction } from "./next-step.js";
 import { homeForms, hideHome } from "./home-folder.js";
 import { redact } from "./remote.js";
 import type { TestCase } from "../junit-report.js";
@@ -101,6 +102,8 @@ export function listOldTests(root: string, targetBranch: string): OldTests {
 
 export interface CheckOldTestsOptions {
   root: string;
+  /** The name of the run, for the commands that a message names. */
+  run: string;
   /** The run folder, which `runFolder()` gives. */
   runDir: string;
   targetBranch: string;
@@ -118,7 +121,7 @@ const PREFIX = "cstack publish: ";
 const isFailure = (c: TestCase) => c.outcome === "failed" || c.outcome === "error";
 const stoppedBack = "cstack was stopped, and the test files are back as the branch has them. Nothing was pushed.";
 const notBack = (marker: string, files: string[]) =>
-  `These test files do not match the branch after cstack removed the old versions:\n${fileList(files)}Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Until then, \`cstack publish\` refuses to run. Nothing was pushed.\n`;
+  `These test files do not match the branch after cstack removed the old versions:\n${fileList(files)}Put them back before anything else. Run \`cstack marker fix\`, which puts the files back and removes the marker ${marker}. Until then, \`cstack publish\` refuses to run. If \`cstack marker fix\` refuses, tell the user, and name the marker ${marker} and these files. Nothing was pushed.\n`;
 
 /**
  * Runs the old version of each test file that the branch changed or deleted, on the new code.
@@ -129,7 +132,7 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
   const start = readHead({ cwd: root });
   if ("error" in start) {
     throw new PublishFailure(
-      `git could not read HEAD at the start of the check of the old tests, so nothing was pushed. Check the repository, then run cstack publish again.\n${start.error}`,
+      `git could not read HEAD at the start of the check of the old tests, so nothing was pushed.\n${start.error}`,
       5,
     );
   }
@@ -153,7 +156,7 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     return stopHere(
       "the settings declare no per-case report",
       3,
-      `${PREFIX}an old test needs checking, but the settings declare no per-case report, so cstack cannot see which case fails. Add {report} to testCommands.file and "report": "junit" to testCommands in .cstack/settings.json. Nothing was pushed.\n`,
+      `${PREFIX}an old test needs checking, but the settings declare no per-case report, so cstack cannot see which case fails. ${settingsFileAction(o.run, 'add {report} to testCommands.file and "report": "junit" to testCommands')} Nothing was pushed.\n`,
     );
   }
   const marker = join(o.runDir, "publish-pending");
@@ -184,10 +187,10 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
         words: { stoppedBack, notBack },
       });
       if (result.kind === "stopped") return stopHere("another marker stopped the check", result.code, "");
-      if (result.kind === "locked") return stopHere("the commit lock is held", 1, `${PREFIX}${result.message}\n`);
-      if (result.kind === "timed out") return stopHere("a git command did not end within its time limit", 5, `${PREFIX}${result.says} Every file is back. Nothing was pushed.\n`);
+      if (result.kind === "locked") return stopHere("the commit lock is held", 1, `${PREFIX}${result.message} Wait until that process ends, then run ${publishCommand(o.run)} again. Nothing was pushed.\n`);
+      if (result.kind === "timed out") return stopHere("a git command did not end within its time limit", 5, `${PREFIX}${result.says} Every file is back. Nothing was pushed. ${toolFailedAction(o.run)}\n`);
       if (result.kind === "does not apply") {
-        return stopHere("git cannot put back the old test files", 1, `${PREFIX}git cannot put back the old test files: ${result.says}\nNothing was applied, and nothing was pushed.\n`);
+        return stopHere("git cannot put back the old test files", 1, `${PREFIX}git cannot put back the old test files: ${result.says}\nNothing was applied, and nothing was pushed. Tell the user what git says.\n`);
       }
       if (result.kind === "not back") return stopHere("the test files are not back", 5, "");
       const run = result.run;
@@ -203,7 +206,7 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
           file.snapshot === undefined
             ? `the old version of ${file.file}`
             : `the test file ${file.file}, with its snapshot \`${file.snapshot}\` in ${file.version},`;
-        return stopHere(problem ?? "no report", 5, `${PREFIX}${said} could not run, because ${problem}. Every file is back. Nothing was pushed.\n`);
+        return stopHere(problem ?? "no report", 5, `${PREFIX}${said} could not run, because ${problem}. Every file is back. Nothing was pushed. ${toolFailedAction(o.run)}\n`);
       }
       reports.push(run.report.cases);
       if (!reports[0].some(isFailure)) break;
@@ -217,7 +220,7 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
   const end = readHead({ cwd: root });
   if ("error" in end) {
     throw new PublishFailure(
-      `git could not read HEAD at the end of the check of the old tests, so cstack cannot say whether HEAD moved. Every file is back. Nothing was pushed. Check the repository, then run cstack publish again.\n${end.error}`,
+      `git could not read HEAD at the end of the check of the old tests, so cstack cannot say whether HEAD moved. Every file is back. Nothing was pushed.\n${end.error}`,
       5,
     );
   }
@@ -226,7 +229,7 @@ export async function checkOldTests(o: CheckOldTestsOptions): Promise<{ exitCode
     return stopHere(
       "HEAD moved",
       1,
-      `${PREFIX}HEAD moved from ${head.slice(0, 7)} to ${after.slice(0, 7)} while the old tests ran, so the check does not cover the commit to push. Run cstack publish again. Nothing was pushed.\n`,
+      `${PREFIX}HEAD moved from ${head.slice(0, 7)} to ${after.slice(0, 7)} while the old tests ran, so the check does not cover the commit to push. Run ${publishCommand(o.run)} again. Nothing was pushed.\n`,
     );
   }
   if (record.runs.some((r) => r.failedTwice.length > 0)) record.result = "failed";
