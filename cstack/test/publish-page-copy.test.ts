@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { pageFolder, readStoredPage, storePage } from "../src/page/store.js";
-import { runFolder, type RunState } from "../src/run-state.js";
+import { readState, runFolder, writeState, type RunState } from "../src/run-state.js";
 import { slugOf } from "../src/publish/page-copy.js";
 import { COPY_NOTE, RUN_NAME, makePublishEnv, run, type PublishEnv } from "./helpers/publish-env.js";
 import { commitText, git } from "./helpers/repo.js";
@@ -160,42 +160,82 @@ describe("cstack publish writes no copy when it refuses", () => {
     noCopy(notYet);
   });
 
-  it("refuses a page that quotes the home folder of the person who runs it, another home folder, or the dashed form, and names the line", async () => {
-    const quotes: [string, (home: string) => string][] = [
-      ["the own home", (home) => `${home}/work/file.ts`],
-      ["another home", () => "/Users/jane/work/file.ts"],
-      ["a Linux home", () => "/home/jane/work"],
-      ["the dashed form", () => "-Users-jane-work-repo"],
-    ];
-    for (const [, quote] of quotes) {
-      const env = makePublishEnv({ page: (text, home) => text.replace("- The page replaces the plan file.", `- The page replaces the plan file, see ${quote(home)}.`) });
-      const { code, out } = await run(env, ["--checks-only"]);
-      expect(code).toBe(1);
-      expect(out.stderr).toMatch(/- the page, line \d+: `/);
-      expect(out.stderr).toContain("cstack page save <file> --run 7");
-      expect(out.stderr).toContain("`cstack publish --run 7` again");
-      noCopy(env);
+  const quoting = (quote: (home: string) => string) =>
+    makePublishEnv({ page: (text, home) => text.replace("- The page replaces the plan file.", `- The page replaces the plan file, see ${quote(home)}.`) });
+  // The settings file stays out of the commits, as a file that git does not track, so the branch keeps its commits.
+  const strict = (env: PublishEnv) => {
+    mkdirSync(join(env.repo, ".cstack"), { recursive: true });
+    writeFileSync(join(env.repo, ".cstack", "settings.json"), JSON.stringify({ version: 1, strictHomePaths: true }));
+    return env;
+  };
+  const refusedLine = async (env: PublishEnv) => {
+    const { code, out } = await run(env, ["--checks-only"]);
+    expect(code).toBe(1);
+    expect(out.stderr).toMatch(/- the page, line \d+: `/);
+    expect(out.stderr).toContain("cstack page save <file> --run 7");
+    expect(out.stderr).toContain("`cstack publish --run 7` again");
+    noCopy(env);
+    return out.stderr;
+  };
+
+  it("refuses a page that quotes the home folder of the person who runs it, and names the line", async () => {
+    const stderr = await refusedLine(quoting((home) => `${home}/work/file.ts`));
+    expect(stderr).not.toContain("strictHomePaths");
+  });
+
+  it("lets another home folder, such as /home/node/app, pass when strictHomePaths is not set", async () => {
+    for (const quote of ["/home/node/app", "/Users/jane/work/file.ts", "-Users-jane-work-repo"]) {
+      const env = quoting(() => quote);
+      expect((await run(env, ["--checks-only"])).code).toBe(0);
+      expect(copies(env)).toHaveLength(1);
+      expect(readFileSync(join(env.repo, copies(env)[0]), "utf8")).toContain(quote);
     }
   });
 
-  it("accepts the sample names user, someone and runner", async () => {
-    const env = makePublishEnv({ page: (text) => text.replace("- The page replaces the plan file.", "- See /Users/user/a, /home/someone/b and /Users/runner/c.") });
-    expect((await run(env, ["--checks-only"])).code).toBe(0);
-    expect(copies(env)).toHaveLength(1);
+  it("refuses another home folder and the dashed form when strictHomePaths is true, and names the setting", async () => {
+    for (const quote of ["/home/node/app", "/Users/jane/work/file.ts", "/home/jane/work", "-Users-jane-work-repo"]) {
+      const stderr = await refusedLine(strict(quoting(() => quote)));
+      expect(stderr).toContain("The setting `strictHomePaths` of `.cstack/settings.json` is true");
+    }
   });
 
-  it("refuses a visual and a reason of the line no new behaviour that hold a home folder path", async () => {
+  it("accepts the sample names user, someone and runner, also when strictHomePaths is true", async () => {
+    for (const mode of [(env: PublishEnv) => env, strict]) {
+      const env = mode(makePublishEnv({ page: (text) => text.replace("- The page replaces the plan file.", "- See /Users/user/a, /home/someone/b and /Users/runner/c.") }));
+      expect((await run(env, ["--checks-only"])).code).toBe(0);
+      expect(copies(env)).toHaveLength(1);
+    }
+  });
+
+  it("refuses a visual and a reason of the line no new behaviour that hold the home folder of the person who runs it", async () => {
     const withVisual = makePublishEnv({ page: (text) => text.replace("# Page: read the page", "# Page: read the page\n\n![A picture](chart.svg)") });
-    storeAgain(withVisual, (text) => text, [{ name: "chart.svg", bytes: Buffer.from("<svg><text>/Users/jane/secret</text></svg>") }]);
+    storeAgain(withVisual, (text) => text, [{ name: "chart.svg", bytes: Buffer.from(`<svg><text>${withVisual.home}/secret</text></svg>`) }]);
     const first = await run(withVisual, ["--checks-only"]);
     expect(first.code).toBe(1);
-    expect(first.out.stderr).toMatch(/- the visual `chart\.svg`, line 1: `\/Users\/jane\/secret`/);
+    expect(first.out.stderr).toMatch(/- the visual `chart\.svg`, line 1: `/);
     noCopy(withVisual);
-    const reason = makePublishEnv({ state: (s) => ({ ...s, noNewBehaviour: { reason: "The change is only in /home/jane/notes.", time: "2026-11-01T00:00:00.000Z" } }) });
+    const reason = makePublishEnv();
+    const state = readState(reason.repo, RUN_NAME) as RunState;
+    writeState(reason.repo, RUN_NAME, { ...state, noNewBehaviour: { reason: `The change is only in ${reason.home}/notes.`, time: "2026-11-01T00:00:00.000Z" } });
     const second = await run(reason, ["--checks-only"]);
     expect(second.code).toBe(1);
     expect(second.out.stderr).toContain('the reason of the line "no new behaviour"');
     noCopy(reason);
+  });
+
+  it("refuses a visual that holds another home folder only when strictHomePaths is true", async () => {
+    const visual = (env: PublishEnv) => {
+      storeAgain(env, (text) => text.replace("# Page: read the page", "# Page: read the page\n\n![A picture](chart.svg)"), [
+        { name: "chart.svg", bytes: Buffer.from("<svg><text>/Users/jane/secret</text></svg>") },
+      ]);
+      return env;
+    };
+    expect((await run(visual(makePublishEnv()), ["--checks-only"])).code).toBe(0);
+    const env = strict(visual(makePublishEnv()));
+    const { code, out } = await run(env, ["--checks-only"]);
+    expect(code).toBe(1);
+    expect(out.stderr).toMatch(/- the visual `chart\.svg`, line 1: `\/Users\/jane\/secret`/);
+    noCopy(env);
   });
 
   it("refuses when commitSubjectPattern does not accept the subject of the copy commit, and says what to ask the user", async () => {

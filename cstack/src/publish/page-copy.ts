@@ -69,12 +69,15 @@ export function planCopy(git: Git, root: string, state: RunState, title: string,
   return { path, exists, subject: `docs: ${exists ? "update" : "add"} the page of the run of ticket ${state.ticket}` };
 }
 
-/** Lists, for a text, each line that holds a path of a home folder, as `line <n>: <path>`. */
-function homeLines(text: string, forms: string[]): string[] {
+/**
+ * Lists, for a text, each line that holds a path of a home folder, as `line <n>: <path>`.
+ * It always finds the home folder of the current user. With `strict`, it also finds every other home folder except the sample names.
+ */
+function homeLines(text: string, forms: string[], strict: boolean): string[] {
   const own = forms.length > 0 ? matcher(forms) : () => undefined;
   const found: string[] = [];
   text.split("\n").forEach((line, index) => {
-    const shown = own(line) ?? findHomePaths(line)[0];
+    const shown = own(line) ?? (strict ? findHomePaths(line)[0] : undefined);
     if (shown !== undefined) found.push(`line ${index + 1}: \`${plain(shown)}\``);
   });
   return found;
@@ -83,14 +86,21 @@ function homeLines(text: string, forms: string[]): string[] {
 /**
  * Gives one refusal when the page, a visual of the page or the reason of the line "no new behaviour" holds a path of a home folder.
  * It reads the sources and not the HTML, because each SVG goes into the HTML in base64.
+ * `strict` is the setting `strictHomePaths`, which adds the rule of the sample names.
  */
-export function pageHomeProblems(runFolder: string, run: string, home: string | undefined, noNewBehaviour: string | undefined): string[] {
+export function pageHomeProblems(
+  runFolder: string,
+  run: string,
+  home: string | undefined,
+  noNewBehaviour: string | undefined,
+  strict: boolean,
+): string[] {
   const page = readStoredPage(runFolder);
   if (page === undefined) return [];
   const forms = homeForms(home);
   const places: string[] = [];
   const add = (where: string, text: string) => {
-    for (const found of homeLines(text, forms)) places.push(`  - ${where}, ${found}`);
+    for (const found of homeLines(text, forms, strict)) places.push(`  - ${where}, ${found}`);
   };
   add("the page", page);
   for (const [name, content] of readVisuals(runFolder, page)) {
@@ -99,8 +109,11 @@ export function pageHomeProblems(runFolder: string, run: string, home: string | 
   }
   if (noNewBehaviour !== undefined) add("the reason of the line \"no new behaviour\"", noNewBehaviour);
   if (places.length === 0) return [];
+  const rule = strict
+    ? " The setting `strictHomePaths` of `.cstack/settings.json` is true, so every home folder counts, except the sample names `user`, `someone` and `runner`."
+    : "";
   return [
-    `cstack publish keeps a copy of the page in the repository, so the page must hold no path of a home folder. These places hold one:\n${places.join("\n")}\nRemove each path from the page or the visual, and use a sample name such as \`user\`. Store the page again with \`cstack page save <file> --run ${run}\`. When the path is in the reason of the line "no new behaviour", tell the user, because only a new run can record that line again. Then run ${publishCommand(run)} again.`,
+    `cstack publish keeps a copy of the page in the repository, so the page must hold no path of a home folder.${rule} These places hold one:\n${places.join("\n")}\nRemove each path from the page or the visual, and use a sample name such as \`user\`. Store the page again with \`cstack page save <file> --run ${run}\`. When the path is in the reason of the line "no new behaviour", tell the user, because only a new run can record that line again. Then run ${publishCommand(run)} again.`,
   ];
 }
 

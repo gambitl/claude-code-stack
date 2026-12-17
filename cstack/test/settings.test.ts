@@ -63,6 +63,7 @@ describe("readSettings results", () => {
       forbiddenTools: [],
       testCommands: undefined,
       review: { agent: "claude", model: "opus" },
+      strictHomePaths: false,
     });
     expect(Object.values(s.sources).every((v) => v === "default")).toBe(true);
   });
@@ -75,6 +76,7 @@ describe("readSettings results", () => {
       testCommands: { all: "npm test", file: "npm test -- {file}" },
       review: { agent: "codex", model: "gpt-5" },
       commitSubjectPattern: "^x",
+      strictHomePaths: true,
     };
     const s = readSettings(repo(full));
     const { version: _v, ...expected } = full;
@@ -106,6 +108,31 @@ describe("readSettings commitSubjectPattern", () => {
     expect(e.problems).toHaveLength(1);
     expect(e.problems[0].path).toBe("commitSubjectPattern");
     expect(e.problems[0].text).toBe("must be a string that holds a regular expression, not 3");
+  });
+});
+
+describe("readSettings strictHomePaths", () => {
+  it("reads true and false from the file, marked as from the file", () => {
+    for (const value of [true, false]) {
+      const s = readSettings(repo({ version: 1, strictHomePaths: value }));
+      expect(s.values.strictHomePaths).toBe(value);
+      expect(s.sources.strictHomePaths).toBe("file");
+    }
+  });
+  it("is false, marked as the default, when the file does not hold it", () => {
+    const s = readSettings(repo({ version: 1 }));
+    expect(s.values.strictHomePaths).toBe(false);
+    expect(s.sources.strictHomePaths).toBe("default");
+  });
+  it("refuses a value that is not true or false, and says what to write", () => {
+    for (const value of ["true", 1, null]) {
+      const e = refusal(repo({ version: 1, strictHomePaths: value }));
+      expect(e.problems).toHaveLength(1);
+      expect(e.problems[0].path).toBe("strictHomePaths");
+      expect(e.problems[0].text).toContain(`must be true or false, not ${JSON.stringify(value)}.`);
+      expect(e.problems[0].text).toContain("Write true to refuse every home folder path in the page of a run except the sample names user, someone and runner.");
+      expect(e.problems[0].text).toContain("Write false, or remove the key, to refuse only the home folder of the person who runs cstack");
+    }
   });
 });
 

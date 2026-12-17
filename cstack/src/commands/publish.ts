@@ -148,7 +148,7 @@ function brokenRules(root: string, run: LocatedRun, pageText: string | undefined
     }
   }
 
-  problems.push(...pageHomeProblems(run.folder, run.run, deps.env ? deps.env.HOME : homedir(), noNewBehaviour?.reason));
+  problems.push(...pageHomeProblems(run.folder, run.run, deps.env ? deps.env.HOME : homedir(), noNewBehaviour?.reason, readSettings(root).values.strictHomePaths));
 
   if (branch !== undefined) {
     const current = git(["symbolic-ref", "--short", "-q", "HEAD"]);
