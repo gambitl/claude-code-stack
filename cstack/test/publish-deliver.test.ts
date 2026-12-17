@@ -30,7 +30,7 @@ describe("cstack publish ends the deliver phase", () => {
 
   it("keeps the first end when a second publish exits with 0", async () => {
     const env = makePublishEnv({
-      state: (state): RunState => ({ ...state, phases: { deliver: { doneAt: "2026-01-01T00:00:00.000Z" } } }),
+      state: (state): RunState => ({ ...state, phases: { ...state.phases, deliver: { doneAt: "2026-01-01T00:00:00.000Z" } } }),
     });
     const { code } = await run(env, ["--checks-only"]);
     expect(code).toBe(0);
