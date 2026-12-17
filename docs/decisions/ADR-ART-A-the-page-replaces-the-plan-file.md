@@ -49,7 +49,9 @@ Each time `cstack publish` runs, it builds the HTML file from the stored page an
 
 It commits the file with a `docs` commit, only when the content changed, and then it pushes as usual. It does the same with `--checks-only`, without the push. It writes the copy after every check has passed and just before the push, so a refusal never leaves a copy behind.
 
-The copy is the same HTML file as the one of `cstack page html`, with the same safety rules. It holds no link to the pull request, because the link exists only after the first push and would force a second commit. `cstack publish` refuses to go on when the page, a visual or the reason of the line "no new behaviour" holds a path of a home folder, because the public text test reads every file under `docs/plans/`.
+The copy is the same HTML file as the one of `cstack page html`, with the same safety rules. It holds no link to the pull request, because the link exists only after the first push and would force a second commit. `cstack publish` refuses to go on when the page, a visual or the reason of the line "no new behaviour" holds the path of the home folder of the current user. It finds the same forms of that folder as the check of the commits of the push.
+
+The maintainer decided on 2026-12-17 that the stricter rule depends on each repository. A repository turns it on with the setting `strictHomePaths` of `.cstack/settings.json`, which is off by default. With it, `cstack publish` refuses every home folder path, except the sample names `user`, `someone` and `runner`. This is the rule of the public text test of this repository, which reads every file under `docs/plans/`, and both use the same function. Without the setting, a page in another repository can quote a path such as `/home/node/app`. This repository asks for the strict rule. The maintainer adds the setting to its settings file once version 0.9.0 is installed, because an older `cstack` refuses a key that it does not know. Until then, the public text test still refuses such a path in CI.
 
 ### Where the page lives
 
