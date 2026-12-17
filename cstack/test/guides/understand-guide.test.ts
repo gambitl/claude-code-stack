@@ -61,6 +61,29 @@ describe("the template of the page", () => {
     expect(page.pullRequest).toBe("not yet");
   });
 
+  it("holds no form that cstack page save explains in full or that another guide holds, and keeps the three forms of a source", () => {
+    for (const gone of [
+      "Title: <title>",
+      '"- <the decision>"',
+      "The three places at the end",
+      "from the brief of the run",
+      "from the coordinator",
+      "Never copy a secret",
+      "never goes into the pull request",
+      "Write the word none",
+      "closing reference",
+    ]) {
+      expect(template, gone).not.toContain(gone);
+    }
+    for (const kept of [
+      '- `<path from the repository root>`, line <n>: "<the text of that line, copied as it is>"',
+      "- the ticket <key>",
+      "- the user, on <YYYY-MM-DD>",
+    ]) {
+      expect(template, kept).toContain(kept);
+    }
+  });
+
   it("holds the free parts that the run fills", () => {
     for (const heading of ["What the ticket asks", "Comments that matter", "Rules of the brief", "Approach", "Questions for a person outside the run"]) {
       expect(template).toContain(`## ${heading}\n`);
