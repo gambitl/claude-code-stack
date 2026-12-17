@@ -153,6 +153,7 @@ As the maintainer, I want version 0.9.0 released and run twice on the comparison
 4. Three new rules of the hook: install commands, Orca workers, and the roles that launch the review and save the page (US-3, US-4 and US-5).
 5. The removal of the prose that `cstack` carries, the single place for each duplicated rule, and the rule in the conventions file (US-6).
 6. A release, runs 11 and 12, and ADR-CCR-C (US-7).
+7. The copy of the page of the run: `cstack publish` commits it as an HTML file in `docs/plans/` and says its path, so that the page does not disappear when the run ends (ticket #318).
 
 **Out of scope:**
 

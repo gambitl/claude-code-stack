@@ -79,7 +79,7 @@ As the maintainer, I want one short page to hold the approach of a run, so that 
 - AC5: `cstack` builds one HTML file for the maintainer from the page and its visuals, and it prints its path. The text stays the agent's own, and `cstack` only lays it out. A small markdown converter written for `cstack` does the work, with no new runtime dependency.
 - AC6: The HTML file escapes all text of the page. It shows an SVG file as an image, which can never run a script or load anything. It shows a sketch in a sandboxed frame, which cannot run a script. A Content Security Policy at the top of the file forbids every script and every network access.
 - AC7: The page is written in the language of the conversation. The text of the pull request is written in the records language of the settings, which is English by default.
-- AC8: A run no longer writes a file in `docs/plans/`. The plans already there stay as they are.
+- AC8: A run no longer writes a plan file in `docs/plans/`. The plans already there stay as they are. Since 2026-12-17, `cstack publish` still commits one HTML copy of the page there, as [ADR-ART-A](../decisions/ADR-ART-A-the-page-replaces-the-plan-file.md) says.
 - AC (negative): A ticket whose text holds a `<script>` tag shows that tag as plain text on the page, and the page runs no script. A visual that holds a script cannot run it either.
 - AC (negative): `cstack` refuses a page whose fixed places do not have their expected form, and it names the place.
 
