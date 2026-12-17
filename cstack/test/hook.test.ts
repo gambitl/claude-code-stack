@@ -6,6 +6,7 @@ import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { quote } from "../src/settings.js";
 import { cstackVersion, runFolder, writeCurrentRun } from "../src/run-state.js";
+import type { Answer, KnownRole, RuleResult } from "../src/hook/rule.js";
 
 function repository(): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "cstack-hook-")));
@@ -431,6 +432,16 @@ describe("cstack hook pre-tool-use", () => {
         expect(a.hookSpecificOutput.permissionDecision).toBe("ask");
         expect(reasonOf(a)).toContain("Its rule t gave an answer that cstack does not know.");
       }
+    });
+    it("refuses an otherAgent that is not a deny at compile time", () => {
+      const deny: Answer = { decision: "deny", reason: "x" };
+      const rows: Record<KnownRole, Answer> = { "main session": deny, builder: deny, "CTO advisor": deny, "independent reviewer": deny, "plugin helper": deny };
+      // @ts-expect-error otherAgent can only be a "deny", so npm run typecheck fails if the type accepts an "allow".
+      const allow: RuleResult = { byRole: rows, otherAgent: { decision: "allow" } };
+      // @ts-expect-error otherAgent can only be a "deny", so npm run typecheck fails if the type accepts an "ask".
+      const ask: RuleResult = { byRole: rows, otherAgent: { decision: "ask", reason: "x" } };
+      const refuse: RuleResult = { byRole: rows, otherAgent: { decision: "deny", reason: "x" } };
+      expect([allow, ask, refuse]).toHaveLength(3);
     });
     it("uses the answer of a table whose rows all agree when the role is unknown", async () => {
       const same = { decision: "deny", reason: "same" };
