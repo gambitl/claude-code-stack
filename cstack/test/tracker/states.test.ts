@@ -51,6 +51,9 @@ describe("checkStateName", () => {
     expect(() => checkStateName("github", "done")).toThrow(RefusedArgumentError);
     expect(() => checkStateName("github", "done")).toThrow(/in progress, in review/);
   });
+  it("tells the reader to run the command again with one of the offered names", () => {
+    expect(() => checkStateName("github", "done")).toThrow(/Run the same command again with one of them\./);
+  });
   it("refuses a name the tracker does not offer, and lists the offered names", () => {
     expect(() => checkStateName("jira", "Nope", ["To Do", "Done"])).toThrow(/To Do, Done/);
     expect(() => checkStateName("linear", "Done", ["To Do", "Done"])).not.toThrow();

@@ -37,6 +37,6 @@ export function forgeStateKind(issue: { open: boolean; labels: string[] }): Stat
 export function checkStateName(tracker: TrackerName, stateName: string, offered: readonly string[] = []): void {
   const names: readonly string[] = tracker === "github" || tracker === "gitlab" ? FORGE_STATE_NAMES : offered;
   if (!names.includes(stateName)) {
-    throw new RefusedArgumentError(`"${stateName}" is not a state of ${tracker}. The offered names are: ${names.join(", ")}.`);
+    throw new RefusedArgumentError(`"${stateName}" is not a state of ${tracker}. The offered names are: ${names.join(", ")}. Run the same command again with one of them.`);
   }
 }
