@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { next } from "../src/commands/next.js";
 import { readState, type RunState } from "../src/run-state.js";
 import { RUN_NAME, makePublishEnv, run, type PublishEnv } from "./helpers/publish-env.js";
-import { collect } from "./helpers/repo.js";
+import { collect, git } from "./helpers/repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
 vi.setConfig({ testTimeout: 30_000 });
@@ -13,8 +13,29 @@ const deliver = (env: PublishEnv) => readState(env.repo, RUN_NAME)?.phases.deliv
 const stateText = (env: PublishEnv) => JSON.stringify(readState(env.repo, RUN_NAME));
 
 describe("cstack publish ends the deliver phase", () => {
-  it("writes the end after --checks-only with the time of its clock", async () => {
+  it("keeps the deliver phase open after --checks-only in a repository with a forge, and a push ends it", async () => {
     const env = makePublishEnv();
+    const { code, out } = await run(env, ["--checks-only"]);
+    expect(code).toBe(0);
+    expect(out.stdout).toContain("The deliver phase stays open until `cstack publish` pushes the branch");
+    expect(deliver(env)?.doneAt).toBeUndefined();
+    env.scenario(created);
+    expect((await run(env, ["--grace", "0"])).code).toBe(0);
+    expect(deliver(env)?.doneAt).toMatch(/^2026-11-19T12:/);
+  });
+
+  it("writes the end after --checks-only when origin has no host, with the time of its clock", async () => {
+    const env = makePublishEnv();
+    git(env.repo, "config", "remote.origin.url", env.bare);
+    const { code, out } = await run(env, ["--checks-only"]);
+    expect(code).toBe(0);
+    expect(out.stdout).not.toContain("stays open");
+    expect(deliver(env)?.doneAt).toBe(new Date(env.clock.value).toISOString());
+  });
+
+  it("writes the end after --checks-only when origin is not set", async () => {
+    const env = makePublishEnv();
+    git(env.repo, "remote", "remove", "origin");
     const { code } = await run(env, ["--checks-only"]);
     expect(code).toBe(0);
     expect(deliver(env)?.doneAt).toBe(new Date(env.clock.value).toISOString());
