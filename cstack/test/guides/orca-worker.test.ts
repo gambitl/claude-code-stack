@@ -28,8 +28,10 @@ describe("an Orca worker sends each stop to the coordinator", () => {
     expect(orcaWorkerSentences(read("check.md"))).toEqual([]);
   });
 
-  it("coordinator-questions.md defines an Orca worker and the answer that counts", () => {
-    expect(read("coordinator-questions.md")).toContain(DEFINES);
+  it("coordinator-questions.md starts with the reader and no longer defines an Orca worker", () => {
+    const t = read("coordinator-questions.md");
+    expect(t.split("\n").slice(1).join("\n").trimStart()).toMatch(/^You read this guide when this session is an Orca worker/);
+    expect(t).not.toContain(DEFINES);
   });
 });
 
@@ -166,9 +168,9 @@ describe("the guide coordinator-questions", () => {
     );
   });
 
-  it("records an answer with cstack report submit answer and names no plan file, approval gate or question round", () => {
+  it("no longer records an answer here and names no plan file, approval gate or question round", () => {
     const t = text();
-    expect(t).toContain("Record it with `cstack report submit answer --run <run name>`");
+    expect(t).not.toContain("Record it with `cstack report submit answer");
     for (const old of ["plan file", "approval gate", "question round", "Non-blocking questions", "I will do this unless you say no"]) {
       expect(t, old).not.toContain(old);
     }
