@@ -463,7 +463,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
       return 0;
     } catch (error) {
       if (!(error instanceof PublishFailure)) throw error;
-      io.stderr(`cstack publish: ${error.message}\n${error.exitCode === 5 ? `${toolFailedAction(run.run)}\n` : ""}${summary(record, madeNow)}`);
+      io.stderr(`cstack publish: ${error.message}\n${error.exitCode === 5 && !error.ownAction ? `${toolFailedAction(run.run)}\n` : ""}${summary(record, madeNow)}`);
       return error.exitCode;
     }
   } catch (error) {

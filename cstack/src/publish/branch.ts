@@ -3,9 +3,14 @@ import { publishCommand } from "./next-step.js";
 import { redact } from "./remote.js";
 
 export class PublishFailure extends Error {
+  /**
+   * `ownAction` is true when the message already says what to do. Then `publish()` does not add the action of exit code 5,
+   * which tells the agent to run the command once more.
+   */
   constructor(
     message: string,
     readonly exitCode: number,
+    readonly ownAction = false,
   ) {
     super(message);
   }
@@ -128,7 +133,7 @@ export function updateBranch(target: string, integration: "merge" | "rebase", ru
       ? `Then git could not read HEAD after the abort, so cstack cannot say whether the branch is as it was. Check it with git status.\n${after.error}`
       : restored
         ? "The branch is as it was."
-        : `The branch could not be put back on ${before}. Do not resolve the conflicting files. Run \`git status\`, and tell the user that the branch is no longer on that commit.`;
+        : `The branch could not be put back on ${before}.${files.length > 0 ? " Do not resolve the conflicting files." : ""} Run \`git status\`, and tell the user that the branch is no longer on that commit.`;
   const code = "error" in after ? 5 : 8;
   if (files.length > 0) {
     throw new PublishFailure(
@@ -137,5 +142,6 @@ export function updateBranch(target: string, integration: "merge" | "rebase", ru
       code,
     );
   }
-  throw new PublishFailure(`Updating the branch onto ${target} with ${integration} failed: ${redact(done.stderr.trim())} ${state}`, 5);
+  // A branch that is no longer on its commit must not be published again, so the message keeps its own action.
+  throw new PublishFailure(`Updating the branch onto ${target} with ${integration} failed: ${redact(done.stderr.trim())} ${state}`, 5, !("error" in after) && !restored);
 }
