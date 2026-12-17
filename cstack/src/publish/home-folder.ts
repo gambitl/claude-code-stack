@@ -25,7 +25,7 @@ export function homeForms(home: string | undefined): string[] {
   return forms.filter((form) => form !== "" && form !== "/");
 }
 
-const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // Control characters could move the cursor or hide text in a terminal.
 export const plain = (text: string) => text.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
 

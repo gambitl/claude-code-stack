@@ -4,11 +4,12 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { targetRef } from "../branches.js";
 import { commitLockPath, withCommitLock } from "../commit-lock.js";
+import { localTime } from "../local-time.js";
 import { readStoredPage } from "../page/store.js";
 import { readVisuals } from "../page/run-html.js";
 import type { RunState } from "../run-state.js";
 import { PublishFailure } from "./branch.js";
-import { homeForms, matcher, plain } from "./home-folder.js";
+import { escapeRegex, homeForms, matcher, plain } from "./home-folder.js";
 import { findHomePaths } from "./home-paths.js";
 import { publishCommand } from "./next-step.js";
 import type { ProgramResult } from "./program.js";
@@ -38,13 +39,7 @@ export function slugOf(title: string): string {
 }
 
 /** The local date of the clock, as `YYYY-MM-DD`. */
-function localDate(ms: number): string {
-  const d = new Date(ms);
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-}
-
-const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const localDate = (ms: number) => localTime(new Date(ms)).slice(0, 10);
 
 export interface CopyPlan {
   /** The path of the copy, from the root of the repository. */
