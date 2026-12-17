@@ -1,6 +1,6 @@
 # ADR-PVL-D: The shape of a hook rule
 
-Status: accepted, 2026-12-05. Ticket #263 changed it in part on 2026-12-16. The known roles are now the main session and a helper of the plugin, and the rule about `git push` gives one answer to every caller.
+Status: accepted, 2026-12-05. Ticket #263 changed it in part on 2026-12-16. The rule about `git push` gives one answer to every caller. Ticket #300 changed it in part on 2026-12-17. There are now five known roles, and a table can refuse an unknown agent with `otherAgent`. ADR-CCR-B explains why.
 Ticket: https://github.com/gambitl/claude-code-stack/issues/145
 
 ## Context
@@ -62,3 +62,11 @@ The command writes the trace of the hook. It does so after it has read and parse
 A trace that cannot be written makes the hook ask, as a log that cannot be written does. The main session gets an "ask". A sub-agent whose permission mode cannot show a prompt gets a "deny". The hook still judges the call and repeats the answer of the rule in its reason. It then tries to add the answer to the log under the rule `guard`.
 
 The rule `run-records` is the first rule that resolves a path. It keeps `check` synchronous with `realpathSync.native`, and it resolves the longest part of the path that exists, so a file that does not exist yet is handled.
+
+## Amendment of 2026-12-17, ticket #300
+
+The known roles are now five: the main session, the builder, the CTO advisor, the independent reviewer and another helper of the plugin. `roleOf()` reads the first four from the exact `agent_type`. A table names all five rows, so the compiler shows each rule that must decide for the new roles. A rule still never receives the role or the agent type.
+
+A table can also hold an optional `otherAgent`. It is a refusal, which means a "deny" with a string reason and an optional string quote. When the role is unknown and the table holds `otherAgent`, `judge()` uses it. Without `otherAgent`, `judge()` still asks, unless every row agrees. An `otherAgent` that is not such a refusal counts as an unknown answer, which is an "ask". So an unknown agent never gets a looser answer than an "ask".
+
+The hook also runs before each launch of a sub-agent now. ADR-CCR-B records these changes and the rules that use them.
