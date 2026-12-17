@@ -16,6 +16,7 @@ import {
   createGithubPullRequest,
   createGitlabMergeRequest,
   detectForge,
+  readOrigin,
   editGithubBody,
   editGitlabBody,
   type ForgeKind,
@@ -90,6 +91,12 @@ function brokenRules(root: string, run: LocatedRun, pageText: string | undefined
   const git = (args: string[], maxBuffer?: number) => runProgram("git", args, { cwd: root, env: deps.env, maxBuffer });
   const problems: string[] = [];
   const { branch, targetBranch: target, noNewBehaviour } = run.state;
+
+  if (!isDone(run.state, "build")) {
+    problems.push(
+      `The build phase of the run ${run.run} is still open, so nothing was pushed. Close it with \`cstack next --done build --run ${run.run}\`, as \`cstack guide build\` says, then run \`cstack publish --run ${run.run}\` again.`,
+    );
+  }
 
   for (const stop of (run.state.stops ?? []).filter((s) => s.answer === undefined)) {
     problems.push(
@@ -360,8 +367,11 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         return fresh.exitCode;
       }
       if (checksOnly || detected === undefined) {
-        io.stdout("cstack publish: the checks are done. Nothing was pushed, because of --checks-only.\n");
-        recordDelivered(run, deps);
+        const forgeless = readOrigin(located.root, deps.env).remote === undefined;
+        io.stdout(
+          `cstack publish: the checks are done. Nothing was pushed, because of --checks-only.${forgeless ? "" : " The deliver phase stays open until `cstack publish` pushes the branch."}\n`,
+        );
+        if (forgeless) recordDelivered(run, deps);
         return 0;
       }
       const forge = detected;

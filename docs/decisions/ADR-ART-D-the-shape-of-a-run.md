@@ -103,3 +103,9 @@ Ticket #262 makes the lead session run the understand, check and deliver phases.
 A run takes longer from the builder's report to the push when a missed stop changes a decision. The review runs again in that case.
 
 When the prompts of the executor and the implementers go, the hook no longer meets these two roles.
+
+## Amendment of 2026-12-17, ticket #298
+
+`cstack publish` now refuses with exit code 1 while the build phase of the run is open. It does so with and without `--checks-only`. The message names `cstack next --done build --run <run name>`. A run state that 0.8.0 wrote with a closed build still publishes, because the check reads the same `doneAt` date that `cstack next` already wrote.
+
+The sentence "The phase ends when `cstack publish` exits with 0" now holds with one exception. With `--checks-only`, `cstack publish` ends the deliver phase only when `origin` has no host, so in a repository without a forge. In a repository with a forge, a trial of the checks leaves the phase open, and the later push ends it. Otherwise a trial before the push would stop the minutes that `cstack measure` counts too early.

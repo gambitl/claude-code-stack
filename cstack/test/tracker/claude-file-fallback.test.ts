@@ -1,7 +1,8 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { trackerTemplatePath } from "../../src/commands/tracker-common.js";
 import { trackerMove } from "../../src/commands/tracker-move.js";
 import { trackerList } from "../../src/commands/tracker-list.js";
 import { trackerRead } from "../../src/commands/tracker-read.js";
@@ -28,9 +29,36 @@ describe("cstack tracker read with no client", () => {
     const { calls, out, io, deps } = setup();
     expect(await trackerRead(["#7"], io, deps)).toBe(4);
     expect(calls.filter((c) => !c.startsWith("git "))).toEqual(["gh auth status --hostname github.com"]);
-    expect(out.stderr).toContain("cstack-tracker/1");
-    expect(out.stderr).toContain("--from-file");
+    const template = trackerTemplatePath();
+    expect(existsSync(template)).toBe(true);
+    expect(out.stderr).toContain(
+      `Read the ticket with your own connection. Write it into a file in the format cstack-tracker/1, as the template ${template} shows. Then run the same command again with --from-file <file>.`,
+    );
+    expect(out.stderr).not.toContain("Ask Claude");
     expect(out.stdout).toBe("");
+  });
+
+  it("prints the same action when Orca is not installed for a Jira read", async () => {
+    const { out, io, deps } = setup();
+    expect(await trackerRead(["EXA-1", "--tracker", "jira"], io, deps)).toBe(4);
+    expect(out.stderr).toContain("Orca cannot reach jira.");
+    expect(out.stderr).toContain(`as the template ${trackerTemplatePath()} shows. Then run the same command again with --from-file <file>.`);
+  });
+
+  it("prints the same action when gh is missing", async () => {
+    const { out, io, deps } = setup();
+    const run: Runner = async (command, args, cwd) => (command === "gh" ? { kind: "missing" } : deps.run(command, args, cwd));
+    expect(await trackerRead(["#7"], io, { ...deps, run })).toBe(4);
+    expect(out.stderr).toContain(`as the template ${trackerTemplatePath()} shows. Then run the same command again with --from-file <file>.`);
+  });
+
+  it("tells a list to add the key group with the exact group", async () => {
+    const { out, io, deps } = setup();
+    expect(await trackerList(["--milestone", "C1"], io, deps)).toBe(4);
+    expect(out.stderr).toContain(
+      `Read the tickets of the group with your own connection. Write them into a file in the format cstack-tracker/1, as the template ${trackerTemplatePath()} shows. Add the key "group" with the exact value {"milestone":"C1"}, because cstack refuses a list file without it or with another group. Then run the same command again with --from-file <file>.`,
+    );
+    expect(out.stderr).not.toContain("Ask Claude");
   });
 
   it("prints the ticket from --from-file as JSON, with no client call", async () => {

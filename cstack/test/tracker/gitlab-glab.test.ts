@@ -188,7 +188,10 @@ describe("gitlabGlabTracker moveState", () => {
     });
     const err = await gitlabGlabTracker(runner, "/root").moveState("#7", "in progress").catch((e) => e);
     expect(err.exitCode).toBe(1);
-    expect(err.message).toContain(`glab label create --name "in progress" -R ${R}`);
+    expect(err.message).toBe(
+      `The label "in progress" does not exist in ${R}, so cstack did not move the ticket. Never create a label yourself. Give the user this command, which creates it: glab label create --name "in progress" -R ${R}. Then go on without the move.`,
+    );
+    expect(err.message).not.toContain("To create it, run");
     expect(glab().some((c) => c.startsWith("glab issue update"))).toBe(false);
   });
 
