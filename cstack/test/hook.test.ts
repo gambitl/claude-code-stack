@@ -1443,4 +1443,87 @@ describe("cstack hook pre-tool-use", () => {
       }
     });
   });
+
+  describe("who launches the review and saves the page", () => {
+    const MAIN = {};
+    const BUILDER = { agent_type: "resolve-issue:builder", agent_id: "b", permission_mode: "auto" };
+    const CTO = { agent_type: "resolve-issue:cto-review", agent_id: "c", permission_mode: "auto" };
+    const REVIEWER = { agent_type: "resolve-issue:pr-reviewer", agent_id: "r", permission_mode: "auto" };
+    const HELPER = { agent_type: "general-purpose", agent_id: "h", permission_mode: "auto" };
+    const COMMON = "If you cannot go on without it, stop and report the refusal, and do not try another form of the command.";
+    async function call(tool: string, input: Record<string, unknown>, fields: Record<string, unknown>) {
+      const { hookPreToolUse } = await load();
+      const { RULES } = await import("../src/hook/rules.js");
+      const { out, io } = capture();
+      const raw = Buffer.from(JSON.stringify({ tool_name: tool, tool_input: input, ...fields }));
+      await hookPreToolUse([], io, { cwd: runRepository(), readInput: async () => raw, rules: RULES });
+      return out.stdout === "" ? undefined : (JSON.parse(out.stdout) as ReturnType<typeof answer>).hookSpecificOutput;
+    }
+    const launch = (subagent_type: string, fields: Record<string, unknown>) => call("Agent", { subagent_type, prompt: "review" }, fields);
+    const shell = (command: string, fields: Record<string, unknown>) => call("Bash", { command }, fields);
+    const QUOTED = "It matched this part of the command";
+
+    it("refuses the independent review from the builder, with a reason that holds no quote", async () => {
+      const a = await launch("resolve-issue:pr-reviewer", BUILDER);
+      expect(a?.permissionDecision).toBe("deny");
+      expect(a?.permissionDecisionReason).toContain("only the main session launches the independent review");
+      expect(a?.permissionDecisionReason).toContain(COMMON);
+      expect(a?.permissionDecisionReason).not.toContain(QUOTED);
+    });
+
+    it("lets the main session launch the independent review", async () => {
+      expect(await launch("resolve-issue:pr-reviewer", MAIN)).toBeUndefined();
+    });
+
+    it("refuses the independent review in every form from every sub-agent, and never asks", async () => {
+      const forms: [string, Record<string, unknown>][] = [
+        ["Agent", { subagent_type: "resolve-issue:pr-reviewer" }],
+        ["Agent", { subagent_type: " Resolve-Issue:PR-Reviewer " }],
+        ["Bash", { command: 'claude -p --agent resolve-issue:pr-reviewer "review"' }],
+        ["Bash", { command: "claude --agent=resolve-issue:pr-reviewer" }],
+        ["Bash", { command: "cd x && /usr/local/bin/claude --agent ' Resolve-Issue:PR-Reviewer '" }],
+      ];
+      for (const fields of [BUILDER, HELPER, CTO, REVIEWER]) {
+        for (const [tool, input] of forms) {
+          const a = await call(tool, input, fields);
+          expect(a?.permissionDecision).toBe("deny");
+          expect(a?.permissionDecisionReason).toContain("only the main session launches the independent review");
+          expect(a?.permissionDecisionReason.includes(QUOTED)).toBe(tool === "Bash");
+        }
+      }
+      expect(await shell("claude --agent resolve-issue:pr-reviewer", MAIN)).toBeUndefined();
+    });
+
+    it("quotes the claude command of a refused Bash call", async () => {
+      const a = await shell("claude -p --agent resolve-issue:pr-reviewer review", BUILDER);
+      expect(a?.permissionDecisionReason.endsWith(`${QUOTED}: ${quote("claude -p --agent resolve-issue:pr-reviewer review")}.`)).toBe(true);
+    });
+
+    it("lets the builder launch another agent type, a review of its own included", async () => {
+      for (const type of ["general-purpose", "Explore"]) expect(await launch(type, BUILDER)).toBeUndefined();
+      expect(await shell("claude -p --agent Explore 'review this risky change'", BUILDER)).toBeUndefined();
+      expect(await shell("claude --agent resolve-issue:pr-reviewer-x", BUILDER)).toBeUndefined();
+      expect(await shell("echo claude --agent resolve-issue:pr-reviewer", BUILDER)).toBeUndefined();
+    });
+
+    it("lets the main session and the builder save the page, and refuses the others with a quote", async () => {
+      const save = "cstack page save /tmp/x/page.md --run '#12'";
+      for (const fields of [MAIN, BUILDER]) expect(await shell(save, fields)).toBeUndefined();
+      for (const fields of [CTO, REVIEWER, HELPER]) {
+        const a = await shell(save, fields);
+        expect(a?.permissionDecision).toBe("deny");
+        expect(a?.permissionDecisionReason).toContain("only the main session and the builder save the page");
+        expect(a?.permissionDecisionReason).toContain("final report");
+        expect(a?.permissionDecisionReason).toContain(COMMON);
+        expect(a?.permissionDecisionReason).toContain(QUOTED);
+      }
+    });
+
+    it("refuses a page save after cd, with a path to cstack, for the CTO advisor", async () => {
+      const a = await shell("cd x && /usr/local/bin/cstack page save f", CTO);
+      expect(a?.permissionDecision).toBe("deny");
+      expect(await shell("cstack page list", CTO)).toBeUndefined();
+      expect(await shell("cstack report submit independent-review", CTO)).toBeUndefined();
+    });
+  });
 });
