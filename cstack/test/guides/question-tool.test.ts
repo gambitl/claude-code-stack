@@ -74,8 +74,8 @@ describe("the question tool in check.md", () => {
     for (const t of LIMITS) expect(s).toContain(t);
   });
 
-  it("records the answer with cstack report submit answer", () => {
-    expect(stop()).toContain("Record the answer with `cstack report submit answer --run <run name>`");
+  it("leaves the record of the answer to SKILL.md", () => {
+    expect(read("check.md")).not.toContain("cstack report submit answer");
   });
 
   it("tells only a session that is not an Orca worker to ask with the question tool", () => {

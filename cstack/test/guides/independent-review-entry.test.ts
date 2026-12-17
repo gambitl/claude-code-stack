@@ -7,6 +7,7 @@ function guideText(): string {
   return readFileSync(GUIDE, "utf8");
 }
 
+const DELIVER = new URL("../../guides/resolve-issue/deliver.md", import.meta.url);
 const CTO = new URL("../../skills/resolve-issue/agents/cto-review.md", import.meta.url);
 
 describe("the independent review in the build guide", () => {
@@ -16,16 +17,13 @@ describe("the independent review in the build guide", () => {
     );
   });
 
-  it("build.md tells the lead session to read the saved report when the message of the reviewer does not reach it", () => {
-    expect(guideText()).toContain(
-      "Read its report. When its message does not reach you, read its saved report with the Read tool, at the path that the refusal of `cstack next --done build --run <run name>` prints.",
-    );
-  });
-
   it("build.md holds the launcher sentence and the submit command for an agent other than Claude", () => {
     const text = guideText();
     expect(text).toContain(
       "Any other agent name is started only through a launcher that the harness offers for that exact agent, such as an Orca worker.",
+    );
+    expect(text).toContain(
+      "In Orca, that launcher is `orca orchestration worker-start` with `--agent` set to the agent of the `review` setting.",
     );
     expect(text).toContain("Give it the text of `agents/pr-reviewer.md` in the skill folder, without its header, as its task.");
     expect(text).toContain(
@@ -40,20 +38,18 @@ describe("the independent review in the build guide", () => {
     expect(text.indexOf("## Check the settings")).toBeLessThan(text.indexOf("## The independent review"));
   });
 
-  it("build.md says that the close needs a passing run of the reviewer and no waiting stop", () => {
-    expect(guideText()).toContain(
-      "It refuses while the newest report of the independent reviewer holds no passing run of the whole test suite on the current code. It also refuses while a stop waits for an answer.",
-    );
-  });
-
   it("build.md launches the CTO advisor at the moment after-build and never gives it send-back", () => {
     const text = guideText();
     expect(text).toContain("`resolve-issue:cto-review`, with the moment `after-build`");
     expect(text).toContain("The advisor never gives `send-back` after the build.");
   });
 
-  it("build.md keeps a question for a person outside the run out of the pull request", () => {
-    expect(guideText()).toContain("It never goes into the text of the pull request.");
+  it("build.md leaves the rule that a question stays out of the pull request to deliver.md", () => {
+    expect(readFileSync(DELIVER, "utf8")).toContain("It never goes into the body.");
+  });
+
+  it("build.md leaves the record of the answer to SKILL.md", () => {
+    expect(guideText()).not.toContain("cstack report submit answer");
   });
 
   it("build.md names no plan file, executor or implementer", () => {

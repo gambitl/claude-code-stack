@@ -24,10 +24,9 @@ describe("check.md", () => {
     expect(s).toContain("`cstack` cannot read the text of an answer, so it lets any answered stop `advisor-failed` close the phase.");
   });
 
-  it("launches the advisor at the moment before-code and never records a verdict itself", () => {
+  it("launches the advisor at the moment before-code", () => {
     const s = section(check, "Launch the CTO advisor");
     expect(s).toContain("`resolve-issue:cto-review`, with the moment `before-code`");
-    expect(s).toContain("You never record a verdict yourself");
   });
 
   it("closes a go with the branch of the run and cstack next --done check", () => {

@@ -24,6 +24,13 @@ describe("an Orca worker sends each stop to the coordinator", () => {
     expect(read("check.md")).toContain(COUNTS);
   });
 
+  it("build.md holds none of these sentences, and check.md is their one place", () => {
+    for (const sentence of [DEFINES, SENDS, COUNTS]) {
+      expect(read("build.md")).not.toContain(sentence);
+      expect(read("check.md")).toContain(sentence);
+    }
+  });
+
   it("check.md names no Orca worker to start", () => {
     expect(orcaWorkerSentences(read("check.md"))).toEqual([]);
   });
