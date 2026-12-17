@@ -180,7 +180,14 @@ function brokenRules(root: string, run: LocatedRun, pageText: string | undefined
 const names = (list: { name: string }[]) => list.map((c) => plain(c.name)).join(", ");
 const listChecks = (list: { name: string; link: string }[]) => list.map((c) => `  - ${plain(c.name)} ${plain(c.link)}`.trimEnd()).join("\n");
 
-function describeOutcome(outcome: ChecksOutcome, pushed: string, kind: ForgeKind): { exitCode: number; message: string; record: string } {
+// WHY: ADR-CCR-A (docs/decisions/ADR-CCR-A-where-the-action-after-a-refusal-lives.md). The message says what to do next, so no guide describes these exit codes.
+function describeOutcome(
+  outcome: ChecksOutcome,
+  pushed: string,
+  kind: ForgeKind,
+  runName: string,
+): { exitCode: number; message: string; record: string } {
+  const again = `\`cstack publish --run ${runName}\``;
   switch (outcome.kind) {
     case "passed":
       return { exitCode: 0, message: "All checks passed.", record: "passed" };
@@ -196,20 +203,25 @@ function describeOutcome(outcome: ChecksOutcome, pushed: string, kind: ForgeKind
       const running = outcome.running.length > 0 ? `\nThese checks were still running at the timeout:\n${listChecks(outcome.running)}` : "";
       return {
         exitCode: 6,
-        message: `These checks failed:\n${listChecks(outcome.failed)}${running}`,
+        message:
+          `These checks failed:\n${listChecks(outcome.failed)}${running}\n` +
+          `Fix the cause test-first, in a new commit. Add one item to the "Improve" heading of the retrospective in the same commit. Fix a real security finding the same way. ` +
+          `To explain a false positive, edit the body of the pull request on the forge with ${kind === "gitlab" ? "`glab mr update`" : "`gh pr edit`"} and keep the section of the checks. ` +
+          `\`cstack publish\` replaces only that section in the body that the forge holds, so a change of the page does not reach an open pull request. ` +
+          `Then run ${again} again. When you cannot make a check green, tell the user which check fails and why.`,
         record: `failed: ${names(outcome.failed)}`,
       };
     }
     case "timeout":
       return {
         exitCode: 7,
-        message: `The timeout came while these checks were still running:\n${listChecks(outcome.running)}`,
+        message: `The timeout came while these checks were still running:\n${listChecks(outcome.running)}\nTell the user that these checks still run, together with the line below that names the comments that still wait, when there is one.`,
         record: `timed out: ${names(outcome.running)}`,
       };
     case "stale":
       return {
         exitCode: 7,
-        message: `The timeout came and the pull request never showed the pushed commit ${pushed.slice(0, 7)}.`,
+        message: `The timeout came and the pull request never showed the pushed commit ${pushed.slice(0, 7)}. Tell the user that the pull request never showed the pushed commit, so \`cstack publish\` could not read the checks of that commit.`,
         record: "timed out: the pull request never showed the pushed commit",
       };
   }
@@ -277,7 +289,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
     const record = readPublishRecord(folder) ?? { pullRequest: "", pushes: [] };
     let madeNow = 0;
     try {
-      const updated = !checksOnly && remoteBranchHead(branch, options) === undefined && updateBranch(targetBranch, settings.integration, options);
+      const updated = !checksOnly && remoteBranchHead(branch, options) === undefined && updateBranch(targetBranch, settings.integration, run.run, options);
       if (!checksOnly && (updated || readTestMarker(folder) !== undefined)) {
         if (settings.testCommands === undefined) {
           io.stdout("The tests did not run because .cstack/settings.json has no testCommands.\n");
@@ -393,7 +405,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         } catch (error) {
           if (!(error instanceof PublishFailure)) throw error;
           sectionFailure = error.message;
-          io.stderr(`cstack publish: the section of the checks in the pull request is out of date, because ${sectionFailure}. The next cstack publish updates it.\n`);
+          io.stderr(`cstack publish: the section of the checks in the pull request is out of date, because ${sectionFailure}. The push is done and the pull request is open. Run \`cstack publish --run ${run.run}\` once more. When it fails again, tell the user that the section of the checks is out of date.\n`);
         }
       }
       writePublishRecord(folder, record);
@@ -421,7 +433,7 @@ export async function publish(args: string[], io: Io, deps: PublishDeps = defaul
         sleep: deps.sleep,
         now: deps.now,
       });
-      const verdict = describeOutcome(outcome, pushedCommit, forge.kind);
+      const verdict = describeOutcome(outcome, pushedCommit, forge.kind, run.run);
       record.checks = verdict.record;
       writePublishRecord(folder, record);
       if (verdict.exitCode !== 0) {
