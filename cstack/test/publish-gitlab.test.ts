@@ -138,7 +138,7 @@ describe("cstack publish on GitLab", () => {
       });
       const { code, out } = await run(env, ["--grace", "0", "--timeout", "1", "--poll", "20"]);
       expect(code).toBe(7);
-      expect(out.stderr).toContain("Tell the user that these checks still run.");
+      expect(out.stderr).toContain("Tell the user that these checks still run, together with the line below that names the comments that still wait, when there is one.");
     }
   });
 

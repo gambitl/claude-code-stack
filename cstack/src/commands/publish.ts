@@ -207,7 +207,7 @@ function describeOutcome(
     case "timeout":
       return {
         exitCode: 7,
-        message: `The timeout came while these checks were still running:\n${listChecks(outcome.running)}\nTell the user that these checks still run.`,
+        message: `The timeout came while these checks were still running:\n${listChecks(outcome.running)}\nTell the user that these checks still run, together with the line below that names the comments that still wait, when there is one.`,
         record: `timed out: ${names(outcome.running)}`,
       };
     case "stale":
