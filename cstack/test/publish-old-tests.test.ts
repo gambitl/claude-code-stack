@@ -99,7 +99,8 @@ describe("cstack publish runs the old tests before the push", () => {
     expect(record(env).oldTests.result).toBe("nothing to check");
     expect(env.pushes().filter((p) => p.startsWith("refs/heads/gambitl/units"))).toHaveLength(1);
   });
-  const shortHead = (env: PublishEnv) => git(env.repo, "rev-parse", "HEAD").slice(0, 7);
+  // The checks ran on the commit before the copy commit of the page.
+  const shortHead = (env: PublishEnv) => git(env.repo, "rev-parse", "HEAD~1").slice(0, 7);
 
   it("prints the lines of the check once, with the words of cstack audit, when one old test file runs and passes", async () => {
     const env = envWithRunner();

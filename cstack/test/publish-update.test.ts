@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runFolder } from "../src/run-state.js";
-import { RUN_NAME, makePublishEnv, run, NO_E2E_LINE, expectToolFailedAction, type PublishEnv } from "./helpers/publish-env.js";
+import { RUN_NAME, COPY_NOTE, makePublishEnv, run, NO_E2E_LINE, expectToolFailedAction, type PublishEnv } from "./helpers/publish-env.js";
 import { commitFiles, commitText, git } from "./helpers/repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
@@ -184,14 +184,15 @@ describe("cstack publish runs the integration and end-to-end tests", () => {
     env.scenario(scenario);
     settings(env, { testCommands: { all: "true", endToEnd: "touch e2e-ran" } });
     const { code, out } = await run(env, ["--grace", "0"]);
-    const short = head(env).slice(0, 7);
+    // The checks ran on the commit before the copy commit, and the push holds the copy commit.
+    const short = git(env.repo, "rev-parse", "HEAD~1").slice(0, 7);
     const line = `The integration and end-to-end tests of \`testCommands.endToEnd\` passed on commit \`${short}\` before the push.`;
     expect(code).toBe(0);
     expect(existsSync(join(env.repo, "e2e-ran"))).toBe(true);
     expect(branchPushes(env)).toEqual([`${branchRef} ${head(env)}`]);
     expect(all(out)).toContain(`publish: integration and end-to-end tests: passed on commit ${short}`);
     expect(env.bodies()).toHaveLength(1);
-    expect(env.bodies()[0].endsWith(`\n\n${line}\n${END_MARK}`)).toBe(true);
+    expect(env.bodies()[0].endsWith(`\n\n${line}\n\n${COPY_NOTE}\n${END_MARK}`)).toBe(true);
   });
 
   it("says in the output and in the body of the new pull request that the repository has no integration or end-to-end test", async () => {
@@ -202,7 +203,7 @@ describe("cstack publish runs the integration and end-to-end tests", () => {
     expect(code).toBe(0);
     expect(branchPushes(env)).toHaveLength(1);
     expect(all(out)).toContain("publish: integration and end-to-end tests: none, because .cstack/settings.json has no testCommands.endToEnd");
-    expect(env.bodies()[0].endsWith(`\n\n${NO_E2E_LINE}\n${END_MARK}`)).toBe(true);
+    expect(env.bodies()[0].endsWith(`\n\n${NO_E2E_LINE}\n\n${COPY_NOTE}\n${END_MARK}`)).toBe(true);
   });
 
   it("keeps the commit where testCommands.endToEnd passed in publish.json, and does not run it again on the next call", async () => {

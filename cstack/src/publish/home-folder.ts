@@ -25,12 +25,12 @@ export function homeForms(home: string | undefined): string[] {
   return forms.filter((form) => form !== "" && form !== "/");
 }
 
-const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // Control characters could move the cursor or hide text in a terminal.
 export const plain = (text: string) => text.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
 
 /** Builds the function that shows the home folder path of a text, or undefined when the text holds none. */
-function matcher(forms: string[]): (text: string) => string | undefined {
+export function matcher(forms: string[]): (text: string) => string | undefined {
   const sorted = [...forms].sort((a, b) => b.length - a.length);
   const find = new RegExp(`(?:${sorted.map(escapeRegex).join("|")})(?=/|$|[^A-Za-z0-9_.-]|\\.(?![A-Za-z0-9_-]))`, "g");
   const replace = new RegExp(sorted.map(escapeRegex).join("|"), "g");

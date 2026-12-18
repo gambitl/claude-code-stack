@@ -42,6 +42,7 @@ export type SettingValues = {
   testCommands: TestCommands | undefined;
   review: Review;
   commitSubjectPattern: string | undefined;
+  strictHomePaths: boolean;
 };
 
 export type SettingKey = keyof SettingValues;
@@ -62,6 +63,8 @@ export const DEFAULTS: SettingValues = {
   // The ticket that launches the review (#22) passes a model only when the source of `review` is "file".
   review: { agent: "claude", model: "opus" },
   commitSubjectPattern: undefined,
+  // WHY: ADR-ART-A (docs/decisions/ADR-ART-A-the-page-replaces-the-plan-file.md). Off, the copy of the page refuses only the home folder of the current user.
+  strictHomePaths: false,
 };
 
 // Keys that left the format. Only the top level of the file refuses them with these texts.
@@ -327,6 +330,17 @@ export function readSettings(root: string): Settings {
       } catch {
         problems.push({ path: "commitSubjectPattern", text: `must be a valid regular expression, not ${quote(v)}` });
       }
+    }
+  }
+
+  if (Object.hasOwn(data, "strictHomePaths")) {
+    const v = data.strictHomePaths;
+    if (typeof v === "boolean") set("strictHomePaths", v);
+    else {
+      problems.push({
+        path: "strictHomePaths",
+        text: `must be true or false, not ${quote(v)}. Write true to refuse every home folder path in the page of a run except the sample names user, someone and runner. Write false, or remove the key, to refuse only the home folder of the person who runs cstack`,
+      });
     }
   }
 

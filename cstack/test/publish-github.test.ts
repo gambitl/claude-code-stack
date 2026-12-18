@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runFolder } from "../src/run-state.js";
-import { RUN_NAME, makePublishEnv, run, NO_E2E_LINE, expectToolFailedAction, storedPullRequest, type Answer, type PublishEnv } from "./helpers/publish-env.js";
+import { RUN_NAME, COPY_NOTE, commitPageCopy, makePublishEnv, run, NO_E2E_LINE, expectToolFailedAction, storedPullRequest, type Answer, type PublishEnv } from "./helpers/publish-env.js";
 import { commitFiles, commitText, git } from "./helpers/repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
@@ -174,6 +174,7 @@ describe("cstack publish waits for the checks of the pushed commit on GitHub", (
 
   it("waits for the pushed commit, never reports the old failure, and exits with 0", async () => {
     const env = makePublishEnv();
+    await commitPageCopy(env);
     const first = (await import("node:child_process")).execFileSync("git", ["-C", env.repo, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
     env.scenario({
       ...base,
@@ -400,7 +401,7 @@ describe("cstack publish updates the section of the checks at every push", () =>
     const body = env.bodies()[0];
     expect(body.startsWith(`${pullRequest.body}\n\n${START}\n## Checks at the push\n`)).toBe(true);
     // The line about the integration and end-to-end tests is inside the section, before its closing marker.
-    expect(body.endsWith(`\n\n${NO_E2E_LINE}\n${END}`)).toBe(true);
+    expect(body.endsWith(`\n\n${NO_E2E_LINE}\n\n${COPY_NOTE}\n${END}`)).toBe(true);
     expect(count(body, START)).toBe(1);
   });
 
@@ -462,8 +463,9 @@ describe("cstack publish updates the section of the checks at every push", () =>
     const { code } = await run(env, ["--grace", "0"]);
     expect(code).toBe(0);
     const body = env.bodies()[0];
-    const short = git(env.repo, "rev-parse", "HEAD").slice(0, 7);
-    expect(body).toContain(`passed on commit \`${short}\` before the push.\n${END}\n\nFooter.`);
+    // The checks ran on the commit before the copy commit.
+    const short = git(env.repo, "rev-parse", "HEAD~1").slice(0, 7);
+    expect(body).toContain(`passed on commit \`${short}\` before the push.\n\n${COPY_NOTE}\n${END}\n\nFooter.`);
     expect(body).not.toContain("The old integration line.");
     expect(count(body, "The integration and end-to-end tests of")).toBe(1);
   });
