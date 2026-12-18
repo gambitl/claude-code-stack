@@ -140,6 +140,7 @@ Here is what the run leaves behind.
 - The run writes a retrospective in `docs/retros/<date>-<ticket>.md` and commits it on the branch. The retrospective records what the run learned. Later, the `digest-retros` skill reads these files and proposes changes to the skills.
 - The run writes a decision record for each big decision. It also writes a `WHY:` comment next to the code that the decision governs.
 - The run adds a comment to the ticket. It also comments on each ticket that depends on this one, to help that ticket start well.
+- From 0.9.0, `cstack publish` also commits an HTML copy of the page of the run in `docs/plans/`. Claude gives you its path at the end.
 - The run keeps its records in the folder `cstack/runs/<run name>/`, inside the git folder of the repository. Git never commits them. `cstack` reads them to know where the run is.
 
 ## Commands
