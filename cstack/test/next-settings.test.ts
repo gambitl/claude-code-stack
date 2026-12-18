@@ -51,7 +51,9 @@ describe("cstack next and the settings", () => {
       "testCommands",
       "review",
       "commitSubjectPattern",
+      "strictHomePaths",
     ]);
+    expect(stdout).toContain("- strictHomePaths: false (default)\n");
     expect(stdout).toContain("\n\n");
   });
 

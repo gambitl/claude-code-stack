@@ -56,4 +56,4 @@ When it exits with 0, the checks are green and the deliver phase is done. Then t
 
 ## Report the end of the run
 
-When this session is an Orca worker, report the end with `worker_done`, whatever the ending. Say the outcome in one sentence, give the path of the retrospective, and say what the user still has to do. Otherwise, say the same in the conversation.
+When this session is an Orca worker, report the end with `worker_done`, whatever the ending. Say the outcome in one sentence, give the path of the retrospective, and say what the user still has to do. Otherwise, say the same in the conversation. When `cstack publish` ran, also give the path of the copy of the page that it printed.

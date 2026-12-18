@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runFolder } from "../src/run-state.js";
-import { RUN_NAME, makePublishEnv, run, NO_E2E_LINE, expectToolFailedAction, storedPullRequest, type Answer, type PublishEnv } from "./helpers/publish-env.js";
+import { RUN_NAME, commitPageCopy, makePublishEnv, run, NO_E2E_LINE, expectToolFailedAction, storedPullRequest, type Answer, type PublishEnv } from "./helpers/publish-env.js";
 import { git } from "./helpers/repo.js";
 
 // Every fake gh, glab and git call starts a process, so a full run needs more than the default 5 seconds.
@@ -88,6 +88,7 @@ describe("cstack publish on GitLab", () => {
 
   it("ignores the pipeline of an older commit, then gives 0 on success", async () => {
     const env = gitlabEnv();
+    await commitPageCopy(env);
     const sha = () => head(env);
     env.scenario({
       "gh auth status": { code: 1 },
@@ -105,6 +106,7 @@ describe("cstack publish on GitLab", () => {
 
   it("gives 6 with the pipeline link and the names of the failed jobs", async () => {
     const env = gitlabEnv();
+    await commitPageCopy(env);
     env.scenario({
       "gh auth status": { code: 1 },
       "glab auth status": { code: 0 },
@@ -130,6 +132,7 @@ describe("cstack publish on GitLab", () => {
   it("gives 7 when the pipeline is still running at the timeout, and counts manual as running", async () => {
     for (const status of ["running", "manual"]) {
       const env = gitlabEnv();
+      await commitPageCopy(env);
       env.scenario({
         "gh auth status": { code: 1 },
         "glab auth status": { code: 0 },
@@ -144,6 +147,7 @@ describe("cstack publish on GitLab", () => {
 
   it("passes on skipped, and fails on canceled", async () => {
     const skipped = gitlabEnv();
+    await commitPageCopy(skipped);
     skipped.scenario({
       "gh auth status": { code: 1 },
       "glab auth status": { code: 0 },
@@ -152,6 +156,7 @@ describe("cstack publish on GitLab", () => {
     });
     expect((await run(skipped, ["--grace", "0"])).code).toBe(0);
     const canceled = gitlabEnv();
+    await commitPageCopy(canceled);
     canceled.scenario({
       "gh auth status": { code: 1 },
       "glab auth status": { code: 0 },

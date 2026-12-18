@@ -8,6 +8,7 @@ import { readPage } from "../../src/page/read.js";
 import { pageFolder, readStoredPage, storePage } from "../../src/page/store.js";
 import { saveReport } from "../../src/report/reports.js";
 import { RUN_FORMAT, cstackVersion, runFolder, runName, writeState, type RunState } from "../../src/run-state.js";
+import { COPY_COMMIT_LINE } from "../../src/publish/section.js";
 import { collect, git, makeRepo } from "./repo.js";
 
 const FIXTURE = join(import.meta.dirname, "..", "fixtures", "pages", "ready.md");
@@ -255,6 +256,19 @@ export async function run(env: PublishEnv, args: string[] = []) {
   const code = await publish(["--run", RUN_NAME, ...args], io, env.deps);
   return { code, out };
 }
+
+/**
+ * Commits the copy of the page with `--checks-only`, as a first publish does before its push.
+ * A test that needs the commit to push before the call, for example to name it in a fake answer, calls this first.
+ * The next publish finds the copy unchanged and adds no commit.
+ */
+export async function commitPageCopy(env: PublishEnv): Promise<void> {
+  const { code, out } = await run(env, ["--checks-only"]);
+  expect(code, out.stderr).toBe(0);
+}
+
+/** The sentence that the section of the checks gets when the publish committed the copy of the page. */
+export const COPY_NOTE = COPY_COMMIT_LINE;
 
 export const NO_E2E_LINE = "This repository has no integration or end-to-end test, because `.cstack/settings.json` has no `testCommands.endToEnd`.";
 
