@@ -29,11 +29,13 @@ Up to 0.7.0, each run kept a plan file, and the format of that file changed seve
 
 `cstack` 0.8.0 has no plan file at all, so it cannot finish a run that 0.7.0 started. When 0.8.0 refuses such a run, its message names 0.7.0. Install 0.7.0 again, run `cstack skills install`, and finish the run there. You can also leave that run with `cstack next --new` of 0.8.0.
 
+A run that 0.8.0 started can finish with 0.9.0. The run state keeps the same format, so you do not need to finish such a run first. One rule is new: from 0.9.0, `cstack publish` refuses to push while the build phase is open. Its message says to close the phase with `cstack next --done build`.
+
 ## Go back to an older version
 
 First, finish every run that the newer release started. An older `cstack` refuses a run that a newer release started. For example, 0.7.0 cannot read a run that 0.8.0 started, because 0.8.0 names a run after its ticket and keeps no plan file.
 
-An older `cstack` also refuses a settings key that it does not know. So remove such a key from `.cstack/settings.json` first. For example, when you go back to 0.3.2, remove the key `report` and the placeholder `{report}` from `testCommands`. [The settings file](settings.md) names the first version that knows each recent key.
+An older `cstack` also refuses a settings key that it does not know. So remove such a key from `.cstack/settings.json` first. For example, when you go back to 0.8.0, remove the key `strictHomePaths`. When you go back to 0.3.2, remove the key `report` and the placeholder `{report}` from `testCommands`. [The settings file](settings.md) names the first version that knows each recent key.
 
 Then install the older release with the same two commands, and run `cstack skills install` again.
 

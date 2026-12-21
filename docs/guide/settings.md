@@ -14,7 +14,7 @@ An older `cstack` refuses a key that it does not know. So use a new key only whe
 
 ## A full example
 
-Here is a full example. Copy it and change the test commands to yours. The settings template of the skill also holds the key `strictHomePaths`, which version 0.8.0 refuses. So with 0.8.0, copy this example and not the template.
+Here is a full example. Copy it and change the test commands to yours. The settings template of the skill is another place to start from.
 
 ```json
 {
@@ -162,9 +162,9 @@ When the agent is `claude`, the run starts the reviewer of the skill, `resolve-i
 
 The agent name is 1 to 32 lowercase letters, digits and hyphens, and it starts with a letter. The model name holds letters, digits and the characters `.`, `_`, `-`, `[` and `]`.
 
-## `strictHomePaths` (from 0.9.0)
+## `strictHomePaths`
 
-From 0.9.0, `cstack publish` commits a copy of the page of each run into `docs/plans/`. Before it writes that copy, it refuses a page that holds the path of your own home folder. [The commands](commands.md#the-copy-of-the-page-from-090) explains the copy.
+`cstack publish` commits a copy of the page of each run into `docs/plans/`. Before it writes that copy, it refuses a page that holds the path of your own home folder. [The commands](commands.md#the-copy-of-the-page) explains the copy.
 
 By default, the check looks only for your own home folder. A page that quotes another home folder passes, such as `/home/node/app` inside a container. To refuse every home folder, set the key `strictHomePaths` to `true`.
 
@@ -176,7 +176,7 @@ By default, the check looks only for your own home folder. A page that quotes an
 
 Then `cstack publish` refuses every path under `/Users/<name>/` or `/home/<name>/`. It also refuses the dashed form `-Users-<name>-` that Claude Code gives to project folders. It still accepts the sample names `user`, `someone` and `runner`. So a page can show an example path such as `/Users/user/repo`.
 
-The default value is `false`. `cstack` refuses the settings file when the value is not `true` or `false`. Version 0.8.0 does not know this key, so it refuses a settings file that holds it.
+The default value is `false`. `cstack` refuses the settings file when the value is not `true` or `false`. Version 0.8.0 and older versions do not know this key, so they refuse a settings file that holds it with exit code 3. Add the key only after every computer that works on the repository runs 0.9.0 or later.
 
 ## `commitSubjectPattern`
 

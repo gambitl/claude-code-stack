@@ -11,7 +11,7 @@ Run `cstack doctor` to see the minimum Orca version. It also says which Orca fea
 - **Questions through a coordinator.** An Orca worker is an agent that Orca starts for another session, the coordinator. When a run is an Orca worker, it sends each question to the coordinator. That session asks you and sends your answer back. The guide `cstack guide coordinator-questions` explains this exchange.
 - **A reviewer that is not Claude.** The `review` setting can name another agent, such as `codex`. The run then starts that reviewer as an Orca worker. [The settings file](settings.md#review) explains the setting.
 
-During a run, every other helper is a sub-agent of Claude Code, and never an Orca worker. From version 0.9.0, the hook refuses the `orca` commands that start a worker during a run. [The guards of a run](guards.md#orca-workers-from-090) explains this rule.
+During a run, every other helper is a sub-agent of Claude Code, and never an Orca worker. The hook refuses the `orca` commands that start a worker during a run. [The guards of a run](guards.md#orca-workers) explains this rule.
 
 ## Set up a new workspace
 
