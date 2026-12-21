@@ -2,8 +2,6 @@
 
 This page describes each command of `cstack`. During a run of `resolve-issue`, Claude runs these commands itself, so you rarely type one. Run `cstack` with no argument to see how to call each command. A wrong option or a wrong argument makes a command exit with code 2.
 
-Some parts of this page describe version 0.9.0, which is not released yet. Each of them says so.
-
 ## `cstack doctor`
 
 `cstack doctor` checks that your Mac has everything that `cstack` needs. It prints one line for each requirement, and it tells you how to install what is missing. The [Requirements](../../README.md#requirements) of the README list these items.
@@ -90,7 +88,7 @@ Each of these six kinds needs a text that is not empty. A wrong kind, moment or 
 
 1. When the branch is not on the remote yet, it brings the branch up to date with its target branch. Then it runs the whole test suite.
 2. It checks the new tests, then the old tests. Both checks run at every push.
-3. From 0.9.0, it commits a copy of the page of the run into `docs/plans/`. The section "The copy of the page" below explains it.
+3. It commits a copy of the page of the run into `docs/plans/`. The section "The copy of the page" below explains it.
 4. It pushes once.
 5. It opens the pull request with `gh`, or the merge request with `glab`.
 6. It waits for the checks of the pushed commit.
@@ -102,7 +100,7 @@ The command also runs the integration and end-to-end tests, and checks the commi
 
 `cstack publish` refuses to publish, with exit code 1, in these cases. It lists every broken rule, and it pushes nothing.
 
-- The build phase of the run is still open. Close it first with `cstack next --done build`. This rule arrives with 0.9.0.
+- The build phase of the run is still open. Close it first with `cstack next --done build`.
 - A question waits for your answer.
 - The run has no saved report of the independent reviewer.
 - A line "no new behaviour" was recorded after that report.
@@ -151,11 +149,11 @@ When it creates the pull request, the body is the text of the part `## Pull requ
 
 When the pull request already exists, `cstack publish` replaces only the text between the two comments. When the comments are missing, it adds the section at the end. It leaves the rest of the body as it is. When this edit fails after the push, the push stays. `cstack publish` then exits with 5 and says that the section is out of date. The next push tries again.
 
-### The copy of the page (from 0.9.0)
+### The copy of the page
 
 Once every check has passed, and just before the push, `cstack publish` keeps a copy of the page of the run. It builds the HTML file as `cstack page html` does, but without the link of the pull request. It writes the file to `docs/plans/<date>-<ticket id>-<slug>.html`. It commits the file in a `docs` commit, only when the content changed. Then it prints the path of the copy.
 
-The copy keeps the safety rules of the HTML file. Before it writes anything, `cstack publish` refuses a run whose page holds the path of your home folder. It reads the page, each of its visuals and the reason of the line "no new behaviour". The message names each line that holds such a path. With the setting `strictHomePaths`, it also refuses every other home folder. [The settings file](settings.md#stricthomepaths-from-090) explains that setting.
+The copy keeps the safety rules of the HTML file. Before it writes anything, `cstack publish` refuses a run whose page holds the path of your home folder. It reads the page, each of its visuals and the reason of the line "no new behaviour". The message names each line that holds such a path. With the setting `strictHomePaths`, it also refuses every other home folder. [The settings file](settings.md#stricthomepaths) explains that setting.
 
 `cstack publish` also refuses a `commitSubjectPattern` that rejects the subject of the commit of the copy.
 
@@ -167,7 +165,7 @@ It posts each comment once, and it prints one line for each post. It exits with 
 
 ### Run the checks only
 
-Add `--checks-only` to run the two checks of the tests and stop. With this option, the command never looks for the forge and never runs the whole suite. It never pushes, and it never reads or changes a pull request. It exits with 0 when both checks would let the push go. From 0.9.0, it still commits the copy of the page, and it pushes nothing.
+Add `--checks-only` to run the two checks of the tests and stop. With this option, the command never looks for the forge and never runs the whole suite. It never pushes, and it never reads or changes a pull request. It exits with 0 when both checks would let the push go. It still commits the copy of the page, and it pushes nothing.
 
 The option ends the deliver phase only when `origin` has no host. In a repository with a forge, the later push ends it. A run with no forge, such as a run in a sandbox, uses this option.
 
