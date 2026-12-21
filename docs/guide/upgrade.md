@@ -33,7 +33,9 @@ A run that 0.8.0 started can finish with 0.9.0. The run state keeps the same for
 
 ## Go back to an older version
 
-First, finish every run that the newer release started. An older `cstack` refuses a run that a newer release started. For example, 0.7.0 cannot read a run that 0.8.0 started, because 0.8.0 names a run after its ticket and keeps no plan file.
+First, finish every run that the newer release started. An older `cstack` can refuse a run that a newer release started. For example, 0.7.0 cannot read a run that 0.8.0 started, because 0.8.0 names a run after its ticket and keeps no plan file.
+
+Version 0.8.0 is the exception for a run that 0.9.0 started. The run state keeps the same format, so 0.8.0 can read such a run. You do not need to finish it first.
 
 An older `cstack` also refuses a settings key that it does not know. So remove such a key from `.cstack/settings.json` first. For example, when you go back to 0.8.0, remove the key `strictHomePaths`. When you go back to 0.3.2, remove the key `report` and the placeholder `{report}` from `testCommands`. [The settings file](settings.md) names the first version that knows each recent key.
 
