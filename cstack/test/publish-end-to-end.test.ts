@@ -103,7 +103,7 @@ describe("checkEndToEnd", () => {
   it("refuses when HEAD moves while testCommands.endToEnd runs", async () => {
     const checkEndToEnd = await load();
     const { root, head } = repo();
-    const r = await checkEndToEnd({ root, run: "7", commands: { all: "true", endToEnd: "git commit --allow-empty -qm moved" }, head, passedOn: undefined });
+    const r = await checkEndToEnd({ root, run: "7", commands: { all: "true", endToEnd: "git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit --allow-empty -qm moved" }, head, passedOn: undefined });
     expect(r.kind).toBe("refused");
     if (r.kind === "refused") {
       expect(r.message).toContain(`HEAD moved from ${head.slice(0, 7)} to `);
