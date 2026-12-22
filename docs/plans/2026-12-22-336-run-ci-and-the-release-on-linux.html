@@ -41,20 +41,21 @@
 <p>Title: ci(tests): run CI and the release on Linux</p>
 <pre><code>CI and the release workflow now run on `ubuntu-latest` instead of `macos-latest`. The maintainer is moving to a Windows PC, where `cstack` will run on Linux inside WSL 2. So a change that breaks Linux must show up in the checks of its pull request.
 
-The checks of this pull request are the first CI run on Ubuntu. The release workflow has not run on Ubuntu yet, because it starts only when a version tag is pushed. The release of 0.10.0 (#340) is its first real run.
+The checks of this pull request are the first CI runs on Ubuntu. The first run failed on one test, which this pull request also fixes. The release workflow has not run on Ubuntu yet, because it starts only when a version tag is pushed. The release of 0.10.0 (#340) is its first real run.
 
 **What changed**
 
 - `.github/workflows/ci.yml` and `.github/workflows/release.yml` change only their `runs-on` line. Every step stays the same.
 - `cstack/test/fixtures-public.test.ts` gets two cases for the home-folder rule of `cstack publish`. Inside WSL, the Windows home folder appears under `/mnt/c/Users/`. The rule finds such a path, and it lets a sample name such as `user` pass.
+- `cstack/test/publish-end-to-end.test.ts` now gives git an author in the case that moves `HEAD`. Without one, a Mac guesses an author, but the Ubuntu machine of GitHub refuses the commit. This made the first run fail. The code of `cstack` was not the cause.
 
 **Key decision**
 
-No macOS job stays. The maintainer chose this in section 10 of `docs/projects/cstack-on-windows.md`. From now on, only the local test run of `cstack publish` checks macOS, when someone publishes from a Mac.
+No macOS job stays. The maintainer chose this in section 10 of `docs/projects/cstack-on-windows.md`. From now on, only the tests that someone runs on a Mac check macOS.
 
 **Choices made during the work**
 
-- This ticket adds no new behaviour. The two test cases lock what the rule already does, and the workflows change only their machine.
+- This ticket adds no new behaviour. The two new test cases lock what the rule already does, the fixed test checks the same thing as before, and the workflows change only their machine.
 - The first new case expects the path without the `/mnt/c` prefix. The ticket asks only that the path is found, so the rule stays as it is.
 - The section &quot;CI and release&quot; of `docs/projects/cstack-on-windows.md` still says `macos-latest`. It describes the state before the project, at a named commit, so it stays as it is.
 
