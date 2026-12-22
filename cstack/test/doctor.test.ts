@@ -135,6 +135,12 @@ describe("doctor", () => {
     expect(code).toBe(1);
   });
 
+  it("asks the Orca program that the environment of its input names", async () => {
+    const { io, full, calls } = setup({}, { env: { ORCA_CLI_COMMAND: "orca-of-the-input" } });
+    await doctor(io, full);
+    expect(calls).toContain("orca-of-the-input --version");
+  });
+
   it("reports a command that never answers and checks the next items", async () => {
     const { out, io, full, calls } = setup({ "claude --version": { kind: "timeout" } });
     const code = await doctor(io, full);
