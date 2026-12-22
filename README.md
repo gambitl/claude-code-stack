@@ -21,7 +21,7 @@ The run stops to ask you only in a few cases. It stops when the ticket is blocke
 
 `cstack` needs the items below on your Mac. Run `cstack doctor` to check them. It prints one line for each item and tells you how to install what is missing.
 
-- **macOS**: required. `cstack` runs only on macOS.
+- **Operating system**: required. `cstack` runs only on macOS.
 - **Node**: required. Install the current long-term support release from https://nodejs.org. The exact minimum is the `engines.node` field in `cstack/package.json`.
 - **git**: required. Run `xcode-select --install` to get it.
 - **Forge client**: required. You need one of two tools. Install `gh` with `brew install gh` for GitHub. Install `glab` with `brew install glab` for GitLab.

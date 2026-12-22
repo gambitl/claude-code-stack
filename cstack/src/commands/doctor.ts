@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { release } from "node:os";
 import type { Io } from "../io.js";
 import { requirements, type DoctorInput } from "../doctor/requirements.js";
 import { createRunner, findOnPath } from "../orca/run.js";
@@ -15,6 +16,9 @@ function realInput(): DoctorInput {
     nodeVersion: process.versions.node,
     enginesNode: pkg.engines.node,
     findOnPath: (command) => findOnPath(command, process.env.PATH ?? ""),
+    platform: process.platform,
+    env: process.env,
+    kernelRelease: release(),
   };
 }
 
@@ -24,7 +28,11 @@ export async function doctor(
 ): Promise<number> {
   let needAttention = 0;
   for (const item of requirements) {
-    const outcome = await item.check(input, item.install);
+    const hint =
+      input.platform === "darwin"
+        ? item.install
+        : (item.installElsewhere ?? item.install);
+    const outcome = await item.check(input, hint);
     if (!outcome.ok && item.required) needAttention++;
     const label = item.required ? item.name : `${item.name} (optional)`;
     io.stdout(`${label}: ${outcome.text}\n`);

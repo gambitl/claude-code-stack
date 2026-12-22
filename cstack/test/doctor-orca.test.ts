@@ -63,6 +63,9 @@ async function run(overrides: Record<string, RunResult> = {}, withOrca = true) {
     nodeVersion: "26.0.0",
     enginesNode: ">=26",
     findOnPath: () => "/opt/homebrew/bin/git",
+    platform: "darwin",
+    env: {},
+    kernelRelease: "27.0.0",
   };
   const code = await doctor(io, input);
   const lines = stdout.split("\n");
