@@ -4,7 +4,7 @@ This page describes each command of `cstack`. During a run of `resolve-issue`, C
 
 ## `cstack doctor`
 
-`cstack doctor` checks that your Mac has everything that `cstack` needs. It prints one line for each requirement, and it tells you how to install what is missing. The [Requirements](../../README.md#requirements) of the README list these items.
+`cstack doctor` checks that your computer has everything that `cstack` needs. It prints one line for each requirement, and it tells you how to install what is missing. The [Requirements](../../README.md#requirements) of the README list these items.
 
 ## `cstack skills install`
 

@@ -2,7 +2,7 @@
 
 Orca is a desktop app that runs several coding agents side by side. Each agent works in its own workspace, which is a second working folder of the same git repository. `cstack` works without Orca. This page says what Orca adds, and how to prepare a repository for it.
 
-Run `cstack doctor` to see the minimum Orca version. It also says which Orca features work on your Mac, and why a feature does not.
+Run `cstack doctor` to see the minimum Orca version. It also says which Orca features work on your computer, and why a feature does not.
 
 ## What Orca adds
 
