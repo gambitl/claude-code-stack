@@ -99,6 +99,36 @@ describe("the CTO advisor prompt", () => {
     expect(sentences.some((s) => s.includes("You record your result only with `cstack report submit`."))).toBe(true);
   });
 
+  const afterBuild = text.split("## Moment `after-build`")[1]!.split("\n## ")[0]!;
+  const isolation = sentencesOf(afterBuild.split("\n").find((l) => l.startsWith("- The isolation of client data.")) ?? "");
+
+  it("asks after the build, for each query of client data, what keeps the clients apart and what the tests can prove", () => {
+    expect(isolation).toContain("For each query of client data that the diff adds or changes, say what keeps one client away from another, and what the tests can prove of it.");
+  });
+
+  it("makes a query with no filter on the client a missed stop on security when no isolation layer works in the tests", () => {
+    expect(isolation).toContain("A query with no filter on the client is a missed stop on the topic `security` when no isolation layer works in the tests, such as a tenant context that does nothing on the test database.");
+    expect(isolation).toContain("A missing filter is a decision even when nobody wrote it down, when the page only notes the limit, or when production is protected.");
+  });
+
+  it("does not let a check of the route replace the filter, even when it is tested", () => {
+    expect(isolation).toContain("A check of the route does not replace the filter, even when it is tested.");
+  });
+
+  it("counts a join only when it limits the rows to one client, and not the id of a parent record", () => {
+    expect(isolation).toContain("A filter through a join counts only when the join limits the rows to one client.");
+    expect(isolation).toContain("The id of a parent record is not enough.");
+  });
+
+  it("carries the isolation of client data in the text of a go when the diff reads client data", () => {
+    expect(sentencesOf(afterBuild)).toContain("The text of a `go` also carries the real complexity, the scalability and, when the diff reads client data, the isolation of that data.");
+  });
+
+  it("raises no missed stop for a query that filters on the client, and skips code that reads no client data", () => {
+    expect(isolation).toContain("A query that already filters on the client is not a missed stop.");
+    expect(isolation).toContain("Skip this point when the diff reads no client data.");
+  });
+
   it("names neither the plan file, History, Facts nor page save", () => {
     for (const banned of ["plan file", "History", "## Facts", "page save"]) {
       expect(text.includes(banned), banned).toBe(false);
