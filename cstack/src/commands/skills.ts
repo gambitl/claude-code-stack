@@ -155,8 +155,8 @@ export async function skills(
     return 1;
   }
 
-  // The hook that this command installs is a POSIX shell script. On native Windows
-  // it fails, and a failed hook blocks every tool call.
+  // WHY: ADR-COW-A. The hook that this command installs is a POSIX shell script. On native
+  // Windows without Git Bash it fails, and a failed hook blocks every tool call.
   if ((options.platform ?? process.platform) === "win32") {
     io.stderr(`${NATIVE_WINDOWS_MESSAGE}\n`);
     return 1;
