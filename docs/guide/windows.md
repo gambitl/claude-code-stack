@@ -10,7 +10,7 @@ cstack runs on Windows only inside WSL 2. Install WSL 2, then install cstack ins
 
 [The decision record about Windows](../decisions/ADR-COW-A-windows-through-wsl-2.md) explains why. WSL 1, the older version of WSL, is not supported either.
 
-Linux support starts with `cstack` 0.10.0, which is not released yet. `cstack doctor` 0.9.0 fails on Linux.
+Linux support starts with `cstack` 0.10.0. `cstack doctor` 0.9.0 fails on Linux.
 
 ## How to read this page
 
@@ -136,7 +136,7 @@ Without this command, `npm install -g` tries to write into a folder that belongs
 Error: EACCES: permission denied, mkdir '/usr/lib/node_modules/@gambitl'
 ```
 
-Do not run the install with `sudo` to get past it. Look up the latest version on the [releases page](https://github.com/gambitl/claude-code-stack/releases). It must be 0.10.0 or later, which is not released yet. Then run this command, and replace `<version>` with that version.
+Do not run the install with `sudo` to get past it. Look up the latest version on the [releases page](https://github.com/gambitl/claude-code-stack/releases). It must be 0.10.0 or later. Then run this command, and replace `<version>` with that version.
 
 ```sh
 npm install -g https://github.com/gambitl/claude-code-stack/releases/download/v<version>/gambitl-cstack-<version>.tgz

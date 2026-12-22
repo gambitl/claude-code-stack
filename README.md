@@ -4,7 +4,7 @@
 
 Claude does the thinking. It reads the ticket and the code, chooses an approach and writes the code and its tests. `cstack` does the mechanical steps, and it checks the work at each step. For example, it refuses to push a branch when its new tests also pass on the old code, because such tests prove nothing.
 
-`cstack` runs on macOS and Linux, and on Windows inside WSL 2. WSL 2 is a Linux system that runs inside Windows. Linux and WSL 2 support starts with version 0.10.0, which is not released yet. The [releases page](https://github.com/gambitl/claude-code-stack/releases) lists every version and its release notes.
+`cstack` runs on macOS and Linux, and on Windows inside WSL 2. WSL 2 is a Linux system that runs inside Windows. Linux and WSL 2 support starts with version 0.10.0. The [releases page](https://github.com/gambitl/claude-code-stack/releases) lists every version and its release notes.
 
 ## How a run goes
 
@@ -21,7 +21,7 @@ The run stops to ask you only in a few cases. It stops when the ticket is blocke
 
 `cstack` needs the items below on your computer. Run `cstack doctor` to check them. It prints one line for each item and tells you how to install what is missing. On Windows, follow [Install cstack on Windows through WSL 2](docs/guide/windows.md), because you install every required item inside WSL 2.
 
-- **Operating system**: required. `cstack` runs on macOS, on Linux, and on Windows inside WSL 2. It does not run directly in Windows or in WSL 1. Linux and WSL 2 need version 0.10.0 or later, which is not released yet.
+- **Operating system**: required. `cstack` runs on macOS, on Linux, and on Windows inside WSL 2. It does not run directly in Windows or in WSL 1. Linux and WSL 2 need version 0.10.0 or later.
 - **Node**: required. Install the current long-term support release from https://nodejs.org. The exact minimum is the `engines.node` field in `cstack/package.json`.
 - **git**: required. On macOS, run `xcode-select --install` to get it. On Linux, install it with the package manager of your system, such as `sudo apt install git`.
 - **Forge client**: required. You need one of two tools. On macOS, install `gh` with `brew install gh` for GitHub, or `glab` with `brew install glab` for GitLab. On Linux, follow the [install page of gh](https://github.com/cli/cli/blob/trunk/docs/install_linux.md) or the [install page of glab](https://gitlab.com/gitlab-org/cli/-/blob/main/docs/installation_options.md).
@@ -32,7 +32,7 @@ Orca is a desktop app that runs several coding agents side by side, each in its 
 
 ## Install cstack
 
-`cstack` is not on the npm registry. You install it from a release file on GitHub. Look up the latest version on the releases page. Then run these two commands, and replace `<version>` with that version, such as `0.9.0`.
+`cstack` is not on the npm registry. You install it from a release file on GitHub. Look up the latest version on the releases page. Then run these two commands, and replace `<version>` with that version, such as `0.10.0`.
 
 ```sh
 npm install -g https://github.com/gambitl/claude-code-stack/releases/download/v<version>/gambitl-cstack-<version>.tgz

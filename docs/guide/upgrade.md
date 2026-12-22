@@ -31,11 +31,15 @@ Up to 0.7.0, each run kept a plan file, and the format of that file changed seve
 
 A run that 0.8.0 started can finish with 0.9.0. The run state keeps the same format, so you do not need to finish such a run first. One rule is new: from 0.9.0, `cstack publish` refuses to push while the build phase is open. Its message says to close the phase with `cstack next --done build`.
 
+A run that 0.9.0 started can finish with 0.10.0. The run state keeps the same format, so you do not need to finish such a run first.
+
 ## Go back to an older version
 
 First, finish every run that the newer release started. An older `cstack` can refuse a run that a newer release started. For example, 0.7.0 cannot read a run that 0.8.0 started, because 0.8.0 names a run after its ticket and keeps no plan file.
 
 Version 0.8.0 is the exception for a run that 0.9.0 started. The run state keeps the same format, so 0.8.0 can read such a run. You do not need to finish it first.
+
+For the same reason, 0.9.0 can read a run that 0.10.0 started. On Linux or WSL 2, do not go back to 0.9.0, because 0.9.0 supports only macOS.
 
 An older `cstack` also refuses a settings key that it does not know. So remove such a key from `.cstack/settings.json` first. For example, when you go back to 0.8.0, remove the key `strictHomePaths`. When you go back to 0.3.2, remove the key `report` and the placeholder `{report}` from `testCommands`. [The settings file](settings.md) names the first version that knows each recent key.
 
