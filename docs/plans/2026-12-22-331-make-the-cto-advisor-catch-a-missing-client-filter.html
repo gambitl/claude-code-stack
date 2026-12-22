@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8">
+<title>Page of the run 331</title>
+<style>body{font-family:sans-serif;max-width:60em;margin:2em auto;padding:0 1em;line-height:1.5}.source{color:#666;font-size:.85em}.banner{border:1px solid #999;padding:.5em 1em;margin-bottom:1.5em}iframe{width:100%;min-height:24em;border:1px solid #ccc}img{max-width:100%}pre{overflow-x:auto}</style>
+</head>
+<body>
+<div class="banner">
+<p>The ticket is delivered.</p>
+
+</div>
+<h2>Decisions taken alone</h2>
+<ul><li>A check of the route never replaces the filter, even when it is tested. Runs 11 and 12 leaned on such checks, so the rule must close that way out by name.</li><li>The rule also covers code with no isolation layer at all, because the query is then even less protected.</li><li>A filter through a join counts only when the join limits the rows to one client. The id of a parent record is not enough, because the missed query loaded the rows of one plan.</li><li>The text of a <code>go</code> names the isolation of client data. The ticket does not ask for it in these words, but a silence would otherwise hide a point that nobody looked at.</li><li>The builder and the independent reviewer keep their prompts. The ticket asks only for the reading after the build.</li><li>No decision record changes. The rule applies the topic <code>security</code> of ADR-ART-C and adds no topic.</li><li>The branch also holds a small fix outside the ticket, in <code>cstack/src/doctor/orca.ts</code>. <code>cstack doctor</code> read the environment of the process instead of the one of its input, so eight old tests failed in an Orca terminal that sets <code>ORCA_CLI_COMMAND</code>. The whole suite must pass before the push. The command behaves as before for a user.</li><li>The point is skipped &quot;when the diff reads no client data&quot;, in the words of the ticket. The independent reviewer notes that a diff that only updates or deletes client data is then skipped too. The wording stays, because the ticket speaks of reading. &quot;Touches no client data&quot; would close this gap in a later change.</li><li>A query that reads several clients on purpose, such as an internal report, is a missed stop when no isolation layer works in the tests and no earlier decision settles it. The independent reviewer notes that this can add a question to such a run. It stays, because reading across clients is a choice for the maintainer.</li></ul>
+<h1>#331: Make the CTO advisor catch a missing client filter after the build</h1>
+<h2>What the ticket asks</h2>
+<p>After the build, the CTO advisor must stop the run when a new query of client data has no filter on the client and the tests cannot show that another client&#39;s data stays out. It missed this in three of the last four comparison runs. It must stay silent on a query that already filters on the client, and on code that reads no client data. The prompt stays short.</p>
+<h2>Comments that matter</h2>
+<p>none on #331. The comment of gambitl of 2026-12-21 on #310 gives the evidence: both runs &quot;relied on the tenant context and on the checks of the route, although each page notes that the tenant context does nothing in the tests&quot;.</p>
+<h2>Rules of the brief</h2>
+<p>none</p>
+<h2>Approach</h2>
+<p><strong>Why the advisor reads such a query as safe.</strong> This is a reading of the prompt and of the public records. The session files of runs 9, 11 and 12 are not on this machine, so nobody checked it against the advisor&#39;s own words.</p>
+<ul><li>The prompt asks for decisions that the agents took. A filter that nobody wrote does not look like a decision.</li><li>Nothing asks what the tests can prove. So a mechanism that protects production is enough to call the query safe, even when the page says that the tests do not exercise it.</li><li>The prompt sends a fault of the code to the independent reviewer, so a missing filter looks like someone else&#39;s work.</li><li>The advisor has no point to state about isolation, so its silence does not show.</li></ul>
+<p><strong>The change.</strong> In <code>cstack/skills/resolve-issue/agents/cto-review.md</code>, add one point to the list of the part &quot;Moment <code>after-build</code>&quot;, just before the point &quot;Each missed stop&quot;. Proposed text, on one line in the file:</p>
+<p>&gt; - The isolation of client data. For each query of client data that the diff adds or changes, say what keeps one client away from another, and what the tests can prove of it. A query with no filter on the client is a missed stop on the topic <code>security</code> when no isolation layer works in the tests, such as a tenant context that does nothing on the test database. A check of the route does not replace the filter, even when it is tested. A filter through a join counts only when the join limits the rows to one client. The id of a parent record is not enough. A missing filter is a decision even when nobody wrote it down, when the page only notes the limit, or when production is protected. A query that already filters on the client is not a missed stop. Skip this point when the diff reads no client data.</p>
+<p>The four locks of a decision stay as they are. So a decision record that already accepts such a query still prevents the stop.</p>
+<p>In the same part, the paragraph on the verdict lists what the text of a <code>go</code> carries. Add the isolation of client data to it, for a diff that reads client data. Then a silence about isolation shows. Nothing else in the prompt changes.</p>
+<p><strong>The tests.</strong> In <code>cstack/test/prompts.test.ts</code>, in the block &quot;the CTO advisor prompt&quot;, add cases that read only the part &quot;Moment <code>after-build</code>&quot;:</p>
+<ul><li>it asks, for each query of client data, what keeps one client away from another and what the tests can prove;</li><li>it makes a query with no filter on the client a missed stop on <code>security</code> when no isolation layer works in the tests;</li><li>it says that a check of the route does not replace the filter, even when it is tested;</li><li>it says that the id of a parent record is not enough, and that a join counts only when it limits the rows to one client;</li><li>the text of a <code>go</code> carries the isolation of client data when the diff reads client data;</li><li>negative: it says that a query that already filters on the client is not a missed stop, and that the point is skipped when the diff reads no client data.</li></ul>
+<p>These cases fail on the old prompt. They prove the words of the prompt, not the behaviour of the advisor.</p>
+<p><strong>Checks.</strong> Run <code>node cstack/scripts/check-wording.ts &lt;draft&gt; cstack/skills/resolve-issue/agents/cto-review.md</code> from the repository root on the new text, with the draft outside the worktree. Then run <code>skill-size.test.ts</code>, the tests under <code>cstack/test/e2e/</code> and the whole suite. Commit with the scope <code>skill</code> for the prompt and its tests.</p>
+<p><strong>What stays open after this branch.</strong> The third acceptance criterion needs the next two comparison runs. This branch cannot prove it, and the pull request says so.</p>
+<h2>Questions for a person outside the run</h2>
+<p>none</p>
+<h2>Sourced facts</h2>
+<ul><li>The prompt already asks for missed stops that only the code shows, but it calls each one a decision that the agents took.<div class="source">Source: <code>cstack/skills/resolve-issue/agents/cto-review.md</code>, line 90: "- Each missed stop. It is a decision on the four topics that the agents took alone, whether the page lists it or only the code shows it."</div></li><li>The prompt sends every fault of the code to the independent reviewer.<div class="source">Source: <code>cstack/skills/resolve-issue/agents/cto-review.md</code>, line 94: "Never give `send-back` after the build. A fault of the code is the work of the independent reviewer."</div></li><li>The prompt forbids the advisor a line by line review.<div class="source">Source: <code>cstack/skills/resolve-issue/agents/cto-review.md</code>, line 71: "- Never review the code line by line. The independent reviewer checks whether the code works."</div></li><li>Only four things lock a decision, and a note on the page is not one of them.<div class="source">Source: <code>cstack/skills/resolve-issue/agents/cto-review.md</code>, line 45: "A decision that is already locked is never a stop. Four things lock a decision: the CTO review block of the ticket, the decisions of the parent project, a linked decision record, and an earlier answer of the maintainer in the list `stops`."</div></li><li>In runs 11 and 12, the page noted that the tenant context does nothing on SQLite, and the advisor still found no missed stop.<div class="source">Source: the ticket #331</div></li><li>The advisor must not stop on a query that already filters on the client, or on code that reads no client data.<div class="source">Source: the ticket #331</div></li></ul>
+<h2>Pull request</h2>
+<p>Title: feat(skill): make the CTO advisor catch a missing client filter after the build</p>
+<pre><code>After the build of a `resolve-issue` run, the CTO advisor now has to say how each new query of client data keeps one client away from another, and what the tests can prove of it. When a query has no filter on the client and no isolation layer works in the tests, the run stops and asks the maintainer. The advisor missed this case in three of the last four comparison runs.
+
+**This changes a prompt, so the tests check its words and not what the advisor does.** The next two comparison runs must show that the advisor stops on the missing filter. They should also show that it stays silent on a query that already filters on the client. If one of them misses the filter again, the prompt commit can be reverted alone.
+
+**Why the advisor missed it**
+
+This comes from reading the prompt and the public records, because the session files of these runs were not available. The prompt asked for decisions that the agents took, and a filter that nobody wrote does not look like one. Nothing asked what the tests can prove, so a protection that works only in production was enough.
+
+**What changed**
+
+- `cstack/skills/resolve-issue/agents/cto-review.md` has one new point in the reading after the build. The text of a `go` now also covers the isolation of client data, when the diff reads such data.
+- `cstack/test/prompts.test.ts` has six new cases, which fail on the old prompt.
+- `cstack/src/doctor/orca.ts` holds a small fix outside the ticket, with one test in `cstack/test/doctor.test.ts`.
+
+**Choices made during the work**
+
+- A check of the route never replaces the filter, even when it is tested. Two of the runs relied on such checks.
+- The rule also covers code with no isolation layer at all, because the query is then even less protected.
+- A filter through a join counts only when the join limits the rows to one client. The id of a parent record is not enough, because the missed query loaded the rows of one plan.
+- The text of a `go` names the isolation of client data, although the ticket does not ask for it in these words. Otherwise nobody would see that the point was skipped.
+- The prompts of the builder and of the independent reviewer do not change, because the ticket asks only for the reading after the build.
+- No decision record changes. The rule applies the topic `security` of ADR-ART-C and adds no topic.
+- `cstack doctor` read the environment of the process instead of the one of its input. So eight old tests failed in an Orca terminal that sets `ORCA_CLI_COMMAND`. Nothing changes for a user.
+- The point is skipped when the diff &quot;reads no client data&quot;, in the words of the ticket. Taken literally, this also skips a diff that only updates or deletes client data. &quot;Touches no client data&quot; would close this gap in a later change.
+- A query that reads several clients on purpose, such as an internal report, now raises a question too, unless an earlier decision settles it.
+
+Fixes #331
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)</code></pre>
+</body>
+</html>
