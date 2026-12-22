@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8">
+<title>Page of the run 335</title>
+<style>body{font-family:sans-serif;max-width:60em;margin:2em auto;padding:0 1em;line-height:1.5}.source{color:#666;font-size:.85em}.banner{border:1px solid #999;padding:.5em 1em;margin-bottom:1.5em}iframe{width:100%;min-height:24em;border:1px solid #ccc}img{max-width:100%}pre{overflow-x:auto}</style>
+</head>
+<body>
+<div class="banner">
+<p>The ticket is delivered.</p>
+
+</div>
+<h2>Decisions taken alone</h2>
+<ul><li>The README bullet is only renamed here, and it still says that <code>cstack</code> runs only on macOS. #339 rewrites the README for Linux, and the released version 0.9.0 still needs a Mac.</li><li>The README rename goes in the same commit as the code, because a test compares the two. The two guide changes go in a separate documentation commit.</li><li>The kernel release is compared with lowercase &quot;microsoft&quot;. WSL 1 writes &quot;Microsoft&quot; with a capital letter, so this fallback does not call it WSL 2. <code>WSL_DISTRO_NAME</code> cannot tell the two apart, and the CTO review of the ticket accepts that.</li><li>On native Windows, the other items still run, because doctor prints one line per item. They get the Linux hints, which apply inside WSL 2.</li><li>The Orca item keeps reading <code>process.env</code> itself, because the ticket leaves this item out.</li><li>The sentence that names the supported systems is &quot;cstack runs on macOS, Linux and Windows through WSL 2.&quot; An unsupported platform prints its name first, as in &quot;freebsd is not supported.&quot;, and gets the Linux hints for the other items. This goes a little beyond the ticket, and it has a test.</li><li>The README sentence &quot;on your Mac&quot; above the list, and the one in the command summary, stay as they are. #339 rewrites the README.</li><li>The Windows message links <code>docs/guide/windows.md</code>, which does not exist yet. The ticket gives this text word for word, and #339 writes the page. So #339 must merge before the next release.</li><li>Inside WSL 1, doctor also says WSL 2 when <code>WSL_DISTRO_NAME</code> is set. The CTO review of the ticket accepts a wrong word there.</li><li>On a Linux desktop, the GNOME screen reader is also a program named <code>orca</code>, so the optional Orca item could call it by mistake. Nobody tested this. The ticket leaves the Orca item out, and the result of doctor does not depend on it, so nothing changes here.</li></ul>
+<h1>#335: W1-1: Let cstack doctor accept Linux and WSL 2, and refuse native Windows</h1>
+<h2>What the ticket asks</h2>
+<p><code>cstack doctor</code> must pass on Linux and inside WSL 2, with install hints that fit Linux. On native Windows it must fail, with one exported message that sends the reader to WSL 2. The macOS output stays the same, except the line about the operating system.</p>
+<p>The acceptance cases are in the ticket. The Linux case comes first, because it fails today. The two macOS cases about the developer tools, at lines 129 and 140 of <code>cstack/test/doctor.test.ts</code>, pass unchanged.</p>
+<h2>Comments that matter</h2>
+<p>The ticket has no comment. Its CTO review block of 2026-12-22 decides three points:</p>
+<ol><li>The platform and the environment reach doctor through <code>DoctorInput</code>. Tests never change <code>process.platform</code> or <code>process.env</code>.</li><li>Doctor detects WSL 2 from <code>WSL_DISTRO_NAME</code> first, then from a kernel release that contains &quot;microsoft&quot;. The check stays this simple.</li><li>The WSL 2 message lives in one exported constant, because #338 imports it.</li></ol>
+<p>The epic #333 decides two more. Only WSL 2 is supported on Windows. Doctor does not check whether the repository sits under <code>/mnt/c</code>.</p>
+<h2>Rules of the brief</h2>
+<ul><li>Write every record of the run in English: the page, the commits, the pull request, the comments and the retrospective. (2026-12-22, from the coordinator)</li><li>At a stop, follow <code>cstack guide coordinator-questions</code> and send the stop with <code>orca orchestration ask</code>. Never use the question tool, and never answer a stop. (2026-12-22, from the coordinator)</li><li>Never start an Orca worker. The helpers are Claude Code sub-agents. (2026-12-22, from the coordinator)</li><li>Only <code>cstack publish</code> pushes. Never merge the pull request. (2026-12-22, from the coordinator)</li><li>Do not change <code>.github/workflows/</code> or <code>cstack/test/fixtures-public.test.ts</code>, because #336 changes them at the same time. (2026-12-22, from the coordinator)</li></ul>
+<h2>Approach</h2>
+<p><strong><code>cstack/src/doctor/requirements.ts</code></strong></p>
+<ul><li><code>DoctorInput</code> gains <code>platform</code> (<code>NodeJS.Platform</code>), <code>env</code> (<code>NodeJS.ProcessEnv</code>) and <code>kernelRelease</code> (<code>string</code>).</li><li>Export the WSL 2 message of the ticket, word for word, as one constant: <code>NATIVE_WINDOWS_MESSAGE</code>.</li><li>The &quot;macOS&quot; item becomes a required item named &quot;Operating system&quot;. It branches on <code>input.platform</code>:</li><li><code>darwin</code>: run <code>sw_vers -productVersion</code> as today, and print <code>macOS &lt;version&gt;</code>.</li><li><code>linux</code>: pass without running a command. Print <code>Linux</code>, or <code>Linux inside WSL 2</code> when <code>WSL_DISTRO_NAME</code> is not empty or the kernel release contains &quot;microsoft&quot;.</li><li><code>win32</code>: fail with <code>NATIVE_WINDOWS_MESSAGE</code> alone.</li><li>any other platform: fail with a sentence that names the supported systems.</li><li>The git item runs <code>xcode-select -p</code> only when the platform is <code>darwin</code>. Everywhere else it goes straight to <code>git --version</code>.</li><li>A <code>Requirement</code> gains an optional second hint for systems other than macOS. <code>doctor()</code> passes the right one to <code>check</code>, so the checks keep their signature. Only git and the forge client need this second hint. The other hints already fit Linux.</li><li>The Linux git hint says to install git with the package manager of the system, such as <code>sudo apt install git</code>. The Linux forge hint links https://github.com/cli/cli/blob/trunk/docs/install_linux.md for <code>gh</code> and https://gitlab.com/gitlab-org/cli/-/blob/main/docs/installation_options.md for <code>glab</code>. Both links answered with 200 on 2026-12-22.</li></ul>
+<p><strong><code>cstack/src/commands/doctor.ts</code></strong>: <code>realInput()</code> fills the three new fields from <code>process.platform</code>, <code>process.env</code> and <code>os.release()</code>.</p>
+<p><strong>Tests</strong></p>
+<ul><li><code>cstack/test/doctor.test.ts</code>: the default input becomes <code>darwin</code>, with an empty environment and a macOS kernel release. The first line of the full macOS output becomes <code>Operating system: macOS 27.0.1</code>, and every other line stays. Add each case of the ticket. Add a case for WSL found by the kernel release alone, one for a missing git on Linux whose hint names no <code>xcode-select</code>, and one for an unsupported platform.</li><li><code>cstack/test/doctor-orca.test.ts</code>: its input only gains the three new fields, so that it compiles. No case changes.</li></ul>
+<p><strong>Documentation</strong></p>
+<ul><li><code>README.md</code>: <code>cstack/test/readme-requirements.test.ts</code> compares the bold names of the README with the doctor items. So the bullet <code>**macOS**</code> becomes <code>**Operating system**</code>. Its text stays, because #339 rewrites this section for Linux.</li><li><code>docs/guide/commands.md</code> and <code>docs/guide/orca.md</code>: &quot;your Mac&quot; becomes &quot;your computer&quot; in the sentence about <code>cstack doctor</code>.</li></ul>
+<h2>Points of the CTO advisor before the code</h2>
+<p>The verdict is <code>go</code>. Three points to watch while building:</p>
+<ol><li>On a Mac where <code>sw_vers</code> is missing or fails, the hint must not say &quot;cstack runs only on macOS.&quot; any more. It names the supported systems instead.</li><li>The Linux tests make <code>sw_vers</code> and <code>xcode-select</code> answer &quot;missing&quot;, and put git at <code>/usr/bin/git</code>. The default answers of the tests come from a Mac and would hide the bug.</li><li>The tests check that the Linux hints of git and of the forge client contain neither <code>brew</code> nor <code>xcode-select</code>.</li></ol>
+<h2>Questions for a person outside the run</h2>
+<p>none</p>
+<h2>Sourced facts</h2>
+<ul><li>The operating-system item always runs <code>sw_vers</code>, so it fails on any other system.<div class="source">Source: <code>cstack/src/doctor/requirements.ts</code>, line 147: "    &quot;sw_vers&quot;,"</div></li><li>The git item reports a git at <code>/usr/bin/git</code> as missing when <code>xcode-select</code> fails.<div class="source">Source: <code>cstack/src/doctor/requirements.ts</code>, line 109: "    if (tools.kind !== &quot;ok&quot; &amp;&amp; input.findOnPath(&quot;git&quot;) === &quot;/usr/bin/git&quot;)"</div></li><li><code>doctor()</code> passes the hint of each item to its check, so the choice of the hint can sit there.<div class="source">Source: <code>cstack/src/commands/doctor.ts</code>, line 27: "    const outcome = await item.check(input, item.install);"</div></li><li>A test requires the README bullets to carry the same names as the doctor items.<div class="source">Source: <code>cstack/test/readme-requirements.test.ts</code>, line 24: "    expect(readmeNames(readme)).toEqual(requirements.map((r) =&gt; r.name));"</div></li><li>The first line of the macOS output is locked by a test that must change with the new name.<div class="source">Source: <code>cstack/test/doctor.test.ts</code>, line 62: "      &quot;macOS: 27.0.1&quot;,"</div></li><li>The message of native Windows is imported by #338.<div class="source">Source: the ticket #335</div></li></ul>
+<h2>Pull request</h2>
+<p>Title: feat(cli): let cstack doctor accept Linux and WSL 2, and refuse native Windows</p>
+<pre><code>`cstack doctor` now passes on Linux and inside WSL 2, the Linux system that runs inside Windows. On native Windows it fails, and its first line tells the reader to install WSL 2. On a Mac, only the first line changes: `macOS: 27.0.1` becomes `Operating system: macOS 27.0.1`.
+
+**What changed**
+
+- `cstack/src/doctor/requirements.ts`: the &quot;macOS&quot; item is now &quot;Operating system&quot;, and it handles each platform. The git item runs `xcode-select` only on macOS, so a git at `/usr/bin/git` counts as present on Linux. Git and the forge client have a second install hint for systems other than macOS.
+- `cstack/src/commands/doctor.ts`: it reads the platform, the environment and the kernel release, and passes them through `DoctorInput`. So the tests never change `process.platform` or `process.env`.
+- `NATIVE_WINDOWS_MESSAGE` is the exported message for native Windows. #338 will import it, so both refusals use the same words.
+- `README.md`, `docs/guide/commands.md` and `docs/guide/orca.md`: one small change of words in each.
+
+**How it was checked**
+
+The type check and the full test suite pass on macOS. The new cases fake the platform, and they failed on the old code. The built command also ran on a real Mac. It has not run on a real Linux machine or inside WSL 2.
+
+**Choices to know when you review**
+
+- The README bullet is only renamed, because a test compares its names with the doctor items. The README still says that `cstack` runs only on macOS, and three sentences still say &quot;your Mac&quot;. #339 rewrites these parts, and the released version 0.9.0 still needs a Mac.
+- The README bullet is in the same commit as the code because of that test. The two guide pages have their own commit.
+- The Windows message links `docs/guide/windows.md`, which does not exist yet. The ticket gives this text word for word, and #339 writes the page. So #339 must merge before the next release.
+- Doctor looks for lowercase &quot;microsoft&quot; in the kernel release, which leaves out WSL 1. When `WSL_DISTRO_NAME` is set, WSL 1 is still called WSL 2. The CTO review of the ticket accepts that.
+- On native Windows, doctor still prints a line for every other item, with the Linux hints. These hints apply inside WSL 2.
+- Any other system, such as FreeBSD, fails with &quot;cstack runs on macOS, Linux and Windows through WSL 2.&quot;, and its other items get the Linux hints. This goes a little beyond the ticket.
+- The Orca item is unchanged and still reads `process.env` itself. On a Linux desktop, the GNOME screen reader is also a program named `orca`, so this optional item could call it by mistake. Nobody tested this, and it cannot change the result of doctor.
+
+Fixes #335</code></pre>
+</body>
+</html>

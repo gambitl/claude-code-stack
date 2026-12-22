@@ -8,6 +8,9 @@ export type DoctorInput = {
   nodeVersion: string;
   enginesNode: string;
   findOnPath: (command: string) => string | undefined;
+  platform: NodeJS.Platform;
+  env: NodeJS.ProcessEnv;
+  kernelRelease: string;
 };
 
 export type Outcome = { ok: boolean; text: string };
@@ -16,6 +19,8 @@ export type Requirement = {
   name: string;
   required: boolean;
   install: string;
+  // The hint outside macOS, when the macOS one does not fit there.
+  installElsewhere?: string;
   check: (input: DoctorInput, install: string) => Promise<Outcome>;
 };
 
@@ -23,6 +28,12 @@ const NODE_HINT =
   "Install the current long-term support release from https://nodejs.org.";
 const FORGE_HINT =
   'Install one with "brew install gh" for GitHub or "brew install glab" for GitLab.';
+const FORGE_HINT_ELSEWHERE =
+  "Install gh from https://github.com/cli/cli/blob/trunk/docs/install_linux.md for GitHub, or glab from https://gitlab.com/gitlab-org/cli/-/blob/main/docs/installation_options.md for GitLab.";
+const SUPPORTED_SYSTEMS = "cstack runs on macOS, Linux and Windows through WSL 2.";
+
+export const NATIVE_WINDOWS_MESSAGE =
+  "cstack runs on Windows only inside WSL 2. Install WSL 2, then install cstack inside it. The guide https://github.com/gambitl/claude-code-stack/blob/main/docs/guide/windows.md explains each step.";
 
 const seconds = (input: DoctorInput) => `${Math.round(input.timeoutMs / 1000)}`;
 
@@ -85,6 +96,27 @@ export function nodeIsTooOld(running: string, enginesNode: string): boolean {
   return false;
 }
 
+const operatingSystem: Requirement = {
+  name: "Operating system",
+  required: true,
+  install: SUPPORTED_SYSTEMS,
+  check: async (input, hint) => {
+    if (input.platform === "win32")
+      return { ok: false, text: NATIVE_WINDOWS_MESSAGE };
+    if (input.platform === "linux") {
+      const wsl =
+        input.env.WSL_DISTRO_NAME || input.kernelRelease.includes("microsoft");
+      return { ok: true, text: wsl ? "Linux inside WSL 2" : "Linux" };
+    }
+    if (input.platform !== "darwin")
+      return { ok: false, text: `${input.platform} is not supported. ${hint}` };
+    const result = await input.run("sw_vers", ["-productVersion"]);
+    if (result.kind !== "ok")
+      return { ok: false, text: problem(result, input, hint) };
+    return { ok: true, text: `macOS ${parse(result.stdout, /^\s*(\S+)/)}` };
+  },
+};
+
 const node: Requirement = {
   name: "Node",
   required: true,
@@ -103,11 +135,15 @@ const git: Requirement = {
   name: "git",
   required: true,
   install: 'Run "xcode-select --install".',
+  installElsewhere:
+    'Install git with the package manager of your system, such as "sudo apt install git".',
   check: async (input, hint) => {
-    // Without the developer tools, /usr/bin/git opens a system window. Doctor must only read.
-    const tools = await input.run("xcode-select", ["-p"]);
-    if (tools.kind !== "ok" && input.findOnPath("git") === "/usr/bin/git")
-      return { ok: false, text: `missing. ${hint}` };
+    // On a Mac without the developer tools, /usr/bin/git opens a system window. Doctor must only read.
+    if (input.platform === "darwin") {
+      const tools = await input.run("xcode-select", ["-p"]);
+      if (tools.kind !== "ok" && input.findOnPath("git") === "/usr/bin/git")
+        return { ok: false, text: `missing. ${hint}` };
+    }
     const result = await input.run("git", ["--version"]);
     if (result.kind !== "ok")
       return { ok: false, text: problem(result, input, hint) };
@@ -119,6 +155,7 @@ const forge: Requirement = {
   name: "Forge client",
   required: true,
   install: FORGE_HINT,
+  installElsewhere: FORGE_HINT_ELSEWHERE,
   check: async (input, hint) => {
     const clients: [string, RegExp][] = [
       ["gh", /gh version (\S+)/],
@@ -141,14 +178,7 @@ const forge: Requirement = {
 };
 
 export const requirements: Requirement[] = [
-  simple(
-    "macOS",
-    true,
-    "sw_vers",
-    ["-productVersion"],
-    /^\s*(\S+)/,
-    "cstack runs only on macOS.",
-  ),
+  operatingSystem,
   node,
   git,
   forge,
