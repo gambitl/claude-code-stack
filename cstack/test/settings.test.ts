@@ -414,10 +414,10 @@ describe("the removed keys", () => {
 });
 
 describe("the settings file of this repository", () => {
-  it("holds only version and testCommands and is read without an error", () => {
+  it("holds only version, testCommands and strictHomePaths and is read without an error", () => {
     const root = new URL("../../", import.meta.url).pathname;
     const keys = Object.keys(JSON.parse(readFileSync(join(root, ".cstack", "settings.json"), "utf8"))).sort();
-    expect(keys).toEqual(["testCommands", "version"]);
+    expect(keys).toEqual(["strictHomePaths", "testCommands", "version"]);
     expect(() => readSettings(root)).not.toThrow();
   });
 });
