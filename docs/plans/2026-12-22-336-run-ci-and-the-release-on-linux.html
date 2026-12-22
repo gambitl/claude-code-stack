@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8">
+<title>Page of the run 336</title>
+<style>body{font-family:sans-serif;max-width:60em;margin:2em auto;padding:0 1em;line-height:1.5}.source{color:#666;font-size:.85em}.banner{border:1px solid #999;padding:.5em 1em;margin-bottom:1.5em}iframe{width:100%;min-height:24em;border:1px solid #ccc}img{max-width:100%}pre{overflow-x:auto}</style>
+</head>
+<body>
+<div class="banner">
+<p>The ticket is delivered.</p>
+
+</div>
+<h2>Decisions taken alone</h2>
+<ul><li>No new behaviour: The branch changes no code of cstack. The two new test cases lock what the home-folder rule already does, so they also pass on the old code. The rest of the branch changes only the machine that the CI and release workflows run on.
+</li><li>The ticket adds no new behaviour in the code. The two test cases lock a behaviour that already exists, and the workflows change only their machine.</li><li>The first new case expects the result without the <code>/mnt/c</code> prefix, because the ticket asks only that the path is found and the rule stays as it is.</li><li>The section &quot;CI and release&quot; of <code>docs/projects/cstack-on-windows.md</code> still says <code>macos-latest</code>. The independent reviewer left it, because that section describes the state before the project, at a named commit.</li></ul>
+<h1>#336: Run CI and the release on Linux</h1>
+<h2>What the ticket asks</h2>
+<p>CI and the release workflow move from the macOS machines of GitHub to <code>ubuntu-latest</code>. No macOS job stays. Two new test cases lock a behaviour that already exists. The home-folder rule finds the Windows home folder as WSL shows it, and it lets the sample names pass.</p>
+<p>The CI run of the pull request of this ticket is the first one on Ubuntu, so it is the real proof for <code>ci.yml</code>. The release workflow has no such proof here. The release of version 0.10.0 (#340) runs it for real.</p>
+<h2>Comments that matter</h2>
+<p>none. The ticket has no comment on 2026-12-22.</p>
+<p>These decisions come from the parent project, in <code>docs/projects/cstack-on-windows.md</code>:</p>
+<ul><li>CI runs on Linux only, without a macOS job next to it. The maintainer chose this, and section 10 records it. It is settled.</li><li>The README, the Windows guide and the <code>sed</code> line of <code>CLAUDE.md</code> belong to US-5, in the second wave. This ticket does not change them.</li></ul>
+<h2>Rules of the brief</h2>
+<ul><li>Write every record of the run in English: the page, the commits, the pull request, the comments and the retrospective. (2026-12-22, from the coordinator)</li><li>At a stop, follow <code>cstack guide coordinator-questions</code>. Send the stop to the coordinator, never use the question tool, and never answer a stop alone. (2026-12-22, from the coordinator)</li><li>Never start an Orca worker. The helpers are Claude Code sub-agents. (2026-12-22, from the coordinator)</li><li>Only <code>cstack publish</code> pushes. Never merge the pull request. (2026-12-22, from the coordinator)</li><li>Do not change <code>cstack/src/doctor/</code>, <code>cstack/src/commands/doctor.ts</code> or <code>cstack/test/doctor.test.ts</code>, because another worker changes them for #335. (2026-12-22, from the coordinator)</li><li>The CI run of the pull request on Ubuntu is part of the evidence of this ticket. (2026-12-22, from the coordinator)</li></ul>
+<h2>Approach</h2>
+<ol><li>In <code>.github/workflows/ci.yml</code>, change only the <code>runs-on</code> line of the job <code>cstack</code> to <code>ubuntu-latest</code>. Every step and the limit of 15 minutes stay.</li><li>In <code>.github/workflows/release.yml</code>, change only the <code>runs-on</code> line of the job <code>release</code> to <code>ubuntu-latest</code>.</li><li>In <code>cstack/test/fixtures-public.test.ts</code>, add two cases at the end of <code>describe(&quot;findHomePaths&quot;)</code>. The first one gives the rule a WSL path with the name <code>jane</code>, exactly as the ticket writes it, and expects one result. The result starts at <code>/Users/</code>, because the rule matches there and leaves out the <code>/mnt/c</code> prefix. The second one gives the rule <code>/mnt/c/Users/user/notes.md</code> and expects no result.</li></ol>
+<p>The rule in <code>cstack/src/publish/home-paths.ts</code> does not change. The two cases lock what it already does, so they pass at once. To show that the first case can fail, the builder can break the rule for a moment and restore it.</p>
+<p>Commit the test and the workflows with the scope <code>tests</code>, as in <code>ci(tests): ...</code> and <code>test(tests): ...</code>. No documentation changes.</p>
+<p>If a test fails on Ubuntu in CI, fix the cause in the test or in the code. Do not skip the test and do not bring macOS back.</p>
+<p>This page never writes the full path of the first case, because <code>cstack publish</code> refuses every home folder outside the sample names here.</p>
+<h2>Points of the CTO advisor before the code</h2>
+<p>The advisor said go on 2026-12-22, with three points.</p>
+<ul><li>If a test fails on Ubuntu, the fix must also stay right on macOS, because no CI checks macOS any more.</li><li>If the cause of a failure sits in the files of <code>cstack doctor</code>, report it and do not change them, because #335 changes them now.</li><li>The pull request must say that the release workflow has not run on Ubuntu yet. The release of 0.10.0 (#340) is its first real run.</li></ul>
+<h2>Questions for a person outside the run</h2>
+<p>none</p>
+<h2>Sourced facts</h2>
+<ul><li>The CI job runs on macOS today.<div class="source">Source: <code>.github/workflows/ci.yml</code>, line 18: "    runs-on: macos-latest"</div></li><li>The release job runs on macOS today.<div class="source">Source: <code>.github/workflows/release.yml</code>, line 13: "    runs-on: macos-latest"</div></li><li>The home-folder rule has no anchor before the folder, so it matches in the middle of a WSL path.<div class="source">Source: <code>cstack/src/publish/home-paths.ts</code>, line 9: "  const rule = /\/(?:Users|home)\/([A-Za-z0-9_](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?)(?:\/[^\s&quot;&#39;&lt;&gt;]*)?/g;"</div></li><li>The sample names pass the rule.<div class="source">Source: <code>cstack/src/publish/home-paths.ts</code>, line 1: "const RESERVED_NAMES = new Set([&quot;user&quot;, &quot;someone&quot;, &quot;runner&quot;]);"</div></li><li>The full suite passed on Linux with a normal user on 2026-12-22, and Ubuntu machines of GitHub run as a normal user.<div class="source">Source: the ticket #336</div></li><li>The strict rule is on in this repository.<div class="source">Source: <code>.cstack/settings.json</code>, line 3: "  &quot;strictHomePaths&quot;: true,"</div></li></ul>
+<h2>Pull request</h2>
+<p>Title: ci(tests): run CI and the release on Linux</p>
+<pre><code>CI and the release workflow now run on `ubuntu-latest` instead of `macos-latest`. The maintainer is moving to a Windows PC, where `cstack` will run on Linux inside WSL 2. So a change that breaks Linux must show up in the checks of its pull request.
+
+The checks of this pull request are the first CI runs on Ubuntu. The first run failed on one test, which this pull request also fixes. The release workflow has not run on Ubuntu yet, because it starts only when a version tag is pushed. The release of 0.10.0 (#340) is its first real run.
+
+**What changed**
+
+- `.github/workflows/ci.yml` and `.github/workflows/release.yml` change only their `runs-on` line. Every step stays the same.
+- `cstack/test/fixtures-public.test.ts` gets two cases for the home-folder rule of `cstack publish`. Inside WSL, the Windows home folder appears under `/mnt/c/Users/`. The rule finds such a path, and it lets a sample name such as `user` pass.
+- `cstack/test/publish-end-to-end.test.ts` now gives git an author in the case that moves `HEAD`. Without one, a Mac guesses an author, but the Ubuntu machine of GitHub refuses the commit. This made the first run fail. The code of `cstack` was not the cause.
+
+**Key decision**
+
+No macOS job stays. The maintainer chose this in section 10 of `docs/projects/cstack-on-windows.md`. From now on, only the tests that someone runs on a Mac check macOS.
+
+**Choices made during the work**
+
+- This ticket adds no new behaviour. The two new test cases lock what the rule already does, the fixed test checks the same thing as before, and the workflows change only their machine.
+- The first new case expects the path without the `/mnt/c` prefix. The ticket asks only that the path is found, so the rule stays as it is.
+- The section &quot;CI and release&quot; of `docs/projects/cstack-on-windows.md` still says `macos-latest`. It describes the state before the project, at a named commit, so it stays as it is.
+
+Fixes #336</code></pre>
+</body>
+</html>

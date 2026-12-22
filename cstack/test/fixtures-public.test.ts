@@ -73,6 +73,14 @@ describe("findHomePaths", () => {
   it("lets pass the reserved names user, someone and runner", () => {
     expect(findHomePaths("/Users/user/a /home/someone/b /Users/runner/c /home/user/")).toEqual([]);
   });
+
+  it("reports a Windows home folder as WSL shows it, without the /mnt/c prefix", () => {
+    expect(findHomePaths("/mnt/c/Users/jane/notes.md")).toEqual(["/Users/jane/notes.md"]);
+  });
+
+  it("lets pass a sample name in a Windows home folder as WSL shows it", () => {
+    expect(findHomePaths("/mnt/c/Users/user/notes.md")).toEqual([]);
+  });
 });
 
 describe("every committed plan and retrospective", () => {
