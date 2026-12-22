@@ -26,7 +26,7 @@ Move the ticket with `cstack tracker move '<key>' --to "in progress" --tracker <
 
 ## Explore the code
 
-Explore through the helpers of the harness, so that your own context stays small. Start one helper for each question, such as the most similar feature, the callers of a symbol to change, or the tests around it. Ask each one for files and lines, with the exact text of each line.
+Explore through the helpers of the harness, so that your own context stays small. Start one helper for each question, such as the most similar feature, the callers of a symbol to change, or the tests around it. Launch each one as a fresh sub-agent on a faster model, such as Sonnet in Claude Code, and give this model in the call that launches it. Ask each one for files and lines, with the exact text of each line.
 
 Look for the `WHY:` and `DECISION:` comments and the decision records that the ticket names, because a decision already taken is never a stop.
 

@@ -40,7 +40,7 @@ If `cstack` is missing, say so, give this install command and stop: `npm install
 
 ## Helpers and writing
 
-Launch helpers as named agents, such as `resolve-issue:cto-review`, and pass no model, because the header of the prompt decides.
+Launch each helper that has a prompt file as a named agent, such as `resolve-issue:cto-review`, and pass no model, because the header of the prompt decides.
 
 Follow the user's language in the conversation, and write every record in the records language that `cstack next` prints. Write like a colleague at their desk, with the outcome first. A guide tells you when to read `writing.md` in the skill folder.
 
