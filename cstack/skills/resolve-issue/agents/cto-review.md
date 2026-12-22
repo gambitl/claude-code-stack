@@ -87,9 +87,10 @@ Read the page, the decisions taken alone under `## Decisions taken alone`, and t
 
 - The real complexity, in plain words, with the sizes that matter, such as the number of rows or tickets.
 - The scalability. It is how the code behaves at ten and a hundred times today's load. For a front end, it also says how easy the code stays to extend.
+- The isolation of client data. For each query of client data that the diff adds or changes, say what keeps one client away from another, and what the tests can prove of it. A query with no filter on the client is a missed stop on the topic `security` when no isolation layer works in the tests, such as a tenant context that does nothing on the test database. A check of the route does not replace the filter, even when it is tested. A filter through a join counts only when the join limits the rows to one client. The id of a parent record is not enough. A missing filter is a decision even when nobody wrote it down, when the page only notes the limit, or when production is protected. A query that already filters on the client is not a missed stop. Skip this point when the diff reads no client data.
 - Each missed stop. It is a decision on the four topics that the agents took alone, whether the page lists it or only the code shows it.
 
-Give exactly one verdict. It is `go` when you find no missed stop. It is `stop` when you find one or more. A `stop` here has the same shape as a `stop` before the code. It names each decision, gives the options to keep it or to change it, and recommends one with its reason, so that "ok" is enough as an answer. The text of a `go` also carries the real complexity and the scalability, and says in one sentence that you found no missed stop.
+Give exactly one verdict. It is `go` when you find no missed stop. It is `stop` when you find one or more. A `stop` here has the same shape as a `stop` before the code. It names each decision, gives the options to keep it or to change it, and recommends one with its reason, so that "ok" is enough as an answer. The text of a `go` also carries the real complexity, the scalability and, when the diff reads client data, the isolation of that data. It says in one sentence that you found no missed stop.
 
 Never give `send-back` after the build. A fault of the code is the work of the independent reviewer.
 

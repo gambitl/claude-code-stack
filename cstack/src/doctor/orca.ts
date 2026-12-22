@@ -34,7 +34,7 @@ export async function checkOrca(
   install: string,
 ): Promise<Outcome> {
   const run = remember(input.run);
-  const version = await callOrca(run, process.env, ["--version"]);
+  const version = await callOrca(run, input.env, ["--version"]);
   if (version.kind === "missing")
     return { ok: false, text: `Orca is not installed. ${install}` };
   if (version.kind === "timeout")
@@ -53,7 +53,7 @@ export async function checkOrca(
   let first = `${found}, minimum ${MIN_ORCA_VERSION}, ${supported ? "supported" : "not supported"}`;
   if (supported && compareVersions(found, NEWEST_TESTED_ORCA_VERSION) > 0)
     first += `. This version has not been tested, and cstack still uses it`;
-  const features = orcaFeatures(run, process.env);
+  const features = orcaFeatures(run, input.env);
   if (!supported) first += ".";
   else {
     const running = await features.running();
