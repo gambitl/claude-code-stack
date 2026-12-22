@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8">
+<title>Page of the run 338</title>
+<style>body{font-family:sans-serif;max-width:60em;margin:2em auto;padding:0 1em;line-height:1.5}.source{color:#666;font-size:.85em}.banner{border:1px solid #999;padding:.5em 1em;margin-bottom:1.5em}iframe{width:100%;min-height:24em;border:1px solid #ccc}img{max-width:100%}pre{overflow-x:auto}</style>
+</head>
+<body>
+<div class="banner">
+<p>The ticket is delivered.</p>
+
+</div>
+<h2>Decisions taken alone</h2>
+<ul><li>The meaning of exit code 1 in <code>cstack/src/manifest.ts</code> also names native Windows, because the list would be incomplete without it.</li><li><code>docs/guide/commands.md</code> and the README do not change, because #339 writes everything that a Windows user reads.</li><li>The name of a skill that this version does not ship, given to <code>--adopt</code>, returns 1 on native Windows and not 2. That check reads the package after the <code>sudo</code> check, and it already behaves this way under <code>sudo</code>.</li><li>Section 9 of the specification links the record with a relative path, so the link already works on the branch. The link in epic #333 still has to point to the file on <code>main</code>.</li><li>After the review, the comment above the refusal in <code>cstack/src/commands/skills.ts</code> changed. It now names ADR-COW-A, and it says that the hook fails on native Windows without Git Bash, as the ticket does. No line of code changed.</li></ul>
+<h1>#338: Refuse cstack skills install on native Windows</h1>
+<h2>What the ticket asks</h2>
+<p>On native Windows, which means Windows outside WSL 2, <code>cstack skills install</code> must stop before it writes anything. It prints the same WSL 2 message as <code>cstack doctor</code>, on standard error, and returns 1. Without this refusal, the command would install a hook that fails on Windows and blocks every tool call.</p>
+<p>The ticket also writes the decision record ADR-COW-A, &quot;Windows through WSL 2, not native Windows&quot;. A link to this record replaces its placeholder in section 9 of the specification and in epic #333.</p>
+<p>The acceptance criteria that matter most are these:</p>
+<ul><li>On native Windows, the home folder stays empty, with every option of the command.</li><li>An unknown flag still gives exit code 2 and the usage line there.</li><li>Every existing case of <code>cstack/test/skills-install.test.ts</code> passes unchanged.</li></ul>
+<h2>Comments that matter</h2>
+<ul><li>gambitl, 2026-12-22, on #338: the message is ready in pull request #343. Import <code>NATIVE_WINDOWS_MESSAGE</code> from <code>cstack/src/doctor/requirements.ts</code> and print it as it is, with nothing around it. <code>cstack doctor</code> recognises native Windows with <code>platform === &quot;win32&quot;</code>. Inside WSL 2, Node gives <code>linux</code>, so WSL 2 passes with no extra test. No test changes <code>process.platform</code>, and the new field of <code>SkillsOptions</code> keeps that rule.</li><li>CTO review block of the ticket #338, 2026-12-22: the refusal returns 1, the code of a refusal. Code 4 means that a tool is missing, and nothing is missing here. The refusal sits after the argument checks and before the first read of the home folder, like the <code>sudo</code> check.</li><li>CTO review block of the ticket #335, 2026-12-22: the message lives in one exported constant, so both refusals stay word for word the same.</li><li>The specification <code>docs/projects/cstack-on-windows.md</code>, section 5: native Windows stays out of scope, and <code>docs/guide/windows.md</code> is the work of #339.</li></ul>
+<h2>Rules of the brief</h2>
+<ul><li>Write every record of the run in English: the page, the commits, the pull request, the comments and the retrospective. (2026-12-22, from the coordinator)</li><li>Never start an Orca worker. The helpers of the run are Claude Code sub-agents. (2026-12-22, from the coordinator)</li><li>Only <code>cstack publish</code> pushes, and nobody merges the pull request. (2026-12-22, from the coordinator)</li><li>At a stop, the lead session sends the question to the coordinator with <code>orca orchestration ask</code>. It never uses the question tool and never answers a stop itself. (2026-12-22, from the coordinator)</li><li>Import <code>NATIVE_WINDOWS_MESSAGE</code> from <code>cstack/src/doctor/requirements.ts</code>, and do not write a second copy. (2026-12-22, from the coordinator)</li></ul>
+<h2>Approach</h2>
+<p><strong>The code.</strong> In <code>cstack/src/commands/skills.ts</code>, add <code>platform?: NodeJS.Platform</code> to <code>SkillsOptions</code>, next to <code>uid</code>. After the argument checks and next to the <code>sudo</code> check, test <code>(options.platform ?? process.platform) === &quot;win32&quot;</code>. When it is true, print <code>NATIVE_WINDOWS_MESSAGE</code> and a newline on standard error, and return 1. The real caller in <code>cstack/src/cli.ts</code> does not change, because the default reads the real platform. In <code>cstack/src/manifest.ts</code>, the meaning of exit code 1 of this command also names native Windows.</p>
+<p><strong>The tests.</strong> All new cases go into <code>cstack/test/skills-install.test.ts</code>, and each one passes <code>platform: &quot;win32&quot;</code>. Write the first one before the code.</p>
+<ol><li><code>install</code> returns 1. Standard error is exactly the constant and a newline, and standard output is empty.</li><li>The home folder stays empty with no option, with <code>--add-permission</code>, with <code>--adopt &lt;a shipped skill&gt;</code>, and with both options together.</li><li>A home folder that already holds a skill and a settings file stays byte for byte the same with <code>--add-permission</code> and <code>--adopt</code>.</li><li>An unknown flag returns 2 and prints the usage line.</li></ol>
+<p>In the cases with <code>--adopt</code>, name a skill that the test package really ships. Otherwise the command stops on the unknown name, and the test passes without the refusal of Windows.</p>
+<p>The existing cases already cover macOS and Linux, because they pass no platform.</p>
+<p><strong>The decision record.</strong> Write <code>docs/decisions/ADR-COW-A-windows-through-wsl-2.md</code> with the shape of the other records: status, ticket, epic, context, options, decision, consequences. It takes its facts from sections 1, 7 and 10 of the specification. It records the audit of 2026-12-22, the four pieces of work that native Windows needs, and the choice of WSL 2. It gives the two cases that could start native Windows: the maintainer cannot use WSL 2 on the PC, or a user asks for native Windows with a real need.</p>
+<p><strong>The links.</strong> In section 9 of <code>docs/projects/cstack-on-windows.md</code>, a link to the record replaces the placeholder. The lead session edits epic #333 in the deliver phase, once the pull request exists. The link points to the file on <code>main</code>, so it works only after the merge, and the pull request says so. The pull request also says that the message links <code>docs/guide/windows.md</code>, which #339 writes. So #339 must merge before the next release.</p>
+<p>The code and the documentation go into separate commits. The code commit uses the scope <code>cli</code>.</p>
+<h2>Questions for a person outside the run</h2>
+<p>none</p>
+<h2>Sourced facts</h2>
+<ul><li>The <code>sudo</code> check sits after the argument checks and before the first read of the home folder.<div class="source">Source: <code>cstack/src/commands/skills.ts</code>, line 151: "  if ((options.uid ?? process.getuid?.()) === 0) {"</div></li><li>The first read of the home folder comes after that check.<div class="source">Source: <code>cstack/src/commands/skills.ts</code>, line 176: "  const settings = await readSettings(home);"</div></li><li>The message exists as an exported constant.<div class="source">Source: <code>cstack/src/doctor/requirements.ts</code>, line 35: "export const NATIVE_WINDOWS_MESSAGE ="</div></li><li>The only real caller passes the home folder and the package folder, so an optional field changes nothing there.<div class="source">Source: <code>cstack/src/cli.ts</code>, line 62: "  skills: (args, io) =&gt; skills(args, io, { home: homedir(), packageRoot }),"</div></li><li>The list of commands gives the meaning of exit code 1 of this command.<div class="source">Source: <code>cstack/src/manifest.ts</code>, line 83: "      1: &quot;A skill was skipped, the user is root or a backup copy already exists.&quot;,"</div></li><li>The refusal returns 1.<div class="source">Source: the ticket #338</div></li></ul>
+<h2>Pull request</h2>
+<p>Title: fix(cli): refuse cstack skills install on native Windows</p>
+<pre><code>On native Windows, which means Windows outside WSL 2, `cstack skills install` now stops before it writes anything. It prints the same WSL 2 message as `cstack doctor` and returns 1. Without this refusal, the command could install a hook that fails on Windows and blocks every tool call of Claude Code. Nothing changes on macOS, on Linux and inside WSL 2.
+
+**What changed**
+
+- `cstack/src/commands/skills.ts`: the refusal sits after the argument checks and before the first read of the home folder, next to the `sudo` check. `SkillsOptions` has a new optional field, `platform`, so the tests never change `process.platform`. The message is the constant `NATIVE_WINDOWS_MESSAGE` that `cstack doctor` already uses.
+- `cstack/src/manifest.ts`: the meaning of exit code 1 names native Windows.
+- `cstack/test/skills-install.test.ts`: seven new cases. They check the message, the exit codes, and that the home folder does not change with any option.
+- `docs/decisions/ADR-COW-A-windows-through-wsl-2.md`: the new decision record. It says why `cstack` supports WSL 2 and not native Windows, and when native Windows could start.
+- `docs/projects/cstack-on-windows.md`: section 9 links the record.
+
+**How it was checked**
+
+The type check and the full test suite pass on macOS. The new cases fake the platform. Six of the seven failed before the change. The seventh checks that an unknown flag still returns 2, which was already true. Nobody ran the command on a real Windows machine.
+
+**Choices to know when you review**
+
+- The refusal returns 1 and not 4, as the CTO review of the ticket asks. Code 4 means that a tool is missing, and nothing is missing here.
+- The meaning of exit code 1 in `cstack/src/manifest.ts` also names native Windows, because the list would be incomplete without it.
+- `docs/guide/commands.md` and the README do not change, because #339 writes everything that a Windows user reads.
+- On native Windows, `--adopt` with a skill name that this version does not ship returns 1 and not 2. That check comes after the refusal, and it already behaves this way under `sudo`.
+- Section 9 of the specification uses a relative link, so it already works on this branch. Epic #333 links the file on `main`, so that link works only after the merge.
+- The comment above the refusal changed after the review. It now names ADR-COW-A and Git Bash. No line of code changed.
+
+**Before the next release**
+
+The message links `docs/guide/windows.md`, which does not exist yet. #339 writes this page, so #339 must merge before the next release.
+
+Fixes #338</code></pre>
+</body>
+</html>
