@@ -8,7 +8,7 @@ This page describes each command of `cstack`. During a run of `resolve-issue`, C
 
 ## `cstack skills install`
 
-`cstack skills install` copies the skills that this version of `cstack` ships into `~/.claude/skills`. Run it after each install or update of `cstack`, then start a new Claude Code session.
+`cstack skills install` copies the skills that this version of `cstack` ships into `~/.claude/skills`. Run it after each install or update of `cstack`, then start a new Claude Code session. On native Windows, outside WSL 2, the command writes nothing and exits with 1. Its message points to the [Windows guide](windows.md).
 
 Each skill that `cstack` installs holds a file named `.cstack-managed`. This file tells `cstack` that it owns the folder. When a folder of the same name has no such file, `cstack` skips it and leaves it as it is. To let `cstack` take it over, run `cstack skills install --adopt <name>`.
 

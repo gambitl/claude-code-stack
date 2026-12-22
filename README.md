@@ -4,7 +4,7 @@
 
 Claude does the thinking. It reads the ticket and the code, chooses an approach and writes the code and its tests. `cstack` does the mechanical steps, and it checks the work at each step. For example, it refuses to push a branch when its new tests also pass on the old code, because such tests prove nothing.
 
-`cstack` runs only on macOS. The [releases page](https://github.com/gambitl/claude-code-stack/releases) lists every version and its release notes.
+`cstack` runs on macOS and Linux, and on Windows inside WSL 2. WSL 2 is a Linux system that runs inside Windows. Linux and WSL 2 support starts with version 0.10.0, which is not released yet. The [releases page](https://github.com/gambitl/claude-code-stack/releases) lists every version and its release notes.
 
 ## How a run goes
 
@@ -19,14 +19,14 @@ The run stops to ask you only in a few cases. It stops when the ticket is blocke
 
 ## Requirements
 
-`cstack` needs the items below on your Mac. Run `cstack doctor` to check them. It prints one line for each item and tells you how to install what is missing.
+`cstack` needs the items below on your computer. Run `cstack doctor` to check them. It prints one line for each item and tells you how to install what is missing. On Windows, follow [Install cstack on Windows through WSL 2](docs/guide/windows.md), because you install every required item inside WSL 2.
 
-- **Operating system**: required. `cstack` runs only on macOS.
+- **Operating system**: required. `cstack` runs on macOS, on Linux, and on Windows inside WSL 2. It does not run directly in Windows or in WSL 1. Linux and WSL 2 need version 0.10.0 or later, which is not released yet.
 - **Node**: required. Install the current long-term support release from https://nodejs.org. The exact minimum is the `engines.node` field in `cstack/package.json`.
-- **git**: required. Run `xcode-select --install` to get it.
-- **Forge client**: required. You need one of two tools. Install `gh` with `brew install gh` for GitHub. Install `glab` with `brew install glab` for GitLab.
+- **git**: required. On macOS, run `xcode-select --install` to get it. On Linux, install it with the package manager of your system, such as `sudo apt install git`.
+- **Forge client**: required. You need one of two tools. On macOS, install `gh` with `brew install gh` for GitHub, or `glab` with `brew install glab` for GitLab. On Linux, follow the [install page of gh](https://github.com/cli/cli/blob/trunk/docs/install_linux.md) or the [install page of glab](https://gitlab.com/gitlab-org/cli/-/blob/main/docs/installation_options.md).
 - **Claude Code**: required. Install it with `curl -fsSL https://claude.ai/install.sh | bash`.
-- **Orca**: optional. Download it from https://github.com/stablyai/orca/releases. The minimum Orca version is `1.4.259`. `cstack doctor` prints the minimum Orca version. It also says which Orca features work on your Mac, and why a feature does not.
+- **Orca**: optional. Download it from https://github.com/stablyai/orca/releases. The minimum Orca version is `1.4.259`. `cstack doctor` prints the minimum Orca version. It also says which Orca features work on your computer, and why a feature does not.
 
 Orca is a desktop app that runs several coding agents side by side, each in its own copy of the repository. `cstack` works without it. [Use cstack with Orca](docs/guide/orca.md) says what Orca adds.
 
@@ -40,6 +40,8 @@ cstack skills install
 ```
 
 The first command installs the `cstack` command. The second command copies the skills of this version into `~/.claude/skills`. Run it without `sudo`, because the skills belong in your own home folder.
+
+On Linux, the first command can fail with `EACCES: permission denied`, because npm tries to write into a folder of the system. Do not use `sudo` to get past it. [Step 5 of the Windows guide](docs/guide/windows.md#5-install-cstack) gives the fix, which also works on any Linux.
 
 Next, run `cstack doctor`. When a line says that something is missing, install it as the line says.
 
@@ -147,7 +149,7 @@ Here is what the run leaves behind.
 
 `cstack` has fifteen commands. Claude runs them during a run, so you rarely type one yourself. Run `cstack` with no argument to see how to call each one. Run `cstack --version` to see the installed version.
 
-- `cstack doctor` checks that your Mac has everything that `cstack` needs.
+- `cstack doctor` checks that your computer has everything that `cstack` needs.
 - `cstack skills install` copies the skills of the installed version into `~/.claude/skills`.
 - `cstack guide <phase>` prints the guide of one phase of a run.
 - `cstack next` starts a run, or moves it to its next phase, and prints the guide of that phase.
