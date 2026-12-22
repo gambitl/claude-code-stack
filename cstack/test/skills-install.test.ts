@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Io } from "../src/io.js";
 import { moveFolder, skills } from "../src/commands/skills.js";
+import { NATIVE_WINDOWS_MESSAGE } from "../src/doctor/requirements.js";
 
 const realRoot = new URL("..", import.meta.url).pathname;
 const realVersion = (
@@ -360,6 +361,50 @@ describe("cstack skills install --adopt", () => {
     expect(code).toBe(1);
     expect(out.stderr).toContain("already exists");
     expect(tree(home)).toEqual(before);
+  });
+});
+
+describe("cstack skills install on native Windows", () => {
+  const windows = () => ({
+    home,
+    packageRoot: fakePackage(base, "1.0.0", { a: { "SKILL.md": "new a" } }),
+    platform: "win32" as const,
+  });
+
+  it("returns 1 and prints only the WSL 2 message", async () => {
+    const { out, io } = collect();
+    expect(await skills(["install"], io, windows())).toBe(1);
+    expect(out.stderr).toBe(`${NATIVE_WINDOWS_MESSAGE}\n`);
+    expect(out.stdout).toBe("");
+  });
+
+  it.each([
+    ["no option", []],
+    ["--add-permission", ["--add-permission"]],
+    ["--adopt", ["--adopt", "a"]],
+    ["both options", ["--adopt", "a", "--add-permission"]],
+  ])("leaves the home folder empty with %s", async (_, flags) => {
+    expect(await skills(["install", ...flags], collect().io, windows())).toBe(1);
+    expect(readdirSync(home)).toEqual([]);
+  });
+
+  it("changes neither an existing skill nor the settings file", async () => {
+    mkdirSync(join(skillsDir, "a"), { recursive: true });
+    writeFileSync(join(skillsDir, "a", "SKILL.md"), "mine a");
+    writeFileSync(join(home, ".claude", "settings.json"), "{}");
+    const before = tree(home);
+    const args = ["install", "--adopt", "a", "--add-permission"];
+    expect(await skills(args, collect().io, windows())).toBe(1);
+    expect(tree(home)).toEqual(before);
+  });
+
+  it("still returns 2 with the usage line on an unknown flag", async () => {
+    const { out, io } = collect();
+    expect(await skills(["install", "--nope"], io, windows())).toBe(2);
+    expect(out.stderr).toContain(
+      "Usage: cstack skills install [--adopt <name>]... [--add-permission]\n",
+    );
+    expect(readdirSync(home)).toEqual([]);
   });
 });
 

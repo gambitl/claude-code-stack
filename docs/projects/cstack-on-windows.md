@@ -189,7 +189,7 @@ The other lenses have little to report. The home-folder guard already covers the
 
 **ADR candidates.**
 
-- **ADR-COW-A, "Windows through WSL 2, not native Windows"**, to create in W1 by the ticket of US-3. It records the audit of 2026-12-22, the four pieces of work of native Windows and the choice of WSL 2. It also records when native Windows could start. One case is that the maintainer cannot use WSL 2 on the PC. Another is that a user asks for it with a real need.
+- **[ADR-COW-A, "Windows through WSL 2, not native Windows"](../decisions/ADR-COW-A-windows-through-wsl-2.md)**, written in W1 by the ticket of US-3. It records the audit of 2026-12-22, the four pieces of work of native Windows and the choice of WSL 2. It also records when native Windows could start. One case is that the maintainer cannot use WSL 2 on the PC. Another is that a user asks for it with a real need.
 
 ## 10. Challenged choices
 
