@@ -1,8 +1,8 @@
 # Install cstack on Windows through WSL 2
 
-This page takes you from a fresh Windows PC to a PC where `cstack doctor` exits with 0. WSL 2 (Windows Subsystem for Linux, version 2) is a Linux system that runs inside Windows. You install `cstack` and all its tools inside this Linux system.
+This page takes you from a fresh Windows PC to a PC where `cstack doctor` exits with 0. WSL 2 (Windows Subsystem for Linux, version 2) is a Linux system that runs inside Windows. You install `cstack` and every tool that it requires inside this Linux system. Only Orca, which is optional, goes on the Windows side.
 
-`cstack` does not run directly in Windows. There, `cstack doctor` and `cstack skills install` both print this message and stop.
+`cstack` does not run directly in Windows. There, `cstack doctor` and `cstack skills install` both print this message and exit with 1.
 
 ```
 cstack runs on Windows only inside WSL 2. Install WSL 2, then install cstack inside it. The guide https://github.com/gambitl/claude-code-stack/blob/main/docs/guide/windows.md explains each step.
@@ -16,7 +16,7 @@ Linux support starts with `cstack` 0.10.0, which is not released yet. `cstack do
 
 Follow the steps in order. Each step says where you type the commands: in PowerShell, which is the command shell of Windows, or in the Ubuntu terminal.
 
-A real install on a PC, on 2026-12-22, tested most steps of this page. Some steps were not part of that install. Each one starts with the bold words **Not tested yet.** and links the documentation that it comes from.
+A real install on a PC, on 2026-12-22, tested many steps of this page. The other steps were not part of that install. Each one starts with the bold words **Not tested yet.** and links the documentation that it comes from.
 
 ## 1. Install WSL 2
 
@@ -158,7 +158,7 @@ cstack doctor
 
 ## 6. Clone your repository
 
-Clone your repository inside the file system of Ubuntu, such as in `~/code`, with the git of Linux. Never clone it under `/mnt/c`, which is your Windows disk. git and npm are slow there, and Git for Windows converts the line endings.
+Type the commands of this step in the Ubuntu terminal. Clone your repository inside the file system of Ubuntu, such as in `~/code`, with the git of Linux. Never clone it under `/mnt/c`, which is your Windows disk. git and npm are slow there, and Git for Windows converts the line endings.
 
 ```sh
 mkdir -p ~/code

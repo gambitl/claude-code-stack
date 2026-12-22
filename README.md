@@ -19,7 +19,7 @@ The run stops to ask you only in a few cases. It stops when the ticket is blocke
 
 ## Requirements
 
-`cstack` needs the items below on your computer. Run `cstack doctor` to check them. It prints one line for each item and tells you how to install what is missing. On Windows, follow [Install cstack on Windows through WSL 2](docs/guide/windows.md), because you install every item inside WSL 2.
+`cstack` needs the items below on your computer. Run `cstack doctor` to check them. It prints one line for each item and tells you how to install what is missing. On Windows, follow [Install cstack on Windows through WSL 2](docs/guide/windows.md), because you install every required item inside WSL 2.
 
 - **Operating system**: required. `cstack` runs on macOS, on Linux, and on Windows inside WSL 2. It does not run directly in Windows or in WSL 1. Linux and WSL 2 need version 0.10.0 or later, which is not released yet.
 - **Node**: required. Install the current long-term support release from https://nodejs.org. The exact minimum is the `engines.node` field in `cstack/package.json`.
