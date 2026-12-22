@@ -19,6 +19,7 @@ import {
   PERMISSION_RULE,
   readSettings,
 } from "../claude-settings.js";
+import { NATIVE_WINDOWS_MESSAGE } from "../doctor/requirements.js";
 import type { Io } from "../io.js";
 
 const USAGE = "Usage: cstack skills install [--adopt <name>]... [--add-permission]\n";
@@ -30,6 +31,7 @@ export type SkillsOptions = {
   packageRoot: string;
   now?: () => Date;
   uid?: number;
+  platform?: NodeJS.Platform;
 };
 
 type Owner = "missing" | "cstack" | "not a folder" | "a symbolic link" | "no marker";
@@ -150,6 +152,13 @@ export async function skills(
   }
   if ((options.uid ?? process.getuid?.()) === 0) {
     io.stderr("Run cstack skills install without sudo.\n");
+    return 1;
+  }
+
+  // The hook that this command installs is a POSIX shell script. On native Windows
+  // it fails, and a failed hook blocks every tool call.
+  if ((options.platform ?? process.platform) === "win32") {
+    io.stderr(`${NATIVE_WINDOWS_MESSAGE}\n`);
     return 1;
   }
 
