@@ -78,6 +78,13 @@ describe("the understand guide", () => {
     expect(understand).toContain("`templates/page.md`");
   });
 
+  it("launches the helpers that explore the code on a faster model, given in the call that launches them", () => {
+    const start = understand.indexOf("## Explore the code");
+    const explore = understand.slice(start, understand.indexOf("\n## ", start + 1));
+    expect(explore).toContain("a fresh sub-agent on a faster model, such as Sonnet in Claude Code");
+    expect(explore).toContain("give this model in the call that launches it");
+  });
+
   it("copies the comments of the ticket onto the page, because cstack tracker read returns none", () => {
     expect(understand).toContain("`cstack tracker read` returns no comments");
   });
