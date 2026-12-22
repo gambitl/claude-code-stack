@@ -231,7 +231,7 @@ The other lenses have nothing to report. The format of the run state does not ch
 
 - **ADR-CCR-A, "Where the action after a refusal lives"**, was created in C1 by #296. The record is in [`docs/decisions/ADR-CCR-A-where-the-action-after-a-refusal-lives.md`](../decisions/ADR-CCR-A-where-the-action-after-a-refusal-lives.md). It records that the message carries the action and the guide never does. It records the line of prevention for a late refusal, and the limit for the `cstack tracker` commands.
 - **ADR-CCR-B, "What the hook refuses during a run"**, was created in C1 by #300. The record is in [`docs/decisions/ADR-CCR-B-what-the-hook-refuses-during-a-run.md`](../decisions/ADR-CCR-B-what-the-hook-refuses-during-a-run.md). It records the list of install commands, the exception for the independent reviewer started as an Orca worker, the roles that may launch the review and save the page, and why the maintainer runs an approved install. It amends ADR-PVL-D if the shape of a rule changes.
-- **ADR-CCR-C, "Results of step 5"**, to create in C3. Like ADR-ART-E, it records results and a decision.
+- **ADR-CCR-C, "Results of step 5"**, was created in C3 by #311. The record is in [`docs/decisions/ADR-CCR-C-results-of-step-5.md`](../decisions/ADR-CCR-C-results-of-step-5.md). Like ADR-ART-E, it records the results of runs 11 and 12 and the decision of the maintainer.
 
 ## 10. Challenged choices
 
